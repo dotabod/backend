@@ -64,6 +64,6 @@ overrides:
   # GHSA-g3hv-75wg-m249 — minimatch DoS; affected >=7 <11, 3.x unaffected.
   'minimatch@10': '^11.0.1'
   # GHSA-j3f2-48v5-ccww — keep the 7.x line on a patched version.
-  # The Steam resources fork still uses the v4 Builder and csv-parse/lib/sync.
-  # steam-appticket@1.0.2 separately pulls protobufjs 6.x.
   'protobufjs@7': '^7.6.5'
+  'steam-appticket@1.0.2>protobufjs': '^7.6.5'
+  steam-resources: 'https://codeload.github.com/dotabod/node-steam-resources/tar.gz/a98121fd1aff30553949e228d73e4744915ffa38'
