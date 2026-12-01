@@ -3455,7 +3455,7 @@ packages:
     resolution: {integrity: sha512-F+HchY0CtuCWCJHJRdAV9rb5tcJo1kBhgARS2AW0d8GFIywRmGUc4ZxTrkNsEANlgwFpdbhyKvmjfVx6RwnFfA==}
     deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
-  steam-resources@https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb-resources:
+  steam-resources@https://codeload.github.com/dotabod/node-steam-resources/tar.gz/57ee94899194c3c5a090722632ef3b5df00a3e45:
     resolution: {gitHosted: true, integrity: sha512-bcksZjb/Sa6Q7A5Uh+GWiU5AfoW6u12B1lk7VN+yWNO4AOqpAGK6F0eiEILuS1ngjxHzX57M3IHCahncsLGYig==, tarball: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/57ee94899194c3c5a090722632ef3b5df00a3e45}
     version: 1.2.2
 
@@ -5312,7 +5312,7 @@ snapshots:
       long: 4.0.0
       merge: 2.1.1
       steam: https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb
-      steam-resources: https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb-resources
+      steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/57ee94899194c3c5a090722632ef3b5df00a3e45
       winston: 3.19.0
 
   dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/12e4afcbb9aa7f2b99f244a0d4e7edffb5e11b27: {}
@@ -6682,7 +6682,7 @@ snapshots:
 
   steam-errors@1.0.0: {}
 
-  steam-resources@https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb-resources:
+  steam-resources@https://codeload.github.com/dotabod/node-steam-resources/tar.gz/57ee94899194c3c5a090722632ef3b5df00a3e45:
     dependencies:
       bytebuffer: 5.0.1
       csv-parse: 7.0.3
@@ -6740,7 +6740,7 @@ snapshots:
       buffer-crc32: 0.2.13
       bytebuffer: 5.0.1
       steam-crypto: 0.0.1(patch_hash=f660d1a533f85081dab059801eb0cf52da18049fd953454670e28364c0d69d68)
-      steam-resources: https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb-resources
+      steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/57ee94899194c3c5a090722632ef3b5df00a3e45
 
   steamid@1.1.3:
     dependencies:
