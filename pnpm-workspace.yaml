@@ -16,3 +16,41 @@ blockExoticSubdeps: false
 
 patchedDependencies:
   steam-crypto@0.0.1: patches/steam-crypto@0.0.1.patch
+
+# Security overrides: force vulnerable transitive dependencies up to patched
+# releases. All entries are transitive (nothing here is a direct dependency).
+# Version-scoped keys (e.g. form-data@^3) target only the affected major so a
+# newer, already-safe major elsewhere in the tree is left untouched.
+overrides:
+  # CVE-2026-48779 / GHSA-96hv-2xvq-fx4p — ws memory-exhaustion DoS (<8.21.0)
+  ws: '^8.22.0'
+  # GHSA-ghv9-86vm-4v8m — cross-spawn ReDoS (Critical)
+  cross-spawn: '^7.1.0'
+  # GHSA-jqcg-44mw-7w3h — proxy-addr DoS (Critical)
+  proxy-addr: '^2.0.8'
+  # GHSA-5gmw-xhrv-c9v3 / GHSA-85c8-ppgw-ccpr — tinypool (Critical)
+  tinypool: '^2.1.2'
+  # GHSA-4mjr-xmp4-gh2g & others — qs DoS
+  qs: '^6.16.1'
+  # GHSA-2gc4-cqfq-p2gv / GHSA-v775-f652-7rv6 — engine.io DoS (High)
+  engine.io: '^6.6.12'
+  # GHSA-2m8v-j782-fhvr — socket.io-parser (High)
+  socket.io-parser: '^4.2.7'
+  # GHSA-27r3-jxmh-p828 / GHSA-v422-hmwv-36x6 — body-parser (High)
+  body-parser: '^1.20.9'
+  # GHSA-hmw2-7cc7-3qxx — form-data (High); only the 3.x line is affected
+  form-data@^3.0.0: '^3.0.5'
+  # GHSA-mrwp-f3q8-3g9p — follow-redirects (High)
+  follow-redirects: '^1.16.2'
+  # GHSA-68fv-2mgg-jv7q — source-map-js DoS (High)
+  source-map-js: '^1.2.2'
+  # GHSA-mrhx-c7xc-m3w5 — zod memory exhaustion (High)
+  zod: '^4.6.6'
+  # GHSA-6j4f-fj2g-mc7p & others — brace-expansion DoS; only the 5.x line
+  brace-expansion@^5.0.0: '^5.0.12'
+  # GHSA-r4xh-jqrq-34v2 — smol-toml quadratic parse
+  smol-toml: '^1.9.0'
+  # GHSA-22jq-vg5j-6vgg & others — ip-address SSRF/misclassification (High)
+  ip-address: '^10.7.4'
+  # GHSA-cf4h-3jhx-xvhq / GHSA-qpx9-hpmf-5gmw — underscore (Critical)
+  underscore: '^1.13.8'
