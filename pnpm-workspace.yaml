@@ -16,3 +16,11 @@ blockExoticSubdeps: false
 
 patchedDependencies:
   steam-crypto@0.0.1: patches/steam-crypto@0.0.1.patch
+
+# Force transitive `ws` up to a patched release. engine.io, engine.io-client
+# and socket.io-adapter pin ws@8.20.1, which is vulnerable to CVE-2026-48779
+# (GHSA-96hv-2xvq-fx4p) — a memory-exhaustion DoS fixed in ws@8.21.0. Our
+# direct dependency is already ^8.22.0; this dedupes the server transport onto
+# the same patched line.
+overrides:
+  ws: '^8.22.0'
