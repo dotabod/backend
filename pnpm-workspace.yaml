@@ -54,3 +54,16 @@ overrides:
   ip-address: '^10.7.4'
   # GHSA-cf4h-3jhx-xvhq / GHSA-qpx9-hpmf-5gmw — underscore (Critical)
   underscore: '^1.13.8'
+  # --- additional security updates ---
+  # adm-zip zip-slip / path traversal — fixed in 0.6.x; API-compatible for the
+  # `new AdmZip(buf).readFile()` usage in steam-user, deepl-node and node-steam.
+  adm-zip: '^0.6.1'
+  # GHSA-7wpw-2hjm-89gp — merge prototype pollution; 1.x line only. node-dota2
+  # merges SourceTV filter options into the default request fields.
+  'merge@1': '^2.1.1'
+  # GHSA-g3hv-75wg-m249 — minimatch DoS; affected >=7 <11, 3.x unaffected.
+  'minimatch@10': '^11.0.1'
+  # GHSA-j3f2-48v5-ccww — keep the 7.x line on a patched version.
+  # The Steam resources fork still uses the v4 Builder and csv-parse/lib/sync.
+  # steam-appticket@1.0.2 separately pulls protobufjs 6.x.
+  'protobufjs@7': '^7.6.5'
