@@ -62,6 +62,6 @@ overrides:
   # adm-zip path traversal / zip-slip chain — fixed in 0.6.x
   adm-zip: '^0.6.1'
   # GHSA-7wpw-2hjm-89gp — merge prototype pollution; only the 1.x line
-  "merge@1": '^2.1.1'
+  'merge@1': '^2.1.1'
   # GHSA-g3hv-75wg-m249 — minimatch DoS; affected >=7 <11, keep 3.x safe
-  "minimatch@10": '^11.0.1'
+  'minimatch@10': '^11.0.1'
