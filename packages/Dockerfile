@@ -1,14 +1,12 @@
+# syntax=docker/dockerfile:1
 FROM node:24.22.1-slim AS base
 
 RUN corepack enable && corepack prepare pnpm@11.2.2 --activate
 
-# BUILD_CONTEXT like "packages/twitch-chat" or "packages/twitch-events"
-ARG BUILD_CONTEXT
 WORKDIR /app
 
-# Workspace manifests + tooling config
+# Workspace manifests and patches are the only inputs to the install.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY tsconfig.json tsdown.config.ts ./
 COPY patches patches/
 
 # All workspace package.json files (needed so pnpm install hydrates the graph
@@ -22,25 +20,34 @@ COPY packages/profanity-filter/package.json packages/profanity-filter/
 
 RUN pnpm install --frozen-lockfile
 
-#------------------------ builder
+#------------------------ shared
 
-FROM base AS builder
+FROM base AS shared
 
+COPY tsconfig.json tsdown.config.ts ./
 COPY packages/profanity-filter/index.ts packages/profanity-filter/
 COPY packages/profanity-filter/src packages/profanity-filter/src/
 COPY packages/shared-utils/src packages/shared-utils/src/
-COPY $BUILD_CONTEXT/src $BUILD_CONTEXT/src/
-COPY $BUILD_CONTEXT/locales $BUILD_CONTEXT/locales/
 
-# Build internal workspace deps first, then the target service
+# Build workspace dependencies before selecting or copying a service.
 RUN pnpm --filter @dotabod/profanity-filter --filter @dotabod/shared-utils run build
-RUN pnpm --filter ./$BUILD_CONTEXT run build
 
-# pnpm deploy emits a flat, production-ready tree (no symlinks, no devDeps)
-# suitable for direct copy into the final stage. Non-legacy deploy honors the
-# lockfile and hard-links workspace deps (enabled by `injectWorkspacePackages:
-# true` in pnpm-workspace.yaml), avoiding the slow re-resolve from package.json.
+#------------------------ production dependencies
+
+FROM shared AS production-deps
+
+ARG BUILD_CONTEXT
+# Deploy the service manifest and its production dependencies, including the
+# compiled workspace packages. Service sources and locales are added separately.
 RUN pnpm --filter ./$BUILD_CONTEXT --prod deploy /deploy
+
+#------------------------ builder
+
+FROM shared AS builder
+
+ARG BUILD_CONTEXT
+COPY $BUILD_CONTEXT/src $BUILD_CONTEXT/src/
+RUN pnpm --filter ./$BUILD_CONTEXT run build
 
 #------------------------ prod
 
@@ -55,12 +62,17 @@ LABEL org.opencontainers.image.source="https://github.com/dotabod/backend" \
     org.opencontainers.image.licenses="AGPL-3.0"
 
 WORKDIR /app
-COPY --from=builder /deploy/ ./
+# Independent layers keep the dependency tree reusable across source, locale,
+# and healthcheck changes.
+COPY --link --from=production-deps /deploy/ ./
+COPY --link --from=builder /app/$BUILD_CONTEXT/dist/ ./dist/
+COPY --link $BUILD_CONTEXT/src/ ./src/
+COPY --link $BUILD_CONTEXT/locales/ ./locales/
 
 # GC liveness probe (steam only; no-ops for other services via SERVICE_CONTEXT).
 # The build context is the repo root, so this path exists for every service
 # build even though only steam is probed. See packages/steam/healthcheck.mjs.
-COPY packages/steam/healthcheck.mjs ./healthcheck.mjs
+COPY --link packages/steam/healthcheck.mjs ./healthcheck.mjs
 
 ENV DOTABOD_ENV=$DOTABOD_ENV
 ENV COMMIT_HASH=$COMMIT_HASH
