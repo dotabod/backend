@@ -54,3 +54,14 @@ overrides:
   ip-address: '^10.7.4'
   # GHSA-cf4h-3jhx-xvhq / GHSA-qpx9-hpmf-5gmw — underscore (Critical)
   underscore: '^1.13.8'
+  # --- major-version security bumps (breaking-change risk; CI-gated) ---
+  # GHSA-* protobufjs DoS/RCE chain — no patched 4.x/6.x; must go to 7.x
+  protobufjs: '^7.6.5'
+  # GHSA-8cw4-87c7-c6xx — csv-parse ReDoS (fixed in 7.x)
+  csv-parse: '^7.0.2'
+  # adm-zip path traversal / zip-slip chain — fixed in 0.6.x
+  adm-zip: '^0.6.1'
+  # GHSA-7wpw-2hjm-89gp — merge prototype pollution; only the 1.x line
+  "merge@1": '^2.1.1'
+  # GHSA-g3hv-75wg-m249 — minimatch DoS; affected >=7 <11, keep 3.x safe
+  "minimatch@10": '^11.0.1'
