@@ -66,4 +66,4 @@ overrides:
   # GHSA-j3f2-48v5-ccww — keep the 7.x line on a patched version.
   'protobufjs@7': '^7.6.5'
   'steam-appticket@1.0.2>protobufjs': '^7.6.5'
-  steam-resources: 'https://codeload.github.com/dotabod/node-steam-resources/tar.gz/a98121fd1aff30553949e228d73e4744915ffa38'
+  steam-resources: 'https://codeload.github.com/dotabod/node-steam-resources/tar.gz/fab632996975af00b5bad274551a92e532326975'
