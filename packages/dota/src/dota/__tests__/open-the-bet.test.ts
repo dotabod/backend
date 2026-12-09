@@ -649,11 +649,19 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     await handler.openBets(handler.client)
     await handler.openBets(handler.client)
 
-    expect(heldTasks).toHaveLength(0)
-    expect(redisStore['token-arteezy:matchId']).toBeUndefined()
-    expect(openBetCalls).toHaveLength(0)
-    expect(supabaseInserts).toHaveLength(0)
-    expect(handler.openingBets).toBeFalsy()
+    expect({
+      heldTasks: heldTasks.length,
+      inserts: supabaseInserts.length,
+      matchId: redisStore['token-arteezy:matchId'],
+      openBets: openBetCalls.length,
+      openingBets: handler.openingBets,
+    }).toEqual({
+      heldTasks: 0,
+      inserts: 0,
+      matchId: undefined,
+      openBets: 0,
+      openingBets: false,
+    })
     expect(
       loggerErrorCalls.filter(
         (call) => call.message === '[BETS] Hero name did not resolve via getHero; skipping bet open'
