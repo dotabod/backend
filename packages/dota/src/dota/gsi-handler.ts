@@ -36,7 +36,7 @@ import {
 import type { InGameSnapshot } from './lib/build-unresolved-snapshot'
 import { blockTypes, pickSates } from './lib/consts'
 import { delayedQueue } from './lib/delayed-queue'
-import getHero from './lib/get-hero'
+import getHero, { isKnownHero } from './lib/get-hero'
 import { getHeroById } from './lib/heroes'
 import { isArcade } from './lib/is-arcade'
 import { isSpectator } from './lib/is-spectator'
@@ -154,7 +154,6 @@ class GSIHandler implements GSIHandlerType {
 
   endingBets = false
   openingBets = false
-  private lastUnresolvedHeroKey: string | null = null
   creatingSteamAccount = false
   checkingEarlyDCWinner = false
   multiAccountRevalidatedAt?: number
@@ -268,7 +267,6 @@ class GSIHandler implements GSIHandlerType {
     // This should mean an entire match is over
     this.endingBets = false
     this.openingBets = false
-    this.lastUnresolvedHeroKey = null
   }
 
   private emitClientResetEvents() {
@@ -745,23 +743,6 @@ class GSIHandler implements GSIHandlerType {
       return null
     }
 
-    // Reject unknown hero names (modded heroes, brand-new hero before
-    // dotaconstants updates) before writing Redis, querying Supabase, or
-    // queueing openTheBet — otherwise every GSI tick retries and spams errors
-    // for the entire match.
-    if (!getHero(heroName)) {
-      const unresolvedKey = `${matchId}:${heroName}`
-      if (this.lastUnresolvedHeroKey !== unresolvedKey) {
-        this.lastUnresolvedHeroKey = unresolvedKey
-        logger.error('[BETS] Hero name did not resolve via getHero; skipping bet open', {
-          channel: client.name,
-          heroName,
-          matchId,
-        })
-      }
-      return null
-    }
-
     return {
       heroName,
       matchId,
@@ -977,11 +958,11 @@ class GSIHandler implements GSIHandlerType {
       return
     }
 
-    // openBets only validates `heroName.length > 0`; getHero rejects unknown
-    // strings (modded heroes, future Valve schema). Without this guard the
-    // Twitch prediction title becomes "Will we win with " (the original bug)
-    // and the matches row stores the unknown id verbatim — !unresolved
-    // formatting can't render it either.
+    // Defense in depth: getHero returns null only for empty/too-short strings
+    // (< 3 chars). For brand-new heroes not yet in dotaconstants, getHero
+    // returns a fallback entry (title-cased slug or "Unknown Hero") so bets,
+    // match tracking, and chat commands keep working normally until constants
+    // refresh.
     const hero = getHero(heroName)
     if (!hero) {
       logger.error('[BETS] Captured heroName did not resolve via getHero', {
@@ -991,6 +972,14 @@ class GSIHandler implements GSIHandlerType {
       })
       await this.abortOpenBets()
       return
+    }
+    if (!isKnownHero(heroName)) {
+      logger.warn('[BETS] Hero not found in dotaconstants; using fallback display name', {
+        channel: client.name,
+        fallbackName: hero.localized_name,
+        heroName,
+        matchId,
+      })
     }
     let betId: undefined | string
     let predictionAlreadyActive = false
