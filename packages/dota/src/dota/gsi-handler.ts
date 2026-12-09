@@ -36,7 +36,7 @@ import {
 import type { InGameSnapshot } from './lib/build-unresolved-snapshot'
 import { blockTypes, pickSates } from './lib/consts'
 import { delayedQueue } from './lib/delayed-queue'
-import getHero from './lib/get-hero'
+import getHero, { isKnownHero } from './lib/get-hero'
 import { getHeroById } from './lib/heroes'
 import { isArcade } from './lib/is-arcade'
 import { isSpectator } from './lib/is-spectator'
@@ -708,122 +708,147 @@ class GSIHandler implements GSIHandlerType {
     }
   }
 
+  private validateOpenBetsPreconditions(
+    client: SocketClient
+  ): { heroName: string; matchId: string; myTeam: string } | null {
+    if (this.openingBets) {
+      return null
+    }
+
+    const { gsi } = client
+    if (!gsi) {
+      return null
+    }
+
+    const { hero, map, player } = gsi
+    // Why open if not playing?
+    if (player?.activity !== 'playing') {
+      return null
+    }
+
+    // Why open if won?
+    if (map?.win_team !== 'none') {
+      return null
+    }
+
+    // We at least want the hero name so it can go in the twitch bet title
+    const heroName = hero?.name
+    if (heroName === null || heroName === undefined || heroName.length === 0) {
+      return null
+    }
+
+    // It's not a live game, so we don't want to open bets nor save it to DB
+    const matchId = map.matchid
+    if (!matchId || matchId === '0') {
+      return null
+    }
+
+    return {
+      heroName,
+      matchId,
+      // team_name is set on player at this point because activity === 'playing'
+      // (checked above). Capture it for the same reason as matchId/heroName so
+      // the matches row records the team the streamer was actually on.
+      myTeam: player.team_name ?? '',
+    }
+  }
+
+  private async expirePendingManualResolution(
+    client: SocketClient,
+    oldMatchId: string,
+    newMatchId: string
+  ) {
+    const pendingResolution = await redisClient.client.get(
+      `${client.token}:pendingManualResolution`
+    )
+    if (pendingResolution === null || pendingResolution.length === 0) {
+      return
+    }
+
+    try {
+      const { matchId: pendingMatchId } = JSON.parse(pendingResolution)
+      if (pendingMatchId !== oldMatchId) {
+        return
+      }
+
+      logger.info('[BETS] Expiring pending manual resolution - new match joined', {
+        name: client.name,
+        newMatchId,
+        oldMatchId,
+      })
+
+      const betsEnabled = getValueOrDefault(DBSettings.bets, client.settings, client.subscription)
+      if (!betsEnabled) {
+        return
+      }
+
+      const predictionResponse = await supabase
+        .from('matches')
+        .select('predictionId')
+        .eq('matchId', oldMatchId)
+        .eq('userId', client.token)
+        .is('won', null)
+        .single()
+      const predictionId = predictionResponse.data?.predictionId
+      if (predictionId === null || predictionId === undefined || predictionId.length === 0) {
+        return
+      }
+
+      await refundTwitchBet(this.getChannelId(), predictionId)
+
+      const tellChatBets = getValueOrDefault(
+        DBSettings.tellChatBets,
+        client.settings,
+        client.subscription
+      )
+      if (tellChatBets && client.stream_online) {
+        say(
+          client,
+          t('bets.manualResolutionExpired', {
+            emote: 'FeelsBadMan',
+            lng: client.locale,
+          })
+        )
+      }
+    } catch (error) {
+      logger.error('[BETS] Error handling pending manual resolution expiration', { error })
+    }
+  }
+
   // TODO: CRON Job
   // 1 Find bets that are open and don't equal this match id and close them
   // 2 Next, check if the prediction is still open
   // 3 If it is, steam dota2 api result of match
   // 4 Then, tell twitch to close bets based on win result
   async openBets(client: SocketClient) {
-    if (this.openingBets) {
-      // console.log('still opening')
-      return
-    }
-
-    // Why open if not playing?
-    if (client.gsi?.player?.activity !== 'playing') {
-      // console.log(`if (client.gsi?.player?.activity !== 'playing') {`)
-      return
-    }
-
-    // Why open if won?
-    if (client.gsi.map?.win_team !== 'none') {
-      // console.log(`if (client.gsi.map?.win_team !== 'none') {`)
-      return
-    }
-
-    // We at least want the hero name so it can go in the twitch bet title
-    const heroName = client.gsi.hero?.name
-    if (heroName === null || heroName === undefined || heroName.length === 0) {
-      // console.log(`if (!client.gsi.hero?.name || !client.gsi.hero.name.length) {`)
-      return
-    }
-
-    // It's not a live game, so we don't want to open bets nor save it to DB
-    if (!client.gsi.map?.matchid || client.gsi.map?.matchid === '0') {
-      // console.log(`if (!client.gsi.map.matchid || client.gsi.map.matchid === '0') {`)
-      return
-    }
-
     // Snapshot validated matchid + hero name now; openTheBet runs after the
     // stream delay and `client.gsi` can be cleared by then (e.g. draft abandon
     // + requeue triggers resetClientState). Without the snapshot, openTheBet
     // would insert a `matches` row with an empty matchId and open a Twitch
     // prediction titled "Will we win with ".
-    const validatedMatchId = client.gsi.map.matchid
-    const validatedHeroName = heroName
-    // team_name is set on player at this point because activity === 'playing'
-    // (checked above). Capture it for the same reason as matchId/heroName so
-    // the matches row records the team the streamer was actually on.
-    const validatedMyTeam = client.gsi.player?.team_name ?? ''
+    const context = this.validateOpenBetsPreconditions(client)
+    if (context === null) {
+      return
+    }
+
+    const {
+      heroName: validatedHeroName,
+      matchId: validatedMatchId,
+      myTeam: validatedMyTeam,
+    } = context
 
     const matchId = (await redisClient.client.get(`${client.token}:matchId`)) ?? undefined
 
     if (matchId !== undefined && matchId.length > 0 && matchId !== validatedMatchId) {
-      // Check if there's a pending manual resolution for the old match
-      const pendingResolution = await redisClient.client.get(
-        `${client.token}:pendingManualResolution`
-      )
-      if (pendingResolution !== null && pendingResolution.length > 0) {
-        try {
-          const { matchId: pendingMatchId } = JSON.parse(pendingResolution)
-
-          // If the pending match is the old one, refund it and notify
-          if (pendingMatchId === matchId) {
-            logger.info('[BETS] Expiring pending manual resolution - new match joined', {
-              name: client.name,
-              newMatchId: client.gsi.map.matchid,
-              oldMatchId: matchId,
-            })
-
-            const betsEnabled = getValueOrDefault(
-              DBSettings.bets,
-              client.settings,
-              client.subscription
-            )
-            if (betsEnabled) {
-              const predictionResponse = await supabase
-                .from('matches')
-                .select('predictionId')
-                .eq('matchId', matchId.toString())
-                .eq('userId', client.token)
-                .is('won', null)
-                .single()
-              if (
-                predictionResponse.data?.predictionId !== null &&
-                predictionResponse.data?.predictionId !== undefined &&
-                predictionResponse.data.predictionId.length > 0
-              ) {
-                await refundTwitchBet(this.getChannelId(), predictionResponse.data.predictionId)
-
-                const tellChatBets = getValueOrDefault(
-                  DBSettings.tellChatBets,
-                  client.settings,
-                  client.subscription
-                )
-                if (tellChatBets && client.stream_online) {
-                  say(
-                    client,
-                    t('bets.manualResolutionExpired', {
-                      emote: 'FeelsBadMan',
-                      lng: client.locale,
-                    })
-                  )
-                }
-              }
-            }
-          }
-        } catch (error) {
-          logger.error('[BETS] Error handling pending manual resolution expiration', { error })
-        }
-      }
+      await this.expirePendingManualResolution(client, matchId, validatedMatchId)
 
       // We have the wrong matchid, reset vars and start over
       logger.info('[BETS] openBets resetClientState because stuck on old match id', {
-        gsiMatchId: client.gsi.map.matchid,
+        gsiMatchId: validatedMatchId,
         name: client.name,
         playingMatchId: matchId,
         steam32Id: client.steam32Id,
-        steamFromGSI: client.gsi.player?.steamid,
+        steamFromGSI: client.gsi?.player?.steamid,
         token: client.token,
       })
       await this.resetClientState()
@@ -836,8 +861,8 @@ class GSIHandler implements GSIHandlerType {
     }
 
     logger.info('[BETS] Begin opening bets', {
-      hero: heroName,
-      matchId: client.gsi.map.matchid,
+      hero: validatedHeroName,
+      matchId: validatedMatchId,
       name: client.name,
       playingMatchId: matchId,
     })
@@ -847,29 +872,31 @@ class GSIHandler implements GSIHandlerType {
     const { data: bet } = await supabase
       .from('matches')
       .select('matchId, myTeam, id')
-      .eq('matchId', client.gsi.map.matchid)
+      .eq('matchId', validatedMatchId)
       .eq('userId', client.token)
       .is('won', null)
 
+    const existingBet = bet?.[0]
     try {
       // Saving to redis so we don't have to query the db again
-      await redisClient.client.set(`${client.token}:matchId`, client.gsi.map.matchid)
+      await redisClient.client.set(`${client.token}:matchId`, validatedMatchId)
 
-      const playingTeam = bet?.[0]?.myTeam ?? client.gsi?.player?.team_name ?? ''
+      const playingTeam = existingBet?.myTeam ?? validatedMyTeam
       await redisClient.client.set(`${client.token}:playingTeam`, playingTeam)
-      await redisClient.client.set(`${client.token}:playingHero`, client.gsi.hero?.name ?? '')
+      await redisClient.client.set(`${client.token}:playingHero`, validatedHeroName)
     } catch (error) {
       logger.error('Error while saving data to Redis:', {
         client: client.name,
         error,
-        matchId: client.gsi.map.matchid,
+        matchId: validatedMatchId,
         token: client.token,
       })
     }
 
     // Check if this bet for this match id already exists, dont continue if it does
-    if (bet?.[0]?.id !== null && bet?.[0]?.id !== undefined && bet[0].id.length > 0) {
-      logger.info('[BETS] Found a bet in the database', { id: bet?.[0]?.id })
+    const existingBetId = existingBet?.id
+    if (existingBetId !== null && existingBetId !== undefined && existingBetId.length > 0) {
+      logger.info('[BETS] Found a bet in the database', { id: existingBetId })
       this.openingBets = false
       return
     }
@@ -893,25 +920,6 @@ class GSIHandler implements GSIHandlerType {
         await this.openTheBet(validatedMatchId, validatedHeroName, validatedMyTeam)
       }
     )
-
-    // .catch((e: any) => {
-    //   logger.error(`[BETS] Could not add bet to channel`, {
-    //     channel: client.name,
-    //     e: e?.message || e,
-    //   })
-    //   this.openingBets = false
-    // })
-
-    // .catch((e: any) => {
-    //   logger.error('[BETS] Error opening bet', {
-    //     matchId: client?.gsi?.map?.matchid || '',
-    //     channel,
-    //     e: e?.message || e,
-    //   })
-    //   if ((e?.message || e).includes('error')) {
-    //     this.openingBets = false
-    //   }
-    // })
   }
 
   // Rollback the per-match Redis state openBets wrote at lines 721-725 before
@@ -950,11 +958,11 @@ class GSIHandler implements GSIHandlerType {
       return
     }
 
-    // openBets only validates `heroName.length > 0`; getHero rejects unknown
-    // strings (modded heroes, future Valve schema). Without this guard the
-    // Twitch prediction title becomes "Will we win with " (the original bug)
-    // and the matches row stores the unknown id verbatim — !unresolved
-    // formatting can't render it either.
+    // Defense in depth: getHero returns null only for empty/too-short strings
+    // (< 3 chars). For brand-new heroes not yet in dotaconstants, getHero
+    // returns a fallback entry (title-cased slug or "Unknown Hero") so bets,
+    // match tracking, and chat commands keep working normally until constants
+    // refresh.
     const hero = getHero(heroName)
     if (!hero) {
       logger.error('[BETS] Captured heroName did not resolve via getHero', {
@@ -964,6 +972,14 @@ class GSIHandler implements GSIHandlerType {
       })
       await this.abortOpenBets()
       return
+    }
+    if (!isKnownHero(heroName)) {
+      logger.warn('[BETS] Hero not found in dotaconstants; using fallback display name', {
+        channel: client.name,
+        fallbackName: hero.localized_name,
+        heroName,
+        matchId,
+      })
     }
     let betId: undefined | string
     let predictionAlreadyActive = false

@@ -612,37 +612,34 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
 
   it('cleans up Redis matchId/playingTeam/playingHero when openTheBet bails without inserting a row', async () => {
     // Code-review finding: openBets writes 3 Redis keys before queueing
-    // openTheBet. If openTheBet later bails (unrecognized hero, twitch
-    // failure, empty-arg defense), the keys are orphaned — closeBets reads
+    // openTheBet. If openTheBet later bails (empty-arg or too-short hero
+    // defense), the keys would be orphaned — closeBets reads
     // ${token}:matchId, finds the matchId, updates zero matches rows
     // silently, and checkEarlyDCWinner's .single() then errors out.
     const client = makeClient({
       gsi: liveGsi({
-        hero: { name: 'npc_dota_hero_does_not_exist' },
         map: { matchid: '8825999999', win_team: 'none' },
       }),
     })
     const handler = makeHandler(client)
+    redisStore['token-arteezy:matchId'] = '8825999999'
+    redisStore['token-arteezy:playingTeam'] = 'radiant'
+    redisStore['token-arteezy:playingHero'] = 'npc_dota_hero_nevermore'
 
-    await handler.openBets(handler.client)
-    expect(redisStore['token-arteezy:matchId']).toBe('8825999999')
-
-    await heldTasks[0].invoke()
+    await handler.openTheBet('', '')
 
     expect(redisStore['token-arteezy:matchId']).toBeUndefined()
     expect(redisStore['token-arteezy:playingTeam']).toBeUndefined()
     expect(redisStore['token-arteezy:playingHero']).toBeUndefined()
   })
 
-  it('bails without opening a prediction or inserting a row when the captured hero is unrecognized by getHero', async () => {
-    // Code-review finding: openBets only checks `gsi.hero?.name?.length`
-    // truthiness — a non-canonical hero string (modded game, custom hero,
-    // future Valve schema change) reaches openTheBet. getHero returns null,
-    // openTwitchBet builds a title with empty heroName, reproducing the
-    // original "Will we win with " bug. Treat unresolved hero as missing.
+  it('opens a prediction and inserts a match row with a fallback display name when a new hero is not yet in dotaconstants', async () => {
+    // When Valve releases a new hero before dotaconstants refreshes, bets and
+    // match tracking must keep working normally using a readable fallback name
+    // instead of bailing or retry-looping.
     const client = makeClient({
       gsi: liveGsi({
-        hero: { name: 'npc_dota_hero_does_not_exist' },
+        hero: { name: 'npc_dota_hero_future_champ' },
         map: { matchid: '8825999999', win_team: 'none' },
       }),
     })
@@ -651,9 +648,19 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     await handler.openBets(handler.client)
     await heldTasks[0].invoke()
 
-    expect(openBetCalls).toHaveLength(0)
-    expect(supabaseInserts).toHaveLength(0)
-    expect(handler.openingBets).toBeFalsy()
+    expect({
+      heroName: openBetCalls[0]?.heroName,
+      insertedHero: supabaseInserts[0]?.values.hero_name,
+      insertedMatchId: supabaseInserts[0]?.values.matchId,
+      openBets: openBetCalls.length,
+      openingBets: handler.openingBets,
+    }).toStrictEqual({
+      heroName: 'Future Champ',
+      insertedHero: 'npc_dota_hero_future_champ',
+      insertedMatchId: '8825999999',
+      openBets: 1,
+      openingBets: false,
+    })
   })
 
   it('keeps match history when openTwitchBet throws without announcing a prediction', async () => {

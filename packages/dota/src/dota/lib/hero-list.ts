@@ -9,6 +9,7 @@ const heroAliases: Record<string, string[]> = {
   npc_dota_hero_arc_warden: ['arc'],
   npc_dota_hero_batrider: ['bat'],
   npc_dota_hero_beastmaster: ['bm', 'beast'],
+  npc_dota_hero_bex: ['bogg', 'bexandbogg'],
   npc_dota_hero_bloodseeker: ['bs'],
   npc_dota_hero_bounty_hunter: ['bh', 'bounty'],
   npc_dota_hero_brewmaster: ['brew', 'panda'],

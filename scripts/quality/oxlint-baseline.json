@@ -9829,35 +9829,6 @@
         "severity": "error"
       }
     },
-    "43809b7a90c748ebaa9f14b581a0ccbc99cd5d51010551bb5d90e1f8c3598a33": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unnecessary-type-conversion)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              ".select('predictionId')",
-              ".eq('matchId', matchId.toString())",
-              ".eq('userId', client.token)"
-            ],
-            "message": "",
-            "span": "matchId"
-          },
-          {
-            "context": [
-              ".select('predictionId')",
-              ".eq('matchId', matchId.toString())",
-              ".eq('userId', client.token)"
-            ],
-            "message": "",
-            "span": "toString()"
-          }
-        ],
-        "message": "This type conversion does not change the type or value of the expression.",
-        "severity": "error"
-      }
-    },
     "440bacbcbcef97c4a2db57b049b3fdb8a6f61a53a9d64c69684f1f23ac5e64bb": {
       "count": 1,
       "diagnostic": {
@@ -20832,26 +20803,6 @@
         "severity": "error"
       }
     },
-    "976b0f4a35421952a1343713147c45b20c77f559b698d980aa32a3780421be43": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "// 4 Then, tell twitch to close bets based on win result",
-              "async openBets(client: SocketClient) {",
-              "if (this.openingBets) {"
-            ],
-            "message": "",
-            "span": "(client: SocketClient) {\n    if (this.openingBets) {\n      // console.log('still opening')\n      return\n    }\n\n    // Why open if not playing?\n    if (client.gsi?.player?.activity !== 'playing') {\n      // console.log(`if (client.gsi?.player?.activity !== 'playing') {`)\n      return\n    }\n\n    // Why open if won?\n    if (client.gsi.map?.win_team !== 'none') {\n      // console.log(`if (client.gsi.map?.win_team !== 'none') {`)\n      return\n    }\n\n    // We at least want the hero name so it can go in the twitch bet title\n    const heroName = client.gsi.hero?.name\n    if (heroName === null || heroName === undefined || heroName.length === 0) {\n      // console.log(`if (!client.gsi.hero?.name || !client.gsi.hero.name.length) {`)\n      return\n    }\n\n    // It's not a live game, so we don't want to open bets nor save it to DB\n    if (!client.gsi.map?.matchid || client.gsi.map?.matchid === '0') {\n      // console.log(`if (!client.gsi.map.matchid || client.gsi.map.matchid === '0') {`)\n      return\n    }\n\n    // Snapshot validated matchid + hero name now; openTheBet runs after the\n    // stream delay and `client.gsi` can be cleared by then (e.g. draft abandon\n    // + requeue triggers resetClientState). Without the snapshot, openTheBet\n    // would insert a `matches` row with an empty matchId and open a Twitch\n    // prediction titled \"Will we win with \".\n    const validatedMatchId = client.gsi.map.matchid\n    const validatedHeroName = heroName\n    // team_name is set on player at this point because activity === 'playing'\n    // (checked above). Capture it for the same reason as matchId/heroName so\n    // the matches row records the team the streamer was actually on.\n    const validatedMyTeam = client.gsi.player?.team_name ?? ''\n\n    const matchId = (await redisClient.client.get(`${client.token}:matchId`)) ?? undefined\n\n    if (matchId !== undefined && matchId.length > 0 && matchId !== validatedMatchId) {\n      // Check if there's a pending manual resolution for the old match\n      const pendingResolution = await redisClient.client.get(\n        `${client.token}:pendingManualResolution`\n      )\n      if (pendingResolution !== null && pendingResolution.length > 0) {\n        try {\n          const { matchId: pendingMatchId } = JSON.parse(pendingResolution)\n\n          // If the pending match is the old one, refund it and notify\n          if (pendingMatchId === matchId) {\n            logger.info('[BETS] Expiring pending manual resolution - new match joined', {\n              name: client.name,\n              newMatchId: client.gsi.map.matchid,\n              oldMatchId: matchId,\n            })\n\n            const betsEnabled = getValueOrDefault(\n              DBSettings.bets,\n              client.settings,\n              client.subscription\n            )\n            if (betsEnabled) {\n              const predictionResponse = await supabase\n                .from('matches')\n                .select('predictionId')\n                .eq('matchId', matchId.toString())\n                .eq('userId', client.token)\n                .is('won', null)\n                .single()\n              if (\n                predictionResponse.data?.predictionId !== null &&\n                predictionResponse.data?.predictionId !== undefined &&\n                predictionResponse.data.predictionId.length > 0\n              ) {\n                await refundTwitchBet(this.getChannelId(), predictionResponse.data.predictionId)\n\n                const tellChatBets = getValueOrDefault(\n                  DBSettings.tellChatBets,\n                  client.settings,\n                  client.subscription\n                )\n                if (tellChatBets && client.stream_online) {\n                  say(\n                    client,\n                    t('bets.manualResolutionExpired', {\n                      emote: 'FeelsBadMan',\n                      lng: client.locale,\n                    })\n                  )\n                }\n              }\n            }\n          }\n        } catch (error) {\n          logger.error('[BETS] Error handling pending manual resolution expiration', { error })\n        }\n      }\n\n      // We have the wrong matchid, reset vars and start over\n      logger.info('[BETS] openBets resetClientState because stuck on old match id', {\n        gsiMatchId: client.gsi.map.matchid,\n        name: client.name,\n        playingMatchId: matchId,\n        steam32Id: client.steam32Id,\n        steamFromGSI: client.gsi.player?.steamid,\n        token: client.token,\n      })\n      await this.resetClientState()\n      return\n    }\n\n    // The bet was already made\n    if (Number(matchId) >= 0) {\n      return\n    }\n\n    logger.info('[BETS] Begin opening bets', {\n      hero: heroName,\n      matchId: client.gsi.map.matchid,\n      name: client.name,\n      playingMatchId: matchId,\n    })\n\n    this.openingBets = true\n\n    const { data: bet } = await supabase\n      .from('matches')\n      .select('matchId, myTeam, id')\n      .eq('matchId', client.gsi.map.matchid)\n      .eq('userId', client.token)\n      .is('won', null)\n\n    try {\n      // Saving to redis so we don't have to query the db again\n      await redisClient.client.set(`${client.token}:matchId`, client.gsi.map.matchid)\n\n      const playingTeam = bet?.[0]?.myTeam ?? client.gsi?.player?.team_name ?? ''\n      await redisClient.client.set(`${client.token}:playingTeam`, playingTeam)\n      await redisClient.client.set(`${client.token}:playingHero`, client.gsi.hero?.name ?? '')\n    } catch (error) {\n      logger.error('Error while saving data to Redis:', {\n        client: client.name,\n        error,\n        matchId: client.gsi.map.matchid,\n        token: client.token,\n      })\n    }\n\n    // Check if this bet for this match id already exists, dont continue if it does\n    if (bet?.[0]?.id !== null && bet?.[0]?.id !== undefined && bet[0].id.length > 0) {\n      logger.info('[BETS] Found a bet in the database', { id: bet?.[0]?.id })\n      this.openingBets = false\n      return\n    }\n\n    if (!client.stream_online) {\n      logger.info('[BETS] Not opening bets bc stream is offline for', {\n        name: client.name,\n      })\n      this.openingBets = false\n      return\n    }\n\n    if (!client.token) {\n      this.openingBets = false\n      return\n    }\n\n    this.openTheBetTaskId = delayedQueue.addTask(\n      getStreamDelay(client.settings, client.subscription),\n      async () => {\n        await this.openTheBet(validatedMatchId, validatedHeroName, validatedMyTeam)\n      }\n    )\n\n    // .catch((e: any) => {\n    //   logger.error(`[BETS] Could not add bet to channel`, {\n    //     channel: client.name,\n    //     e: e?.message || e,\n    //   })\n    //   this.openingBets = false\n    // })\n\n    // .catch((e: any) => {\n    //   logger.error('[BETS] Error opening bet', {\n    //     matchId: client?.gsi?.map?.matchid || '',\n    //     channel,\n    //     e: e?.message || e,\n    //   })\n    //   if ((e?.message || e).includes('error')) {\n    //     this.openingBets = false\n    //   }\n    // })\n  }"
-          }
-        ],
-        "message": "async method `openBets` has a complexity of 55. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "978b89a55a4a5b89a2261fba6c9f127d6f3f949283f61829a48dfd6ec63de00e": {
       "count": 1,
       "diagnostic": {
@@ -22360,26 +22311,6 @@
           }
         ],
         "message": "Unsafe type assertion: type 'Cards' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
-    "a2491ed8a110fc701fd107073bba815abfb84e8fc999455da15df73739c44399": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(cognitive-complexity)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "// 4 Then, tell twitch to close bets based on win result",
-              "async openBets(client: SocketClient) {",
-              "if (this.openingBets) {"
-            ],
-            "message": "",
-            "span": "openBets"
-          }
-        ],
-        "message": "Refactor this function to reduce its Cognitive Complexity from 39 to the 20 allowed.",
         "severity": "error"
       }
     },
