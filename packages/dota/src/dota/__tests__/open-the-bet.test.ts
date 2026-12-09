@@ -612,8 +612,8 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
 
   it('cleans up Redis matchId/playingTeam/playingHero when openTheBet bails without inserting a row', async () => {
     // Code-review finding: openBets writes 3 Redis keys before queueing
-    // openTheBet. If openTheBet later bails (unrecognized hero, twitch
-    // failure, empty-arg defense), the keys are orphaned — closeBets reads
+    // openTheBet. If openTheBet later bails (defense-in-depth on unrecognized
+    // hero, empty-arg defense), the keys would be orphaned — closeBets reads
     // ${token}:matchId, finds the matchId, updates zero matches rows
     // silently, and checkEarlyDCWinner's .single() then errors out.
     const client = makeClient({
@@ -623,23 +623,21 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
       }),
     })
     const handler = makeHandler(client)
+    redisStore['token-arteezy:matchId'] = '8825999999'
+    redisStore['token-arteezy:playingTeam'] = 'radiant'
+    redisStore['token-arteezy:playingHero'] = 'npc_dota_hero_does_not_exist'
 
-    await handler.openBets(handler.client)
-    expect(redisStore['token-arteezy:matchId']).toBe('8825999999')
-
-    await heldTasks[0].invoke()
+    await handler.openTheBet('8825999999', 'npc_dota_hero_does_not_exist', 'radiant')
 
     expect(redisStore['token-arteezy:matchId']).toBeUndefined()
     expect(redisStore['token-arteezy:playingTeam']).toBeUndefined()
     expect(redisStore['token-arteezy:playingHero']).toBeUndefined()
   })
 
-  it('bails without opening a prediction or inserting a row when the captured hero is unrecognized by getHero', async () => {
-    // Code-review finding: openBets only checks `gsi.hero?.name?.length`
-    // truthiness — a non-canonical hero string (modded game, custom hero,
-    // future Valve schema change) reaches openTheBet. getHero returns null,
-    // openTwitchBet builds a title with empty heroName, reproducing the
-    // original "Will we win with " bug. Treat unresolved hero as missing.
+  it('bails early and logs once per match when the hero is unrecognized by getHero', async () => {
+    // A non-canonical hero string (modded game, custom hero, or a brand-new
+    // hero before dotaconstants updates) must not queue openTheBet, touch
+    // Redis/Supabase, or spam error logs on every subsequent GSI tick.
     const client = makeClient({
       gsi: liveGsi({
         hero: { name: 'npc_dota_hero_does_not_exist' },
@@ -649,11 +647,18 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     const handler = makeHandler(client)
 
     await handler.openBets(handler.client)
-    await heldTasks[0].invoke()
+    await handler.openBets(handler.client)
 
+    expect(heldTasks).toHaveLength(0)
+    expect(redisStore['token-arteezy:matchId']).toBeUndefined()
     expect(openBetCalls).toHaveLength(0)
     expect(supabaseInserts).toHaveLength(0)
     expect(handler.openingBets).toBeFalsy()
+    expect(
+      loggerErrorCalls.filter(
+        (call) => call.message === '[BETS] Hero name did not resolve via getHero; skipping bet open'
+      )
+    ).toHaveLength(1)
   })
 
   it('keeps match history when openTwitchBet throws without announcing a prediction', async () => {

@@ -154,6 +154,7 @@ class GSIHandler implements GSIHandlerType {
 
   endingBets = false
   openingBets = false
+  private lastUnresolvedHeroKey?: string
   creatingSteamAccount = false
   checkingEarlyDCWinner = false
   multiAccountRevalidatedAt?: number
@@ -267,6 +268,7 @@ class GSIHandler implements GSIHandlerType {
     // This should mean an entire match is over
     this.endingBets = false
     this.openingBets = false
+    this.lastUnresolvedHeroKey = undefined
   }
 
   private emitClientResetEvents() {
@@ -741,6 +743,23 @@ class GSIHandler implements GSIHandlerType {
     // It's not a live game, so we don't want to open bets nor save it to DB
     if (!client.gsi.map?.matchid || client.gsi.map?.matchid === '0') {
       // console.log(`if (!client.gsi.map.matchid || client.gsi.map.matchid === '0') {`)
+      return
+    }
+
+    // Reject unknown hero names (modded heroes, brand-new hero before
+    // dotaconstants updates) before writing Redis, querying Supabase, or
+    // queueing openTheBet — otherwise every GSI tick retries and spams errors
+    // for the entire match.
+    if (!getHero(heroName)) {
+      const unresolvedKey = `${client.gsi.map.matchid}:${heroName}`
+      if (this.lastUnresolvedHeroKey !== unresolvedKey) {
+        this.lastUnresolvedHeroKey = unresolvedKey
+        logger.error('[BETS] Hero name did not resolve via getHero; skipping bet open', {
+          channel: client.name,
+          heroName,
+          matchId: client.gsi.map.matchid,
+        })
+      }
       return
     }
 
