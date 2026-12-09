@@ -804,7 +804,7 @@ class GSIHandler implements GSIHandlerType {
       const predictionResponse = await supabase
         .from('matches')
         .select('predictionId')
-        .eq('matchId', oldMatchId.toString())
+        .eq('matchId', oldMatchId)
         .eq('userId', client.token)
         .is('won', null)
         .single()

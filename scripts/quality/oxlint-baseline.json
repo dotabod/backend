@@ -9829,35 +9829,6 @@
         "severity": "error"
       }
     },
-    "43809b7a90c748ebaa9f14b581a0ccbc99cd5d51010551bb5d90e1f8c3598a33": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unnecessary-type-conversion)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              ".select('predictionId')",
-              ".eq('matchId', matchId.toString())",
-              ".eq('userId', client.token)"
-            ],
-            "message": "",
-            "span": "matchId"
-          },
-          {
-            "context": [
-              ".select('predictionId')",
-              ".eq('matchId', matchId.toString())",
-              ".eq('userId', client.token)"
-            ],
-            "message": "",
-            "span": "toString()"
-          }
-        ],
-        "message": "This type conversion does not change the type or value of the expression.",
-        "severity": "error"
-      }
-    },
     "440bacbcbcef97c4a2db57b049b3fdb8a6f61a53a9d64c69684f1f23ac5e64bb": {
       "count": 1,
       "diagnostic": {
