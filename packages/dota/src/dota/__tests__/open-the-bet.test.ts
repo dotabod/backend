@@ -618,16 +618,15 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     // silently, and checkEarlyDCWinner's .single() then errors out.
     const client = makeClient({
       gsi: liveGsi({
-        hero: { name: 'ab' },
         map: { matchid: '8825999999', win_team: 'none' },
       }),
     })
     const handler = makeHandler(client)
+    redisStore['token-arteezy:matchId'] = '8825999999'
+    redisStore['token-arteezy:playingTeam'] = 'radiant'
+    redisStore['token-arteezy:playingHero'] = 'npc_dota_hero_nevermore'
 
-    await handler.openBets(handler.client)
-    expect(redisStore['token-arteezy:matchId']).toBe('8825999999')
-
-    await heldTasks[0].invoke()
+    await handler.openTheBet('', '')
 
     expect(redisStore['token-arteezy:matchId']).toBeUndefined()
     expect(redisStore['token-arteezy:playingTeam']).toBeUndefined()
@@ -649,16 +648,19 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     await handler.openBets(handler.client)
     await heldTasks[0].invoke()
 
-    expect(openBetCalls).toHaveLength(1)
-    expect(openBetCalls[0].heroName).toBe('Future Champ')
-    expect(supabaseInserts).toContainEqual({
-      table: 'matches',
-      values: expect.objectContaining({
-        hero_name: 'npc_dota_hero_future_champ',
-        matchId: '8825999999',
-      }),
+    expect({
+      heroName: openBetCalls[0]?.heroName,
+      insertedHero: supabaseInserts[0]?.values.hero_name,
+      insertedMatchId: supabaseInserts[0]?.values.matchId,
+      openBets: openBetCalls.length,
+      openingBets: handler.openingBets,
+    }).toStrictEqual({
+      heroName: 'Future Champ',
+      insertedHero: 'npc_dota_hero_future_champ',
+      insertedMatchId: '8825999999',
+      openBets: 1,
+      openingBets: false,
     })
-    expect(handler.openingBets).toBeFalsy()
   })
 
   it('keeps match history when openTwitchBet throws without announcing a prediction', async () => {

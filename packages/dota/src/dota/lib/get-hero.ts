@@ -4,7 +4,7 @@ import type { HeroEntry } from './hero-list'
 export type HeroNames = `npc_dota_hero_${string}`
 
 const HERO_PREFIX = 'npc_dota_hero_'
-const VALID_HERO_SLUG = /^[a-z][a-z0-9_]*$/
+const VALID_HERO_SLUG = /^[a-z][a-z0-9_]*$/u
 const UNKNOWN_HERO_NAME = 'Unknown Hero'
 
 const formatFallbackHeroName = function formatFallbackHeroName(name: string): string {
@@ -25,7 +25,7 @@ const formatFallbackHeroName = function formatFallbackHeroName(name: string): st
 }
 
 export const isKnownHero = function isKnownHero(name?: string | null): boolean {
-  return typeof name === 'string' && Object.hasOwn(heroes, name)
+  return name !== null && name !== undefined && Object.hasOwn(heroes, name)
 }
 
 export default function handleGetHero(name?: string | null): HeroEntry | null {
