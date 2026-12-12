@@ -4,7 +4,7 @@ import * as deepl from 'deepl-node'
 import { franc } from 'franc'
 
 import { DBSettings, getValueOrDefault } from '../../../settings'
-import { chatClient } from '../../../twitch/chat-client'
+import { chatClient, sayChatReplies } from '../../../twitch/chat-client'
 import { DotaEventTypes } from '../../../types'
 import type { ChatMessageEvent } from '../../../types'
 import { is8500Plus } from '../../../utils/index'
@@ -285,9 +285,7 @@ const processTranslationBuffer = async function processTranslationBuffer(
       mergedMessage,
       dotaClient.client.locale
     )
-    for (const translatedChatMessage of translatedChatMessages) {
-      chatClient.say(dotaClient.client.name, translatedChatMessage)
-    }
+    sayChatReplies(dotaClient.client.name, translatedChatMessages)
   }
 }
 

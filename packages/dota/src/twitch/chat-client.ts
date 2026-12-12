@@ -1,7 +1,15 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
+
 import { findUserByName } from '../dota/lib/connected-streamers'
 import { DBSettings, getValueOrDefault } from '../settings'
 import { twitchChat } from '../steam/ws'
+import { TWITCH_REPLY_LIMIT } from './lib/chat-replies.js'
 import { suggestionContext } from './lib/suggestion-context'
+
+// A command and any unthreaded continuations share this ID. The reply
+// target can instead be the parent of the command in a Twitch thread.
+export const commandMessageIdContext = new AsyncLocalStorage<string>()
 
 // Rate limiting constants
 const MAX_WHISPERS_PER_SECOND = 3
@@ -59,7 +67,8 @@ export const chatClient = {
     channel: string,
     text: string,
     reply_parent_message_id?: string,
-    bypassDisableCheck = false
+    bypassDisableCheck = false,
+    partIndex = 0
   ): void => {
     const user = findUserByName(channel.toLowerCase().replace('#', ''))
     const hasNewestScopes = user?.Account?.scope?.includes('channel:bot')
@@ -83,16 +92,31 @@ export const chatClient = {
       }
 
       // Consume a pending command-suggestion suffix from the active command
-      // context (set by CommandHandler.handleMessage). Appended to the first
-      // outgoing message so we don't send a separate "Also try !x" line.
+      // context. A hint is optional: never truncate an answer or carry it
+      // over to a continuation just to fit the suggestion.
       const ctx = suggestionContext.getStore()
       let finalText = text
       if (ctx?.suffix !== null && ctx?.suffix !== undefined && ctx.suffix.length > 0) {
-        finalText = `${text} · ${ctx.suffix}`
+        const suggested = `${text} · ${ctx.suffix}`
+        if (suggested.length <= TWITCH_REPLY_LIMIT) {
+          finalText = suggested
+        }
         ctx.suffix = null
       }
 
-      twitchChat.emit('say', providerAccountId, finalText, reply_parent_message_id)
+      const commandMessageId = commandMessageIdContext.getStore()
+      if (commandMessageId) {
+        twitchChat.emit(
+          'say',
+          providerAccountId,
+          finalText,
+          reply_parent_message_id,
+          commandMessageId,
+          partIndex
+        )
+      } else {
+        twitchChat.emit('say', providerAccountId, finalText, reply_parent_message_id)
+      }
     }
   },
   // Like `say`, but drops any pending command-suggestion suffix first. For
@@ -112,4 +136,23 @@ export const chatClient = {
     })
     void processQueue()
   },
+}
+
+// Only the first line should ping the viewer. A split translation has no
+// command to reply to, but its lines still need a common delivery order.
+export const sayChatReplies = function sayChatReplies(
+  channel: string,
+  replies: string[],
+  replyParentId?: string
+): void {
+  const send = () => {
+    for (const [index, reply] of replies.entries()) {
+      chatClient.say(channel, reply, index === 0 ? replyParentId : undefined, false, index)
+    }
+  }
+  if (replies.length > 1 && !commandMessageIdContext.getStore()) {
+    commandMessageIdContext.run(`batch:${randomUUID()}`, send)
+  } else {
+    send()
+  }
 }

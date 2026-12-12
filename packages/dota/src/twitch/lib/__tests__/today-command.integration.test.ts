@@ -95,4 +95,48 @@ describe('!today', () => {
     const summary = t('today.summary', { count: 4, lng: 'en', losses: 2, total: 4, wins: 2 })
     expect(state.chatSayCalls[0].message).toBe(`Lina 2W 1L | Pudge 1L · ${summary}`)
   })
+
+  it('keeps the totals intact when the hero list alone fits in one reply', async () => {
+    // 27 distinct heroes occupy 483 units before the separator and totals.
+    const ids = Array.from({ length: 27 }, (_, index) => String(index + 1).padStart(2, '0'))
+    setMatches(ids.map((id) => match(`npc_dota_hero_test_hero_${id}`, true, id)))
+    await commandHandler.handleMessage(makeMessage({ content: '!today' }))
+
+    expect(state.chatSayCalls).toStrictEqual([
+      {
+        channel: '#streamer',
+        message: ids
+          .slice(0, -1)
+          .map((id) => `Test Hero ${id} 1W`)
+          .join(' | '),
+        messageId: 'msg-1',
+      },
+      {
+        channel: '#streamer',
+        message: 'Test Hero 27 1W · 27W 0L (27 games)',
+        messageId: undefined,
+      },
+    ])
+  })
+
+  it('clips an oversized final fallback name before the score and totals', async () => {
+    setMatches([
+      match('npc_dota_hero_lina', true),
+      match(`npc_dota_hero_${'x'.repeat(600)}`, false),
+    ])
+    await commandHandler.handleMessage(makeMessage({ content: '!today' }))
+
+    const suffix = '… 1L · 1W 1L (2 games)'
+    expect(state.chatSayCalls.map(({ message }) => message)).toStrictEqual([
+      'Lina 1W',
+      `X${'x'.repeat(497 - suffix.length)}${suffix}`,
+    ])
+  })
+
+  it('keeps the localized result for one oversized fallback name', async () => {
+    setMatches([match(`npc_dota_hero_${'x'.repeat(600)}`, true)])
+    await commandHandler.handleMessage(makeMessage({ content: '!today' }))
+    expect(state.chatSayCalls[0].message).toHaveLength(498)
+    expect(state.chatSayCalls[0].message.endsWith('… 1-0 today')).toBeTruthy()
+  })
 })

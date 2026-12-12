@@ -9,19 +9,21 @@ export const recordDisableNotification = async function recordDisableNotificatio
   metadata?: DisableReasonMetadata
 ): Promise<void> {
   try {
-    await supabase.from('disable_notifications').insert({
+    const { error } = await supabase.from('disable_notifications').insert({
       created_at: new Date().toISOString(),
       metadata: metadata ?? {},
       reason,
       setting_key: settingKey,
       user_id: userId,
     })
-  } catch (error) {
+    if (error) {
+      throw new Error('Could not persist disable notification')
+    }
+  } catch {
+    // The audit row is best effort. Its failure does not undo the setting.
     logger.error('[DISABLE_REASON] Failed to record disable notification', {
-      error: error instanceof Error ? error.message : String(error),
       reason,
       settingKey,
-      userId,
     })
   }
 }
@@ -63,13 +65,13 @@ export const trackDisableReason = async function trackDisableReason(
   settingKey: string,
   reason: DisableReason,
   metadata?: DisableReasonMetadata,
-  opts: { disabledValue?: boolean } = {}
+  opts: { disabledValue?: boolean; throwOnError?: boolean } = {}
 ): Promise<void> {
   const { disabledValue = false } = opts
   try {
     const now = new Date()
 
-    await supabase.from('settings').upsert(
+    const { error } = await supabase.from('settings').upsert(
       {
         auto_disabled_at: now.toISOString(),
         auto_disabled_by: 'system',
@@ -84,22 +86,25 @@ export const trackDisableReason = async function trackDisableReason(
         onConflict: 'userId, key',
       }
     )
+    if (error) {
+      // A failed write must not create a notification claiming a disable.
+      throw new Error('Could not persist disable setting')
+    }
 
     await recordDisableNotification(userId, settingKey, reason, metadata)
 
     logger.info('[DISABLE_REASON] Tracked disable reason', {
-      metadata,
       reason,
       settingKey,
-      userId,
     })
   } catch (error) {
     logger.error('[DISABLE_REASON] Failed to track disable reason', {
-      error: error instanceof Error ? error.message : String(error),
       reason,
       settingKey,
-      userId,
     })
+    if (opts.throwOnError) {
+      throw error
+    }
   }
 }
 

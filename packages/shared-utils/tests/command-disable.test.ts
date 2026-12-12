@@ -9,6 +9,40 @@ beforeEach(() => {
 })
 
 describe('commandDisable.disable', () => {
+  it.each(['returned', 'thrown'])('surfaces a %s write error to a strict caller', async (kind) => {
+    utilsState.upsertError = new Error('write rejected')
+    utilsState.upsertThrows = kind === 'thrown'
+    await expect(
+      commandDisable.disable('user-1', 'CHAT_PERMISSION_DENIED', {}, { throwOnError: true })
+    ).rejects.toThrow()
+    expect(utilsState.inserts).toHaveLength(0)
+    expect(utilsState.loggerInfoCalls).toHaveLength(0)
+    expect(utilsState.loggerErrorCalls).toHaveLength(1)
+  })
+
+  it('keeps best-effort callers nonthrowing when persistence fails', async () => {
+    utilsState.upsertError = new Error('write rejected')
+    await expect(commandDisable.disable('user-1', 'MANUAL_DISABLE')).resolves.toBeUndefined()
+    expect(utilsState.inserts).toHaveLength(0)
+    expect(utilsState.loggerErrorCalls).toHaveLength(1)
+  })
+
+  it('reports a failed audit insert separately from a confirmed disable', async () => {
+    utilsState.insertError = new Error('private audit detail')
+    await commandDisable.disable(
+      'user-1',
+      'CHAT_PERMISSION_DENIED',
+      { drop_reason_message: 'private detail' },
+      { throwOnError: true }
+    )
+    expect(utilsState.upserts).toHaveLength(1)
+    expect(utilsState.inserts).toHaveLength(1)
+    expect(utilsState.loggerErrorCalls[0].message).toContain('Failed to record disable')
+    expect(utilsState.loggerInfoCalls[0].message).toContain('Tracked disable reason')
+    const logs = [...utilsState.loggerErrorCalls, ...utilsState.loggerInfoCalls]
+    expect(JSON.stringify(logs)).not.toMatch(/private|user-1/u)
+  })
+
   it('upserts settings.value=true (inverted: true = disabled) + audit row', async () => {
     await commandDisable.disable('user-1', 'MANUAL_DISABLE', { disabled_by: 'mod1' })
 

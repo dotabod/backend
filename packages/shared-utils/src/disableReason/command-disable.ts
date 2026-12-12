@@ -14,10 +14,12 @@ export const commandDisable = {
   async disable(
     userId: string,
     reason: DisableReason,
-    metadata?: DisableReasonMetadata
+    metadata?: DisableReasonMetadata,
+    opts: { throwOnError?: boolean } = {}
   ): Promise<void> {
     await trackDisableReason(userId, 'commandDisable', reason, metadata, {
       disabledValue: true,
+      throwOnError: opts.throwOnError,
     })
   },
 

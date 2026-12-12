@@ -16,6 +16,7 @@ type EmitOptions = Parameters<(typeof import('../utils/socket-manager'))['emitCh
 
 interface FetchResponse {
   ok: boolean
+  rawBody?: string
   status?: number
   statusText?: string
   text?: () => Promise<string>
@@ -43,8 +44,11 @@ interface TestState {
   fetchCalls: { url: string; options: RequestInit | undefined }[]
   fetchImpl: (url: string, options: RequestInit | undefined) => Promise<FetchResponse>
   fetchThrows: Error | null
+  headerError: Error | null
+  headerWait: Promise<void> | null
   logError: { message: string; meta: LogMeta }[]
   logInfo: { message: string; meta: LogMeta }[]
+  logWarn: { message: string; meta: LogMeta }[]
   // supabase: accounts.select(...).single() result, and captured users.update() calls.
   dbAccount: { userId: string } | null
   accountError: Error | null
@@ -63,13 +67,19 @@ export const state: TestState = {
     }),
   fetchThrows: null,
   hasSocket: true,
+  headerError: null,
+  headerWait: null,
   isBanned: false,
   logError: [],
   logInfo: [],
+  logWarn: [],
   userUpdates: [],
 }
 
+export const disableCommand = vi.fn<typeof import('@dotabod/shared-utils').commandDisable.disable>()
+
 export const resetState = function resetState() {
+  disableCommand.mockReset().mockResolvedValue(undefined)
   disableUserCache.clear()
   state.isBanned = false
   state.hasSocket = true
@@ -81,8 +91,11 @@ export const resetState = function resetState() {
       ok: true,
     })
   state.fetchThrows = null
+  state.headerError = null
+  state.headerWait = null
   state.logError = []
   state.logInfo = []
+  state.logWarn = []
   state.dbAccount = { userId: 'user-1' }
   state.accountError = null
   state.userUpdates = []
@@ -125,12 +138,21 @@ const supabaseMock = { from: () => createSupabaseBuilder() }
 
 vi.doMock('@dotabod/shared-utils', () => ({
   checkBotStatus: async () => await Promise.resolve(state.isBanned),
-  getTwitchHeaders: async () => await Promise.resolve({ Authorization: 'Bearer test' }),
+  commandDisable: { disable: disableCommand },
+  getTwitchHeaders: async () => {
+    if (state.headerWait) {
+      await state.headerWait
+    }
+    if (state.headerError) {
+      throw state.headerError
+    }
+    return await Promise.resolve({ Authorization: 'Bearer test' })
+  },
   logger: {
     debug: () => {},
     error: (message: string, meta?: LogMeta) => state.logError.push({ message, meta: meta ?? {} }),
     info: (message: string, meta?: LogMeta) => state.logInfo.push({ message, meta: meta ?? {} }),
-    warn: () => {},
+    warn: (message: string, meta?: LogMeta) => state.logWarn.push({ message, meta: meta ?? {} }),
   },
   supabase: supabaseMock,
 }))
@@ -252,7 +274,9 @@ globalThis.fetch = vi.fn<typeof fetch>(async (input, options) => {
   }
   const reply = await state.fetchImpl(url, options)
   const status = reply.status ?? (reply.ok ? 200 : 500)
-  const body = reply.ok ? JSON.stringify((await reply.json?.()) ?? null) : await reply.text?.()
+  const body =
+    reply.rawBody ??
+    (reply.ok ? JSON.stringify((await reply.json?.()) ?? null) : await reply.text?.())
   return new Response(body, { status, statusText: reply.statusText })
 })
 
@@ -270,6 +294,7 @@ export const { offlineEvent } = await import('../event-handlers/offline-event')
 export const { updateUserEvent } = await import('../event-handlers/update-user-event')
 export const { sendTwitchChatMessage, handleChatMessage, clearDedupeCache } =
   await import('../handle-chat')
+export const { sendSocketChat } = await import('../socket-chat.js')
 // EventSub socket SUT — imported here (after the `ws` mock above) so the tests
 // drive the controllable FakeWebSocket instead of a real connection.
 export const { EventsubSocket, isEventsubConnected } = await import('../event-sub-socket')

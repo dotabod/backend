@@ -1,15 +1,18 @@
 import { checkBotStatus, getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { t } from 'i18next'
 
+import { withChatTimeout } from './chat-timeout.js'
 import { isBroadcasterBeingDisabled } from './disable-cache'
 import { emitChatMessage, hasDotabodSocket } from './utils/socket-manager'
 
-// Cache for deduplicating chat messages
+// Hold a reply through both attempts. Only successful sends start the five-second window.
+const pendingReplies = new Set<string>()
 const messageDedupeCache = new Map<string, number>()
-// 5 seconds
 const DEDUPE_WINDOW_MS = 5000
 const TWITCH_CHAT_MESSAGE_LIMIT = 500
 const DUPLICATE_DISAMBIGUATOR = ' \u034F'
+// Hero links, cosmetics links and URLs embedded in translations, optionally followed by a hint.
+const TRAILING_LINK = / (?:[·→] )?(?:https?:\/\/\S+|[\w.-]+\.[a-z]{2,}(?:[/?#]\S*)?)$/iu
 
 const nonEmptyTextOr = function nonEmptyTextOr(
   value: string | null | undefined,
@@ -18,32 +21,43 @@ const nonEmptyTextOr = function nonEmptyTextOr(
   return value === null || value === undefined || value.length === 0 ? fallback : value
 }
 
-const fitTwitchChatMessage = function fitTwitchChatMessage(message: string): string {
-  if (message.length <= TWITCH_CHAT_MESSAGE_LIMIT) {
+const fitTwitchChatMessage = function fitTwitchChatMessage(
+  message: string,
+  maxLength = TWITCH_CHAT_MESSAGE_LIMIT
+): string {
+  if (message.length <= maxLength) {
     return message
   }
 
-  const trailingLink = / · (?:https?:\/\/)?\S+\.\S+(?: · .*)?$/u.exec(message)?.[0] ?? ''
-  const availableTextLength = TWITCH_CHAT_MESSAGE_LIMIT - trailingLink.length - 1
-  if (availableTextLength <= 0) {
-    return `${message.slice(0, TWITCH_CHAT_MESSAGE_LIMIT - 1)}…`
+  // Older callers can append commandSuggestion even when it won't fit.
+  // Strip only that template, never the answer after an earlier URL or " · ".
+  const hint = / · Also try ![\w-]+$/u.exec(message)?.[0] ?? ''
+  const answer = hint ? message.slice(0, -hint.length) : message
+  if (answer.length <= maxLength) {
+    return answer
+  }
+  const link = TRAILING_LINK.exec(answer)?.[0] ?? ''
+  const suffix = link && link.length + hint.length < maxLength ? link + hint : link
+  const trailingLink = suffix.length < maxLength ? suffix : ''
+  let end = maxLength - trailingLink.length - 1
+  // A code point above U+FFFF at the last retained unit straddles the cut.
+  if ((answer.codePointAt(end - 1) ?? 0) > 0xff_ff) {
+    end -= 1
   }
 
-  return `${message.slice(0, availableTextLength)}…${trailingLink}`
+  return `${answer.slice(0, end)}…${trailingLink}`
 }
 
 const makeDistinctTwitchChatMessage = function makeDistinctTwitchChatMessage(
   message: string
 ): string {
-  if (message.length + DUPLICATE_DISAMBIGUATOR.length <= TWITCH_CHAT_MESSAGE_LIMIT) {
-    return `${message}${DUPLICATE_DISAMBIGUATOR}`
-  }
-
-  return `${message.slice(0, TWITCH_CHAT_MESSAGE_LIMIT - DUPLICATE_DISAMBIGUATOR.length)}${DUPLICATE_DISAMBIGUATOR}`
+  const maxLength = TWITCH_CHAT_MESSAGE_LIMIT - DUPLICATE_DISAMBIGUATOR.length
+  return `${fitTwitchChatMessage(message, maxLength)}${DUPLICATE_DISAMBIGUATOR}`
 }
 
 // Test seam: clears the module-level dedupe cache so suites don't leak state.
 export const clearDedupeCache = function clearDedupeCache(): void {
+  pendingReplies.clear()
   messageDedupeCache.clear()
 }
 
@@ -107,7 +121,7 @@ interface TwitchChatMessageResponse {
 /**
  * Parameters for sending a chat message
  */
-interface SendChatMessageParams {
+export interface SendChatMessageParams {
   /** ID of the broadcaster whose chat room to send to */
   broadcaster_id: string
   /** ID of user sending the message (must match access token) */
@@ -118,178 +132,169 @@ interface SendChatMessageParams {
   reply_parent_message_id?: string | null
 }
 
-const normalizeSendChatRequest = function normalizeSendChatRequest(
-  params: SendChatMessageParams,
+const droppedMessage = function droppedMessage(
+  code: string,
   message: string
-) {
-  const { reply_parent_message_id: rawReplyParentMessageId, ...requiredParams } = params
-  const replyParentMessageId = rawReplyParentMessageId ?? undefined
-  const requestBody =
-    replyParentMessageId === undefined || replyParentMessageId.length === 0
-      ? { ...requiredParams, message }
-      : { ...requiredParams, message, reply_parent_message_id: replyParentMessageId }
-
-  return { replyParentMessageId, requestBody }
+): TwitchChatMessageResponse {
+  return { data: [{ drop_reason: { code, message }, is_sent: false, message_id: '' }] }
 }
 
-export const sendTwitchChatMessage = async function sendTwitchChatMessage(
-  params: SendChatMessageParams
+const readChatResponse = async function readChatResponse(
+  response: Response
 ): Promise<TwitchChatMessageResponse> {
-  const message = fitTwitchChatMessage(params.message)
-  const { replyParentMessageId, requestBody } = normalizeSendChatRequest(params, message)
-
-  // Check if this broadcaster is currently being disabled to prevent race condition
-  if (isBroadcasterBeingDisabled(params.broadcaster_id)) {
-    logger.info('[DISABLE_CACHE] Skipping chat message for broadcaster being disabled', {
-      broadcaster_id: params.broadcaster_id,
-      message: params.message,
-    })
-
-    return {
-      data: [
-        {
-          drop_reason: {
-            code: 'user_being_disabled',
-            message:
-              'User is currently being disabled, skipping chat message to prevent race condition',
-          },
-          is_sent: false,
-          message_id: '',
-        },
-      ],
-    }
+  if (!response.ok) {
+    const rateLimited = response.status === 429
+    const reason = rateLimited ? 'Rate limited' : 'Failed to send chat message'
+    // The caller can inspect the HTTP detail. Never log this body: it can echo the reply.
+    const detail = await response.text().catch(() => '')
+    const summary = `${reason}: ${response.status} ${response.statusText}`
+    return droppedMessage(
+      rateLimited ? 'rate_limited' : 'send_error',
+      detail.length > 0 ? `${summary} - ${detail}` : summary
+    )
   }
 
-  // Check for duplicate replies within the dedupe window. The parent message is the only proof
-  // that two sends came from the same command event; unthreaded messages must not be collapsed
-  // merely because their text matches.
-  const dedupeKey =
-    replyParentMessageId !== undefined && replyParentMessageId.length > 0
-      ? `${params.broadcaster_id}:${replyParentMessageId}:${params.message}`
-      : undefined
-  const now = Date.now()
-  const lastSent = dedupeKey === undefined ? undefined : messageDedupeCache.get(dedupeKey)
-
-  if (lastSent !== undefined && lastSent !== 0 && now - lastSent < DEDUPE_WINDOW_MS) {
-    logger.info('[DEDUPE] Dropping duplicate chat message', {
-      broadcaster_id: params.broadcaster_id,
-      last_sent_ms_ago: now - lastSent,
-      message: params.message,
-    })
-
-    return {
-      data: [
-        {
-          drop_reason: {
-            code: 'duplicate_message',
-            message: `Duplicate message dropped (sent ${now - lastSent}ms ago): ${params.message}`,
-          },
-          is_sent: false,
-          message_id: '',
-        },
-      ],
-    }
+  const result = (await response.json()) as TwitchChatMessageResponse | null
+  const first = result?.data?.[0]
+  const code = first?.drop_reason?.code
+  if (
+    !result ||
+    !Array.isArray(result.data) ||
+    typeof first?.is_sent !== 'boolean' ||
+    (first.is_sent && (typeof first.message_id !== 'string' || !first.message_id.trim())) ||
+    (!first.is_sent && (typeof code !== 'string' || code.length === 0))
+  ) {
+    return droppedMessage('invalid_response', 'Twitch did not report a delivery outcome')
   }
+  return result
+}
 
-  // Record this message in the cache
-  if (dedupeKey !== undefined) {
-    messageDedupeCache.set(dedupeKey, now)
-  }
+const skipDisabled = function skipDisabled(attempts: number): TwitchChatMessageResponse {
+  logger.info('Twitch chat delivery skipped', { attempts, reason: 'user_being_disabled' })
+  return droppedMessage('user_being_disabled', 'Broadcaster is being disabled')
+}
 
-  const url = 'https://api.twitch.tv/helix/chat/messages'
-  // Only the bot can send messages
-  // Or a user with "user:bot" scope
-  const headers = await getTwitchHeaders(params.sender_id)
-  const options = {
-    body: JSON.stringify(requestBody),
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    method: 'POST',
+const deliverChatMessage = async function deliverChatMessage(
+  requestBody: SendChatMessageParams,
+  originalMessage: string
+): Promise<TwitchChatMessageResponse> {
+  const details = {
+    attempts: 0,
+    http_status: undefined as number | undefined,
+    input_length: originalMessage.length,
+    message_length: requestBody.message.length,
+    stage: 'headers',
+    threaded: requestBody.reply_parent_message_id !== undefined,
   }
 
   try {
-    const response = await fetch(url, options)
-
-    if (!response.ok) {
-      let errorMessage = `Failed to send chat message: ${response.status} ${response.statusText}`
-      let dropReasonCode = 'send_error'
-
-      // Handle rate limiting specifically
-      if (response.status === 429) {
-        dropReasonCode = 'rate_limited'
-        errorMessage = `Rate limited: ${response.status} ${response.statusText}`
-      }
-
-      // Try to read the response body for more details
-      try {
-        const errorBody = await response.text()
-        if (errorBody) {
-          errorMessage += ` - ${errorBody}`
-        }
-      } catch {
-        // If we can't read the body, continue with the basic error
-      }
-
-      return {
-        data: [
-          {
-            drop_reason: {
-              code: dropReasonCode,
-              message: errorMessage,
-            },
-            is_sent: false,
-            message_id: '',
-          },
-        ],
-      }
+    const headers = await withChatTimeout(() => getTwitchHeaders(requestBody.sender_id))
+    if (isBroadcasterBeingDisabled(requestBody.broadcaster_id)) {
+      return skipDisabled(0)
+    }
+    const post = async (message: string): Promise<TwitchChatMessageResponse> => {
+      details.attempts += 1
+      details.message_length = message.length
+      details.stage = 'request'
+      details.http_status = undefined
+      return await withChatTimeout(async (signal) => {
+        const response = await fetch('https://api.twitch.tv/helix/chat/messages', {
+          body: JSON.stringify({ ...requestBody, message }),
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          method: 'POST',
+          signal,
+        })
+        signal.throwIfAborted()
+        details.stage = 'response'
+        details.http_status = response.status
+        return await readChatResponse(response)
+      })
     }
 
-    const result = (await response.json()) as TwitchChatMessageResponse
-    if (result.data?.[0]?.drop_reason?.code !== 'msg_duplicate') {
-      return result
-    }
-
-    const distinctMessage = makeDistinctTwitchChatMessage(message)
-    logger.info('[DEDUPE] Retrying Twitch duplicate response with disambiguated text', {
-      broadcaster_id: params.broadcaster_id,
-      message: params.message,
-    })
-
-    const retryResponse = await fetch(url, {
-      ...options,
-      body: JSON.stringify({ ...requestBody, message: distinctMessage }),
-    })
-    if (!retryResponse.ok) {
-      return {
-        data: [
-          {
-            drop_reason: {
-              code: retryResponse.status === 429 ? 'rate_limited' : 'send_error',
-              message: `Failed to send disambiguated chat message: ${retryResponse.status} ${retryResponse.statusText}`,
-            },
-            is_sent: false,
-            message_id: '',
-          },
-        ],
+    let result = await post(requestBody.message)
+    const first = result.data[0]
+    if (!first.is_sent && first.drop_reason?.code === 'msg_duplicate') {
+      // A different message can trigger a channel disable while the POST is pending.
+      if (isBroadcasterBeingDisabled(requestBody.broadcaster_id)) {
+        return skipDisabled(details.attempts)
       }
+      result = await post(makeDistinctTwitchChatMessage(originalMessage))
     }
 
-    return retryResponse.json() as Promise<TwitchChatMessageResponse>
+    const outcome = result.data[0]
+    if (!outcome.is_sent) {
+      const code = outcome.drop_reason?.code
+      logger.warn('Twitch chat delivery rejected', {
+        ...details,
+        reason: typeof code === 'string' && /^[a-z][a-z0-9_]{0,63}$/u.test(code) ? code : 'unknown',
+      })
+    } else if (details.attempts > 1 || originalMessage.length > TWITCH_CHAT_MESSAGE_LIMIT) {
+      logger.info('Twitch chat delivered after fitting or retry', details)
+    }
+    return result
   } catch (error) {
-    // If it's not an HTTP error we already handled, log and return a formatted error
-    logger.error('Error sending chat message', { broadcaster_id: params.broadcaster_id, error })
+    // Request exceptions and JSON parse errors can include untrusted message text.
+    const timedOut = error instanceof Error && error.name === 'TimeoutError'
+    const summary = timedOut ? 'Twitch chat delivery timed out' : 'Twitch chat delivery failed'
+    logger.error(summary, details)
+    return droppedMessage('send_error', error instanceof Error ? error.message : 'Unknown error')
+  }
+}
 
-    return {
-      data: [
-        {
-          drop_reason: {
-            code: 'send_error',
-            message: error instanceof Error ? error.message : 'Unknown error',
-          },
-          is_sent: false,
-          message_id: '',
-        },
-      ],
+// The socket queue and sender must identify the same rendered reply. Check
+// the five-second window on arrival as well as when a queued line can send.
+export const getChatReplyState = function getChatReplyState(
+  params: SendChatMessageParams,
+  commandMessageId?: string,
+  partIndex = 0
+): { key: string; recentlySent: boolean; requestBody: SendChatMessageParams } {
+  const parent = params.reply_parent_message_id ?? ''
+  const requestBody = {
+    broadcaster_id: params.broadcaster_id,
+    message: fitTwitchChatMessage(params.message),
+    reply_parent_message_id: parent.length > 0 ? parent : undefined,
+    sender_id: params.sender_id,
+  }
+  // Neither the command ID nor the position belongs in the Helix body.
+  const key = JSON.stringify([commandMessageId, partIndex, requestBody])
+  const lastSent = messageDedupeCache.get(key)
+  const recentlySent = lastSent !== undefined && Date.now() - lastSent < DEDUPE_WINDOW_MS
+  return { key, recentlySent, requestBody }
+}
+
+export const sendTwitchChatMessage = async function sendTwitchChatMessage(
+  params: SendChatMessageParams,
+  commandMessageId?: string,
+  partIndex = 0
+): Promise<TwitchChatMessageResponse> {
+  if (isBroadcasterBeingDisabled(params.broadcaster_id)) {
+    return skipDisabled(0)
+  }
+
+  const { key, recentlySent, requestBody } = getChatReplyState(params, commandMessageId, partIndex)
+  // Unthreaded continuations still belong to a command. Identical standalone
+  // announcements without either identifier can be separate events.
+  if (requestBody.reply_parent_message_id === undefined && !commandMessageId) {
+    return await deliverChatMessage(requestBody, params.message)
+  }
+
+  const pending = pendingReplies.has(key)
+  if (pending || recentlySent) {
+    logger.info('Twitch chat delivery skipped', {
+      reason: pending ? 'reply_in_flight' : 'reply_already_sent',
+    })
+    return droppedMessage('duplicate_message', 'Reply already pending or delivered')
+  }
+
+  pendingReplies.add(key)
+  try {
+    const result = await deliverChatMessage(requestBody, params.message)
+    if (result.data[0].is_sent) {
+      messageDedupeCache.set(key, Date.now())
     }
+    return result
+  } finally {
+    pendingReplies.delete(key)
   }
 }
 
@@ -351,35 +356,41 @@ export const handleChatMessage = async function handleChatMessage(
   if (hasDotabodSocket()) {
     emitChatMessage(broadcaster_user_login, chatter_user_login, messageText, {
       channelId,
+      commandMessageId: message_id,
       messageId: replyMessageId,
       userInfo,
     })
     return
   }
 
-  await dotabodOfflineHandler(messageText, channelId, replyMessageId)
+  await dotabodOfflineHandler(messageText, channelId, replyMessageId, message_id)
 }
 
 const dotabodOfflineHandler = async function dotabodOfflineHandler(
   text: string,
   channelId: string,
-  reply_parent_message_id?: string
+  reply_parent_message_id: string,
+  commandMessageId: string
 ): Promise<void> {
-  const isBanned = await checkBotStatus()
-  if (isBanned) {
+  if (text !== '!ping') {
     return
   }
 
-  if (text === '!ping') {
-    try {
-      await sendTwitchChatMessage({
+  try {
+    if (await withChatTimeout(() => checkBotStatus())) {
+      logger.info('Twitch chat delivery skipped', { reason: 'bot_banned' })
+      return
+    }
+    await sendTwitchChatMessage(
+      {
         broadcaster_id: channelId,
         message: t('rebooting', { emote: 'PauseChamp', lng: 'en' }),
         reply_parent_message_id,
         sender_id: process.env.TWITCH_BOT_PROVIDERID ?? '',
-      })
-    } catch (error) {
-      logger.error('Could not send rebooting message', { error })
-    }
+      },
+      commandMessageId
+    )
+  } catch {
+    logger.error('Could not send rebooting message')
   }
 }

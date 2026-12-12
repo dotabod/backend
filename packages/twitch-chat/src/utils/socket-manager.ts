@@ -47,6 +47,7 @@ export const emitChatMessage = function emitChatMessage(
   text: string,
   metadata: {
     channelId: string
+    commandMessageId: string
     userInfo: {
       isMod: boolean
       isBroadcaster: boolean

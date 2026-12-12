@@ -4,22 +4,18 @@ import { join } from 'node:path'
 import {
   checkBotStatus,
   checkSupabaseHealth,
-  commandDisable,
   getTwitchAPI,
   logger,
   startHeartbeat,
-  supabase,
 } from '@dotabod/shared-utils'
-import type { DisableReasonMetadata } from '@dotabod/shared-utils'
 import { use } from 'i18next'
 import FsBackend from 'i18next-fs-backend'
 import type { FsBackendOptions } from 'i18next-fs-backend'
 
 import { ensureEventSubInitialized } from './conduit-setup'
-import { clearDisableCache, DISABLE_CACHE_EXPIRY, disableUserCache } from './disable-cache'
-import { isBlockingDropReason } from './drop-reasons'
+import { clearDisableCache } from './disable-cache'
 import { isEventsubConnected } from './event-sub-socket'
-import { sendTwitchChatMessage } from './handle-chat'
+import { sendSocketChat } from './socket-chat.js'
 import { setupSocketServer } from './utils/socket-manager'
 
 process.on('SIGTERM', () => process.exit(0))
@@ -27,13 +23,6 @@ process.on('SIGINT', () => process.exit(0))
 
 const isNonEmptyText = function isNonEmptyText(value: string | null | undefined): value is string {
   return value !== null && value !== undefined && value.length > 0
-}
-
-const textOrFallback = function textOrFallback(
-  value: string | null | undefined,
-  fallback: string
-): string {
-  return isNonEmptyText(value) ? value : fallback
 }
 
 if (!isNonEmptyText(process.env.TWITCH_BOT_PROVIDERID)) {
@@ -45,142 +34,6 @@ if (!isNonEmptyText(process.env.TWITCH_BOT_USERNAME)) {
   process.env.TWITCH_BOT_USERNAME = 'dotabod'
 }
 
-const disableUser = async function disableUser(
-  providerAccountId: string,
-  dropReason?: { code: string; message: string }
-) {
-  const { data: user } = await supabase
-    .from('accounts')
-    .select('userId')
-    .eq('providerAccountId', providerAccountId)
-    .single()
-
-  const userId = user?.userId
-  if (!isNonEmptyText(userId)) {
-    logger.error('Failed to send chat message: no user found', providerAccountId)
-    return
-  }
-
-  // Check if we've already disabled this user recently to prevent duplicate calls
-  const dropReasonCode = textOrFallback(dropReason?.code, 'unknown')
-  const cacheKey = `${userId}:${dropReasonCode}`
-  const cached = disableUserCache.get(cacheKey)
-  const now = Date.now()
-
-  if (cached && now - cached.timestamp < DISABLE_CACHE_EXPIRY) {
-    logger.info('[DISABLE_CACHE] Skipping duplicate disable call', {
-      cachedAt: new Date(cached.timestamp).toISOString(),
-      dropReason: dropReason?.code,
-      providerAccountId,
-      userId,
-    })
-    return
-  }
-
-  // Add to cache to prevent duplicates
-  disableUserCache.set(cacheKey, {
-    dropReason: dropReasonCode,
-    providerAccountId,
-    timestamp: now,
-  })
-
-  // Clean up expired cache entries
-  for (const [key, value] of disableUserCache.entries()) {
-    if (now - value.timestamp >= DISABLE_CACHE_EXPIRY) {
-      disableUserCache.delete(key)
-    }
-  }
-
-  // Create metadata based on the drop reason
-  let metadata: DisableReasonMetadata = {
-    drop_reason: dropReasonCode,
-    drop_reason_message: textOrFallback(dropReason?.message, 'Unknown chat permission issue'),
-  }
-
-  // Add specific details based on drop reason code
-  switch (dropReason?.code) {
-    case 'followers_only_mode': {
-      metadata = {
-        ...metadata,
-        additional_info: 'Bot is not a moderator and channel has followers-only mode enabled',
-        permission_required: 'moderator',
-      }
-      break
-    }
-    case 'user_warned': {
-      metadata = {
-        ...metadata,
-        additional_info:
-          'Bot account is currently warned and cannot send messages until warning is acknowledged',
-        warning_status: 'active',
-      }
-      break
-    }
-    default: {
-      metadata = {
-        ...metadata,
-        additional_info: `Chat message blocked due to: ${textOrFallback(dropReason?.message, 'Unknown reason')}`,
-      }
-      break
-    }
-  }
-
-  await commandDisable.disable(userId, 'CHAT_PERMISSION_DENIED', metadata)
-
-  logger.error('Failed to send chat message. Disabled user', {
-    dropReason: dropReason?.code,
-    dropReasonMessage: dropReason?.message,
-    providerAccountId,
-  })
-}
-
-const say = async function say(
-  providerAccountId: string,
-  text: string,
-  replyParentMessageId?: string
-): Promise<void> {
-  try {
-    // Check if bot is banned before attempting to send message
-    if (await checkBotStatus()) {
-      return
-    }
-
-    const response = await sendTwitchChatMessage({
-      broadcaster_id: providerAccountId,
-      message: text || "I'm sorry, I can't do that",
-      reply_parent_message_id: replyParentMessageId,
-      sender_id: process.env.TWITCH_BOT_PROVIDERID ?? '',
-    })
-    const result = response.data?.[0]
-    if (result?.is_sent) {
-      return
-    }
-
-    const dropReason = result?.drop_reason
-    if (dropReason?.code === undefined) {
-      logger.error('Failed to send chat message in drop reason:', {
-        broadcaster_id: providerAccountId,
-        message: text,
-        response,
-      })
-      return
-    }
-
-    if (isBlockingDropReason(dropReason.code)) {
-      await disableUser(providerAccountId, dropReason)
-      return
-    }
-
-    logger.warn('Chat message dropped, not disabling account:', {
-      broadcaster_id: providerAccountId,
-      drop_reason: dropReason,
-      message: text,
-    })
-  } catch (error) {
-    logger.error('Failed to send chat message in say', error)
-  }
-}
-
 const startup = async function startup() {
   try {
     // Before the first await, so no connection can arrive ahead of its handlers.
@@ -190,9 +43,27 @@ const startup = async function startup() {
         clearDisableCache(userId)
       })
 
-      socket.on('say', (providerAccountId: string, text: string, replyParentMessageId?: string) => {
-        void say(providerAccountId, text, replyParentMessageId)
-      })
+      socket.on(
+        'say',
+        (
+          providerAccountId: string,
+          text: string,
+          replyParentId?: string,
+          commandId?: string,
+          partIndex?: number
+        ) => {
+          void sendSocketChat(
+            {
+              broadcaster_id: providerAccountId,
+              message: text || "I'm sorry, I can't do that",
+              reply_parent_message_id: replyParentId,
+              sender_id: process.env.TWITCH_BOT_PROVIDERID ?? '',
+            },
+            commandId,
+            partIndex
+          )
+        }
+      )
 
       socket.on('whisper', async (channel: string, text: string) => {
         try {

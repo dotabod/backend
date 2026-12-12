@@ -20,7 +20,7 @@ import { getDotabodRankProfile, getRankTitle } from '../dota/lib/ranks'
 import { server } from '../dota/server'
 import { DBSettings, getValueOrDefault } from '../settings'
 import { twitchChat } from '../steam/ws'
-import { chatClient } from './chat-client'
+import { chatClient, commandMessageIdContext } from './chat-client'
 import { checkAltAccount } from './check-alt-account'
 import commandHandler from './lib/command-handler'
 
@@ -61,10 +61,12 @@ twitchChat.on(
     text: string,
     {
       channelId,
+      commandMessageId,
       userInfo,
       messageId,
     }: {
       channelId: string
+      commandMessageId?: string
       userInfo: {
         isMod: boolean
         isBroadcaster: boolean
@@ -228,16 +230,15 @@ twitchChat.on(
     // to address v7 twurple removing #, but my db having # for command stats
     // add a hashtag to the beginning of the channel name if its not there already
     const channelName = channel.startsWith('#') ? channel : `#${channel}`
-    await commandHandler.handleMessage({
-      channel: { client, id: channelId, name: channelName, settings: client.settings },
-      content: text,
-      user: {
-        messageId,
-        name: user,
-        permission: userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0,
-        userId: userInfo.userId,
-      },
-    })
+    const permission =
+      userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0
+    await commandMessageIdContext.run(commandMessageId ?? messageId, () =>
+      commandHandler.handleMessage({
+        channel: { client, id: channelId, name: channelName, settings: client.settings },
+        content: text,
+        user: { messageId, name: user, permission, userId: userInfo.userId },
+      })
+    )
   }
 )
 

@@ -6,6 +6,9 @@ import { vi } from 'vitest'
 export const utilsState: {
   // Recorded supabase writes for assertions.
   upserts: { table: string; values: unknown; options?: unknown }[]
+  upsertError: Error | null
+  upsertThrows: boolean
+  insertError: Error | null
   inserts: { table: string; values: unknown }[]
   updates: {
     table: string
@@ -23,16 +26,22 @@ export const utilsState: {
 } = {
   appToken: { accessToken: 'test-app-token' },
   appTokenError: null,
+  insertError: null,
   inserts: [],
   loggerErrorCalls: [],
   loggerInfoCalls: [],
   selectSingle: {},
   updates: [],
+  upsertError: null,
+  upsertThrows: false,
   upserts: [],
 }
 
 export const resetUtilsState = function resetUtilsState() {
   utilsState.upserts = []
+  utilsState.upsertError = null
+  utilsState.upsertThrows = false
+  utilsState.insertError = null
   utilsState.inserts = []
   utilsState.updates = []
   utilsState.selectSingle = {}
@@ -53,7 +62,7 @@ const createTableBuilder = function createTableBuilder(table: string) {
     },
     insert: async (values: unknown) => {
       utilsState.inserts.push({ table, values })
-      return await Promise.resolve({ data: null, error: null })
+      return await Promise.resolve({ data: null, error: utilsState.insertError })
     },
     select: () => builder,
     single: async () =>
@@ -64,7 +73,10 @@ const createTableBuilder = function createTableBuilder(table: string) {
     },
     upsert: async (values: unknown, options?: unknown) => {
       utilsState.upserts.push({ options, table, values })
-      return await Promise.resolve({ data: null, error: null })
+      if (utilsState.upsertThrows) {
+        throw new Error('write rejected')
+      }
+      return await Promise.resolve({ data: null, error: utilsState.upsertError })
     },
   }
 

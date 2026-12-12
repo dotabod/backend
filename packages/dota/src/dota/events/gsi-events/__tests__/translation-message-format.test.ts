@@ -129,4 +129,15 @@ describe('translation message formatting', () => {
     expect(split[0].length).toBeLessThanOrEqual(500)
     expect(split[0]).toContain('…')
   })
+
+  it('reserves retry space without splitting an emoji or clipping the disclaimer', () => {
+    const wrapperLength = formatTranslatedInGameChatMessage('', 'en').length
+    const prefix = 'Invoker: '.padEnd(498 - wrapperLength - 2, 'x')
+    const messages = formatTranslatedInGameChatMessages(`${prefix}😀more | Lina: gg`, 'en')
+
+    expect(messages).toStrictEqual([
+      formatTranslatedInGameChatMessage(`${prefix}…`, 'en'),
+      formatTranslatedInGameChatMessage('Lina: gg', 'en'),
+    ])
+  })
 })
