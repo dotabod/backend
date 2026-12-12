@@ -230,8 +230,13 @@ twitchChat.on(
     // to address v7 twurple removing #, but my db having # for command stats
     // add a hashtag to the beginning of the channel name if its not there already
     const channelName = channel.startsWith('#') ? channel : `#${channel}`
-    const permission =
-      userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0
+    const permission = userInfo.isBroadcaster
+      ? 3
+      : userInfo.isMod
+        ? 2
+        : userInfo.isSubscriber
+          ? 1
+          : 0
     await commandMessageIdContext.run(commandMessageId ?? messageId, () =>
       commandHandler.handleMessage({
         channel: { client, id: channelId, name: channelName, settings: client.settings },
