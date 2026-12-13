@@ -1,3 +1,4 @@
+/// <reference lib="es2024.promise" />
 // Bound each external operation that can hold a reply or its continuations.
 // Abort fetch as well as settling the caller if a dependency ignores abort.
 export const withChatTimeout = async function withChatTimeout<T>(

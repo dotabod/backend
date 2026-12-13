@@ -61,6 +61,24 @@ const sendWhisper = (channel: string, text: string) => {
   setTimeout(() => (whispersInLastMinute -= 1), 60_000)
 }
 
+const withSuggestion = function withSuggestion(text: string): string {
+  // Consume a pending command-suggestion suffix from the active command
+  // context. A hint is optional: never truncate an answer or carry it
+  // over to a continuation just to fit the suggestion.
+  const ctx = suggestionContext.getStore()
+
+  if (ctx?.suffix !== null && ctx?.suffix !== undefined && ctx.suffix.length > 0) {
+    const suggested = `${text} · ${ctx.suffix}`
+    if (suggested.length <= TWITCH_REPLY_LIMIT) {
+      ctx.suffix = null
+      return suggested
+    }
+    ctx.suffix = null
+  }
+
+  return text
+}
+
 // Chat client object
 export const chatClient = {
   say: (
@@ -91,21 +109,9 @@ export const chatClient = {
         }
       }
 
-      // Consume a pending command-suggestion suffix from the active command
-      // context. A hint is optional: never truncate an answer or carry it
-      // over to a continuation just to fit the suggestion.
-      const ctx = suggestionContext.getStore()
-      let finalText = text
-      if (ctx?.suffix !== null && ctx?.suffix !== undefined && ctx.suffix.length > 0) {
-        const suggested = `${text} · ${ctx.suffix}`
-        if (suggested.length <= TWITCH_REPLY_LIMIT) {
-          finalText = suggested
-        }
-        ctx.suffix = null
-      }
-
+      const finalText = withSuggestion(text)
       const commandMessageId = commandMessageIdContext.getStore()
-      if (commandMessageId) {
+      if (commandMessageId !== undefined && commandMessageId.length > 0) {
         twitchChat.emit(
           'say',
           providerAccountId,
@@ -150,7 +156,7 @@ export const sayChatReplies = function sayChatReplies(
       chatClient.say(channel, reply, index === 0 ? replyParentId : undefined, false, index)
     }
   }
-  if (replies.length > 1 && !commandMessageIdContext.getStore()) {
+  if (replies.length > 1 && (commandMessageIdContext.getStore() ?? '') === '') {
     commandMessageIdContext.run(`batch:${randomUUID()}`, send)
   } else {
     send()

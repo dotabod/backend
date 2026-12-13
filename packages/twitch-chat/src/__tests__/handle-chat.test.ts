@@ -1,4 +1,6 @@
+/// <reference lib="es2024.promise" />
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import {
   disableCommand,
@@ -65,13 +67,15 @@ const sent = {
   ok: true,
 }
 
-const requestAt = function requestAt(index: number): { message: string } {
-  const body = state.fetchCalls[index].options?.body
-  if (typeof body !== 'string') {
-    throw new TypeError('Expected string request body')
-  }
-  return JSON.parse(body) as { message: string }
+const requestSchema = z.looseObject({ message: z.string() })
+const requestAt = function requestAt(index: number) {
+  const body = z.string().parse(state.fetchCalls[index].options?.body)
+  return requestSchema.parse(JSON.parse(body))
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe(handleChatMessage, () => {
   beforeEach(() => {
@@ -165,7 +169,7 @@ describe(handleChatMessage, () => {
 
   it('reports an offline !ping rejection without logging the reply or Twitch detail', async () => {
     state.hasSocket = false
-    state.fetchImpl = vi.fn<typeof state.fetchImpl>().mockResolvedValue({
+    vi.spyOn(state, 'fetchImpl').mockResolvedValue({
       json: async () =>
         await Promise.resolve({
           data: [
@@ -217,8 +221,7 @@ describe(sendSocketChat, () => {
   it('orders totals after a slow retry without holding another command', async () => {
     const started = Promise.withResolvers<void>()
     const finish = Promise.withResolvers<typeof sent>()
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(duplicate)
       .mockImplementationOnce(() => {
         started.resolve()
@@ -231,10 +234,11 @@ describe(sendSocketChat, () => {
     const totals = sendSocketChat(summary, 'today-1', 1)
     await started.promise
     await sendSocketChat({ ...threadedReply, message: 'Pong' }, 'ping-2')
-    expect(state.fetchCalls).toHaveLength(3)
-    expect(requestAt(0).message).toBe('Lina 1W')
-    expect(requestAt(1).message).toBe('Lina 1W \u034F')
-    expect(requestAt(2).message).toBe('Pong')
+    expect(state.fetchCalls.map((_, index) => requestAt(index).message)).toStrictEqual([
+      'Lina 1W',
+      'Lina 1W \u034F',
+      'Pong',
+    ])
     finish.resolve(sent)
     await Promise.all([first, totals])
     expect(requestAt(3)).toStrictEqual(summary)
@@ -263,8 +267,7 @@ describe(sendSocketChat, () => {
   })
 
   it('does not turn an overlapping replay into a new POST after a 429', async () => {
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce({ ok: false, status: 429 })
       .mockResolvedValueOnce(sent)
     await Promise.all([
@@ -284,8 +287,7 @@ describe(sendSocketChat, () => {
     vi.setSystemTime(0)
     const started = Promise.withResolvers<void>()
     const finish = Promise.withResolvers<typeof sent>()
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(sent)
       .mockImplementationOnce(() => {
         started.resolve()
@@ -308,12 +310,14 @@ describe(sendSocketChat, () => {
   })
 
   it('clears suppression on failure and confirms a later successful disable', async () => {
-    state.fetchImpl = vi.fn<typeof state.fetchImpl>().mockResolvedValue(blocked)
+    vi.spyOn(state, 'fetchImpl').mockResolvedValue(blocked)
     disableCommand.mockRejectedValueOnce(new Error('private write failure'))
     await sendSocketChat(threadedReply)
-    expect(disableUserCache.size).toBe(0)
-    expect(state.logInfo).toHaveLength(0)
-    expect(state.logError[0].message).toContain('Could not confirm chat disable')
+    expect([disableUserCache.size, state.logInfo.length, state.logError[0].message]).toEqual([
+      0,
+      0,
+      expect.stringContaining('Could not confirm chat disable'),
+    ])
     expect(disableCommand).toHaveBeenCalledWith(
       'user-1',
       'CHAT_PERMISSION_DENIED',
@@ -324,9 +328,11 @@ describe(sendSocketChat, () => {
 
     await sendSocketChat(threadedReply)
     await sendSocketChat(threadedReply)
-    expect(disableCommand).toHaveBeenCalledTimes(2)
-    expect(state.fetchCalls).toHaveLength(2)
-    expect(disableUserCache.size).toBe(1)
+    expect([
+      disableCommand.mock.calls.length,
+      state.fetchCalls.length,
+      disableUserCache.size,
+    ]).toEqual([2, 2, 1])
     expect(state.logInfo[0].message).toBe('Disabled chat after blocking rejection')
   })
 
@@ -336,7 +342,7 @@ describe(sendSocketChat, () => {
       providerAccountId: 'b1',
       timestamp: Date.now(),
     }
-    state.fetchImpl = vi.fn<typeof state.fetchImpl>().mockResolvedValue(blocked)
+    vi.spyOn(state, 'fetchImpl').mockResolvedValue(blocked)
     disableCommand.mockImplementationOnce(() => {
       disableUserCache.set('user-1:followers_only_mode', replacement)
       return Promise.reject(new Error('write failed'))
@@ -353,22 +359,20 @@ describe(sendSocketChat, () => {
       started.resolve()
       return write.promise
     })
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
-      .mockResolvedValueOnce(blocked)
-      .mockResolvedValueOnce(sent)
+    vi.spyOn(state, 'fetchImpl').mockResolvedValueOnce(blocked).mockResolvedValueOnce(sent)
     const first = sendSocketChat(threadedReply, 'today-1')
     const summary = { broadcaster_id: 'b1', message: 'Totals', sender_id: 's1' }
     const next = sendSocketChat(summary, 'today-1', 1)
     await started.promise
-    expect(state.fetchCalls).toHaveLength(1)
-    expect(disableUserCache.size).toBe(1)
+    expect([state.fetchCalls.length, disableUserCache.size]).toEqual([1, 1])
 
     await vi.advanceTimersByTimeAsync(15_000)
     await Promise.all([first, next])
-    expect(disableUserCache.size).toBe(0)
-    expect(state.fetchCalls).toHaveLength(2)
-    expect(requestAt(1)).toStrictEqual(summary)
+    expect([disableUserCache.size, state.fetchCalls.length, requestAt(1)]).toStrictEqual([
+      0,
+      2,
+      summary,
+    ])
     write.resolve()
     await vi.advanceTimersByTimeAsync(0)
     expect(state.logInfo).toHaveLength(0)
@@ -419,8 +423,7 @@ describe(sendTwitchChatMessage, () => {
     vi.setSystemTime(0)
     const started = Promise.withResolvers<void>()
     const finish = Promise.withResolvers<typeof sent>()
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(duplicate)
       .mockImplementationOnce(() => {
         started.resolve()
@@ -434,11 +437,14 @@ describe(sendTwitchChatMessage, () => {
     const sameVisibleReply = { ...threadedReply, message: `${prefix}two` }
     const overlap = await sendTwitchChatMessage(sameVisibleReply)
     finish.resolve(sent)
-    expect((await first).data[0].is_sent).toBeTruthy()
-    expect(overlap.data[0].drop_reason?.code).toBe('duplicate_message')
-    expect(state.fetchCalls).toHaveLength(2)
-    expect(requestAt(0)).toStrictEqual({ ...threadedReply, message: `${'x'.repeat(499)}…` })
-    expect(requestAt(1)).toStrictEqual({ ...threadedReply, message: `${'x'.repeat(497)}… \u034F` })
+    expect([(await first).data[0].is_sent, overlap.data[0].drop_reason?.code]).toEqual([
+      true,
+      'duplicate_message',
+    ])
+    expect(state.fetchCalls.map((_, index) => requestAt(index))).toStrictEqual([
+      { ...threadedReply, message: 'x'.repeat(499) + '…' },
+      { ...threadedReply, message: 'x'.repeat(497) + '… \u034F' },
+    ])
     expect(state.logInfo.map(({ meta }) => meta)).toStrictEqual([
       { reason: 'reply_in_flight' },
       {
@@ -455,8 +461,8 @@ describe(sendTwitchChatMessage, () => {
     const recent = await sendTwitchChatMessage(sameVisibleReply)
     expect(recent.data[0].drop_reason?.code).toBe('duplicate_message')
     vi.setSystemTime(11_000)
-    expect((await sendTwitchChatMessage(sameVisibleReply)).data[0].is_sent).toBeTruthy()
-    expect(state.fetchCalls).toHaveLength(3)
+    const fresh = await sendTwitchChatMessage(sameVisibleReply)
+    expect([fresh.data[0].is_sent, state.fetchCalls.length]).toEqual([true, 3])
   })
 
   it('stops before retry if the channel was disabled during the first POST', async () => {
@@ -507,8 +513,7 @@ describe(sendTwitchChatMessage, () => {
     vi.useFakeTimers()
     const started = Promise.withResolvers<void>()
     const late = Promise.withResolvers<typeof duplicate>()
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockImplementationOnce(() => {
         started.resolve()
         return late.promise
@@ -571,10 +576,7 @@ describe(sendTwitchChatMessage, () => {
   it('retains the last hero URL when a previous URL precedes a long description', async () => {
     const prefix = `See a.co · ${'x'.repeat(500)}`
     const link = ' · dota2.com/hero/lina'
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
-      .mockResolvedValueOnce(duplicate)
-      .mockResolvedValueOnce(sent)
+    vi.spyOn(state, 'fetchImpl').mockResolvedValueOnce(duplicate).mockResolvedValueOnce(sent)
     await sendTwitchChatMessage({ ...threadedReply, message: prefix + link })
     expect(requestAt(0).message).toBe(`${prefix.slice(0, 499 - link.length)}…${link}`)
     expect(requestAt(1).message).toBe(`${prefix.slice(0, 497 - link.length)}…${link} \u034F`)
@@ -588,10 +590,7 @@ describe(sendTwitchChatMessage, () => {
 
   it('backs up before a split emoji on both the original POST and the retry', async () => {
     const prefix = 'x'.repeat(496)
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
-      .mockResolvedValueOnce(duplicate)
-      .mockResolvedValueOnce(sent)
+    vi.spyOn(state, 'fetchImpl').mockResolvedValueOnce(duplicate).mockResolvedValueOnce(sent)
     await sendTwitchChatMessage({ ...threadedReply, message: `${prefix}😀😀a` })
     expect(requestAt(0).message).toBe(`${prefix}😀…`)
     expect(requestAt(1).message).toBe(`${prefix}… \u034F`)
@@ -646,10 +645,7 @@ describe(sendTwitchChatMessage, () => {
       message: plainLink.padStart(600, 'x'),
     },
   ])('retries a duplicate $kind with an invisible marker', async ({ expected, message }) => {
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
-      .mockResolvedValueOnce(duplicate)
-      .mockResolvedValueOnce(sent)
+    vi.spyOn(state, 'fetchImpl').mockResolvedValueOnce(duplicate).mockResolvedValueOnce(sent)
     const res = await sendTwitchChatMessage({ ...threadedReply, message })
 
     expect(res.data[0]).toStrictEqual({ is_sent: true, message_id: 'retry-id' })
@@ -676,8 +672,7 @@ describe(sendTwitchChatMessage, () => {
 
   it.each([undefined, ' ', 42])('does not cache success with message_id %s', async (id) => {
     const rawBody = JSON.stringify({ data: [{ is_sent: true, message_id: id }] })
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce({ ok: true, rawBody })
       .mockResolvedValueOnce(sent)
     const malformed = await sendTwitchChatMessage(threadedReply)
@@ -734,8 +729,7 @@ describe(sendTwitchChatMessage, () => {
       status: 200,
     },
   ])('releases the reply after a failed retry ($code)', async ({ code, reply, status }) => {
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(duplicate)
       .mockResolvedValueOnce(reply)
       .mockResolvedValueOnce(sent)
@@ -759,8 +753,7 @@ describe(sendTwitchChatMessage, () => {
   })
 
   it('reports malformed retry JSON without logging response content', async () => {
-    state.fetchImpl = vi
-      .fn<typeof state.fetchImpl>()
+    vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(duplicate)
       .mockResolvedValueOnce({ ok: true, rawBody: 'private invalid JSON' })
     const res = await sendTwitchChatMessage(threadedReply)
@@ -785,8 +778,7 @@ describe(sendTwitchChatMessage, () => {
 
     state.headerError = null
     const recovered = await sendTwitchChatMessage(threadedReply)
-    expect(recovered.data[0].is_sent).toBeTruthy()
-    expect(requestAt(0)).toStrictEqual(threadedReply)
+    expect([recovered.data[0].is_sent, requestAt(0)]).toStrictEqual([true, threadedReply])
   })
 
   it('includes the error body for a non-429 failure', async () => {

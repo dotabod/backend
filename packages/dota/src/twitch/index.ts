@@ -24,6 +24,16 @@ import { chatClient, commandMessageIdContext } from './chat-client'
 import { checkAltAccount } from './check-alt-account'
 import commandHandler from './lib/command-handler'
 
+const chatPermission = function chatPermission(info: {
+  isBroadcaster: boolean
+  isMod: boolean
+  isSubscriber: boolean
+}): number {
+  if (info.isBroadcaster) return 3
+  if (info.isMod) return 2
+  return info.isSubscriber ? 1 : 0
+}
+
 // Map to track the last time a rank warning message was sent to a channel
 const lastRankWarningTimestamps: Record<string, number> = {}
 // 30 seconds
@@ -230,13 +240,7 @@ twitchChat.on(
     // to address v7 twurple removing #, but my db having # for command stats
     // add a hashtag to the beginning of the channel name if its not there already
     const channelName = channel.startsWith('#') ? channel : `#${channel}`
-    const permission = userInfo.isBroadcaster
-      ? 3
-      : userInfo.isMod
-        ? 2
-        : userInfo.isSubscriber
-          ? 1
-          : 0
+    const permission = chatPermission(userInfo)
     await commandMessageIdContext.run(commandMessageId ?? messageId, () =>
       commandHandler.handleMessage({
         channel: { client, id: channelId, name: channelName, settings: client.settings },
