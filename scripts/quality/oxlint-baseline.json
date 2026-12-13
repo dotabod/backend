@@ -20,26 +20,6 @@
         "severity": "error"
       }
     },
-    "009fbdfe38355c9cd4430b7980aca62b1227585a8a43cc47cdc647300295a87b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "return retryResponse.json() as Promise<TwitchChatMessageResponse>",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "retryResponse.json() as Promise<TwitchChatMessageResponse>"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
     "00ee4e5605afd4b9c7b1c39ea11c5748c52e4a13a052c48736f3b8fda9b940bd": {
       "count": 1,
       "diagnostic": {
@@ -323,26 +303,6 @@
           }
         ],
         "message": "Unexpected negated condition.",
-        "severity": "error"
-      }
-    },
-    "0295660a4a79f44a546488f3f17d3c2cc75a65a32f20f222001df437564f0a86": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-nested-conditional)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": [
-              "name: user,",
-              "permission: userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0,",
-              "userId: userInfo.userId,"
-            ],
-            "message": "",
-            "span": "userInfo.isSubscriber ? 1 : 0"
-          }
-        ],
-        "message": "Extract this nested ternary operation into an independent statement.",
         "severity": "error"
       }
     },
@@ -1429,26 +1389,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "092c4859bb4c33ef7b2e445d5ea160b94045488b3474adcf231880de92c93ed0": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "const result = (await response.json()) as TwitchChatMessageResponse",
-              "if (result.data?.[0]?.drop_reason?.code !== 'msg_duplicate') {"
-            ],
-            "message": "",
-            "span": "(await response.json()) as TwitchChatMessageResponse"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -5018,26 +4958,6 @@
         "severity": "error"
       }
     },
-    "23944876995b979e17a93c16f24b9c29f05138abcb2855c7213deace4ca26775": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(variable-name)",
-        "file": "packages/dota/src/twitch/chat-client.ts",
-        "labels": [
-          {
-            "context": [
-              "text: string,",
-              "reply_parent_message_id?: string,",
-              "bypassDisableCheck = false"
-            ],
-            "message": "",
-            "span": "reply_parent_message_id?: string"
-          }
-        ],
-        "message": "Rename this parameter \"reply_parent_message_id\" to match the regular expression ^[_$A-Za-z][$A-Za-z0-9]*$|^[_$A-Z][_$A-Z0-9]+$.",
-        "severity": "error"
-      }
-    },
     "23ba4c5bbbb71ca3d444f5956f7cc47dd56d22ec4ce9501637ea50875f9a44f6": {
       "count": 1,
       "diagnostic": {
@@ -5075,26 +4995,6 @@
           }
         ],
         "message": "Rename this parameter \"reply_parent_message_id\" to match the regular expression ^[_$A-Za-z][$A-Za-z0-9]*$|^[_$A-Z][_$A-Z0-9]+$.",
-        "severity": "error"
-      }
-    },
-    "23ec9707826117bece6645b30a0713ed1f797c2198c9282f8eb9eff9a553883b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-nested-ternary)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": [
-              "name: user,",
-              "permission: userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0,",
-              "userId: userInfo.userId,"
-            ],
-            "message": "",
-            "span": "userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0"
-          }
-        ],
-        "message": "Do not nest ternary expressions.",
         "severity": "error"
       }
     },
@@ -7250,26 +7150,6 @@
           }
         ],
         "message": "Parameter `statsDays` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
-    "338b7a461ebecf56a933faa0bee2dc2e6262bf1e2b24e4d422c54dd6a72b2c43": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-runtime-typeof)",
-        "file": "packages/twitch-chat/src/__tests__/handle-chat.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(retryBody).toBeTypeOf('string')",
-              "if (typeof retryBody !== 'string') {",
-              "throw new TypeError('Expected string request body')"
-            ],
-            "message": "",
-            "span": "typeof retryBody"
-          }
-        ],
-        "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
         "severity": "error"
       }
     },
@@ -10233,22 +10113,6 @@
         "severity": "error"
       }
     },
-    "46e5aba23f0e095973809e96d96354479cb95541de59ba315ac74b68b857b5ed": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": ["'msg',", "async (", "channel: string,"],
-            "message": "",
-            "span": "async (\n    channel: string,\n    user: string,\n    text: string,\n    {\n      channelId,\n      userInfo,\n      messageId,\n    }: {\n      channelId: string\n      userInfo: {\n        isMod: boolean\n        isBroadcaster: boolean\n        isSubscriber: boolean\n        userId: string\n      }\n      messageId: string\n    }\n  ) => {\n    if (!channelId) {\n      logger.error('No channelId', { channel, text, user })\n      return\n    }\n\n    // Skip rank check for mods and broadcasters\n    const isStaff = userInfo.isMod || userInfo.isBroadcaster\n\n    // So we can get the users settings cuz some commands are disabled\n    // This runs every command, but its cached so no hit on db\n    const { result: client, reason } = await getDBUser({ twitchId: channelId })\n    if (!client) {\n      const now = Date.now()\n      const lastMessageTime = lastMissingUserMessageTimestamps[channel] || 0\n      const RATE_LIMIT_MS = 10_000\n      const shouldSendMessage = now - lastMessageTime > RATE_LIMIT_MS\n\n      if (shouldSendMessage && text.startsWith('!')) {\n        logger.info('[TWITCH] Missing user', { channel, channelId, reason, user })\n        chatClient.say(channel, t('missingUser', { lng: 'en' }))\n        lastMissingUserMessageTimestamps[channel] = now\n        return\n      }\n      // logger.error('No client', { channel, user, text, reason, channelId })\n      return\n    }\n\n    if (lastMissingUserMessageTimestamps[channel]) {\n      delete lastMissingUserMessageTimestamps[channel]\n    }\n\n    if (text === '!altcheck' && (userInfo.userId === '32474777' || isStaff)) {\n      disableAltAccountCheck = !disableAltAccountCheck\n      return\n    }\n\n    // Looks up the chatter's followage date, and their Twitch account creation date, and if its within 10 days of each other, sends a message replying to them\n    // Only check this for now\n    const shouldCheckAltAccount = !disableAltAccountCheck && channelId === '40754777'\n    if (shouldCheckAltAccount) {\n      await checkAltAccount(channel, user, channelId, userInfo, messageId, client)\n    }\n\n    // Check if rankOnly mode is enabled\n    const rankOnlySettings = getValueOrDefault(\n      DBSettings.rankOnly,\n      client.settings,\n      client.subscription\n    )\n\n    // If rankOnly is enabled and the user isn't staff, check their rank\n    if (rankOnlySettings.enabled && !isStaff) {\n      // Check the user's rank\n      const userRankTier = await getUserRankTier(user)\n\n      // If they don't meet the rank requirement, delete the message\n      if (userRankTier < rankOnlySettings.minimumRankTier) {\n        try {\n          const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)\n\n          // Do this as the bot which should be a moderator in the channel\n          await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {\n            const requiredRank =\n              rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)\n            await ctx.moderation.banUser(channelId, {\n              duration: 30,\n              reason: t('rankOnlyMode', {\n                lng: client.locale || 'en',\n                name: user,\n                requiredRank,\n                url: 'dotabod.com/verify',\n              }),\n              user: userInfo.userId,\n            })\n          })\n        } catch (error) {\n          logger.error('[TWITCH] Failed to delete message or timeout user', {\n            channel,\n            error,\n            messageId,\n            user,\n          })\n        }\n\n        // Send a warning message, but with rate limiting PER CHANNEL\n        const now = Date.now()\n        const lastWarningTime = lastRankWarningTimestamps[channel] || 0\n\n        if (now - lastWarningTime > RANK_WARNING_COOLDOWN_MS) {\n          const requiredRank =\n            rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)\n          const userRank = getRankTitle(userRankTier)\n\n          chatClient.say(\n            channel,\n            t('rankOnlyMode', {\n              lng: client.locale || 'en',\n              name: user,\n              requiredRank,\n              url: 'dotabod.com/verify',\n              userRank: userRank || 'Uncalibrated',\n            })\n          )\n\n          lastRankWarningTimestamps[channel] = now\n        }\n\n        return\n      }\n    }\n\n    // Letting one pleb in\n    if (\n      plebMode.has(channelId) &&\n      !(userInfo.isMod || userInfo.isBroadcaster || userInfo.isSubscriber)\n    ) {\n      plebMode.delete(channelId)\n      const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)\n      await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {\n        await ctx.chat.updateSettings(channelId, {\n          emoteOnlyModeEnabled: false,\n          subscriberOnlyModeEnabled: true,\n        })\n      })\n      chatClient.say(\n        channel,\n        t('pleb', { context: 'off', emote: 'EZ Clap', lng: 'en', name: user })\n      )\n      return\n    }\n\n    if (!text.startsWith('!')) {\n      return\n    }\n\n    const isBotDisabled = getValueOrDefault(\n      DBSettings.commandDisable,\n      client.settings,\n      client.subscription\n    )\n    const toggleCommand = commandHandler.commands.get('toggle')\n    if (\n      isBotDisabled &&\n      toggleCommand?.aliases?.includes(text.replace('!', '').split(' ')[0]) !== true &&\n      text.split(' ')[0] !== '!toggle'\n    ) {\n      logger.debug('Bot is disabled', { channel, text, user })\n      return\n    }\n\n    // Handle the incoming message using the command handler\n    // to address v7 twurple removing #, but my db having # for command stats\n    // add a hashtag to the beginning of the channel name if its not there already\n    const channelName = channel.startsWith('#') ? channel : `#${channel}`\n    await commandHandler.handleMessage({\n      channel: { client, id: channelId, name: channelName, settings: client.settings },\n      content: text,\n      user: {\n        messageId,\n        name: user,\n        permission: userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0,\n        userId: userInfo.userId,\n      },\n    })\n  }"
-          }
-        ],
-        "message": "async function has a complexity of 36. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "472e4844be6cd6ca0b0fd6423f5435b9e3b51359d6d97b8bc577063bb59a29bd": {
       "count": 1,
       "diagnostic": {
@@ -11054,26 +10918,6 @@
           }
         ],
         "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
-    "4d05d49e261689aa06c20db36e2d2c57c3a01a902e2adf974b420cbe91260f27": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "const result = (await response.json()) as TwitchChatMessageResponse",
-              "if (result.data?.[0]?.drop_reason?.code !== 'msg_duplicate') {"
-            ],
-            "message": "",
-            "span": "(await response.json()) as TwitchChatMessageResponse"
-          }
-        ],
-        "message": "Unsafe type assertion: type 'TwitchChatMessageResponse' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -13613,26 +13457,6 @@
         "severity": "error"
       }
     },
-    "5e94f4492f60cb9d282feef4d0aed6e02db155169d4244128cc8ae4f173b3374": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/twitch-chat/src/__tests__/handle-chat.test.ts",
-        "labels": [
-          {
-            "context": [
-              "}",
-              "expect((JSON.parse(retryBody) as { message: string }).message).toBe(",
-              "`Same command response \\u034F`"
-            ],
-            "message": "",
-            "span": "JSON.parse(retryBody) as { message: string }"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
     "5e982b475a9424bf00f37009cdb0f16c652a7e5ccb7f7cb11ff4cb25129a137d": {
       "count": 1,
       "diagnostic": {
@@ -14918,26 +14742,6 @@
           }
         ],
         "message": "Async function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
-    "68be3f174d4dd5cb493c7c9c55addd3c082f6bb5adae543cf55074d5cfbce728": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(variable-name)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "channelId: string,",
-              "reply_parent_message_id?: string",
-              "): Promise<void> {"
-            ],
-            "message": "",
-            "span": "reply_parent_message_id?: string"
-          }
-        ],
-        "message": "Rename this parameter \"reply_parent_message_id\" to match the regular expression ^[_$A-Za-z][$A-Za-z0-9]*$|^[_$A-Z][_$A-Z0-9]+$.",
         "severity": "error"
       }
     },
@@ -17147,26 +16951,6 @@
         "severity": "error"
       }
     },
-    "7ca61158ace44e23d552abc01cc4d8584a5ec86cbc29cb156dd1e153bbcb4412": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(cognitive-complexity)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "export const sendTwitchChatMessage = async function sendTwitchChatMessage(",
-              "params: SendChatMessageParams"
-            ],
-            "message": "",
-            "span": "function"
-          }
-        ],
-        "message": "Refactor this function to reduce its Cognitive Complexity from 21 to the 20 allowed.",
-        "severity": "error"
-      }
-    },
     "7ced5aa42031de8492beb2b522313c916a9caeaf7707949381e3262cb097c643": {
       "count": 1,
       "diagnostic": {
@@ -17744,26 +17528,6 @@
         "severity": "error"
       }
     },
-    "817ed4abe6790b187dcf66976ae4c2e03184540a7e6460253b6d67f09271cb02": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-runtime-typeof)",
-        "file": "packages/twitch-chat/src/__tests__/handle-chat.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(body).toBeTypeOf('string')",
-              "if (typeof body !== 'string') {",
-              "throw new TypeError('Expected string request body')"
-            ],
-            "message": "",
-            "span": "typeof body"
-          }
-        ],
-        "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
-        "severity": "error"
-      }
-    },
     "81ebfd407f5487e3766996298407f6a514a243bc48e8e4d184437d1350909b33": {
       "count": 1,
       "diagnostic": {
@@ -18045,26 +17809,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "84b0b443d24d9ea2db71ae1641a3310d8bd844276ff2f13fc309d125d4383630": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "return retryResponse.json() as Promise<TwitchChatMessageResponse>",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "retryResponse.json() as Promise<TwitchChatMessageResponse>"
-          }
-        ],
-        "message": "Unsafe type assertion: type 'Promise<TwitchChatMessageResponse>' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -18670,22 +18414,6 @@
           }
         ],
         "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
-    "88c6c3720ed118648ddd00bcf63a0add28b78e867a2a4c0650ec5c05973e58bd": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(cognitive-complexity)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": ["}", ") => {", "if (!channelId) {"],
-            "message": "",
-            "span": "=>"
-          }
-        ],
-        "message": "Refactor this function to reduce its Cognitive Complexity from 32 to the 20 allowed.",
         "severity": "error"
       }
     },
@@ -19391,26 +19119,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "8db4a1a4f0c5a2fbe04c536e2463dc44502ab159db2d2642fadb51b6d7701aa0": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "packages/twitch-chat/src/__tests__/handle-chat.test.ts",
-        "labels": [
-          {
-            "context": [
-              "}",
-              "const request = JSON.parse(body) as { message: string }",
-              "expect(request.message).toHaveLength(500)"
-            ],
-            "message": "",
-            "span": "JSON.parse(body) as { message: string }"
-          }
-        ],
-        "message": "Unsafe assertion from `any` detected: consider using type guards or a safer assertion.",
         "severity": "error"
       }
     },
@@ -20604,26 +20312,6 @@
           }
         ],
         "message": "Explicitly export the specific member needed.",
-        "severity": "error"
-      }
-    },
-    "9603eb40f7b1044845e6c4791d730bdccc620b9687a66d85ad500a04ed3eed37": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "packages/twitch-chat/src/__tests__/handle-chat.test.ts",
-        "labels": [
-          {
-            "context": [
-              "}",
-              "expect((JSON.parse(retryBody) as { message: string }).message).toBe(",
-              "`Same command response \\u034F`"
-            ],
-            "message": "",
-            "span": "JSON.parse(retryBody) as { message: string }"
-          }
-        ],
-        "message": "Unsafe assertion from `any` detected: consider using type guards or a safer assertion.",
         "severity": "error"
       }
     },
@@ -22515,26 +22203,6 @@
         "severity": "error"
       }
     },
-    "a318061e8a38455972c10f1fb8c7819b0ba193ea9381e13cd8d36851cb50dbc6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(return-await)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "return retryResponse.json() as Promise<TwitchChatMessageResponse>",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "retryResponse.json() as Promise<TwitchChatMessageResponse>"
-          }
-        ],
-        "message": "Returning an awaited promise is required in this context.",
-        "severity": "error"
-      }
-    },
     "a33ca74b7294f8343ee18302edbcc372e22142f6cf18e1bf146f9ef895edf84e": {
       "count": 1,
       "diagnostic": {
@@ -23557,26 +23225,6 @@
           }
         ],
         "message": "Use `structuredClone(\u2026)` to create a deep clone.",
-        "severity": "error"
-      }
-    },
-    "a9d4d15f13d6695480868ef7b15e21ebd3d459a38a2131dc96516795abacd01a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "export const sendTwitchChatMessage = async function sendTwitchChatMessage(",
-              "params: SendChatMessageParams"
-            ],
-            "message": "",
-            "span": "async function sendTwitchChatMessage(\n  params: SendChatMessageParams\n): Promise<TwitchChatMessageResponse> {\n  const message = fitTwitchChatMessage(params.message)\n  const { replyParentMessageId, requestBody } = normalizeSendChatRequest(params, message)\n\n  // Check if this broadcaster is currently being disabled to prevent race condition\n  if (isBroadcasterBeingDisabled(params.broadcaster_id)) {\n    logger.info('[DISABLE_CACHE] Skipping chat message for broadcaster being disabled', {\n      broadcaster_id: params.broadcaster_id,\n      message: params.message,\n    })\n\n    return {\n      data: [\n        {\n          drop_reason: {\n            code: 'user_being_disabled',\n            message:\n              'User is currently being disabled, skipping chat message to prevent race condition',\n          },\n          is_sent: false,\n          message_id: '',\n        },\n      ],\n    }\n  }\n\n  // Check for duplicate replies within the dedupe window. The parent message is the only proof\n  // that two sends came from the same command event; unthreaded messages must not be collapsed\n  // merely because their text matches.\n  const dedupeKey =\n    replyParentMessageId !== undefined && replyParentMessageId.length > 0\n      ? `${params.broadcaster_id}:${replyParentMessageId}:${params.message}`\n      : undefined\n  const now = Date.now()\n  const lastSent = dedupeKey === undefined ? undefined : messageDedupeCache.get(dedupeKey)\n\n  if (lastSent !== undefined && lastSent !== 0 && now - lastSent < DEDUPE_WINDOW_MS) {\n    logger.info('[DEDUPE] Dropping duplicate chat message', {\n      broadcaster_id: params.broadcaster_id,\n      last_sent_ms_ago: now - lastSent,\n      message: params.message,\n    })\n\n    return {\n      data: [\n        {\n          drop_reason: {\n            code: 'duplicate_message',\n            message: `Duplicate message dropped (sent ${now - lastSent}ms ago): ${params.message}`,\n          },\n          is_sent: false,\n          message_id: '',\n        },\n      ],\n    }\n  }\n\n  // Record this message in the cache\n  if (dedupeKey !== undefined) {\n    messageDedupeCache.set(dedupeKey, now)\n  }\n\n  const url = 'https://api.twitch.tv/helix/chat/messages'\n  // Only the bot can send messages\n  // Or a user with \"user:bot\" scope\n  const headers = await getTwitchHeaders(params.sender_id)\n  const options = {\n    body: JSON.stringify(requestBody),\n    headers: { ...headers, 'Content-Type': 'application/json' },\n    method: 'POST',\n  }\n\n  try {\n    const response = await fetch(url, options)\n\n    if (!response.ok) {\n      let errorMessage = `Failed to send chat message: ${response.status} ${response.statusText}`\n      let dropReasonCode = 'send_error'\n\n      // Handle rate limiting specifically\n      if (response.status === 429) {\n        dropReasonCode = 'rate_limited'\n        errorMessage = `Rate limited: ${response.status} ${response.statusText}`\n      }\n\n      // Try to read the response body for more details\n      try {\n        const errorBody = await response.text()\n        if (errorBody) {\n          errorMessage += ` - ${errorBody}`\n        }\n      } catch {\n        // If we can't read the body, continue with the basic error\n      }\n\n      return {\n        data: [\n          {\n            drop_reason: {\n              code: dropReasonCode,\n              message: errorMessage,\n            },\n            is_sent: false,\n            message_id: '',\n          },\n        ],\n      }\n    }\n\n    const result = (await response.json()) as TwitchChatMessageResponse\n    if (result.data?.[0]?.drop_reason?.code !== 'msg_duplicate') {\n      return result\n    }\n\n    const distinctMessage = makeDistinctTwitchChatMessage(message)\n    logger.info('[DEDUPE] Retrying Twitch duplicate response with disambiguated text', {\n      broadcaster_id: params.broadcaster_id,\n      message: params.message,\n    })\n\n    const retryResponse = await fetch(url, {\n      ...options,\n      body: JSON.stringify({ ...requestBody, message: distinctMessage }),\n    })\n    if (!retryResponse.ok) {\n      return {\n        data: [\n          {\n            drop_reason: {\n              code: retryResponse.status === 429 ? 'rate_limited' : 'send_error',\n              message: `Failed to send disambiguated chat message: ${retryResponse.status} ${retryResponse.statusText}`,\n            },\n            is_sent: false,\n            message_id: '',\n          },\n        ],\n      }\n    }\n\n    return retryResponse.json() as Promise<TwitchChatMessageResponse>\n  } catch (error) {\n    // If it's not an HTTP error we already handled, log and return a formatted error\n    logger.error('Error sending chat message', { broadcaster_id: params.broadcaster_id, error })\n\n    return {\n      data: [\n        {\n          drop_reason: {\n            code: 'send_error',\n            message: error instanceof Error ? error.message : 'Unknown error',\n          },\n          is_sent: false,\n          message_id: '',\n        },\n      ],\n    }\n  }\n}"
-          }
-        ],
-        "message": "async function `sendTwitchChatMessage` has a complexity of 21. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -30322,26 +29970,6 @@
         "severity": "error"
       }
     },
-    "d953361bb1183d2222ff98d1bfa1ed45e0df72ef74670804dffd6f75ab141f4c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-nested-ternary)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": [
-              "name: user,",
-              "permission: userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0,",
-              "userId: userInfo.userId,"
-            ],
-            "message": "",
-            "span": "userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0"
-          }
-        ],
-        "message": "Do not nest ternary expressions.",
-        "severity": "error"
-      }
-    },
     "d9a09d07806b884170028b52be2264d7efb63375d023129db8d65108a7d11e9a": {
       "count": 1,
       "diagnostic": {
@@ -31252,26 +30880,6 @@
         "severity": "error"
       }
     },
-    "e1548486a4d674eba599bc1c6041c7bf888df169bb502fdc8110beb2b9541d40": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(switch-exhaustiveness-check)",
-        "file": "packages/twitch-chat/src/index.ts",
-        "labels": [
-          {
-            "context": [
-              "// Add specific details based on drop reason code",
-              "switch (dropReason?.code) {",
-              "case 'followers_only_mode': {"
-            ],
-            "message": "",
-            "span": "dropReason?.code"
-          }
-        ],
-        "message": "Switch is not exhaustive. Cases not matched: undefined",
-        "severity": "error"
-      }
-    },
     "e154912ed9ba5a170d853f711eb43873a9f5df33988baacc00acb2b8bac3433a": {
       "count": 1,
       "diagnostic": {
@@ -31449,26 +31057,6 @@
           }
         ],
         "message": "Unsafe call of a(n) `error` type typed value.",
-        "severity": "error"
-      }
-    },
-    "e215cfba4e33c1ea0123d36929157b095b148617a4523310670e896b2b839394": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-nested-conditional)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": [
-              "name: user,",
-              "permission: userInfo.isBroadcaster ? 3 : userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0,",
-              "userId: userInfo.userId,"
-            ],
-            "message": "",
-            "span": "userInfo.isMod ? 2 : userInfo.isSubscriber ? 1 : 0"
-          }
-        ],
-        "message": "Extract this nested ternary operation into an independent statement.",
         "severity": "error"
       }
     },
@@ -34151,35 +33739,6 @@
         "severity": "error"
       }
     },
-    "f3112273137041f4f514832296595a79a132a23f8231f65a9007d4b84a08e0c2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/twitch-chat/src/handle-chat.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "await dotabodOfflineHandler(messageText, channelId, replyMessageId)",
-              "}"
-            ],
-            "message": "",
-            "span": "dotabodOfflineHandler"
-          },
-          {
-            "context": [
-              "",
-              "const dotabodOfflineHandler = async function dotabodOfflineHandler(",
-              "text: string,"
-            ],
-            "message": "",
-            "span": "dotabodOfflineHandler"
-          }
-        ],
-        "message": "'dotabodOfflineHandler' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "f3cb32bb15d92e96000ef0a83e8f42fdf191c6149894d4bce6970d9fc46bf385": {
       "count": 1,
       "diagnostic": {
@@ -34237,26 +33796,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "f4e3ba4263435e7cb5267e0316333776cd1ac422b9335dc9d5e718ec278fd846": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/twitch-chat/src/__tests__/handle-chat.test.ts",
-        "labels": [
-          {
-            "context": [
-              "}",
-              "const request = JSON.parse(body) as { message: string }",
-              "expect(request.message).toHaveLength(500)"
-            ],
-            "message": "",
-            "span": "JSON.parse(body) as { message: string }"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
