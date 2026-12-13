@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandMessageIdContext, createReplySender } from '../lib/reply-sender.ts'
 import type { ReplyEmitter } from '../lib/reply-sender.ts'
 import { suggestionContext } from '../lib/suggestion-context.ts'
+
 const emit = vi.fn<ReplyEmitter>()
 const chatClient = createReplySender(
   (channel) => (channel === '#streamer' ? 'channel-1' : undefined),

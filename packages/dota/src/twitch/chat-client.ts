@@ -2,8 +2,9 @@ import { findUserByName } from '../dota/lib/connected-streamers'
 import { DBSettings, getValueOrDefault } from '../settings'
 import { twitchChat } from '../steam/ws'
 import { createReplySender } from './lib/reply-sender.js'
-export { commandMessageIdContext } from './lib/reply-sender.js'
 import { suggestionContext } from './lib/suggestion-context'
+
+export { commandMessageIdContext } from './lib/reply-sender.js'
 
 // Rate limiting constants
 const MAX_WHISPERS_PER_SECOND = 3
@@ -76,7 +77,7 @@ const resolveAccount = function resolveAccount(
         user.subscription
       )
       if (isDisabled) {
-        return
+        return undefined
       }
     }
 

@@ -56,13 +56,15 @@ const warnForRank = function warnForRank(
 
   if (now - lastWarningTime > RANK_WARNING_COOLDOWN_MS) {
     const requiredRank =
-      rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)
+      (rankOnlySettings.minimumRank ?? '') === ''
+        ? getRankTitle(rankOnlySettings.minimumRankTier)
+        : rankOnlySettings.minimumRank
     const userRank = getRankTitle(userRankTier)
 
     chatClient.say(
       channel,
       t('rankOnlyMode', {
-        lng: locale || 'en',
+        lng: (locale ?? '') === '' ? 'en' : locale,
         name: user,
         requiredRank,
         url: 'dotabod.com/verify',
@@ -102,6 +104,24 @@ const getUserRankTier = async function getUserRankTier(twitchUsername: string): 
 
 const lastMissingUserMessageTimestamps: Record<string, number> = {}
 
+const warnMissingUser = function warnMissingUser(
+  channel: string,
+  channelId: string,
+  user: string,
+  text: string,
+  reason: string
+): void {
+  const now = Date.now()
+  const lastMessageTime = lastMissingUserMessageTimestamps[channel] ?? 0
+  const RATE_LIMIT_MS = 10_000
+  const shouldSendMessage = now - lastMessageTime > RATE_LIMIT_MS
+
+  if (shouldSendMessage && text.startsWith('!')) {
+    logger.info('[TWITCH] Missing user', { channel, channelId, reason, user })
+    chatClient.say(channel, t('missingUser', { lng: 'en' }))
+    lastMissingUserMessageTimestamps[channel] = now
+  }
+}
 twitchChat.on(
   'msg',
   async (
@@ -137,24 +157,11 @@ twitchChat.on(
     // This runs every command, but its cached so no hit on db
     const { result: client, reason } = await getDBUser({ twitchId: channelId })
     if (!client) {
-      const now = Date.now()
-      const lastMessageTime = lastMissingUserMessageTimestamps[channel] || 0
-      const RATE_LIMIT_MS = 10_000
-      const shouldSendMessage = now - lastMessageTime > RATE_LIMIT_MS
-
-      if (shouldSendMessage && text.startsWith('!')) {
-        logger.info('[TWITCH] Missing user', { channel, channelId, reason, user })
-        chatClient.say(channel, t('missingUser', { lng: 'en' }))
-        lastMissingUserMessageTimestamps[channel] = now
-        return
-      }
-      // logger.error('No client', { channel, user, text, reason, channelId })
+      warnMissingUser(channel, channelId, user, text, reason)
       return
     }
 
-    if (lastMissingUserMessageTimestamps[channel]) {
-      delete lastMissingUserMessageTimestamps[channel]
-    }
+    delete lastMissingUserMessageTimestamps[channel]
 
     if (text === '!altcheck' && (userInfo.userId === '32474777' || isStaff)) {
       disableAltAccountCheck = !disableAltAccountCheck
@@ -215,10 +222,7 @@ twitchChat.on(
     }
 
     // Letting one pleb in
-    if (
-      plebMode.has(channelId) &&
-      !(userInfo.isMod || userInfo.isBroadcaster || userInfo.isSubscriber)
-    ) {
+    if (plebMode.has(channelId) && !isStaff && !userInfo.isSubscriber) {
       plebMode.delete(channelId)
       const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)
       await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {

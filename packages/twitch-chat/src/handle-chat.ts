@@ -186,18 +186,20 @@ const skipDisabled = function skipDisabled(attempts: number): TwitchChatMessageR
   return droppedMessage('user_being_disabled', 'Broadcaster is being disabled')
 }
 
+interface DeliveryDetails {
+  attempts: number
+  http_status?: number
+  input_length: number
+  message_length: number
+  stage: string
+  threaded: boolean
+}
+
 const deliverChatMessage = async function deliverChatMessage(
   requestBody: SendChatMessageParams,
   originalMessage: string
 ): Promise<TwitchChatMessageResponse> {
-  const details: {
-    attempts: number
-    http_status?: number
-    input_length: number
-    message_length: number
-    stage: string
-    threaded: boolean
-  } = {
+  const details: DeliveryDetails = {
     attempts: 0,
     input_length: originalMessage.length,
     message_length: requestBody.message.length,

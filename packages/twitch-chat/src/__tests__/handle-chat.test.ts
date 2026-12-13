@@ -346,7 +346,7 @@ describe(sendSocketChat, () => {
     vi.spyOn(state, 'fetchImpl').mockResolvedValue(blocked)
     disableCommand.mockImplementationOnce(async () => {
       disableUserCache.set('user-1:followers_only_mode', replacement)
-      throw new Error('write failed')
+      await Promise.reject(new Error('write failed'))
     })
     await sendSocketChat(threadedReply)
     expect(disableUserCache.get('user-1:followers_only_mode')).toBe(replacement)
