@@ -1,5 +1,6 @@
 import { checkBotStatus, getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { t } from 'i18next'
+import { z } from 'zod'
 
 import { withChatTimeout } from './chat-timeout.js'
 import { isBroadcasterBeingDisabled } from './disable-cache'
@@ -139,6 +140,21 @@ const droppedMessage = function droppedMessage(
   return { data: [{ drop_reason: { code, message }, is_sent: false, message_id: '' }] }
 }
 
+const chatResponseSchema = z.object({
+  data: z
+    .array(
+      z.object({
+        drop_reason: z
+          .object({ code: z.string().min(1), message: z.string().default('') })
+          .nullish(),
+        is_sent: z.boolean(),
+        message_id: z.string().default(''),
+      })
+    )
+    .min(1),
+})
+const deliverySkipped = 'Twitch chat delivery skipped'
+
 const readChatResponse = async function readChatResponse(
   response: Response
 ): Promise<TwitchChatMessageResponse> {
@@ -154,23 +170,19 @@ const readChatResponse = async function readChatResponse(
     )
   }
 
-  const result = (await response.json()) as TwitchChatMessageResponse | null
-  const first = result?.data?.[0]
-  const code = first?.drop_reason?.code
+  const result = chatResponseSchema.safeParse(await response.json())
+  const first = result.data?.data[0]
   if (
-    !result ||
-    !Array.isArray(result.data) ||
-    typeof first?.is_sent !== 'boolean' ||
-    (first.is_sent && (typeof first.message_id !== 'string' || !first.message_id.trim())) ||
-    (!first.is_sent && (typeof code !== 'string' || code.length === 0))
+    first === undefined ||
+    (first.is_sent ? first.message_id.trim().length === 0 : first.drop_reason == null)
   ) {
     return droppedMessage('invalid_response', 'Twitch did not report a delivery outcome')
   }
-  return result
+  return { data: [{ ...first, drop_reason: first.drop_reason ?? undefined }] }
 }
 
 const skipDisabled = function skipDisabled(attempts: number): TwitchChatMessageResponse {
-  logger.info('Twitch chat delivery skipped', { attempts, reason: 'user_being_disabled' })
+  logger.info(deliverySkipped, { attempts, reason: 'user_being_disabled' })
   return droppedMessage('user_being_disabled', 'Broadcaster is being disabled')
 }
 
@@ -188,7 +200,7 @@ const deliverChatMessage = async function deliverChatMessage(
   }
 
   try {
-    const headers = await withChatTimeout(() => getTwitchHeaders(requestBody.sender_id))
+    const headers = await withChatTimeout(async () => await getTwitchHeaders(requestBody.sender_id))
     if (isBroadcasterBeingDisabled(requestBody.broadcaster_id)) {
       return skipDisabled(0)
     }
@@ -212,7 +224,7 @@ const deliverChatMessage = async function deliverChatMessage(
     }
 
     let result = await post(requestBody.message)
-    const first = result.data[0]
+    const [first] = result.data
     if (!first.is_sent && first.drop_reason?.code === 'msg_duplicate') {
       // A different message can trigger a channel disable while the POST is pending.
       if (isBroadcasterBeingDisabled(requestBody.broadcaster_id)) {
@@ -221,12 +233,12 @@ const deliverChatMessage = async function deliverChatMessage(
       result = await post(makeDistinctTwitchChatMessage(originalMessage))
     }
 
-    const outcome = result.data[0]
+    const [outcome] = result.data
     if (!outcome.is_sent) {
       const code = outcome.drop_reason?.code
       logger.warn('Twitch chat delivery rejected', {
         ...details,
-        reason: typeof code === 'string' && /^[a-z][a-z0-9_]{0,63}$/u.test(code) ? code : 'unknown',
+        reason: code !== undefined && /^[a-z][a-z0-9_]{0,63}$/u.test(code) ? code : 'unknown',
       })
     } else if (details.attempts > 1 || originalMessage.length > TWITCH_CHAT_MESSAGE_LIMIT) {
       logger.info('Twitch chat delivered after fitting or retry', details)
@@ -274,13 +286,13 @@ export const sendTwitchChatMessage = async function sendTwitchChatMessage(
   const { key, recentlySent, requestBody } = getChatReplyState(params, commandMessageId, partIndex)
   // Unthreaded continuations still belong to a command. Identical standalone
   // announcements without either identifier can be separate events.
-  if (requestBody.reply_parent_message_id === undefined && !commandMessageId) {
+  if (requestBody.reply_parent_message_id === undefined && (commandMessageId ?? '') === '') {
     return await deliverChatMessage(requestBody, params.message)
   }
 
   const pending = pendingReplies.has(key)
   if (pending || recentlySent) {
-    logger.info('Twitch chat delivery skipped', {
+    logger.info(deliverySkipped, {
       reason: pending ? 'reply_in_flight' : 'reply_already_sent',
     })
     return droppedMessage('duplicate_message', 'Reply already pending or delivered')
@@ -377,8 +389,8 @@ const dotabodOfflineHandler = async function dotabodOfflineHandler(
   }
 
   try {
-    if (await withChatTimeout(() => checkBotStatus())) {
-      logger.info('Twitch chat delivery skipped', { reason: 'bot_banned' })
+    if (await withChatTimeout(async () => await checkBotStatus())) {
+      logger.info(deliverySkipped, { reason: 'bot_banned' })
       return
     }
     await sendTwitchChatMessage(

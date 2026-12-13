@@ -39,8 +39,8 @@ describe('command suggestions on outgoing Twitch replies', () => {
     sayChatReplies('#streamer', lines)
     sayChatReplies('#streamer', lines)
     sayChatReplies('#streamer', ['Lina: gg'])
-    const first = emit.mock.calls[0][4]
-    const second = emit.mock.calls[3][4]
+    const [, , , , first] = emit.mock.calls[0]
+    const [, , , , second] = emit.mock.calls[3]
     expect(first).toMatch(/^batch:/u)
     expect(second).toMatch(/^batch:/u)
     expect(first).not.toBe(second)

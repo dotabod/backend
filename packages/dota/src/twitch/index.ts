@@ -29,8 +29,12 @@ const chatPermission = function chatPermission(info: {
   isMod: boolean
   isSubscriber: boolean
 }): number {
-  if (info.isBroadcaster) return 3
-  if (info.isMod) return 2
+  if (info.isBroadcaster) {
+    return 3
+  }
+  if (info.isMod) {
+    return 2
+  }
   return info.isSubscriber ? 1 : 0
 }
 
@@ -241,12 +245,14 @@ twitchChat.on(
     // add a hashtag to the beginning of the channel name if its not there already
     const channelName = channel.startsWith('#') ? channel : `#${channel}`
     const permission = chatPermission(userInfo)
-    await commandMessageIdContext.run(commandMessageId ?? messageId, () =>
-      commandHandler.handleMessage({
-        channel: { client, id: channelId, name: channelName, settings: client.settings },
-        content: text,
-        user: { messageId, name: user, permission, userId: userInfo.userId },
-      })
+    await commandMessageIdContext.run(
+      commandMessageId ?? messageId,
+      async () =>
+        await commandHandler.handleMessage({
+          channel: { client, id: channelId, name: channelName, settings: client.settings },
+          content: text,
+          user: { messageId, name: user, permission, userId: userInfo.userId },
+        })
     )
   }
 )

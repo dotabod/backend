@@ -86,8 +86,11 @@ const disableUser = async function disableUser(
   }
 
   try {
-    await withChatTimeout(() =>
-      commandDisable.disable(userId, 'CHAT_PERMISSION_DENIED', metadata, { throwOnError: true })
+    await withChatTimeout(
+      async () =>
+        await commandDisable.disable(userId, 'CHAT_PERMISSION_DENIED', metadata, {
+          throwOnError: true,
+        })
     )
   } catch {
     // A re-enable followed by another disable may already own this key.
@@ -110,14 +113,14 @@ const deliver = async function deliver(
 ): Promise<void> {
   let stage = 'bot_status'
   try {
-    if (await withChatTimeout(() => checkBotStatus())) {
+    if (await withChatTimeout(async () => await checkBotStatus())) {
       logger.info('Twitch chat delivery skipped', { reason: 'bot_banned' })
       return
     }
 
     stage = 'delivery'
     const response = await sendTwitchChatMessage(request, commandMessageId, partIndex)
-    const result = response.data[0]
+    const [result] = response.data
     const code = result.drop_reason?.code
     if (!result.is_sent && code !== undefined && isBlockingDropReason(code)) {
       stage = 'disable'
