@@ -220,10 +220,10 @@ const reportChanges = (additions: BaselineEntry[], removals: BaselineEntry[]): v
   console.error(
     `Oxlint ratchet failed: ${additions.length} new and ${removals.length} stale diagnostic fingerprints.`
   )
-  for (const entry of additions.slice(0, 20)) {
+  for (const entry of additions) {
     console.error(`NEW (${entry.count}) ${JSON.stringify(entry.diagnostic)}`)
   }
-  for (const entry of removals.slice(0, 20)) {
+  for (const entry of removals) {
     console.error(`STALE (${entry.count}) ${JSON.stringify(entry.diagnostic)}`)
   }
 }
