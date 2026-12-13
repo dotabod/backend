@@ -7,6 +7,7 @@
 // module spec don't collide when the whole suite runs together. Import the SUT
 // from here, not from its real path. (The pure transform tests don't touch
 // these modules, so they import their SUTs directly.)
+import type { commandDisable } from '@dotabod/shared-utils'
 import { vi } from 'vitest'
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -45,7 +46,7 @@ interface TestState {
   fetchImpl: (url: string, options: RequestInit | undefined) => Promise<FetchResponse>
   fetchThrows: Error | null
   headerError: Error | null
-  headerWait: Promise<void> | null
+  headerWait: Promise<true> | null
   logError: { message: string; meta: LogMeta }[]
   logInfo: { message: string; meta: LogMeta }[]
   logWarn: { message: string; meta: LogMeta }[]
@@ -76,10 +77,10 @@ export const state: TestState = {
   userUpdates: [],
 }
 
-export const disableCommand = vi.fn<typeof import('@dotabod/shared-utils').commandDisable.disable>()
+export const disableCommand = vi.fn<typeof commandDisable.disable>()
 
 export const resetState = function resetState() {
-  disableCommand.mockReset().mockResolvedValue(undefined)
+  disableCommand.mockReset().mockResolvedValue()
   disableUserCache.clear()
   state.isBanned = false
   state.hasSocket = true

@@ -14,7 +14,7 @@ export const fitChatPart = function fitChatPart(
 
   // Search at code point boundaries, but measure the complete localized line
   // in UTF-16 units, including any prefix, disclaimer and ellipsis.
-  const characters = [...part]
+  const characters = Array.from(part)
   let left = 0
   let right = characters.length
   let best = ''

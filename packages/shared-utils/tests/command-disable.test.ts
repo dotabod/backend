@@ -14,7 +14,7 @@ describe('commandDisable.disable', () => {
     utilsState.upsertThrows = kind === 'thrown'
     await expect(
       commandDisable.disable('user-1', 'CHAT_PERMISSION_DENIED', {}, { throwOnError: true })
-    ).rejects.toThrow()
+    ).rejects.toThrow(/write rejected|Could not persist disable setting/u)
     expect(utilsState.inserts).toHaveLength(0)
     expect(utilsState.loggerInfoCalls).toHaveLength(0)
     expect(utilsState.loggerErrorCalls).toHaveLength(1)

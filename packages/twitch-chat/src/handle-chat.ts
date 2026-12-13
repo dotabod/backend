@@ -174,7 +174,7 @@ const readChatResponse = async function readChatResponse(
   const first = result.data?.data[0]
   if (
     first === undefined ||
-    (first.is_sent ? first.message_id.trim().length === 0 : first.drop_reason == null)
+    (first.is_sent ? first.message_id.trim().length === 0 : !first.drop_reason)
   ) {
     return droppedMessage('invalid_response', 'Twitch did not report a delivery outcome')
   }
@@ -190,9 +190,15 @@ const deliverChatMessage = async function deliverChatMessage(
   requestBody: SendChatMessageParams,
   originalMessage: string
 ): Promise<TwitchChatMessageResponse> {
-  const details = {
+  const details: {
+    attempts: number
+    http_status?: number
+    input_length: number
+    message_length: number
+    stage: string
+    threaded: boolean
+  } = {
     attempts: 0,
-    http_status: undefined as number | undefined,
     input_length: originalMessage.length,
     message_length: requestBody.message.length,
     stage: 'headers',
@@ -208,7 +214,7 @@ const deliverChatMessage = async function deliverChatMessage(
       details.attempts += 1
       details.message_length = message.length
       details.stage = 'request'
-      details.http_status = undefined
+      delete details.http_status
       return await withChatTimeout(async (signal) => {
         const response = await fetch('https://api.twitch.tv/helix/chat/messages', {
           body: JSON.stringify({ ...requestBody, message }),
@@ -259,7 +265,7 @@ export const getChatReplyState = function getChatReplyState(
   params: SendChatMessageParams,
   commandMessageId?: string,
   partIndex = 0
-): { key: string; recentlySent: boolean; requestBody: SendChatMessageParams } {
+) {
   const parent = params.reply_parent_message_id ?? ''
   const requestBody = {
     broadcaster_id: params.broadcaster_id,
@@ -327,6 +333,35 @@ interface ChatMessageNotification {
   }
 }
 
+const dotabodOfflineHandler = async function dotabodOfflineHandler(
+  text: string,
+  channelId: string,
+  replyParentId: string,
+  commandMessageId: string
+): Promise<void> {
+  if (text !== '!ping') {
+    return
+  }
+
+  try {
+    if (await withChatTimeout(async () => await checkBotStatus())) {
+      logger.info(deliverySkipped, { reason: 'bot_banned' })
+      return
+    }
+    await sendTwitchChatMessage(
+      {
+        broadcaster_id: channelId,
+        message: t('rebooting', { emote: 'PauseChamp', lng: 'en' }),
+        reply_parent_message_id: replyParentId,
+        sender_id: process.env.TWITCH_BOT_PROVIDERID ?? '',
+      },
+      commandMessageId
+    )
+  } catch {
+    logger.error('Could not send rebooting message')
+  }
+}
+
 export const handleChatMessage = async function handleChatMessage(
   message: ChatMessageNotification
 ): Promise<void> {
@@ -376,33 +411,4 @@ export const handleChatMessage = async function handleChatMessage(
   }
 
   await dotabodOfflineHandler(messageText, channelId, replyMessageId, message_id)
-}
-
-const dotabodOfflineHandler = async function dotabodOfflineHandler(
-  text: string,
-  channelId: string,
-  reply_parent_message_id: string,
-  commandMessageId: string
-): Promise<void> {
-  if (text !== '!ping') {
-    return
-  }
-
-  try {
-    if (await withChatTimeout(async () => await checkBotStatus())) {
-      logger.info(deliverySkipped, { reason: 'bot_banned' })
-      return
-    }
-    await sendTwitchChatMessage(
-      {
-        broadcaster_id: channelId,
-        message: t('rebooting', { emote: 'PauseChamp', lng: 'en' }),
-        reply_parent_message_id,
-        sender_id: process.env.TWITCH_BOT_PROVIDERID ?? '',
-      },
-      commandMessageId
-    )
-  } catch {
-    logger.error('Could not send rebooting message')
-  }
 }

@@ -102,6 +102,8 @@ describe('!today', () => {
     setMatches(ids.map((id) => match(`npc_dota_hero_test_hero_${id}`, true, id)))
     await commandHandler.handleMessage(makeMessage({ content: '!today' }))
 
+    const withoutParent = state.chatSayCalls.at(1)?.messageId
+    expect(withoutParent).toBeUndefined()
     expect(state.chatSayCalls).toStrictEqual([
       {
         channel: '#streamer',
@@ -114,7 +116,7 @@ describe('!today', () => {
       {
         channel: '#streamer',
         message: 'Test Hero 27 1W · 27W 0L (27 games)',
-        messageId: undefined,
+        messageId: withoutParent,
       },
     ])
   })

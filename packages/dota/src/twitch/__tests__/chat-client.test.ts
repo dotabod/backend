@@ -1,20 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { commandMessageIdContext, createReplySender } from '../lib/reply-sender.ts'
+import type { ReplyEmitter } from '../lib/reply-sender.ts'
 import { suggestionContext } from '../lib/suggestion-context.ts'
-
-const emit = vi.fn()
-vi.doMock('../../steam/ws.ts', () => ({ twitchChat: { emit } }))
-vi.doMock('../../dota/lib/connected-streamers.ts', () => ({
-  findUserByName: () => ({
-    Account: { providerAccountId: 'channel-1', scope: ['channel:bot'] },
-  }),
-}))
-vi.doMock('../../settings.ts', () => ({
-  DBSettings: { commandDisable: 'commandDisable' },
-  getValueOrDefault: () => false,
-}))
-
-const { chatClient, commandMessageIdContext, sayChatReplies } = await import('../chat-client.ts')
+const emit = vi.fn<ReplyEmitter>()
+const chatClient = createReplySender(
+  (channel) => (channel === '#streamer' ? 'channel-1' : undefined),
+  emit
+)
+const { sayChatReplies } = chatClient
 
 describe('command suggestions on outgoing Twitch replies', () => {
   beforeEach(() => {
@@ -39,8 +33,8 @@ describe('command suggestions on outgoing Twitch replies', () => {
     sayChatReplies('#streamer', lines)
     sayChatReplies('#streamer', lines)
     sayChatReplies('#streamer', ['Lina: gg'])
-    const [, , , , first] = emit.mock.calls[0]
-    const [, , , , second] = emit.mock.calls[3]
+    const first = emit.mock.calls.at(0)?.at(4)
+    const second = emit.mock.calls.at(3)?.at(4)
     expect(first).toMatch(/^batch:/u)
     expect(second).toMatch(/^batch:/u)
     expect(first).not.toBe(second)

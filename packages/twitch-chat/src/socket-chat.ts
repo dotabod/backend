@@ -16,7 +16,7 @@ const disableUser = async function disableUser(
   )
 
   const userId = user?.userId
-  if (error || !userId) {
+  if (error || userId === undefined || userId === null || userId.length === 0) {
     logger.error('Cannot disable chat after blocking rejection: no user found', { dropReasonCode })
     return
   }
@@ -86,12 +86,11 @@ const disableUser = async function disableUser(
   }
 
   try {
-    await withChatTimeout(
-      async () =>
-        await commandDisable.disable(userId, 'CHAT_PERMISSION_DENIED', metadata, {
-          throwOnError: true,
-        })
-    )
+    await withChatTimeout(async () => {
+      await commandDisable.disable(userId, 'CHAT_PERMISSION_DENIED', metadata, {
+        throwOnError: true,
+      })
+    })
   } catch {
     // A re-enable followed by another disable may already own this key.
     if (disableUserCache.get(cacheKey) === reservation) {
@@ -145,7 +144,7 @@ export const sendSocketChat = async function sendSocketChat(
   commandMessageId?: string,
   partIndex = 0
 ): Promise<void> {
-  if (!commandMessageId) {
+  if (commandMessageId === undefined || commandMessageId.length === 0) {
     await deliver(request)
     return
   }
@@ -162,7 +161,12 @@ export const sendSocketChat = async function sendSocketChat(
     return
   }
   queue.pending.add(part)
-  queue.tail = queue.tail.then(() => deliver(request, commandMessageId, partIndex))
+  const previous = queue.tail
+  const sendNext = async () => {
+    await previous
+    await deliver(request, commandMessageId, partIndex)
+  }
+  queue.tail = sendNext()
   commandQueues.set(key, queue)
   try {
     await queue.tail

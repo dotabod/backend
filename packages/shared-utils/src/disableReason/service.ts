@@ -102,7 +102,7 @@ export const trackDisableReason = async function trackDisableReason(
       reason,
       settingKey,
     })
-    if (opts.throwOnError) {
+    if (opts.throwOnError === true) {
       throw error
     }
   }

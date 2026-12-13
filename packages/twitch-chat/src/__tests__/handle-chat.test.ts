@@ -113,18 +113,21 @@ describe(handleChatMessage, () => {
   })
 
   it('distinguishes commands in one thread and suppresses a replay', async () => {
-    for (const messageId of ['cmd-1', 'cmd-2', 'cmd-1']) {
+    const receive = async (messageId: string) => {
       await handleChatMessage(
         makeMessage({ messageId, reply: { parent_message_id: 'parent-1' }, text: '!today' })
       )
     }
+    await receive('cmd-1')
+    await receive('cmd-2')
+    await receive('cmd-1')
     await Promise.all(
-      state.emitCalls.map(({ opts }) =>
-        sendSocketChat(
+      state.emitCalls.map(async ({ opts }) => {
+        await sendSocketChat(
           { ...threadedReply, reply_parent_message_id: opts.messageId },
           opts.commandMessageId
         )
-      )
+      })
     )
     expect(state.fetchCalls).toHaveLength(2)
     expect(requestAt(0)).toStrictEqual(threadedReply)
@@ -217,13 +220,13 @@ describe(sendSocketChat, () => {
   }
 
   it('orders totals after a slow retry without holding another command', async () => {
-    const started = Promise.withResolvers<undefined>()
+    const started = Promise.withResolvers<true>()
     const finish = Promise.withResolvers<typeof sent>()
     vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(duplicate)
-      .mockImplementationOnce(() => {
-        started.resolve(undefined)
-        return finish.promise
+      .mockImplementationOnce(async () => {
+        started.resolve(true)
+        return await finish.promise
       })
       .mockResolvedValue(sent)
 
@@ -283,13 +286,13 @@ describe(sendSocketChat, () => {
   it('checks replays on arrival before a slow continuation outlasts the window', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(0)
-    const started = Promise.withResolvers<undefined>()
+    const started = Promise.withResolvers<true>()
     const finish = Promise.withResolvers<typeof sent>()
     vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(sent)
-      .mockImplementationOnce(() => {
-        started.resolve(undefined)
-        return finish.promise
+      .mockImplementationOnce(async () => {
+        started.resolve(true)
+        return await finish.promise
       })
       .mockResolvedValueOnce(sent)
     await sendSocketChat(threadedReply, 'today-1', 0)
@@ -341,9 +344,9 @@ describe(sendSocketChat, () => {
       timestamp: Date.now(),
     }
     vi.spyOn(state, 'fetchImpl').mockResolvedValue(blocked)
-    disableCommand.mockImplementationOnce(() => {
+    disableCommand.mockImplementationOnce(async () => {
       disableUserCache.set('user-1:followers_only_mode', replacement)
-      return Promise.reject(new Error('write failed'))
+      throw new Error('write failed')
     })
     await sendSocketChat(threadedReply)
     expect(disableUserCache.get('user-1:followers_only_mode')).toBe(replacement)
@@ -351,11 +354,11 @@ describe(sendSocketChat, () => {
 
   it('releases a queued continuation when a disable write stalls', async () => {
     vi.useFakeTimers()
-    const started = Promise.withResolvers<undefined>()
-    const write = Promise.withResolvers<undefined>()
-    disableCommand.mockImplementationOnce(() => {
-      started.resolve(undefined)
-      return write.promise
+    const started = Promise.withResolvers<true>()
+    const write = Promise.withResolvers<true>()
+    disableCommand.mockImplementationOnce(async () => {
+      started.resolve(true)
+      await write.promise
     })
     vi.spyOn(state, 'fetchImpl').mockResolvedValueOnce(blocked).mockResolvedValueOnce(sent)
     const first = sendSocketChat(threadedReply, 'today-1')
@@ -371,7 +374,7 @@ describe(sendSocketChat, () => {
       2,
       summary,
     ])
-    write.resolve(undefined)
+    write.resolve(true)
     await vi.advanceTimersByTimeAsync(0)
     expect(state.logInfo).toHaveLength(0)
     expect(state.logError[0].message).toContain('Could not confirm chat disable')
@@ -420,13 +423,13 @@ describe(sendTwitchChatMessage, () => {
   it('dedupes during a slow retry and for five seconds after delivery', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(0)
-    const started = Promise.withResolvers<undefined>()
+    const started = Promise.withResolvers<true>()
     const finish = Promise.withResolvers<typeof sent>()
     vi.spyOn(state, 'fetchImpl')
       .mockResolvedValueOnce(duplicate)
-      .mockImplementationOnce(() => {
-        started.resolve(undefined)
-        return finish.promise
+      .mockImplementationOnce(async () => {
+        started.resolve(true)
+        return await finish.promise
       })
       .mockResolvedValueOnce(sent)
     const prefix = 'x'.repeat(510)
@@ -442,8 +445,8 @@ describe(sendTwitchChatMessage, () => {
       'duplicate_message',
     ])
     expect(state.fetchCalls.map((_, index) => requestAt(index))).toStrictEqual([
-      { ...threadedReply, message: 'x'.repeat(499) + '…' },
-      { ...threadedReply, message: 'x'.repeat(497) + '… \u034F' },
+      { ...threadedReply, message: `${'x'.repeat(499)}…` },
+      { ...threadedReply, message: `${'x'.repeat(497)}… \u034F` },
     ])
     expect(state.logInfo.map(({ meta }) => meta)).toStrictEqual([
       { reason: 'reply_in_flight' },
@@ -482,7 +485,7 @@ describe(sendTwitchChatMessage, () => {
   })
 
   it('stops before the first POST if disabled while waiting for headers', async () => {
-    const gate = Promise.withResolvers<undefined>()
+    const gate = Promise.withResolvers<true>()
     state.headerWait = gate.promise
     const pending = sendTwitchChatMessage(threadedReply)
     disableUserCache.set('user:b1', {
@@ -490,41 +493,46 @@ describe(sendTwitchChatMessage, () => {
       providerAccountId: 'b1',
       timestamp: Date.now(),
     })
-    gate.resolve(undefined)
-    expect((await pending).data[0].drop_reason?.code).toBe('user_being_disabled')
+    gate.resolve(true)
+    const settled = await pending
+    expect(settled.data[0].drop_reason?.code).toBe('user_being_disabled')
     expect(state.fetchCalls).toHaveLength(0)
   })
 
   it('releases a stalled header lookup and never posts its late result', async () => {
     vi.useFakeTimers()
-    const gate = Promise.withResolvers<undefined>()
+    const gate = Promise.withResolvers<true>()
     state.headerWait = gate.promise
     const pending = sendTwitchChatMessage(threadedReply)
     await vi.advanceTimersByTimeAsync(15_000)
-    expect((await pending).data[0].drop_reason?.code).toBe('send_error')
-    gate.resolve(undefined)
+    const settled = await pending
+    expect(settled.data[0].drop_reason?.code).toBe('send_error')
+    gate.resolve(true)
     await vi.advanceTimersByTimeAsync(0)
     expect(state.fetchCalls).toHaveLength(0)
-    expect((await sendTwitchChatMessage(threadedReply)).data[0].is_sent).toBeTruthy()
+    const retryResult = await sendTwitchChatMessage(threadedReply)
+    expect(retryResult.data[0].is_sent).toBeTruthy()
     expect(state.fetchCalls).toHaveLength(1)
   })
 
   it('aborts a stalled POST and ignores a late duplicate response', async () => {
     vi.useFakeTimers()
-    const started = Promise.withResolvers<undefined>()
+    const started = Promise.withResolvers<true>()
     const late = Promise.withResolvers<typeof duplicate>()
     vi.spyOn(state, 'fetchImpl')
-      .mockImplementationOnce(() => {
-        started.resolve(undefined)
-        return late.promise
+      .mockImplementationOnce(async () => {
+        started.resolve(true)
+        return await late.promise
       })
       .mockResolvedValueOnce(sent)
     const pending = sendTwitchChatMessage(threadedReply)
     await started.promise
     await vi.advanceTimersByTimeAsync(15_000)
-    expect((await pending).data[0].drop_reason?.code).toBe('send_error')
+    const settled = await pending
+    expect(settled.data[0].drop_reason?.code).toBe('send_error')
     expect(state.fetchCalls[0].options?.signal?.aborted).toBeTruthy()
-    expect((await sendTwitchChatMessage(threadedReply)).data[0].is_sent).toBeTruthy()
+    const retryResult = await sendTwitchChatMessage(threadedReply)
+    expect(retryResult.data[0].is_sent).toBeTruthy()
     late.resolve(duplicate)
     await vi.advanceTimersByTimeAsync(0)
     expect(state.fetchCalls).toHaveLength(2)
@@ -603,6 +611,7 @@ describe(sendTwitchChatMessage, () => {
   const plainLink = ' dotabod.com/dashboard/features'
   const exactFitLink = ' · example.com/'.padEnd(497, 'x')
   const longLinkPrefix = 'x · example.com/'.padEnd(496, 'x')
+
   it.each([
     {
       expected: 'Same command response',
@@ -677,7 +686,8 @@ describe(sendTwitchChatMessage, () => {
       .mockResolvedValueOnce(sent)
     const malformed = await sendTwitchChatMessage(threadedReply)
     expect(malformed.data[0].drop_reason?.code).toBe('invalid_response')
-    expect((await sendTwitchChatMessage(threadedReply)).data[0].is_sent).toBeTruthy()
+    const retryResult = await sendTwitchChatMessage(threadedReply)
+    expect(retryResult.data[0].is_sent).toBeTruthy()
     expect(state.fetchCalls).toHaveLength(2)
   })
 

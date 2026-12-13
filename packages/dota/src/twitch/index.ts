@@ -43,6 +43,41 @@ const lastRankWarningTimestamps: Record<string, number> = {}
 // 30 seconds
 const RANK_WARNING_COOLDOWN_MS = 30_000
 
+const warnForRank = function warnForRank(
+  channel: string,
+  user: string,
+  userRankTier: number,
+  rankOnlySettings: { minimumRank?: string | null; minimumRankTier: number },
+  locale: string | null | undefined
+): void {
+  // Send a warning message, but with rate limiting PER CHANNEL
+  const now = Date.now()
+  const lastWarningTime = lastRankWarningTimestamps[channel] || 0
+
+  if (now - lastWarningTime > RANK_WARNING_COOLDOWN_MS) {
+    const requiredRank =
+      rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)
+    const userRank = getRankTitle(userRankTier)
+
+    chatClient.say(
+      channel,
+      t('rankOnlyMode', {
+        lng: locale || 'en',
+        name: user,
+        requiredRank,
+        url: 'dotabod.com/verify',
+        userRank: userRank || 'Uncalibrated',
+      })
+    )
+
+    lastRankWarningTimestamps[channel] = now
+  }
+}
+const shouldSkipCommand = function shouldSkipCommand(disabled: boolean, text: string): boolean {
+  const [word] = text.split(' ')
+  const toggleCommand = commandHandler.commands.get('toggle')
+  return disabled && word !== '!toggle' && toggleCommand?.aliases?.includes(word.slice(1)) !== true
+}
 let disableAltAccountCheck = true
 
 logger.info("Starting 'twitch' package")
@@ -174,29 +209,7 @@ twitchChat.on(
           })
         }
 
-        // Send a warning message, but with rate limiting PER CHANNEL
-        const now = Date.now()
-        const lastWarningTime = lastRankWarningTimestamps[channel] || 0
-
-        if (now - lastWarningTime > RANK_WARNING_COOLDOWN_MS) {
-          const requiredRank =
-            rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)
-          const userRank = getRankTitle(userRankTier)
-
-          chatClient.say(
-            channel,
-            t('rankOnlyMode', {
-              lng: client.locale || 'en',
-              name: user,
-              requiredRank,
-              url: 'dotabod.com/verify',
-              userRank: userRank || 'Uncalibrated',
-            })
-          )
-
-          lastRankWarningTimestamps[channel] = now
-        }
-
+        warnForRank(channel, user, userRankTier, rankOnlySettings, client.locale)
         return
       }
     }
@@ -230,12 +243,7 @@ twitchChat.on(
       client.settings,
       client.subscription
     )
-    const toggleCommand = commandHandler.commands.get('toggle')
-    if (
-      isBotDisabled &&
-      toggleCommand?.aliases?.includes(text.replace('!', '').split(' ')[0]) !== true &&
-      text.split(' ')[0] !== '!toggle'
-    ) {
+    if (shouldSkipCommand(isBotDisabled, text)) {
       logger.debug('Bot is disabled', { channel, text, user })
       return
     }
@@ -245,15 +253,13 @@ twitchChat.on(
     // add a hashtag to the beginning of the channel name if its not there already
     const channelName = channel.startsWith('#') ? channel : `#${channel}`
     const permission = chatPermission(userInfo)
-    await commandMessageIdContext.run(
-      commandMessageId ?? messageId,
-      async () =>
-        await commandHandler.handleMessage({
-          channel: { client, id: channelId, name: channelName, settings: client.settings },
-          content: text,
-          user: { messageId, name: user, permission, userId: userInfo.userId },
-        })
-    )
+    await commandMessageIdContext.run(commandMessageId ?? messageId, async () => {
+      await commandHandler.handleMessage({
+        channel: { client, id: channelId, name: channelName, settings: client.settings },
+        content: text,
+        user: { messageId, name: user, permission, userId: userInfo.userId },
+      })
+    })
   }
 )
 
