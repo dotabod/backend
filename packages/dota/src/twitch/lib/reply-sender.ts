@@ -58,11 +58,12 @@ export const createReplySender = function createReplySender(
   const sayChatReplies = function sayChatReplies(
     channel: string,
     replies: string[],
-    replyParentId?: string
+    replyParentId?: string,
+    sendLine = say
   ): void {
     const send = () => {
       for (const [index, reply] of replies.entries()) {
-        say(channel, reply, index === 0 ? replyParentId : undefined, false, index)
+        sendLine(channel, reply, index === 0 ? replyParentId : undefined, false, index)
       }
     }
     if (replies.length > 1 && (commandMessageIdContext.getStore() ?? '') === '') {

@@ -178,7 +178,8 @@ const readChatResponse = async function readChatResponse(
   ) {
     return droppedMessage('invalid_response', 'Twitch did not report a delivery outcome')
   }
-  return { data: [{ ...first, drop_reason: first.drop_reason ?? undefined }] }
+  const { drop_reason: dropReason, ...delivery } = first
+  return { data: [dropReason ? { ...delivery, drop_reason: dropReason } : delivery] }
 }
 
 const skipDisabled = function skipDisabled(attempts: number): TwitchChatMessageResponse {

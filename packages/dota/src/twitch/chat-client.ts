@@ -85,10 +85,9 @@ const resolveAccount = function resolveAccount(
   }
   return undefined
 }
-const { say, sayChatReplies } = createReplySender(resolveAccount, (...args) => {
+const { say, sayChatReplies: sendParts } = createReplySender(resolveAccount, (...args) => {
   twitchChat.emit(...args)
 })
-export { sayChatReplies }
 
 // Chat client object
 export const chatClient = {
@@ -110,4 +109,12 @@ export const chatClient = {
     })
     void processQueue()
   },
+}
+
+export const sayChatReplies = function sayChatReplies(
+  channel: string,
+  replies: string[],
+  replyParentId?: string
+): void {
+  sendParts(channel, replies, replyParentId, chatClient.say)
 }
