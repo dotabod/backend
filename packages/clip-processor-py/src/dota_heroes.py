@@ -2,6 +2,7 @@ import os
 import json
 import requests
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from tqdm import tqdm
@@ -23,6 +24,7 @@ STEAM_HERO_IMAGE_BASE_URL = "https://cdn.cloudflare.steamstatic.com/apps/dota2/i
 LEGACY_HERO_IMAGE_BASE_URL = "https://courier.spectral.gg/images/dota/portraits_lg/"
 HERO_ABILITIES_URL = "https://raw.githubusercontent.com/odota/dotaconstants/refs/heads/master/build/hero_abilities.json"
 REQUEST_TIMEOUT_SECONDS = 20
+ALTERNATE_RETRY_SECONDS = 24 * 60 * 60
 
 # Alternate-portrait suffixes that exist for *some* heroes on the Spectral CDN
 # but are not reliably listed in each hero's `alticons` metadata. We probe these
@@ -115,6 +117,18 @@ def all_variant_images_exist(hero_data):
     return True
 
 
+def unavailable_alternates(cached_hero, tag):
+    """Keep confirmed alternate 404s only until the next daily metadata check."""
+    if not cached_hero or cached_hero.get("tag") != tag:
+        return {}
+    now = time.time()
+    return {
+        name: retry_at
+        for name, retry_at in cached_hero.get("alternate_retry_at", {}).items()
+        if name != "base" and retry_at > now
+    }
+
+
 def get_missing_expected_variants(cached_hero_data, heroes):
     """Return variants expected by live metadata but missing from cached hero data."""
     cached_by_id = {
@@ -134,6 +148,7 @@ def get_missing_expected_variants(cached_hero_data, heroes):
             for variant in cached_hero.get("variants", [])
         }
 
+        expected_variants.difference_update(unavailable_alternates(cached_hero, hero.get("tag")))
         for variant in sorted(expected_variants - cached_variants):
             missing_variants.append((hero.get("id"), hero.get("localized_name"), variant))
 
@@ -327,25 +342,11 @@ def discover_spectral_variants(heroes, cached_hero_data=None):
 
 
 def download_image(image_url, image_path, description):
-    """Download an image if it is not already present."""
-    if image_path.exists():
-        return False
-
-    try:
-        logger.debug(f"Downloading {description} from {image_url}")
-        response = requests.get(image_url, stream=True, timeout=REQUEST_TIMEOUT_SECONDS)
-        response.raise_for_status()
-
-        with open(image_path, 'wb') as f:
-            for chunk in response.iter_content(chunk_size=8192):
-                if chunk:
-                    f.write(chunk)
-
-        logger.debug(f"Downloaded {description} to {image_path}")
-        return True
-    except Exception as e:
-        logger.error(f"Error downloading {description}: {e}")
-        return False
+    """Fetch a small portrait, checking status before writing any image bytes."""
+    logger.debug(f"Downloading {description} from {image_url}")
+    response = requests.get(image_url, timeout=REQUEST_TIMEOUT_SECONDS)
+    response.raise_for_status()
+    image_path.write_bytes(response.content)
 
 
 def merge_hero_variants(hero, existing_hero):
@@ -397,6 +398,7 @@ def download_hero_images(heroes, existing_hero_data=None):
         tag = hero.get("tag")
         existing_hero = existing_by_id.get(hero_id)
         hero_variants = []
+        retry_at = unavailable_alternates(existing_hero, tag)
 
         for variant in merge_hero_variants(hero, existing_hero):
             variant_name = variant.get("variant")
@@ -405,16 +407,26 @@ def download_hero_images(heroes, existing_hero_data=None):
             description = f"{localized_name} {variant_name} portrait"
 
             if not image_path.exists():
-                downloaded = download_image(image_url, image_path, description)
-                downloaded_any = downloaded_any or downloaded
+                if variant_name in retry_at:
+                    continue
+                try:
+                    download_image(image_url, image_path, description)
+                    downloaded_any = True
+                except (requests.RequestException, OSError) as exc:
+                    # Spectral lists some variants before the files exist. Its
+                    # 404 body is itself a PNG and must never become a template.
+                    if (variant_name != "base" and isinstance(exc, requests.HTTPError)
+                            and exc.response is not None and exc.response.status_code == 404):
+                        retry_at[variant_name] = time.time() + ALTERNATE_RETRY_SECONDS
+                        logger.debug(f"Unavailable alternate portrait: {description}")
+                        continue
+                    logger.error(f"Error downloading {description}: {exc}")
+                    if variant_name == "base":
+                        break
+                    continue
 
-            if image_path.exists():
-                hero_variants.append(variant)
-            elif variant_name == "base":
-                logger.error(f"Skipping {localized_name}: base portrait could not be downloaded")
-                break
-            else:
-                logger.warning(f"Skipping missing alternate portrait for {localized_name}: {variant_name}")
+            retry_at.pop(variant_name, None)
+            hero_variants.append(variant)
 
         if not hero_variants:
             continue
@@ -430,6 +442,7 @@ def download_hero_images(heroes, existing_hero_data=None):
             "spectral_probed": bool(
                 hero.get("spectral_probed") or (existing_hero or {}).get("spectral_probed")
             ),
+            "alternate_retry_at": retry_at,
             "variants": hero_variants
         })
 

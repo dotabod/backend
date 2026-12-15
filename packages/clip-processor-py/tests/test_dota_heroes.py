@@ -5,6 +5,9 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+import requests
+
 import dota_heroes
 
 
@@ -12,8 +15,7 @@ class FakeImageResponse:
     def raise_for_status(self):
         return None
 
-    def iter_content(self, chunk_size=8192):
-        yield b"fake-image-bytes"
+    content = b"fake-image-bytes"
 
 
 class FakeProbeResponse:
@@ -418,3 +420,59 @@ def test_get_hero_data_downloads_discovered_variant_and_persists_marker():
 def test_get_hero_list_returns_empty_when_all_sources_raise():
     with patch.object(dota_heroes.requests, "get", side_effect=RuntimeError("network down")):
         assert dota_heroes.get_hero_list() == []
+
+
+@pytest.fixture
+def portrait_roster(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    return [{"id": 18, "tag": "sven", "localized_name": "Sven",
+             "alticons": ["carnival"], "spectral_probed": True}]
+
+
+def missing_portrait(status):
+    response = requests.Response()
+    response.status_code = status
+    response.headers["Content-Type"] = "image/png"
+    return response
+
+
+def test_alternate_404_is_cached_until_retry_then_recovered(portrait_roster, tmp_path, caplog):
+    with patch.object(dota_heroes, "get_hero_list", return_value=portrait_roster), \
+         patch.object(dota_heroes, "download_hero_abilities", return_value={}), \
+         patch.object(dota_heroes.requests, "get", side_effect=[
+             FakeImageResponse(), missing_portrait(404), FakeImageResponse()
+         ]) as fetch:
+        data = dota_heroes.get_hero_data()
+        assert [v["variant"] for v in data[0]["variants"]] == ["base"]
+        assert not (tmp_path / "18_carnival.png").exists()
+        assert not caplog.records
+
+        cached = dota_heroes.get_hero_data()
+        assert fetch.call_count == 2
+        # Another hero can force a roster rebuild while the 404 is cached.
+        dota_heroes.download_hero_images(portrait_roster, cached)
+        assert fetch.call_count == 2
+
+        retry_at = cached[0]["alternate_retry_at"]["carnival"]
+        with patch.object(dota_heroes.time, "time", return_value=retry_at + 1):
+            recovered = dota_heroes.get_hero_data()
+        assert fetch.call_count == 3
+        assert recovered[0]["alternate_retry_at"] == {}
+        assert [v["variant"] for v in recovered[0]["variants"]] == ["base", "carnival"]
+
+
+def test_base_404_remains_an_error(portrait_roster, caplog):
+    with patch.object(dota_heroes.requests, "get", return_value=missing_portrait(404)):
+        assert dota_heroes.download_hero_images(portrait_roster) == []
+    assert "Error downloading Sven base portrait" in caplog.text
+
+
+def test_alternate_server_error_is_retryable_immediately(portrait_roster, caplog):
+    with patch.object(dota_heroes.requests, "get", side_effect=[
+        FakeImageResponse(), missing_portrait(503), FakeImageResponse()
+    ]):
+        data = dota_heroes.download_hero_images(portrait_roster)
+        assert data[0]["alternate_retry_at"] == {}
+        assert "Error downloading Sven carnival portrait" in caplog.text
+        recovered = dota_heroes.download_hero_images(portrait_roster, data)
+        assert len(recovered[0]["variants"]) == 2
