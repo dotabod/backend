@@ -28755,26 +28755,6 @@
         "severity": "error"
       }
     },
-    "d26b4986eee9f4c6eb2e51286c76585f35f5c9cf9f1b653519f542d0c870e055": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/watcher.ts",
-        "labels": [
-          {
-            "context": [
-              "logger.error('[TWITCHAPI] Error updating twurple token', {",
-              "error,",
-              "twitchId,"
-            ],
-            "message": "",
-            "span": "error"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
     "d27824d982ab09cb906bd15c82fdb09f6f9a47892ce6fec449a2190b4b933cdb": {
       "count": 1,
       "diagnostic": {
