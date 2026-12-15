@@ -24,7 +24,8 @@ export const ensureBotIsModerator = async function ensureBotIsModerator(
       return 'error'
     }
 
-    const api = await getTwitchAPI(broadcasterId)
+    // Reconnecting can grant new scopes while the old token is still cached.
+    const api = await getTwitchAPI(broadcasterId, { reloadTokens: true })
     logger.info('[TWITCHEVENTS] Adding bot as moderator', { broadcasterId })
 
     try {

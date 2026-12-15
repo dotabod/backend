@@ -30,14 +30,10 @@ const getRealtimeStatsOrThrow = async function getRealtimeStatsOrThrow({
       token,
     })
   } catch (error) {
-    logger.error('Error getting stats', {
-      error,
-      match_id: matchId ?? '',
-      token,
-    })
     if (error instanceof CustomError) {
       throw error
     }
+    logger.error('Error getting stats', { error, match_id: matchId ?? '' })
     throw new CustomError(t('gameNotFound', { lng: locale }))
   }
 }

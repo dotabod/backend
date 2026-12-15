@@ -13,6 +13,17 @@ describe(closeTwitchBet, () => {
     resetState()
   })
 
+  it.each(['RESOLVED', 'CANCELED'])(
+    'skips a %s prediction before refund or resolution',
+    async (status) => {
+      state.predictions = [{ id: mockPredictionId, outcomes: [], status }]
+      await closeTwitchBet(true, mockTwitchId, mockMatchId)
+      expect(state.resolvePredictionCalls).toHaveLength(0)
+      expect(state.cancelPredictionCalls).toHaveLength(0)
+      expect(state.loggerErrorCalls).toHaveLength(0)
+    }
+  )
+
   it('should resolve prediction normally when discardZeroBets is disabled', async () => {
     state.predictions = [
       {

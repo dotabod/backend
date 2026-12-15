@@ -1,5 +1,5 @@
 import type { Tables } from '@dotabod/shared-utils'
-import { getAuthProvider, getTwitchAPI, logger, supabase } from '@dotabod/shared-utils'
+import { getTwitchAPI, logger, supabase } from '@dotabod/shared-utils'
 import { t } from 'i18next'
 
 import { clearCacheForUser } from '../dota/clear-cache-for-user'
@@ -268,9 +268,7 @@ class SetupSupabase {
               client.Account.expires_in = newObj.expires_in
               client.Account.obtainment_timestamp = new Date(newObj.obtainment_timestamp ?? '')
               const twitchId = newObj.providerAccountId
-              const authProvider = getAuthProvider()
-              authProvider.removeUser(twitchId)
-              getTwitchAPI(twitchId).catch((error) => {
+              getTwitchAPI(twitchId, { reloadTokens: true }).catch((error) => {
                 logger.error('[TWITCHAPI] Error updating twurple token', {
                   error,
                   twitchId,

@@ -101,7 +101,6 @@ def _resolve_available_download_url(qualities, token):
     # error instead of returning a URL we know is dead, so the queue worker
     # can classify this as transient and retry rather than burning four
     # escalating downloads in download_single_frame and failing permanently.
-    logger.error("All candidate renditions returned 404 or failed to probe")
     raise ValueError(
         "Clip renditions not yet available (all candidates returned 404); "
         "clip is likely still transcoding"

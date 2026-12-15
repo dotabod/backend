@@ -215,6 +215,7 @@ describe('dota watcher: UPDATE:accounts requires_refresh', () => {
       },
     })
 
+    expect(watcherState.tokenReloads).toStrictEqual(['tw-back'])
     expect(invalidTokens.has('u-back')).toBeFalsy()
     expect(invalidTokens.has('tw-back')).toBeFalsy()
   })

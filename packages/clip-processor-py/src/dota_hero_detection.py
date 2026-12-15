@@ -2065,7 +2065,7 @@ def process_frames_for_heroes(frame_paths, debug=False):
         if best_color_match_score >= 0.7:  # At least 7/10 matches
             logger.warning(f"No perfect match found, using best match with score {best_color_match_score:.2f} (frame {best_color_frame_index+1})")
         else:
-            logger.error(f"No good color match found, best score was only {best_color_match_score:.2f} in frame {best_color_frame_index+1}")
+            logger.info(f"No good color match found, best score was only {best_color_match_score:.2f} in frame {best_color_frame_index+1}")
             # Stop timing for all frames
             total_duration = performance_timer.stop('process_all_frames')
             logger.info(f"Processing failed due to insufficient color match score (required >= 0.7)")
@@ -3334,7 +3334,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
 
             return result
         else:
-            logger.error("No heroes identified in any frames")
             # The colour gate finds nothing on an All Pick pick screen (heroes aren't
             # picked yet, so there are no colour bars), but that frame carries every
             # player name and rank in the top bar — the richest roster view in the
@@ -3355,6 +3354,7 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
                     'source_type': source_type,
                     'source': media_source,
                 }
+            logger.warning("Neither heroes nor a pick-screen roster could be identified")
             return None
     except Exception as e:
         logger.error(f"Error processing media: {e}")

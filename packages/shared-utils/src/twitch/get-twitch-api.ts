@@ -12,7 +12,10 @@ let apiClient: ApiClient | null = null
  * @param twitchId The Twitch user ID to get tokens for
  * @returns Twitch API client instance
  */
-export const getTwitchAPI = async (twitchId?: string): Promise<ApiClient> => {
+export const getTwitchAPI = async (
+  twitchId?: string,
+  options?: { reloadTokens: boolean }
+): Promise<ApiClient> => {
   const authProvider = getAuthProvider()
   const lookupTwitchId = twitchId ?? process.env.TWITCH_BOT_PROVIDERID
   if (lookupTwitchId === undefined || lookupTwitchId.length === 0) {
@@ -21,7 +24,9 @@ export const getTwitchAPI = async (twitchId?: string): Promise<ApiClient> => {
 
   // Check if user is already in the auth provider
   try {
-    if (!authProvider.hasUser(lookupTwitchId)) {
+    // addUser replaces credentials in place. Removing the user before the
+    // database read would leave concurrent requests without an auth context.
+    if (options?.reloadTokens === true || !authProvider.hasUser(lookupTwitchId)) {
       // Get tokens for the user
       const tokens = await getTwitchTokens(lookupTwitchId)
 
@@ -55,6 +60,9 @@ export const getTwitchAPI = async (twitchId?: string): Promise<ApiClient> => {
       authProvider.addUser(lookupTwitchId, tokenData)
     }
   } catch (error) {
+    if (options?.reloadTokens === true) {
+      throw error
+    }
     logger.error('[TWITCH] Error adding user to auth provider', { error, lookupTwitchId, twitchId })
   }
 

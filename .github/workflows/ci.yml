@@ -58,6 +58,9 @@ jobs:
         run: pnpm exec vitest run
       - name: Test constants update detection
         run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Test Vision queue results
+        working-directory: packages/clip-processor-py
+        run: python -m unittest discover -s tests -p 'test_queue_result.py' -v
       - name: Test deployment orchestration
         run: python -m unittest discover -s scripts/deploy -p 'test_*.py' -v
       - name: Build all packages

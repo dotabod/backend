@@ -136,6 +136,7 @@ describe('!stats', () => {
       makeMessage({ clientOverrides: { gsi: liveGsi() }, content: '!stats' })
     )
     expect(state.chatSayCalls).toHaveLength(1)
+    expect(state.loggerErrorCalls).toHaveLength(0)
     expect(state.chatSayCalls[0].message).toBe(valveDisabled)
   })
 

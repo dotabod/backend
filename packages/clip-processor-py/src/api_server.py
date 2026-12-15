@@ -23,6 +23,7 @@ import psycopg2
 from datetime import datetime, timedelta
 from functools import wraps
 import psutil
+from src.queue_result import queue_result_error
 
 # Configure logging
 log_dir = os.path.join(os.path.dirname(__file__), 'logs')
@@ -386,7 +387,7 @@ def process_queue_worker():
                         if only_draft:
                             try:
                                 draft_existing = db_client.get_latest_draft_for_match(match_id)
-                                if draft_existing:
+                                if draft_existing and queue_result_error(draft_existing, only_draft=True) is None:
                                     existing_clip_id = draft_existing.get('clip_id') or 'unknown'
                                     logger.info(f"[{thread_name}] Match ID {match_id} already has a draft result (clip {existing_clip_id})")
                                     db_client.update_queue_status(request['request_id'], 'completed', result_id=existing_clip_id)
@@ -483,11 +484,12 @@ def process_queue_worker():
                         db_client.update_queue_status(request['request_id'], 'failed', failure_reason=reason)
                         logger.error(f"[{thread_name}] Failed request {request['request_id']} ({reason}): {error}")
                 else:
-                    if isinstance(result, dict) and ('error' in result or not result.get('players', [])):
-                        # No-players or explicit error in payload — retrying the
+                    result_error = queue_result_error(result, only_draft=request.get('only_draft', False))
+                    if result_error:
+                        # Missing roster or explicit error in payload — retrying the
                         # same clip won't suddenly produce a roster.
                         db_client.update_queue_status(request['request_id'], 'failed', failure_reason='permanent')
-                        logger.error(f"[{thread_name}] Failed request {request['request_id']}: {result.get('error', 'No heroes detected')}")
+                        logger.error(f"[{thread_name}] Failed request {request['request_id']}: {result_error}")
                     else:
                         if result and isinstance(result, dict):
                             result['processing_time'] = f"{processing_time:.2f}s"
@@ -1065,7 +1067,7 @@ def process_clip_request(clip_url, clip_id, debug=False, force=False, include_im
                 # For draft-only, return existing draft if present; otherwise, do not short-circuit on non-draft completion
                 try:
                     draft_existing = db_client.get_latest_draft_for_match(match_id)
-                    if draft_existing:
+                    if draft_existing and queue_result_error(draft_existing, only_draft=True) is None:
                         # Replace placeholder with real host URL if needed
                         if 'saved_image_path' in draft_existing and draft_existing['saved_image_path'] and '__HOST_URL__' in draft_existing['saved_image_path'] and not from_worker:
                             host_url = request.host_url.rstrip('/')
