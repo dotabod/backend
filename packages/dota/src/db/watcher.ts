@@ -268,12 +268,14 @@ class SetupSupabase {
               client.Account.expires_in = newObj.expires_in
               client.Account.obtainment_timestamp = new Date(newObj.obtainment_timestamp ?? '')
               const twitchId = newObj.providerAccountId
-              getTwitchAPI(twitchId, { reloadTokens: true }).catch((error) => {
+              try {
+                await getTwitchAPI(twitchId, { reloadTokens: true })
+              } catch (error) {
                 logger.error('[TWITCHAPI] Error updating twurple token', {
                   error,
                   twitchId,
                 })
-              })
+              }
             }
           }
 

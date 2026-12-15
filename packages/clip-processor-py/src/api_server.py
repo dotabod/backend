@@ -1121,7 +1121,7 @@ def process_clip_request(clip_url, clip_id, debug=False, force=False, include_im
                     cached_result['saved_image_path'] = cached_result['saved_image_path'].replace('__HOST_URL__', host_url)
 
                 # For draft-only requests, only return cached result if it is a draft
-                if only_draft and cached_result.get('is_draft'):
+                if only_draft and queue_result_error(cached_result, only_draft=True) is None:
                     return cached_result
                 elif only_draft:
                     # Cached result exists but is not draft; proceed to process draft

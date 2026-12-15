@@ -7,6 +7,40 @@ import { getTwitchTokens } from './get-twitch-tokens'
 // Singleton instance of the API client
 let apiClient: ApiClient | null = null
 
+const loadUserTokens = async (lookupTwitchId: string): Promise<void> => {
+  // Get tokens for the user
+  const tokens = await getTwitchTokens(lookupTwitchId)
+
+  // Check if tokens exist
+  const accessToken = tokens?.access_token
+  const refreshToken = tokens?.refresh_token
+
+  if (
+    accessToken === undefined ||
+    accessToken.length === 0 ||
+    refreshToken === undefined ||
+    refreshToken.length === 0
+  ) {
+    logger.info('[TWITCH] Missing tokens', { lookupTwitchId })
+    throw new Error('Missing Twitch tokens')
+  }
+
+  // Rows written by the dashboard sign-in have a null obtainment_timestamp
+  const obtainedAt = tokens?.obtainment_timestamp ?? ''
+
+  // Create token data object
+  const tokenData = {
+    accessToken,
+    expiresIn: tokens?.expires_in ?? 0,
+    obtainmentTimestamp: obtainedAt.length > 0 ? new Date(obtainedAt).getTime() : Date.now(),
+    refreshToken,
+    scope: tokens?.scope?.split(' ') ?? [],
+  }
+
+  // Add user to the auth provider
+  getAuthProvider().addUser(lookupTwitchId, tokenData)
+}
+
 /**
  * Gets or creates a Twitch API client for the specified user
  * @param twitchId The Twitch user ID to get tokens for
@@ -27,37 +61,7 @@ export const getTwitchAPI = async (
     // addUser replaces credentials in place. Removing the user before the
     // database read would leave concurrent requests without an auth context.
     if (options?.reloadTokens === true || !authProvider.hasUser(lookupTwitchId)) {
-      // Get tokens for the user
-      const tokens = await getTwitchTokens(lookupTwitchId)
-
-      // Check if tokens exist
-      const accessToken = tokens?.access_token
-      const refreshToken = tokens?.refresh_token
-
-      if (
-        accessToken === undefined ||
-        accessToken.length === 0 ||
-        refreshToken === undefined ||
-        refreshToken.length === 0
-      ) {
-        logger.info('[TWITCH] Missing tokens', { lookupTwitchId, twitchId })
-        throw new Error('Missing Twitch tokens')
-      }
-
-      // Rows written by the dashboard sign-in have a null obtainment_timestamp
-      const obtainedAt = tokens?.obtainment_timestamp ?? ''
-
-      // Create token data object
-      const tokenData = {
-        accessToken,
-        expiresIn: tokens?.expires_in ?? 0,
-        obtainmentTimestamp: obtainedAt.length > 0 ? new Date(obtainedAt).getTime() : Date.now(),
-        refreshToken,
-        scope: tokens?.scope?.split(' ') ?? [],
-      }
-
-      // Add user to the auth provider
-      authProvider.addUser(lookupTwitchId, tokenData)
+      await loadUserTokens(lookupTwitchId)
     }
   } catch (error) {
     if (options?.reloadTokens === true) {
