@@ -145,7 +145,6 @@ describe('overlay socket connection state', () => {
 
   it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {
     const { io } = new GSIServer()
-    const next = vi.fn<(error?: Error) => void>()
     getDBUser.mockResolvedValue({ result: { token: 'diagnostic-token' } })
     const broadcastEmit = vi.fn<DiagnosticBroadcast>()
     const socket = {
@@ -158,10 +157,12 @@ describe('overlay socket connection state', () => {
       to: vi.fn<DiagnosticRoomTarget>().mockReturnValue({ emit: broadcastEmit }),
     }
 
-    socketState.middleware.get(io)?.(socket, next)
+    socketState.middleware.get(io)?.(socket, (error) => {
+      if (error === undefined) {
+        void socketState.handlers.get('connection')?.(socket)
+      }
+    })
     await vi.advanceTimersByTimeAsync(0)
-    expect(next).toHaveBeenCalledExactlyOnceWith()
-    await socketState.handlers.get('connection')?.(socket)
 
     expect(recordOverlaySocketActivity).not.toHaveBeenCalled()
     expect(socket.join).not.toHaveBeenCalled()

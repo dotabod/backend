@@ -30819,22 +30819,6 @@
         "severity": "error"
       }
     },
-    "ec5733c001339ee5f00504366c3cea1c160f7fa4c1fb56594c0690678e90fe5d": {
-      "count": 2,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["}", "const next = vi.fn()", ""],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
     "ec5dd60cf22604824b48327f988b264ce8c997ad5bd57c757e385049e873ec34": {
       "count": 1,
       "diagnostic": {
