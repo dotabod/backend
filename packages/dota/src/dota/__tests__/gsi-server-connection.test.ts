@@ -157,12 +157,13 @@ describe('overlay socket connection state', () => {
       to: vi.fn<DiagnosticRoomTarget>().mockReturnValue({ emit: broadcastEmit }),
     }
 
-    socketState.middleware.get(io)?.(socket, (error) => {
-      if (error === undefined) {
-        void socketState.handlers.get('connection')?.(socket)
-      }
-    })
-    await vi.advanceTimersByTimeAsync(0)
+    const auth = Promise.withResolvers<Error | undefined>()
+    socketState.middleware.get(io)?.(socket, auth.resolve)
+    const failure = await auth.promise
+    if (failure !== undefined) {
+      throw failure
+    }
+    socketState.handlers.get('connection')?.(socket)
 
     expect(recordOverlaySocketActivity).not.toHaveBeenCalled()
     expect(socket.join).not.toHaveBeenCalled()

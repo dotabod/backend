@@ -20711,27 +20711,6 @@
         "severity": "error"
       }
     },
-    "a1e22cc1ea938ad8228dd220b3d4b7f9f5e19421a5e4cd890ba3d303b53da817": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(await-thenable)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["", "await socketState.handlers.get('connection')?.(socket)", ""],
-            "message": "",
-            "span": "socketState.handlers.get('connection')?.(socket)"
-          },
-          {
-            "context": ["", "await socketState.handlers.get('connection')?.(socket)", ""],
-            "message": "",
-            "span": "await"
-          }
-        ],
-        "message": "Unexpected `await` of a non-Promise (non-\"Thenable\") value.",
-        "severity": "error"
-      }
-    },
     "a1ee68678b64e9bc295126738aba0a5ffa6fa0c77d9b255e8ace512092c8ca6b": {
       "count": 1,
       "diagnostic": {
