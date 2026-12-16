@@ -7,14 +7,18 @@ import { begin, isolate, measure, report } from '../../../../.github/scripts/res
 isolate(import.meta.resolve('@dotabod/shared-utils'))
 const { setupSocketServer } = await import('../utils/socket-manager.js')
 const { handleChatMessage } = await import('../handle-chat.js')
-setupSocketServer(() => {}, 15_005)
+setupSocketServer((connection) => {
+  assert.ok(connection.connected)
+}, 15_005)
 const socket = connect('http://127.0.0.1:15005', { transports: ['websocket'] })
-const ready = Promise.withResolvers<void>()
-socket.once('connect', ready.resolve)
+const ready = Promise.withResolvers<boolean>()
+socket.once('connect', () => {
+  ready.resolve(true)
+})
 socket.once('connect_error', ready.reject)
 await ready.promise
 let seen = 0
-let delivered = Promise.withResolvers<void>()
+let delivered = Promise.withResolvers<number>()
 interface Metadata {
   userInfo: { isMod: boolean; isSubscriber: boolean }
 }
@@ -24,14 +28,13 @@ socket.on('msg', (_channel: string, _login: string, text: string, metadata: Meta
   assert.equal(metadata.userInfo.isSubscriber, true)
   seen += 1
   if (seen % 100 === 0) {
-    delivered.resolve()
+    delivered.resolve(seen)
   }
 })
 
 const send = async function send(index: number): Promise<void> {
   await handleChatMessage({
     payload: {
-      subscription: {},
       event: {
         badges: [{ set_id: 'subscriber' }, { set_id: 'lead_moderator' }],
         broadcaster_user_id: '1',
@@ -42,6 +45,7 @@ const send = async function send(index: number): Promise<void> {
         message_id: String(index),
         source_message_id: null,
       },
+      subscription: {},
     },
   })
 }
@@ -50,7 +54,7 @@ const sendBatch = async function sendBatch(batch: number): Promise<void> {
   if (batch === 11) {
     begin()
   }
-  delivered = Promise.withResolvers<void>()
+  delivered = Promise.withResolvers<number>()
   await Promise.all(Array.from({ length: 100 }, (_, i) => send(i)))
   await delivered.promise
   if (batch < 110) {

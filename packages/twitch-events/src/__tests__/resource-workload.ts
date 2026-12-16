@@ -5,7 +5,7 @@ import { begin, isolate, measure, report } from '../../../../.github/scripts/res
 isolate(import.meta.resolve('@dotabod/shared-utils'))
 // Master stores the ID with its status. The candidate keeps the ID itself.
 const readId = (entry: string | { id: string }): string =>
-  typeof entry === 'string' ? entry : entry.id
+  entry instanceof Object ? entry.id : entry
 
 const { eventSubMap } = await import('../chat-sub-ids.js')
 const { fetchExistingSubscriptions } = await import('../fetch-existing-subscriptions.js')
@@ -23,7 +23,7 @@ const types = [
   'channel.prediction.end',
 ]
 let count = 1100
-globalThis.fetch = (url) => {
+globalThis.fetch = async (url) => {
   const offset = Number(new URL(url instanceof Request ? url.url : url).searchParams.get('after'))
   const data = Array.from({ length: Math.min(100, count - offset) }, (_, index) => {
     const i = offset + index
@@ -35,7 +35,7 @@ globalThis.fetch = (url) => {
       type: types[Math.floor(i / 14_099)],
     }
   })
-  return Promise.resolve(
+  return await Promise.resolve(
     Response.json(
       {
         data,

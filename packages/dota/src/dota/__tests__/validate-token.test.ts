@@ -136,7 +136,7 @@ describe('validateToken cleanup', () => {
         throw new Error('signal failed')
       })
       const { response, bodies } = makeResponse()
-      expect(await validateToken(makeRequest(), response)).toBeFalsy()
+      await expect(validateToken(makeRequest(), response)).resolves.toBeFalsy()
       expect(bodies).toStrictEqual([])
       vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
       expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
@@ -147,22 +147,22 @@ describe('validateToken cleanup', () => {
     }
   })
 
-  it('honors both pending guards even when a handler already exists', async () => {
-    const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
-    gsiHandlers.set(client.token, createGsiHandlerStub(client))
-    for (const pending of [lookingupToken, pendingCheckAuth]) {
+  it.each([lookingupToken, pendingCheckAuth])(
+    'honors pending guard %# even with a cached handler',
+    async (pending) => {
+      const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
+      gsiHandlers.set(client.token, createGsiHandlerStub(client))
       pending.set(client.token, true)
       const { response, bodies } = makeResponse()
-      expect(await validateToken(makeRequest(), response)).toBeFalsy()
+      await expect(validateToken(makeRequest(), response)).resolves.toBeFalsy()
       expect(bodies).toStrictEqual([
         '{"error":"Still validating token, skipping requests until auth"}',
       ])
       expect(pending.has(client.token)).toBeTruthy()
-      pending.clear()
+      expect(recordGsiActivityMock).not.toHaveBeenCalled()
+      expect(getDBUserMock).not.toHaveBeenCalled()
     }
-    expect(recordGsiActivityMock).not.toHaveBeenCalled()
-    expect(getDBUserMock).not.toHaveBeenCalled()
-  })
+  )
 
   it('preserves the delayed invalid response for a missing token', async () => {
     vi.useFakeTimers()

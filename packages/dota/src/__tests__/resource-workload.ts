@@ -45,18 +45,20 @@ events.on('newdata', () => {
 
 const control: RequestListener = (req, res) => {
   res.setHeader('Content-Length', 2)
-  switch (req.url) {
-    case '/start':
+  switch (req.url ?? '') {
+    case '/start': {
       calls = 0
       changes = 0
       begin()
       break
-    case '/stop':
+    }
+    case '/stop': {
       assert.equal(calls, 6000)
       result = measure(calls, changes)
       calls = 0
       changes = 0
       break
+    }
     case '/pending': {
       let pending = 0
       for (const { client } of gsiHandlers.values()) {
@@ -69,7 +71,7 @@ const control: RequestListener = (req, res) => {
       result.pending = collectHeap() - result.heap
       break
     }
-    case '/finish':
+    case '/finish': {
       if (result.pending !== undefined) {
         result.drained = collectHeap() - result.heap
         assert.partialDeepStrictEqual(gsiHandlers.get('145')?.client.pendingGsi, {
@@ -80,8 +82,10 @@ const control: RequestListener = (req, res) => {
         report(result)
       })
       return
-    default:
+    }
+    default: {
       assert.fail('Unexpected fallback')
+    }
   }
   res.end('ok')
 }
@@ -101,6 +105,6 @@ const io = new Server(server)
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const address = server.address()
-assert.ok(address !== null && typeof address !== 'string')
+assert.ok(address instanceof Object)
 assert.ok(io.engine)
 process.stdout.write(`${address.port}\n`)

@@ -3,15 +3,17 @@
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
 
-const noop = (): void => {}
+const noop = (): void => {
+  // Suppress service logs in the JSON output stream.
+}
 
 export const isolate = function isolate(sharedUtilsUrl: string): void {
   mock.module(sharedUtilsUrl, {
     namedExports: {
-      checkBotStatus: () => Promise.resolve(false),
-      getTwitchHeaders: () => Promise.resolve({}),
+      checkBotStatus: async () => await Promise.resolve(false),
+      getTwitchHeaders: async () => await Promise.resolve({}),
       logger: { debug: noop, error: noop, info: noop, warn: noop },
-      supabase: { from: () => ({ upsert: () => Promise.resolve({ error: null }) }) },
+      supabase: { from: () => ({ upsert: async () => await Promise.resolve({ error: null }) }) },
     },
   })
   globalThis.fetch = () => {
@@ -25,12 +27,14 @@ export const collectHeap = function collectHeap(): number {
   return process.memoryUsage().heapUsed
 }
 
+type WorkloadOutput = number | readonly object[]
+
 interface Sample {
   cpu: number
   drained?: number
   heap: number
   idle: number
-  output: unknown
+  output: WorkloadOutput
   pending?: number
   rss: number
 }
@@ -43,7 +47,7 @@ export const begin = function begin(): void {
   start = process.cpuUsage()
 }
 
-export const measure = function measure(count: number, output: unknown): Sample {
+export const measure = function measure(count: number, output: WorkloadOutput): Sample {
   const cpu = process.cpuUsage(start)
   const { rss } = process.memoryUsage()
   const heap = collectHeap()
@@ -51,5 +55,7 @@ export const measure = function measure(count: number, output: unknown): Sample 
 }
 
 export const report = function report(result: Sample): void {
-  process.stdout.write(`${JSON.stringify(result)}\n`, () => process.exit(0))
+  process.stdout.write(`${JSON.stringify(result)}\n`, () => {
+    process.exit(0)
+  })
 }

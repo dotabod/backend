@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { Long } from 'mongodb'
 
 import { begin, measure, report } from '../../../../.github/scripts/resource-sample.js'
-import * as sourceTv from '../source-tv-games.js'
 import type { SourceTvListener } from '../source-tv-games.js'
 import type { SteamMatchDetails } from '../types/steam-match-details.js'
 
@@ -35,14 +34,19 @@ const game = function game(lobby: number, match: number): SteamMatchDetails {
   }
 }
 
+const sourceTv = await import('../source-tv-games.js')
 const poll = new sourceTv.SourceTvPoll()
 let page: SourceTvListener
 const client = {
   on: (_event: string, listener: SourceTvListener) => {
     page = listener
   },
-  removeListener: () => {},
-  requestSourceTVGames: () => {},
+  removeListener: (_event: string, listener: SourceTvListener) => {
+    assert.equal(listener, page)
+  },
+  requestSourceTVGames: () => {
+    assert.fail('The simulated pages must settle before network timers fire')
+  },
 }
 
 // Before streaming projection, the caller deduplicated the result of fetch.

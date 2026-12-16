@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http'
 
 import { logger } from '@dotabod/shared-utils'
+import { z } from 'zod'
 
 import getDBUser from '../db/get-db-user'
 import type { Packet, SocketClient } from '../types'
@@ -22,6 +23,8 @@ export interface ValidateTokenRequest {
     remoteAddress?: string
   }
 }
+
+const tokenSchema = z.string().min(1)
 
 // Dota's GSI client never has two POSTs in flight, and its throttle and heartbeat
 // timers start only once a 2xx arrives. Holding the reply to packets we discard
@@ -69,13 +72,14 @@ export const validateTokenRequest = async function validateTokenRequest(
   res: GsiResponse
 ): Promise<boolean> {
   // The cache seeds missing/empty values too, so these still get the delayed reply.
-  const token = req.body.auth?.token
-  if (invalidTokens.has(token)) {
+  const suppliedToken = req.body.auth?.token
+  if (invalidTokens.has(suppliedToken)) {
     replyDiscarded(res, 'invalid')
     return false
   }
 
-  if (typeof token !== 'string' || token.length === 0) {
+  const parsedToken = tokenSchema.safeParse(suppliedToken)
+  if (!parsedToken.success) {
     logger.info('[GSI], Dropping message, no valid auth token', {
       forwardedIp: forwardedAddress(req),
     })
@@ -83,6 +87,7 @@ export const validateTokenRequest = async function validateTokenRequest(
     return false
   }
 
+  const token = parsedToken.data
   // A ban or an in-flight refresh takes precedence over any cached handler.
   if (pendingCheckAuth.has(token) || lookingupToken.has(token)) {
     replyGsi(res, 'pending')
