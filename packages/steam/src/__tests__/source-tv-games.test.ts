@@ -88,6 +88,25 @@ describe(SourceTvPoll, () => {
     })
   })
 
+  it('preserves signed words across the safe integer boundary', async () => {
+    const client = fakeClient()
+    const pending = new SourceTvPoll().fetch(client)
+    const ids = [
+      new Long(-1, 0),
+      new Long(-1, 2_097_151),
+      new Long(1, 2_097_152),
+      new Long(-1, -1),
+      Long.MIN_VALUE,
+      Long.MAX_VALUE,
+    ]
+    const games = ids.map((id, index) => ({ ...game(index, 0), match_id: id, server_steam_id: id }))
+    client.emit({ game_list: games, league_id: 0, specific_games: false, start_game: 90 })
+    const rows = await pending
+    expect(rows.map((row) => [row.match_id, row.server_steam_id])).toStrictEqual(
+      ids.map((id) => [id.toString(), id.toString()])
+    )
+  })
+
   it('preserves the stagger, ignores malformed replies and clears every timer on success', async () => {
     const poll = new SourceTvPoll()
     const client = fakeClient()

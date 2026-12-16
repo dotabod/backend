@@ -186,8 +186,11 @@ async def measure(revision, service, first):
     if service == "clip-processor-py":
         command = [sys.executable, str(SCRIPTS / "vision_workload.py")]
     else:
-        fixture = package / "resource-workload.mjs"
-        shutil.copyfile(SCRIPTS / fixture.name, fixture)
+        fixture = package / "src/__tests__/resource-workload.ts"
+        if revision == "base" and first:
+            shutil.copyfile(ROOT / "candidate" / fixture.relative_to(ROOT / revision), fixture)
+            shutil.copyfile(SCRIPTS / "resource-sample.ts",
+                            ROOT / revision / ".github/scripts/resource-sample.ts")
         command = ["node", "--expose-gc", "--experimental-test-module-mocks", "--import", "tsx"]
         if service == "dota":
             command.append("--max-semi-space-size=32")

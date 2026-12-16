@@ -93,29 +93,38 @@ describe('validateToken cleanup', () => {
       gsiHandlers.set(client.token, createGsiHandlerStub(client))
       const offline = makeRequest()
       const first = makeResponse()
-      expect(await validateToken(offline, first.response)).toBeFalsy()
+      const admittedOffline = await validateToken(offline, first.response)
+      expect([admittedOffline, client.pendingGsiUpdatedAt]).toStrictEqual([false, Date.now()])
       expect(client.pendingGsi).toBe(offline.body)
-      expect(client.pendingGsiUpdatedAt).toBe(Date.now())
       vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS - 1)
-      expect(first.bodies).toStrictEqual([])
+      const earlyReplies = first.bodies.length
 
       client.stream_online = true
       const live = makeRequest()
       const second = makeResponse()
-      expect(await validateToken(live, second.response)).toBeTruthy()
+      const admittedLive = await validateToken(live, second.response)
       expect(client.gsi).toBe(live.body)
-      expect(client.gsiUpdatedAt).toBe(Date.now())
-      expect(client.pendingGsi).toBeUndefined()
-      expect(client.pendingGsiUpdatedAt).toBeUndefined()
-      expect(second.bodies).toStrictEqual([])
+      expect([
+        admittedLive,
+        client.gsiUpdatedAt,
+        client.pendingGsi,
+        client.pendingGsiUpdatedAt,
+        second.bodies,
+      ]).toStrictEqual([true, Date.now(), undefined, undefined, []])
       vi.advanceTimersByTime(1)
-      expect(first.bodies).toStrictEqual(['{"error":"Stream offline"}'])
-      expect(recordGsiActivityMock).toHaveBeenCalledTimes(2)
-      expect(getDBUserMock).not.toHaveBeenCalled()
-      expect(pendingCheckAuth.size).toBe(0)
+      expect([earlyReplies, first.bodies]).toStrictEqual([0, ['{"error":"Stream offline"}']])
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('records setup activity without a lookup or pending entry for cached clients', async () => {
+    const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
+    gsiHandlers.set(client.token, createGsiHandlerStub(client))
+    await validateToken(makeRequest(), makeResponse().response)
+    expect(recordGsiActivityMock).toHaveBeenCalledExactlyOnceWith(client.token)
+    expect(getDBUserMock).not.toHaveBeenCalled()
+    expect(pendingCheckAuth.size).toBe(0)
   })
 
   it('handles a failed setup signal on the cached path like a failed lookup', async () => {

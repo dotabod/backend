@@ -13,12 +13,13 @@ type GsiEventListener = (data: GsiEventData, token: string) => void
 type TargetListener = (event: Event) => void
 
 class GsiEvent extends Event {
-  constructor(
-    name: string,
-    readonly data: GsiEventData,
-    readonly token: string
-  ) {
+  readonly data: GsiEventData
+  readonly token: string
+
+  constructor(name: string, data: GsiEventData, token: string) {
     super(name)
+    this.data = data
+    this.token = token
   }
 }
 

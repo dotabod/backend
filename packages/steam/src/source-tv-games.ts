@@ -1,4 +1,4 @@
-import { Long } from 'mongodb'
+import type { Long } from 'mongodb'
 
 import type { SteamMatchDetails } from './types/steam-match-details.js'
 import { logger } from './utils/logger.js'
@@ -42,6 +42,17 @@ type SourceTvGame = Pick<
   server_steam_id: string
 }
 
+// Steam's protobufs expose signed high/low words. Match IDs usually fit in a
+// safe integer. Keep every bit of server IDs and the sign of the high word.
+const decimalId = function decimalId({ high, low }: Long): string {
+  const lower = low < 0 ? low + 4_294_967_296 : low
+  const value = high * 4_294_967_296 + lower
+  if (Number.isSafeInteger(value)) {
+    return String(value)
+  }
+  return String(BigInt(high) * 4_294_967_296n + BigInt(lower))
+}
+
 // Project each page immediately so earlier protobuf graphs can be collected
 // while the remaining requests are in flight. Both keys span the whole poll.
 class SourceTvCollector {
@@ -57,7 +68,7 @@ class SourceTvCollector {
       }
       // Preserve first lobby, then first match, even if this match is already known.
       this.lobbies.add(lobby)
-      const matchId = new Long(game.match_id.low, game.match_id.high).toString()
+      const matchId = decimalId(game.match_id)
       if (!this.matches.has(matchId)) {
         this.matches.add(matchId)
         this.games.push({
@@ -69,7 +80,7 @@ class SourceTvCollector {
             accountid: player.account_id,
             heroid: player.hero_id,
           })),
-          server_steam_id: new Long(game.server_steam_id.low, game.server_steam_id.high).toString(),
+          server_steam_id: decimalId(game.server_steam_id),
           spectators: game.spectators,
         })
       }
