@@ -906,7 +906,8 @@ def test_get_top_hero_matches_ranks_matching_template_first(monkeypatch):
         {"id": 9, "name": "npc_dota_hero_mirana", "localized_name": "Mirana",
          "variants": [{"variant": "base", "cached_template": inverted}]},
     ]
-    matches = dhd.get_top_hero_matches(icon, heroes_data, min_score=0.0)
+    # Include the inverted score even when OpenCV rounds zero slightly negative.
+    matches = dhd.get_top_hero_matches(icon, heroes_data, min_score=-1e-6)
     assert matches[0]["hero_id"] == 7
     assert matches[0]["match_score"] > 0.8
     inverted_score = next(m["match_score"] for m in matches if m["hero_id"] == 9)

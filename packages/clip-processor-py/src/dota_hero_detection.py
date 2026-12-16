@@ -2711,6 +2711,13 @@ def _read_rank_font_exact(frame, x1, y1, x2, y2):
         if box[2] <= box[0] or box[3] <= box[1]:
             return None
         band = text_signal(frame, box)
+        # A normalized match on a completely blank window is undefined and can
+        # score 1.0 on x86. Skip empty badges and trim trailing padding while
+        # keeping the pen origin and a four-pixel margin for glyph alignment.
+        rows, cols = np.nonzero(band)
+        if not rows.size:
+            return None
+        band = band[:rows.max() + 5, :cols.max() + 5]
 
         best = None
         for label in _RANK_LABELS:
