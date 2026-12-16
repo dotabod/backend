@@ -1,4 +1,4 @@
-"""Compare isolated service paths on the same hosted ARM runner, without production I/O."""
+"""Compare isolated service paths on the same machine, without production I/O."""
 
 import asyncio
 import json
@@ -25,7 +25,7 @@ UNITS = {
 
 
 # Keep tsx, the fixture and all service entry points out of this process.
-# Anonymous resident memory excludes the shared file mappings in Node's RSS.
+# On Linux, anonymous resident memory excludes shared file mappings.
 IMPORTS = {
     "dota": ["@dotabod/shared-utils", "express", "socket.io", "socket.io-client", "mongodb",
              "redis", "i18next", "zod"],
@@ -39,6 +39,7 @@ NODE_IMPORTS = r"""
 import { readFileSync, readdirSync } from 'node:fs'
 function sample() {
   globalThis.gc()
+  if (process.platform === 'darwin') return process.memoryUsage.rss() / 1024
   return Number(/^RssAnon:\s+(\d+)/m.exec(readFileSync('/proc/self/status', 'utf8'))[1])
 }
 const clean = sample()
@@ -67,8 +68,12 @@ console.log(JSON.stringify([clean, sample(), cpu.user + cpu.system]))
 
 PYTHON_IMPORTS = """
 import gc, sys, time
+if sys.platform == 'darwin':
+    import psutil
 def sample():
     gc.collect()
+    if sys.platform == 'darwin':
+        return psutil.Process().memory_info().rss / 1024
     with open('/proc/self/status') as f:
         return int(next(row for row in f if row.startswith('RssAnon:')).split()[1])
 clean = sample()
@@ -80,6 +85,15 @@ print([clean, sample(), micros])
 """
 
 
+def service_imports(package, service):
+    deps = IMPORTS[service]
+    if service == "twitch-events":
+        manifest = json.loads((package / "package.json").read_text())
+        if "express" not in manifest["dependencies"]:
+            return ["node:http" if dep == "express" else dep for dep in deps]
+    return deps
+
+
 def import_cost(revision, service):
     package = ROOT / revision / "packages" / service
     env = {**os.environ, "NODE_ENV": "test", "PYTHONPATH": ".:src"}
@@ -87,7 +101,7 @@ def import_cost(revision, service):
         manifest = json.loads((package / "package.json").read_text())
         env["CHAT_LOCALES"] = "preload" if "i18next" in manifest["dependencies"] else "english"
         env["EXPECTED_REPLY"] = "Servers are rebooting...Try again soon PauseChamp"
-    deps = IMPORTS[service]
+    deps = service_imports(package, service)
     if service == "clip-processor-py":
         command = [sys.executable, "-c", PYTHON_IMPORTS]
     else:
@@ -181,6 +195,32 @@ async def drive_dota(child, check_delay):
     await writer.wait_closed()
 
 
+async def vision_peak_rss(child):
+    """Observe the OCR process tree externally, including short-lived Tesseract calls."""
+    import psutil
+
+    parent = psutil.Process(child.pid)
+    peak = 0
+    saw_child = False
+    while child.returncode is None:
+        try:
+            total = parent.memory_info().rss
+            children = parent.children(recursive=True)
+        except psutil.NoSuchProcess:
+            break
+        for process in children:
+            try:
+                total += process.memory_info().rss
+                saw_child = True
+            except psutil.NoSuchProcess:
+                continue
+        peak = max(peak, total)
+        await asyncio.sleep(0.01)
+    if not saw_child:
+        raise RuntimeError("Did not observe a Tesseract process during the OCR workload")
+    return peak
+
+
 async def measure(revision, service, first):
     package = ROOT / revision / "packages" / service
     if service == "clip-processor-py":
@@ -203,7 +243,13 @@ async def measure(revision, service, first):
     try:
         if service == "dota":
             await asyncio.wait_for(drive_dota(child, first), timeout=90)
-        result = await line(child)
+        if service == "clip-processor-py":
+            result, peak = await asyncio.wait_for(
+                asyncio.gather(line(child), vision_peak_rss(child)), timeout=130
+            )
+            result["peak_tree"] = peak
+        else:
+            result = await line(child)
         assert await asyncio.wait_for(child.wait(), timeout=10) == 0
         return result
     finally:
@@ -248,22 +294,28 @@ async def compare(service):
             print(service, i + 1, revision, row, flush=True)
             results[revision].append(row)
 
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+    with open(os.environ.get("GITHUB_STEP_SUMMARY", ROOT / "resources.md"), "a") as report:
         print(f"### {service} · isolated {UNITS[service]}\n", file=report)
         print("Medians of four alternating rounds. These exclude live upstream work.\n", file=report)
-        print(f"Startup samples use a separate process with {', '.join(IMPORTS[service])}"
+        deps = service_imports(ROOT / "candidate" / "packages" / service, service)
+        print(f"Startup samples use a separate process with {', '.join(deps)}"
+              + (" (base uses Express for HTTP)" if deps != IMPORTS[service] else "")
               + (" and offline reply initialization" if service == "twitch-chat" else "")
               + ". They exclude application connections and the workload harness.\n", file=report)
         print("| Measurement | Base | Candidate | Reduction |\n|---|---:|---:|---:|", file=report)
         metrics = {"cpu": "CPU µs per unit", "rss": "RSS MiB after work"}
-        if service != "clip-processor-py":
+        if service == "clip-processor-py":
+            metrics["rss"] = "Parent RSS MiB after work"
+            metrics["peak_tree"] = "Sampled peak combined RSS MiB including OCR (shared pages may repeat)"
+        else:
             metrics.update(heap="Heap MiB after GC", retained="Heap growth MiB after warmup")
         if service == "steam":
             metrics["probe"] = "CPU µs per health check"
         if service == "dota":
             metrics.update(pending="Extra heap MiB at 1.85 s (first round)",
                            drained="Extra heap MiB after replies (first round)")
-        metrics.update(clean="Startup anonymous RSS MiB", loaded="After imports anonymous RSS MiB",
+        resident = "RSS" if sys.platform == "darwin" else "anonymous RSS"
+        metrics.update(clean=f"Startup {resident} MiB", loaded=f"After imports {resident} MiB",
                        imports="Import CPU µs")
         for metric, label in metrics.items():
             def value(row):

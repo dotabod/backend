@@ -1,6 +1,6 @@
 import { fetchConduitId, logger } from '@dotabod/shared-utils'
 
-import { initUserSubscriptions } from './init-user-subscriptions'
+import { hasAllSubscriptions, initUserSubscriptions } from './init-user-subscriptions'
 import { subscribeToAuthGrantOrRevoke } from './subscribe-chat-messages-for-user'
 import { getAccountIds } from './twitch/lib/get-account-ids'
 import { rateLimiter } from './utils/rate-limiter-core'
@@ -61,27 +61,38 @@ const processAccountChunks = async function processAccountChunks(
   startTime: number,
   successCount: number
 ): Promise<number> {
-  if (startIndex >= accountIds.length) {
-    return successCount
+  // Most channels are complete after fetching the conduit. Walk those in
+  // place, retaining the existing chunk boundaries for actual repairs.
+  const repairs: Promise<boolean>[] = []
+  let processed = startIndex
+  let successes = successCount
+  while (processed < accountIds.length) {
+    const id = accountIds[processed]
+    if (hasAllSubscriptions(id)) {
+      successes += 1
+    } else {
+      repairs.push(subscribeAccount(id, errors))
+    }
+    processed += 1
+    if (processed % CHUNK_SIZE === 0 || processed === accountIds.length) {
+      if (repairs.length > 0) {
+        break
+      }
+      if (processed % 200 === 0 || processed === accountIds.length) {
+        logProgress(accountIds.length, errors, processed, startTime, successes)
+      }
+    }
+  }
+  if (repairs.length === 0) {
+    return successes
   }
 
-  const chunk = accountIds.slice(startIndex, startIndex + CHUNK_SIZE)
-  const outcomes = await Promise.all(
-    chunk.map(async (providerAccountId) => await subscribeAccount(providerAccountId, errors))
-  )
-  const nextSuccessCount = successCount + outcomes.filter(Boolean).length
-  const processed = Math.min(startIndex + CHUNK_SIZE, accountIds.length)
+  const outcomes = await Promise.all(repairs)
+  successes += outcomes.filter(Boolean).length
   if (processed % 200 === 0 || processed === accountIds.length) {
-    logProgress(accountIds.length, errors, processed, startTime, nextSuccessCount)
+    logProgress(accountIds.length, errors, processed, startTime, successes)
   }
-
-  return await processAccountChunks(
-    accountIds,
-    errors,
-    startIndex + CHUNK_SIZE,
-    startTime,
-    nextSuccessCount
-  )
+  return await processAccountChunks(accountIds, errors, processed, startTime, successes)
 }
 
 export const subscribeToEvents = async function subscribeToEvents(): Promise<void> {

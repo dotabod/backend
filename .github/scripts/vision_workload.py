@@ -1,13 +1,12 @@
 """Exercise real Tesseract on a synthetic strategy panel, including child CPU time."""
 
 import json
-import os
-from pathlib import Path
 import resource
 import time
 
 import cv2
 import numpy as np
+import psutil
 
 import dota_hero_detection as detection
 
@@ -36,6 +35,6 @@ start = cpu()
 for _ in range(3):
     assert read_panel() == expected
 elapsed = cpu() - start
-rss = int(Path("/proc/self/statm").read_text().split()[1])
-print(json.dumps({"cpu": elapsed * 1e6 / 3, "rss": rss * os.sysconf("SC_PAGE_SIZE"),
+rss = psutil.Process().memory_info().rss
+print(json.dumps({"cpu": elapsed * 1e6 / 3, "rss": rss,
                   "output": expected}))

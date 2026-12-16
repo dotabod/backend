@@ -15,6 +15,7 @@ import {
 import { createGsiHandlerStub, createSocketClientStub } from './shared-mocks.js'
 
 isolate(import.meta.resolve('@dotabod/shared-utils'))
+const { handleStreamStatusTransition } = await import('../db/handle-stream-status-transition.js')
 const { createGsiListener } = await import('../dota/gsi-ingress.js')
 const { validateTokenRequest } = await import('../dota/validate-token.js')
 const { gsiHandlers, invalidTokens } = await import('../dota/lib/consts.js')
@@ -43,6 +44,7 @@ events.on('newdata', () => {
   assert.equal(changes, calls)
 })
 
+const io = new Server()
 const control: RequestListener = (req, res) => {
   res.setHeader('Content-Length', 2)
   switch (req.url ?? '') {
@@ -74,9 +76,23 @@ const control: RequestListener = (req, res) => {
     case '/finish': {
       if (result.pending !== undefined) {
         result.drained = collectHeap() - result.heap
-        assert.partialDeepStrictEqual(gsiHandlers.get('145')?.client.pendingGsi, {
-          auth: { token: '145' },
-        })
+        for (let i = 145; i < 400; i += 1) {
+          const client = gsiHandlers.get(String(i))?.client
+          assert.ok(client)
+          client.stream_online = true
+          handleStreamStatusTransition({
+            client,
+            io,
+            logger: { error: () => assert.fail('Recovery failed') },
+            oldStreamOnline: false,
+          })
+          assert.partialDeepStrictEqual(client.gsi, {
+            auth: { token: String(i) },
+            items: { slot14: { cooldown: 14 } },
+            map: { clock_time: i },
+          })
+          assert.equal(client.pendingGsi, undefined)
+        }
       }
       res.end('ok', () => {
         report(result)
@@ -101,7 +117,7 @@ const server = createServer(
     )
   })
 )
-const io = new Server(server)
+io.listen(server)
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const address = server.address()

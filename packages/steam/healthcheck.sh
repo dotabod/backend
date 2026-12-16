@@ -3,7 +3,10 @@
 # Steam.writeGcHealth, which emits compact JSON in this exact field order.
 # Reject a missing, partial or unready snapshot without launching another V8.
 set -eu
-snapshot=$(cat ./src/steam/volumes/gc-health.json)
+# JSON.stringify writes one line without a newline. read sets the value but
+# returns false at EOF. A newline would mean this isn't our complete snapshot.
+snapshot=''
+if IFS= read -r snapshot < ./src/steam/volumes/gc-health.json; then exit 1; fi
 prefix='{"gcReady":true,"updatedAt":'
 updated=${snapshot#"$prefix"}
 updated=${updated%\}}

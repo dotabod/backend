@@ -237,17 +237,23 @@ const recordChannelBotBan = async function recordChannelBotBan(
   }
 }
 
+export const hasAllSubscriptions = function hasAllSubscriptions(
+  providerAccountId: string
+): boolean {
+  const current = eventSubMap.get(providerAccountId)
+  return (
+    current !== undefined &&
+    REQUIRED_SUBSCRIPTION_TYPES.every((type) => current[type] !== undefined)
+  )
+}
+
 export const initUserSubscriptions = async function initUserSubscriptions(
   providerAccountId: string,
   dependencies: InitUserSubscriptionDependencies = defaultDependencies
 ): Promise<boolean> {
   // A full channel needs neither a bot lookup nor a moderator check. This is
   // the usual case when replaying the subscription list after a restart.
-  const current = eventSubMap.get(providerAccountId)
-  if (
-    current !== undefined &&
-    REQUIRED_SUBSCRIPTION_TYPES.every((type) => current[type] !== undefined)
-  ) {
+  if (hasAllSubscriptions(providerAccountId)) {
     return true
   }
   const isBanned = await checkBotStatus()

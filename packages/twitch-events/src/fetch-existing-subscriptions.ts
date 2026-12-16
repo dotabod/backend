@@ -105,13 +105,14 @@ const storeSubscription = function storeSubscription(subscription: Subscription)
   fetchedCount += 1
 }
 
-const storePage = function storePage(page: SubscriptionPage): void {
+const storePage = function storePage(page: SubscriptionPage): string | undefined {
   if (page.total !== undefined && totalSubscriptions === 0) {
     totalSubscriptions = page.total
   }
   for (const subscription of page.data) {
     storeSubscription(subscription)
   }
+  return page.pagination?.cursor
 }
 
 const logProgress = function logProgress(progress: FetchProgress): number {
@@ -149,15 +150,15 @@ const fetchPages = async function fetchPages(
   cursor: string | undefined,
   progress: FetchProgress
 ): Promise<number> {
-  const page = await fetchPage(cursor)
-  storePage(page)
+  // Keep only the cursor across the next await. Holding the page here pins
+  // every parsed subscription until the last request completes.
+  const nextCursor = storePage(await fetchPage(cursor))
   const nextProgress = {
     lastLogTime: progress.lastLogTime,
     pageCount: progress.pageCount + 1,
   }
   nextProgress.lastLogTime = logProgress(nextProgress)
 
-  const nextCursor = page.pagination?.cursor
   return nextCursor === undefined || nextCursor.length === 0
     ? nextProgress.pageCount
     : await fetchPages(nextCursor, nextProgress)

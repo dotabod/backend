@@ -450,6 +450,7 @@ export const seedSubscriptions = function seedSubscriptions(
   userId: string,
   types: readonly (keyof TwitchEventTypes)[]
 ) {
+  eventSubMap.set(userId, {})
   for (const type of types) {
     recordSubscription(userId, type, `${userId}-${type}`)
   }

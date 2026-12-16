@@ -36,6 +36,7 @@ class SteamHealthCheck(unittest.TestCase):
                 snapshot = {"gcReady": ready, "updatedAt": now - age}
                 path.write_text(json.dumps(snapshot, separators=(",", ":")))
                 self.assertEqual(healthy(), expected, snapshot)
-            for body in ["", "{}", str(now), '{"gcReady":true,"updatedAt":' + str(now)]:
+            ready_prefix = '{"gcReady":true,"updatedAt":' + str(now)
+            for body in ("", "{}", str(now), ready_prefix + '}\n{}', ready_prefix):
                 path.write_text(body)
                 self.assertFalse(healthy(), body)
