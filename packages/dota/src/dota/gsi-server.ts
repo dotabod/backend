@@ -18,15 +18,9 @@ import { closeTwitchBetById } from '../twitch/lib/resolve-match'
 import type { Abilities, Items, SocketClient } from '../types'
 import { getDiagnosticPayload } from './diagnostic-payload'
 import { initDotaPatchChecker } from './dota-patch-checker'
-import {
-  expireChangeBaseline,
-  fillMissingChanges,
-  newData,
-  processChanges,
-  processUnmarkedKillListChanges,
-  recoverMultiAccount,
-} from './global-event-emitter'
+import { expireChangeBaseline, processLivePacket } from './global-event-emitter'
 import { emitMinimapBlockerStatus } from './gsi-handler'
+import { createGsiListener, GSI_BODY_LIMIT } from './gsi-ingress.js'
 import type { GSIServerInterface } from './gsi-server-types'
 import { gsiHandlers } from './lib/consts'
 import { isGsiFresh } from './lib/get-current-match-id'
@@ -39,7 +33,8 @@ import { deleteClipsBatch } from './lib/twitch-utils'
 import { updateMmr } from './lib/update-mmr'
 import { createMatchVerifier } from './lib/verify-recent-matches'
 import { recordOverlaySocketActivity } from './setup-signals'
-import { validateToken } from './validate-token'
+import { validateTokenRequest } from './validate-token.js'
+import type { AuthenticatedGsiPacket } from './validate-token.js'
 import {
   getWinLossRoom,
   WIN_LOSS_PREVIEW_CLIENT_TYPE,
@@ -524,6 +519,28 @@ const allowedOrigins = [
   'https://tooltips.dotabod.com',
 ]
 
+const handlePacket = async function handlePacket(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  body: AuthenticatedGsiPacket
+): Promise<void> {
+  // Count every parsed post, even bad tokens, to measure the tunnel.
+  gsiIngressHealth.record()
+  try {
+    if (await validateTokenRequest({ body, headers: req.headers, socket: req.socket }, res)) {
+      await processLivePacket(body, res)
+    }
+  } catch (error) {
+    logger.error('[GSI] Packet processing failed', {
+      error: error instanceof Error ? error.name : 'unknown',
+    })
+    if (!res.headersSent && !res.destroyed) {
+      res.writeHead(500)
+      res.end()
+    }
+  }
+}
+
 class GSIServer implements GSIServerInterface {
   io: GsiSocketServer
 
@@ -532,9 +549,16 @@ class GSIServer implements GSIServerInterface {
 
     const app = express()
     app.disable('x-powered-by')
-    const httpServer = http.createServer((request, response) => {
-      app(request, response)
-    })
+    const httpServer = http.createServer(
+      createGsiListener(
+        (req, res) => {
+          app(req, res)
+        },
+        (req, res, body) => {
+          void handlePacket(req, res, body)
+        }
+      )
+    )
     this.io = new Server<ClientToServerEvents, DefaultEventsMap, InterServerEvents, GsiSocketData>(
       httpServer,
       {
@@ -547,24 +571,15 @@ class GSIServer implements GSIServerInterface {
     )
 
     app.use(cors({ origin: allowedOrigins }))
-    app.use(json({ limit: '1mb' }))
-    app.use(urlencoded({ extended: true, limit: '1mb' }))
+    app.use(json({ limit: GSI_BODY_LIMIT }))
+    app.use(urlencoded({ extended: true, limit: GSI_BODY_LIMIT }))
     app.use(handleBodyParserError)
 
     app.post(
       '/',
-      (_req: Request, _res: Response, next: () => void) => {
-        // Count every post, even ones with a bad token, because this measures the tunnel
-        gsiIngressHealth.record()
-        next()
-      },
-      validateToken,
-      recoverMultiAccount,
-      fillMissingChanges,
-      processChanges('previously'),
-      processChanges('added'),
-      processUnmarkedKillListChanges,
-      newData
+      (req: Request<Record<string, string>, unknown, AuthenticatedGsiPacket>, res: Response) => {
+        void handlePacket(req, res, req.body)
+      }
     )
 
     // Track resubscribe request timestamps separately from regular GSI posts
