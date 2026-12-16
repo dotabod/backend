@@ -93,6 +93,27 @@ interface RetentionTelemetryRuntime {
   log: (message: string, telemetry: DotaRetentionTelemetry) => void
 }
 
+const summarizeMemory = function summarizeMemory(
+  memoryUsage: NodeJS.MemoryUsage,
+  heapSpaces: RetentionTelemetrySources['heapSpaces']
+): DotaRetentionTelemetry['memory'] {
+  // V8 can change the order or availability of spaces. Keep missing values
+  // distinct from an empty space and report used bytes separately from capacity.
+  const spaces = new Map(heapSpaces.map((space) => [space.space_name, space]))
+  return {
+    arrayBuffersBytes: memoryUsage.arrayBuffers,
+    codeSpaceUsedBytes: spaces.get('code_space')?.space_used_size ?? null,
+    externalBytes: memoryUsage.external,
+    heapTotalBytes: memoryUsage.heapTotal,
+    heapUsedBytes: memoryUsage.heapUsed,
+    largeObjectSpaceUsedBytes: spaces.get('large_object_space')?.space_used_size ?? null,
+    newSpaceBytes: spaces.get('new_space')?.space_size ?? null,
+    newSpaceUsedBytes: spaces.get('new_space')?.space_used_size ?? null,
+    oldSpaceUsedBytes: spaces.get('old_space')?.space_used_size ?? null,
+    rssBytes: memoryUsage.rss,
+  }
+}
+
 export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry({
   activeResources,
   clients,
@@ -149,9 +170,6 @@ export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry(
     staleHandlers += fresh ? 0 : 1
   }
 
-  // V8 can change the order or availability of spaces. Keep missing values
-  // distinct from an empty space and report used bytes separately from capacity.
-  const spaces = new Map(heapSpaces.map((space) => [space.space_name, space]))
   return {
     activeResources: {
       tcpSockets: activeResources.filter((name) => name === 'TCPSocketWrap').length,
@@ -173,18 +191,7 @@ export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry(
       draftStart: draftStartMatches,
       gameInProgressClip: gameInProgressClipMatches,
     },
-    memory: {
-      arrayBuffersBytes: memoryUsage.arrayBuffers,
-      codeSpaceUsedBytes: spaces.get('code_space')?.space_used_size ?? null,
-      externalBytes: memoryUsage.external,
-      heapTotalBytes: memoryUsage.heapTotal,
-      heapUsedBytes: memoryUsage.heapUsed,
-      largeObjectSpaceUsedBytes: spaces.get('large_object_space')?.space_used_size ?? null,
-      newSpaceBytes: spaces.get('new_space')?.space_size ?? null,
-      newSpaceUsedBytes: spaces.get('new_space')?.space_used_size ?? null,
-      oldSpaceUsedBytes: spaces.get('old_space')?.space_used_size ?? null,
-      rssBytes: memoryUsage.rss,
-    },
+    memory: summarizeMemory(memoryUsage, heapSpaces),
     processCpuMicros,
     registries,
     uptimeSeconds,
