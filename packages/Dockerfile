@@ -85,4 +85,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=5s 
   CMD case "$SERVICE_CONTEXT" in *steam) exec node healthcheck.mjs ;; esac
 # Dota turns over full GSI packets on every POST. Bound V8's young generation
 # for that workload only. Leave old space and the other services at their defaults.
-CMD ["sh", "-c", "if [ \"$SERVICE_CONTEXT\" = packages/dota ]; then set -- --max-semi-space-size=16; fi; exec node \"$@\" ${CPU_PROF:+--cpu-prof --cpu-prof-dir=/tmp/profiles} dist/index.js"]
+CMD ["sh", "-c", "if [ \"$SERVICE_CONTEXT\" = packages/dota ]; then set -- --max-semi-space-size=32; fi; exec node \"$@\" ${CPU_PROF:+--cpu-prof --cpu-prof-dir=/tmp/profiles} dist/index.js"]
