@@ -1,4 +1,4 @@
-import { ApiClient } from '@twurple/api'
+import type { ApiClient } from '@twurple/api'
 
 import { logger } from '../logger'
 import { getAuthProvider } from './get-auth-provider'
@@ -70,10 +70,14 @@ export const getTwitchAPI = async (
     logger.error('[TWITCH] Error adding user to auth provider', { error, lookupTwitchId, twitchId })
   }
 
-  // Create API client if it doesn't exist yet
+  // Normal chat delivery and subscription scans only need HTTP headers.
+  // Load the SDK on the first API call, then recheck after the shared import.
   if (apiClient === null) {
-    apiClient = new ApiClient({ authProvider })
-    logger.info('[TWITCH] Created new API client', { twitchId: lookupTwitchId })
+    const { ApiClient: TwitchClient } = await import('@twurple/api')
+    if (apiClient === null) {
+      apiClient = new TwitchClient({ authProvider })
+      logger.info('[TWITCH] Created new API client', { twitchId: lookupTwitchId })
+    }
   }
 
   // Return the API client
