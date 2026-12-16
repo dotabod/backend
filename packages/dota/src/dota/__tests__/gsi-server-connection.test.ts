@@ -144,10 +144,13 @@ describe('overlay socket connection state', () => {
   })
 
   it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {
-    new GSIServer()
+    const { io } = new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    getDBUser.mockResolvedValue({ result: { token: 'diagnostic-token' } })
     const broadcastEmit = vi.fn<DiagnosticBroadcast>()
     const socket = {
-      data: { clientType: 'setup-diagnostic', dotabodClient: { token: 'diagnostic-token' } },
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
       emit: vi.fn(),
       handshake: { auth: { client: 'setup-diagnostic', token: 'diagnostic-token' } },
       join: vi.fn(),
@@ -155,6 +158,9 @@ describe('overlay socket connection state', () => {
       to: vi.fn<DiagnosticRoomTarget>().mockReturnValue({ emit: broadcastEmit }),
     }
 
+    socketState.middleware.get(io)?.(socket, next)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next).toHaveBeenCalledExactlyOnceWith()
     await socketState.handlers.get('connection')?.(socket)
 
     expect(recordOverlaySocketActivity).not.toHaveBeenCalled()
@@ -174,7 +180,7 @@ describe('overlay socket connection state', () => {
       emit: vi.fn(),
       handshake: { auth: { client: 'profile-wl', twitchId: 'channel-1' } },
     }
-    const next = vi.fn()
+    const next = vi.fn<(error?: Error) => void>()
 
     socketState.middleware.get(io)?.(socket, next)
     await vi.waitFor(() => {
@@ -239,7 +245,7 @@ describe('overlay socket connection state', () => {
       emit: vi.fn(),
       handshake: { auth: { token: 'overlay-token' } },
     }
-    const next = vi.fn()
+    const next = vi.fn<(error?: Error) => void>()
 
     socketState.middleware.get(io)?.(socket, next)
     await Promise.resolve()

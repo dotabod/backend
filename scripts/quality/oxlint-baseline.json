@@ -2355,22 +2355,6 @@
         "severity": "error"
       }
     },
-    "0fadc40f86133d0fa3259987865f63a28f27933cce98f78fb761ee68768425ee": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["", "socketState.middleware?.(socket, next)", "await Promise.resolve()"],
-            "message": "",
-            "span": "next"
-          }
-        ],
-        "message": "Value-returning function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
     "0fc1b6bbe80987025ec655604b795b898366ca0327a044aaf2db97e528758c70": {
       "count": 1,
       "diagnostic": {
@@ -5912,26 +5896,6 @@
         "severity": "error"
       }
     },
-    "2d7f783cc76fa8b71ae878b9e57a97cd9c9413e8cbff14d7f6acfe347d744f57": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(constructor-for-side-effects)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "getDBUser.mockResolvedValue({ result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
-        "severity": "error"
-      }
-    },
     "2de32e45d5b499d71c00edeb9270bd50869f96d56781ee42c11148ddf856da1a": {
       "count": 1,
       "diagnostic": {
@@ -6555,26 +6519,6 @@
           }
         ],
         "message": "Unsafe member access .key on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "32b33502dc5632a549f1e1f52da4d91a1dfb73f7cd5b5a49a3f9727c3fc3f083": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-new)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              ".mockResolvedValueOnce({ reason: 'User successfully retrieved', result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Do not use 'new' for side effects.",
         "severity": "error"
       }
     },
@@ -10419,26 +10363,6 @@
           }
         ],
         "message": "Expected the Promise rejection reason to be an Error",
-        "severity": "error"
-      }
-    },
-    "4dad60d7fbda4b06920b10cbde9560a278698b9850b0898c3f86f4cf241d478f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(constructor-for-side-effects)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
         "severity": "error"
       }
     },
@@ -15838,22 +15762,6 @@
         "severity": "error"
       }
     },
-    "7b064467a2cd4a9dac9be7eed0cf723f731e677b695e5b0189d3475bfda7e137": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["", "socketState.middleware?.(socket, next)", "await vi.waitFor(() => {"],
-            "message": "",
-            "span": "next"
-          }
-        ],
-        "message": "Value-returning function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
     "7b297f5681969a14780042825868d1f8cef2a510981fa5568a79214600116dd7": {
       "count": 1,
       "diagnostic": {
@@ -17716,26 +17624,6 @@
         "severity": "error"
       }
     },
-    "8ae7ebadd0fb6c3e7086af1f48a8110e682d61d1a97f17f30b10f5b7c358e197": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-new)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Do not use 'new' for side effects.",
-        "severity": "error"
-      }
-    },
     "8aed2c222bf9ce27f46bb2fa1c572238623010b71dbf56958e951ea4c038d982": {
       "count": 1,
       "diagnostic": {
@@ -18407,26 +18295,6 @@
           }
         ],
         "message": "Unsafe member access .delayedGames on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "8ed5892f86c6ef632ea2cea325d34d162a0ae8a559fb31ef43b4a93afa47d9b0": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(class-methods-use-this)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "Server: class {",
-              "use(handler: SocketMiddleware) {",
-              "socketState.middleware = handler"
-            ],
-            "message": "",
-            "span": "use"
-          }
-        ],
-        "message": "Expected method `use` to have this.",
         "severity": "error"
       }
     },
@@ -20436,26 +20304,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "9f0cb9a0bee3942699b2663f287dc019e4284e4d6f0822c161f361a60048d81b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-new)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "getDBUser.mockResolvedValue({ result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Do not use 'new' for side effects.",
         "severity": "error"
       }
     },
@@ -25208,26 +25056,6 @@
         "severity": "error"
       }
     },
-    "c3304ee86852eff0094dc948baa502c07446a12b74841595dfb1546cb59d86cf": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "handlers: new Map<string, ServerConnectionHandler>(),",
-              "middleware: null as SocketMiddleware | null,",
-              "requestHandlers: new Map<string, SocketEventHandler>(),"
-            ],
-            "message": "",
-            "span": "null as SocketMiddleware | null"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
     "c35454d19f2ba790911f8ca858c158af406f08185146ac2a81da760a182ce238": {
       "count": 1,
       "diagnostic": {
@@ -27139,26 +26967,6 @@
           }
         ],
         "message": "Return statement should not be used in Promise executor.",
-        "severity": "error"
-      }
-    },
-    "d13c59a7bf6af388830ca4d90e659eff75155bcf7c899897e4287257d615b6e7": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(constructor-for-side-effects)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              ".mockResolvedValueOnce({ reason: 'User successfully retrieved', result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
         "severity": "error"
       }
     },
