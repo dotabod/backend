@@ -7,10 +7,10 @@ import { logger, supabase } from '@dotabod/shared-utils'
 // Page through with .range() so every account is covered.
 const PAGE_SIZE = 1000
 
-const fetchAccountPage = async function fetchAccountPage(
+const appendAccountPage = async function appendAccountPage(
   from: number,
   ids: string[]
-): Promise<void> {
+): Promise<boolean> {
   const { data, error } = await supabase
     .from('accounts')
     .select('providerAccountId, users!inner(followers)')
@@ -31,7 +31,15 @@ const fetchAccountPage = async function fetchAccountPage(
       ids.push(row.providerAccountId)
     }
   }
-  if (data.length === PAGE_SIZE) {
+  return data.length === PAGE_SIZE
+}
+
+// Retain only the selected IDs while requesting the next page.
+const fetchAccountPage = async function fetchAccountPage(
+  from: number,
+  ids: string[]
+): Promise<void> {
+  if (await appendAccountPage(from, ids)) {
     await fetchAccountPage(from + PAGE_SIZE, ids)
   }
 }

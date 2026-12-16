@@ -42,22 +42,7 @@ RUN mkdir -p temp assets
 
 # Create a simple entrypoint script
 RUN echo '#!/bin/bash\n\
-  # Refresh hero assets on startup so newly released heroes become matchable.\n\
-  echo "Refreshing hero reference images..."\n\
-  python -m src.dota_heroes\n\
-  \n\
-  # Print diagnostic information to help with debugging\n\
-  echo "Debugging environment information:"\n\
-  echo "Current directory: $(pwd)"\n\
-  echo "Files in current directory: $(ls -la)"\n\
-  echo "Python path: $PYTHONPATH"\n\
-  echo "Python version: $(python --version)"\n\
-  echo "Testing imports..."\n\
-  python -c "import sys; print(sys.path)"\n\
-  python -c "import src.clip_utils; print(\"clip_utils imported successfully\")"\n\
-  \n\
-  # Start the Gunicorn server with a single worker to ensure queue system works properly\n\
-  # The app will be initialized during startup through @app.before_first_request\n\
+  # The API refreshes assets once, before loading the portrait templates.\n\
   exec gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 300 src.api_server:app\n\
   ' > /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 

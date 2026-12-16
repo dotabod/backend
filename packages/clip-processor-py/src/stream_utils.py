@@ -3,10 +3,8 @@ import logging
 import tempfile
 import time
 from pathlib import Path
-import streamlink
 import cv2
 import numpy as np
-from streamlink.stream import Stream
 import re
 
 # Try to import pytesseract for OCR-based detection
@@ -48,6 +46,9 @@ def get_stream_url(username, quality='best'):
         str: URL of the stream or None if stream is not available
     """
     try:
+        # Clip jobs use the HTTP download path and never need Streamlink.
+        import streamlink
+
         # Construct the Twitch URL
         url = f"https://www.twitch.tv/{username}"
         logger.info(f"Getting stream URL for: {url}")
@@ -145,10 +146,6 @@ def capture_frame_from_stream(username, quality='1080p60', max_retries=5, retry_
             for attempt in range(max_attempts):
                 success, frame = capture.read()
                 if success:
-                    # Save the frame
-                    cv2.imwrite(str(frame_path), frame)
-                    logger.info(f"Frame captured and saved to {frame_path}")
-
                     # Check if the frame is likely an ad or "preparing" screen
                     if is_preparing_screen(frame):
                         logger.warning("Detected 'preparing your stream' screen, retrying...")
@@ -156,7 +153,8 @@ def capture_frame_from_stream(username, quality='1080p60', max_retries=5, retry_
                         # Continue to the next retry
                         break
                     else:
-                        # Release the capture and return the path
+                        cv2.imwrite(str(frame_path), frame)
+                        logger.info(f"Frame captured and saved to {frame_path}")
                         capture.release()
                         return str(frame_path)
 
@@ -202,11 +200,13 @@ def is_preparing_screen(frame):
             logger.info(f"Detected possible ad/preparing screen (dark/uniform): mean={mean_val:.1f}, std={std_val:.1f}")
             return True
 
-        # Save the debug image if needed
-        debug_frames_dir = TEMP_DIR / "debug_frames"
-        debug_frames_dir.mkdir(exist_ok=True)
-        debug_path = debug_frames_dir / f"screen_check_{int(time.time())}.jpg"
-        cv2.imwrite(str(debug_path), frame)
+        del gray
+        debug = os.environ.get("DEBUG_IMAGES", "").lower() in ("1", "true", "yes")
+        if debug:
+            debug_frames_dir = TEMP_DIR / "debug_frames"
+            debug_frames_dir.mkdir(exist_ok=True)
+            debug_path = debug_frames_dir / f"screen_check_{int(time.time())}.jpg"
+            cv2.imwrite(str(debug_path), frame)
 
         # If pytesseract is available, perform OCR to detect specific text
         if TESSERACT_AVAILABLE:
@@ -218,9 +218,10 @@ def is_preparing_screen(frame):
                 _, thresh = cv2.threshold(cv2.cvtColor(enhanced, cv2.COLOR_BGR2GRAY),
                                          150, 255, cv2.THRESH_BINARY)
 
-                # Save the processed image for OCR
-                processed_path = debug_frames_dir / f"ocr_processed_{int(time.time())}.jpg"
-                cv2.imwrite(str(processed_path), thresh)
+                del enhanced
+                if debug:
+                    processed_path = debug_frames_dir / f"ocr_processed_{int(time.time())}.jpg"
+                    cv2.imwrite(str(processed_path), thresh)
 
                 # Extract text from the image
                 text = pytesseract.image_to_string(thresh)
@@ -335,10 +336,6 @@ def capture_multiple_frames(username, quality='1080p60', num_frames=3, interval=
                 for attempt in range(max_attempts):
                     success, frame = capture.read()
                     if success:
-                        # Save the frame
-                        frame_path = frames_dir / f"{username}_{session_id}_frame_{i}.jpg"
-                        cv2.imwrite(str(frame_path), frame)
-
                         # Check if it's a "preparing" screen
                         if is_preparing_screen(frame):
                             logger.warning(f"Frame {i+1} appears to be a 'preparing' screen, retrying...")
@@ -346,7 +343,8 @@ def capture_multiple_frames(username, quality='1080p60', num_frames=3, interval=
                             time.sleep(0.5)  # Wait before retrying
                             break
                         else:
-                            # Valid frame captured
+                            frame_path = frames_dir / f"{username}_{session_id}_frame_{i}.jpg"
+                            cv2.imwrite(str(frame_path), frame)
                             logger.info(f"Frame {i+1}/{num_frames} captured and saved to {frame_path}")
                             frame_paths.append(str(frame_path))
                             retries_left = max_retries  # Reset retries for next frame

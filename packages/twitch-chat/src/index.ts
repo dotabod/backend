@@ -1,6 +1,3 @@
-import { lstatSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
-
 import {
   checkBotStatus,
   checkSupabaseHealth,
@@ -8,9 +5,6 @@ import {
   logger,
   startHeartbeat,
 } from '@dotabod/shared-utils'
-import { use } from 'i18next'
-import FsBackend from 'i18next-fs-backend'
-import type { FsBackendOptions } from 'i18next-fs-backend'
 
 import { ensureEventSubInitialized } from './conduit-setup'
 import { clearDisableCache } from './disable-cache'
@@ -79,22 +73,6 @@ const startup = async function startup() {
     if (isBanned) {
       logger.error('Bot is banned!')
     }
-
-    await use(FsBackend).init<FsBackendOptions>({
-      backend: {
-        loadPath: join('./locales/{{lng}}/{{ns}}.json'),
-      },
-      defaultNS: 'translation',
-      fallbackLng: 'en',
-      initAsync: false,
-      lng: 'en',
-      preload: readdirSync(join('./locales')).filter((fileName: string) => {
-        const joinedPath = join(join('./locales'), fileName)
-        return lstatSync(joinedPath).isDirectory()
-      }),
-    })
-
-    logger.info('Loaded i18n for chat')
 
     // Report liveness to the Uptime Kuma push monitor
     startHeartbeat()

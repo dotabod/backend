@@ -1,0 +1,36 @@
+diff --git a/protobufs/generated/_load.js b/protobufs/generated/_load.js
+--- a/protobufs/generated/_load.js
++++ b/protobufs/generated/_load.js
+@@ -4,2 +4,20 @@
+ const Schema = module.exports;
+-const {Root} = require('protobufjs');
++const {Root: ProtobufRoot} = require('protobufjs');
++
++// The generated calls below merge 89 independent descriptors, with later files
++// winning name collisions. Index their names in that same order, but only build
++// the reflection graph for a file on first use. Never merge descriptor trees:
++// two files can define different nested types with the same name.
++const Root = {
++	fromJSON(descriptor) {
++		let root;
++		const loaders = {};
++		for (const name of Object.keys(descriptor.nested || {})) {
++			loaders[name] = () => {
++				root ??= ProtobufRoot.fromJSON(descriptor);
++				return root[name];
++			};
++		}
++		return loaders;
++	}
++};
+diff --git a/components/03-messages.js b/components/03-messages.js
+--- a/components/03-messages.js
++++ b/components/03-messages.js
+@@ -349,1 +349,2 @@
+-	static _encodeProto(proto, data) {
++	static _encodeProto(proto, data) {
++		if (typeof proto === 'function') proto = proto();
+@@ -360,1 +361,2 @@
+-	static _decodeProto(proto, encoded) {
++	static _decodeProto(proto, encoded) {
++		if (typeof proto === 'function') proto = proto();

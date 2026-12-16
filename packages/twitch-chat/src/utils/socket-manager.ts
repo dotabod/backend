@@ -20,24 +20,13 @@ export const io = new Server({
   transports: ['websocket', 'polling'],
 })
 
-// Map to track connected sockets
-const connectedSockets = new Map<string, boolean>()
+const chatRoom = 'twitch-chat-messages'
+// Reuse the room selector. Socket.IO resolves its current members on each emit.
+const subscribers = io.to(chatRoom)
 
-// Check if any sockets are connected
+// Socket.IO removes room membership on disconnect, including abrupt closes.
 export const hasDotabodSocket = function hasDotabodSocket(): boolean {
-  return connectedSockets.size > 0
-}
-
-// Add a socket to the connected sockets map
-const addSocket = function addSocket(socketId: string): void {
-  connectedSockets.set(socketId, true)
-  logger.info(`Socket ${socketId} added, total sockets: ${connectedSockets.size}`)
-}
-
-// Remove a socket from the connected sockets map
-const removeSocket = function removeSocket(socketId: string): void {
-  connectedSockets.delete(socketId)
-  logger.info(`Socket ${socketId} removed, remaining sockets: ${connectedSockets.size}`)
+  return io.sockets.adapter.rooms.has(chatRoom)
 }
 
 // Emit a chat message to connected sockets
@@ -57,7 +46,7 @@ export const emitChatMessage = function emitChatMessage(
     messageId: string
   }
 ): void {
-  io.to('twitch-chat-messages').emit('msg', broadcasterLogin, chatterLogin, text, metadata)
+  subscribers.emit('msg', broadcasterLogin, chatterLogin, text, metadata)
 }
 
 // Emit an event to connected sockets
@@ -66,7 +55,7 @@ export const emitEvent = function emitEvent(
   broadcasterId: string,
   data: unknown
 ): void {
-  io.to('twitch-chat-messages').emit('event', type, broadcasterId, data)
+  subscribers.emit('event', type, broadcasterId, data)
 }
 
 // Attach every connection handler, then open the port. dota reconnects within a second
@@ -81,9 +70,7 @@ export const setupSocketServer = function setupSocketServer(
     logger.info(`Found a connection! Socket ID: ${socket.id}`)
 
     try {
-      void socket.join('twitch-chat-messages')
-      // Track this specific socket
-      addSocket(socket.id)
+      void socket.join(chatRoom)
     } catch (error) {
       logger.error('Could not join twitch-chat-messages socket', error)
       return
@@ -95,7 +82,6 @@ export const setupSocketServer = function setupSocketServer(
 
     socket.on('reconnect', () => {
       logger.info(`Reconnecting to the server. Socket ID: ${socket.id}`)
-      addSocket(socket.id)
     })
 
     socket.on('reconnect_attempt', (attemptNumber) => {
@@ -104,12 +90,10 @@ export const setupSocketServer = function setupSocketServer(
 
     socket.on('reconnect_failed', () => {
       logger.error(`Reconnect failed. Socket ID: ${socket.id}`)
-      removeSocket(socket.id)
     })
 
     socket.on('reconnect_error', (error) => {
       logger.error(`Reconnect error. Socket ID: ${socket.id}`, error)
-      removeSocket(socket.id)
     })
 
     socket.on('error', (error) => {
@@ -118,7 +102,6 @@ export const setupSocketServer = function setupSocketServer(
 
     socket.on('disconnect', (reason, details) => {
       logger.info(`Socket disconnected. Socket ID: ${socket.id}. Reason: ${reason}`, details)
-      removeSocket(socket.id)
     })
 
     onConnection(socket)

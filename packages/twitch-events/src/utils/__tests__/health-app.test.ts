@@ -11,8 +11,9 @@ const healthResponseSchema = z.object({
 })
 
 describe(createHealthApp, () => {
-  it('reports socket liveness without disclosing the Express version', async () => {
-    const app = createHealthApp(() => true)
+  it('reports live socket state and only serves the health route', async () => {
+    let connected = true
+    const app = createHealthApp(() => connected)
     const server = app.listen(0, '127.0.0.1')
     await once(server, 'listening')
 
@@ -33,6 +34,30 @@ describe(createHealthApp, () => {
         body: { eventsConnected: true, status: 'ok' },
         status: 200,
         xPoweredBy: null,
+      })
+      connected = false
+      const url = new URL(response.url)
+      const offline = await fetch(new URL('/WEBHOOK/?probe=1', url))
+      const head = await fetch(url, { method: 'HEAD' })
+      const other = await fetch(new URL('/webhook/other', url))
+      const post = await fetch(url, { method: 'POST' })
+      const options = await fetch(url, { method: 'OPTIONS' })
+      expect({
+        allow: options.headers.get('allow'),
+        body: healthResponseSchema.parse(await offline.json()),
+        headBody: await head.text(),
+        headLength: head.headers.get('content-length'),
+        headStatus: head.status,
+        other: other.status,
+        post: post.status,
+      }).toStrictEqual({
+        allow: 'GET,HEAD',
+        body: { eventsConnected: false, status: 'ok' },
+        headBody: '',
+        headLength: offline.headers.get('content-length'),
+        headStatus: 200,
+        other: 404,
+        post: 404,
       })
     } finally {
       const closed = once(server, 'close')

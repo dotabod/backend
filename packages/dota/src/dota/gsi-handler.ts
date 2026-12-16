@@ -177,13 +177,22 @@ class GSIHandler implements GSIHandlerType {
 
   private badgeRequest: BadgeRequest | null = null
 
-  mapBlocker: DataBroadcasterInterface
-  neutralItemTimer: NeutralItemTimer
+  // Offline accounts need a handler for recovery, but no per-match helpers.
+  private broadcaster?: DataBroadcasterInterface
+  private itemTimer?: NeutralItemTimer
+
+  get mapBlocker(): DataBroadcasterInterface {
+    this.broadcaster ??= new DataBroadcaster(this.client.token)
+    return this.broadcaster
+  }
+
+  get neutralItemTimer(): NeutralItemTimer {
+    this.itemTimer ??= new NeutralItemTimer(this)
+    return this.itemTimer
+  }
 
   constructor(dotaClient: SocketClient) {
     this.client = dotaClient
-    this.mapBlocker = new DataBroadcaster(this.client.token)
-    this.neutralItemTimer = new NeutralItemTimer(this)
 
     const isBotDisabled = getValueOrDefault(
       DBSettings.commandDisable,

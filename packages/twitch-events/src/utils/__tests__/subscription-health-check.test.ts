@@ -158,6 +158,6 @@ describe(runSubscriptionHealthCheck, () => {
 
     expect(fetchState.calls.some((u) => u.includes('eventsub/subscriptions'))).toBeTruthy()
     // The fetched stream.online sub was loaded into the cache for that broadcaster.
-    expect(eventSubMap.get('111')?.['stream.online']).toMatchObject({ id: 's1' })
+    expect(eventSubMap.get('111')?.['stream.online']).toBe('s1')
   })
 })

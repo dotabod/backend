@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { clearSubscriptions, resetState, state, subscribeToEvents } from './shared-mocks.ts'
+import {
+  clearSubscriptions,
+  resetState,
+  seedSubscriptions,
+  state,
+  subscribeToEvents,
+} from './shared-mocks.ts'
 
 const originalClientId = process.env.TWITCH_CLIENT_ID
 
@@ -33,6 +39,35 @@ describe(subscribeToEvents, () => {
     state.accountIds = ['111']
     await subscribeToEvents()
     expect(state.subscribeCalls).toHaveLength(0)
+  })
+
+  it('counts complete channels and repairs gaps across full and partial chunks', async () => {
+    state.accountIds = Array.from({ length: 67 }, (_, index) => String(index + 1))
+    const required = [
+      'channel.chat.message',
+      'stream.offline',
+      'stream.online',
+      'user.update',
+      'channel.prediction.begin',
+      'channel.prediction.progress',
+      'channel.prediction.lock',
+      'channel.prediction.end',
+      'channel.poll.begin',
+      'channel.poll.progress',
+      'channel.poll.end',
+    ] as const
+    for (const id of state.accountIds) {
+      seedSubscriptions(id, id === '31' || id === '67' ? required.slice(0, -1) : required)
+    }
+    await subscribeToEvents()
+    expect(state.subscribeCalls.map(({ type, userId }) => [userId, type])).toStrictEqual([
+      ['31', 'channel.poll.end'],
+      ['67', 'channel.poll.end'],
+    ])
+    expect(state.logInfo.at(-1)).toMatchObject({
+      message: '[TWITCHEVENTS] Subscription process completed',
+      meta: { errorCount: 0, success: 67, total: 67 },
+    })
   })
 
   it('subscribes every account to all required event types', async () => {

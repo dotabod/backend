@@ -48,9 +48,24 @@ describe(fetchExistingSubscriptions, () => {
     ]
     await fetchExistingSubscriptions()
     expect(eventSubMap.get('111')).toBeDefined()
-    expect(eventSubMap.get('111')?.['stream.online']).toMatchObject({
-      id: 's1',
-      status: 'enabled',
+    expect(eventSubMap.get('111')?.['stream.online']).toBe('s1')
+  })
+
+  it('updates one ID across pages without losing other types', async () => {
+    fetchState.queue = [
+      {
+        json: {
+          data: [sub({ id: 'first' }), sub({ id: 'offline', type: 'stream.offline' })],
+          pagination: { cursor: 'second' },
+        },
+        status: 200,
+      },
+      { json: { data: [sub({ id: 'replacement' })] }, status: 200 },
+    ]
+    await fetchExistingSubscriptions()
+    expect(eventSubMap.get('111')).toStrictEqual({
+      'stream.offline': 'offline',
+      'stream.online': 'replacement',
     })
   })
 

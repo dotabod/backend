@@ -15,7 +15,7 @@ import MongoDBSingleton from './mongo-db-singleton'
 import { SteamPlayerSummaryService } from './player-summaries'
 import type { SteamPlayerSummary } from './player-summaries'
 import { getSocketIoServer } from './socket-server'
-import { hasSourceTvClient, SourceTvPoll, uniqueSourceTvGames } from './source-tv-games.js'
+import { hasSourceTvClient, SourceTvPoll } from './source-tv-games.js'
 import type { Cards, DelayedGames } from './types/index'
 import type { MatchMinimalDetailsResponse } from './types/match-minimal-details'
 import CustomError from './utils/custom-error'
@@ -64,7 +64,7 @@ const GC_TICK_MS = 15_000
 const VOLUME_DIR = './src/steam/volumes'
 const REFRESH_TOKEN_PATH = `${VOLUME_DIR}/refresh_token`
 // GC liveness snapshot the Docker HEALTHCHECK reads (node-only image: no curl).
-// See healthcheck.mjs and writeGcHealth().
+// See healthcheck.sh and writeGcHealth().
 const GC_HEALTH_PATH = `${VOLUME_DIR}/gc-health.json`
 
 // A Steam refresh token is a JWT (~200-day lifetime). Decode its `exp` claim so
@@ -325,8 +325,7 @@ class Dota {
       if (!hasSourceTvClient(this.dota2)) {
         throw new Error('Steam client does not support SourceTV')
       }
-      const games = await this.sourceTv.fetch(this.dota2)
-      const uniqueGames = uniqueSourceTvGames(games)
+      const uniqueGames = await this.sourceTv.fetch(this.dota2)
 
       if (uniqueGames.length) {
         const mongo = MongoDBSingleton
