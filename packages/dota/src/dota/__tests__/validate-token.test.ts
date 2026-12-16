@@ -229,7 +229,7 @@ describe('validateToken cleanup', () => {
       throw new Error('lookup did not start')
     }
     releaseLookup()
-    await expect(firstValidation).resolves.toBeTruthy()
-    expect(pendingCheckAuth.has('token-1')).toBeFalsy()
+    const admitted = await firstValidation
+    expect([admitted, pendingCheckAuth.has('token-1')]).toStrictEqual([true, false])
   })
 })

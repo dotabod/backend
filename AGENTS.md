@@ -38,6 +38,39 @@ This checkout shares a host with production services. Builds and repository-wide
 
 Each service must run as **exactly one replica**. They are stateful singletons and running two at once breaks things: `dota` holds per-token game state in memory and fires non-idempotent side effects with no cross-instance coordination (no socket.io Redis adapter, so overlay emits only reach the process the overlay's socket is on; no Redis lock around bet open/close, so two instances can create duplicate Twitch predictions; `map.game_state` can double-create clips). `steam` logs into one Steam account (a 2nd login mutually kicks the Dota GC session). `twitch-chat` registers an EventSub conduit shard per instance (two → duplicate chat messages). `twitch-events` is the singleton conduit manager. This also rules out Coolify _rolling_ deploys (which briefly run old+new together); deploys are a hard cutover, which is fine — each service recovers in single-digit seconds and the GSI/socket/webhook paths all self-heal via retry/reconnect. To ever scale `dota` past one replica you'd first need a socket.io Redis adapter + a cross-instance bet lock (covering both `GSIHandler` and `events/gsi-events/hero.name.ts`).
 
+## Dota CPU and memory investigations
+
+1. Confirm the target with `git remote -v`, `git status -sb` and the running image revision. On the Docker host use the commands below. If Coolify is remote, run them through `ssh -o BatchMode=yes oracle` with authorized access. A Tailscale login challenge can prevent SSH even when the host is reachable.
+
+   ```sh
+   sudo -n docker inspect -f '{{.State.StartedAt}} {{.RestartCount}} {{.Config.Image}} {{index .Config.Labels "org.opencontainers.image.revision"}}' i8gccg8
+   sudo -n docker logs --since 30m i8gccg8 2>&1 | grep -F '[DOTA] Retention telemetry' | tail -6
+   curl -fsS --max-time 10 https://gsi.dotabod.com/
+   ```
+
+2. Save the baseline before a hard cutover removes the container. Use the five-minute samples closest to uptime 300 and 900 seconds on each revision. Compute `ΔprocessCpuMicros / ΔgsiPosts` within each process. Require an increasing uptime, positive post count delta and no restart or profiling during the window. This includes background CPU. Compare post rate, fresh handlers and bytes/s too. In New Relic query `ContainerSample` for the same UTC intervals, filtered by `label.coolify.resourceName` equal to `dota`. Average `cpuPercent`, `networkRxBytesPerSecond` and `memoryUsageBytes`. Keep container memory, Node RSS and used heap separate.
+3. Compare heap minima across several GC cycles at similar loads. Track old space alongside new space, code space, external bytes, timers, handlers, pending packets and event keys. New objects and compiled code can raise a single sample. A restart resets the counters and cannot establish that growth stopped. For suspected socket retention, replay accepted and rejected connections on a hosted runner. With Socket.IO 4.8, count closed transports still in `io.sockets._preConnectSockets` after clients close. This private field is version-specific. Pre-connect `disconnect()` left rejected handshakes pending. Every middleware path must finish once via `next()` or `next(error)`, including malformed input, lookup errors and exhausted retries.
+4. Benchmark on GitHub-hosted `ubuntu-24.04-arm` with the deployed Node version, heap flags and locked dependency versions. Use synthetic JSON and a separate process to send keep-alive requests over loopback. For GSI, mount Socket.IO on both servers. Warm each path with 1,100 requests, then alternate order across four rounds of 6,000 posts at concurrency 32. Take the median of server-side `process.cpuUsage(start)` user plus system microseconds per request. Check status, headers, body, event order, delayed replies and stream transitions. Force GC only in isolated experiments. Measure real traffic with aggregate counts and lengths. Keep tokens, packet bodies, profiles and credentials out of Git and CI logs.
+5. For release and verification use the [Coolify skill](.agents/skills/dotabod-coolify-deploy/SKILL.md). Recheck errors, GSI post counts, socket counts and health after deployment. Report the duration observed and separate microbenchmarks from production results.
+
+### GSI parsing and replies
+
+- Sample the actual POST mix before changing the parser. On an authorized Docker host with `nsenter` and `tshark`, this bounded example prints aggregate framing counts only. Use the request-line filter for Origin. The deployed tshark rejected `-e http.origin` and the downstream counter still printed zero. Check the pipeline exit status and nonzero volume before interpreting counts.
+
+  ```sh
+  set -o pipefail
+  pid=$(sudo -n docker inspect -f '{{.State.Pid}}' i8gccg8)
+  sudo -n nsenter -t "$pid" -n timeout 40 tshark -n -i eth0 -a duration:26 \
+    -f 'tcp port 5120' -d tcp.port==5120,http -o tcp.desegment_tcp_streams:TRUE \
+    -o http.desegment_body:TRUE -Y 'http.request.method=="POST" && http.request.uri=="/" && !(http.request.line matches "(?i)^origin:")' \
+    -T fields -E occurrence=f -e http.content_type -e http.content_length \
+    -e http.content_encoding -e http.transfer_encoding |
+    awk -F '\t' '{n++} $1=="application/json" && $2>0 && $2<=1048576 && !$3 && !$4 {eligible++} END {print "origin-free posts",n+0,"plain JSON",eligible+0}'
+  ```
+
+- Time JSON parsing, decoding and the full HTTP round trip separately. In Node 24 ARM trials, switching to response buffers did not reduce CPU. Static headers and strings with a bounded reader for plain JSON did. Compare variants within one runner because absolute times varied across hosted machines. Recheck after runtime changes. Keep Express as the fallback before consuming the stream. Test fragmented UTF-8, BOM, scalar and malformed JSON, the 1 MiB limit, CORS and aborted requests.
+- The GSI client waits for the reply before starting its next timer. Check the three-second hold for offline and invalid packets separately from throughput tests. Missing and empty tokens are seeded in the negative cache. Returning early for those can increase traffic. To check retention in isolation, send 500 requests with 145 live, 255 offline and 100 invalid. Keep all 255 offline packets for recovery, check that 355 replies are pending at 1.85 seconds and verify completion after three seconds. Compare heap above idle while pending and again after draining. Avoid attaching raw bytes or discarded packets to delayed responses. Keep authentication after a complete JSON parse.
+
 ## CPU profile capture (Coolify)
 
 Each service runs on Coolify with `node --cpu-prof` gated by the `CPU_PROF` env var. Coolify app UUIDs: dota `i8gccg8`, twitch-events `zwg4g4c`, twitch-chat `zwgkg48`, steam `wsgwk8s`.
@@ -45,16 +78,24 @@ Each service runs on Coolify with `node --cpu-prof` gated by the `CPU_PROF` env 
 To capture: in Coolify → `<service>` app → set env `CPU_PROF=1` → Restart → let it serve traffic ~5 min → Stop (SIGTERM triggers `process.exit(0)`, node flushes). This workspace normally runs directly on `oracle`, so retrieve locally first:
 
 ```sh
-sudo -n sh -lc 'cat /var/lib/docker/volumes/<uuid>-profiles/_data/CPU.*.cpuprofile' > svc.cpuprofile
+profiles=/var/lib/docker/volumes/i8gccg8-profiles/_data
+sudo -n find "$profiles" -maxdepth 1 -name 'CPU.*.cpuprofile' -ls
+# Set file to the single basename matching the capture interval.
+umask 077
+sudo -n cat "$profiles/${file:?select a profile first}" > "${TMPDIR:-/tmp}/$file"
 ```
 
-Only when the current host does not run the `coolify` container, use the remote fallback: `ssh oracle "sudo sh -lc 'cat /var/lib/docker/volumes/<uuid>-profiles/_data/CPU.*.cpuprofile'" > svc.cpuprofile`. If Coolify is local but the volume is missing, treat that as a local deployment/profile problem.
+Only when the current host does not run the `coolify` container, run the same listing remotely and retrieve the selected profile with `ssh oracle "sudo -n cat '$profiles/$file'" > "${TMPDIR:-/tmp}/$file"` using the same variables and private umask. Concatenating multiple profiles produces invalid JSON. If Coolify is local but the volume is missing, treat that as a local deployment/profile problem.
 
-Open in Chrome DevTools → Performance → Load profile. Source maps resolve frames to `src/...`. Set `CPU_PROF=` back to empty + Restart when done.
+Open in Chrome DevTools → Performance → Load profile. Source maps resolve frames to `src/...`. Set `CPU_PROF=` back to empty + Restart when done. Obtain release authorization before interrupting a singleton.
+
+For an authorized, non-restarting Node Inspector sample, first test the probe in an isolated runner container. Check the expected revision, Node PID and that no inspector is active. Use container loopback only, a bounded capture (65 seconds at 1,500 µs worked for CPU), an automatic shutdown deadline and cleanup on error. Never publish port 9229 or force production GC. After detaching, verify `sudo -n docker exec i8gccg8 sh -c '! grep -qE ":240D .* 0A " /proc/net/tcp /proc/net/tcp6'` and `sudo -n docker top i8gccg8`. Wait out any pending close timer before attaching again. A second sample timed out when an earlier probe still had a scheduled close. Rechecking health and retrying alone after the deadline worked.
+
+Check duration, active sample count and self time. Attribute inclusive samples once per stack per category. Socket.IO wraps ordinary HTTP requests, so separate those stacks from socket events. A `replyGsi` stack ending in `writeUtf8String` measures socket writes even when the JSON response is already serialized.
 
 **Monitoring — why no in-container New Relic APM agent:** The Node APM agent (loaded via `-r newrelic`) burned excessive CPU for little benefit — dota alone sat at ~40% container CPU emitting ~540k APM datapoints/30min — so it was removed in 2026-05. Observability now comes entirely from the Oracle host `newrelic-infra` agent: `nri-docker` emits `ContainerSample` (CPU/mem/restart, faceted by `label.coolify.resourceName`) and host fluent-bit forwards container logs to NR with a `container_name` attribute. Tradeoff: we lost APM-only HTTP signals (response time, apdex, throughput, transaction error rate) with no host equivalent — backend alerts/dashboards were migrated to `ContainerSample`/`Log` queries accordingly. Do NOT re-add the `newrelic` package or `-r newrelic` to the services.
 
-**Rollback to a prior image:** look up a previous master digest with `gh api "/orgs/dotabod/packages/container/<service>/versions?per_page=5" --jq '.[] | select(.metadata.container.tags == ["master"]) | .name'`, then paste `sha256-<digest>` (dash, not colon) in Coolify's image tag/hash field and Redeploy.
+For rollback use the [verified master release procedure](.agents/skills/dotabod-coolify-deploy/SKILL.md#retry-or-roll-back). The mutable `master` tag cannot identify an earlier release.
 
 ## Vision roster pipeline (`!np` / `!gm`)
 
@@ -79,4 +120,6 @@ Debugging tools live in `scripts/clip-debug/` (`query_match.sh` for a match's fu
 
 ## Quality tooling
 
-Use standalone tools: Oxfmt, Oxlint with Ultracite anti-slop presets, TypeScript 7, Knip, Vitest 5, and tsdown. Put focused regression coverage in the change, but execute it through GitHub Actions rather than on this host. Before PR readiness, require the GitHub `CI` workflow to pass its quality, test, and full-build steps. The quality gate intentionally treats warnings as errors; keep a rule enabled and fix the source instead of adding broad ignores or suppressions.
+Use standalone tools: Oxfmt, Oxlint with Ultracite anti-slop presets, TypeScript 7, Knip, Vitest 5, and tsdown. Put focused regression coverage in the change, but execute it through GitHub Actions rather than on this host. Before PR readiness, require the GitHub `CI` workflow to pass its quality, test, and full-build steps. The quality gate intentionally treats warnings as errors. Keep rules enabled and fix the source instead of adding broad ignores or suppressions.
+
+When hosted CI reports Oxlint `NEW` and `STALE` fingerprints, fix the new diagnostics in source first. The report shows at most 20 of each. Rerun on the hosted runner, match each remaining stale diagnostic by file, rule, labels and context, then remove only the obsolete entries from `scripts/quality/oxlint-baseline.json`. Verify the diff has no new allowances or policy changes and rerun CI. Editing or removing a test mock can retire several fingerprints. Never bootstrap a new baseline to pass a feature branch.

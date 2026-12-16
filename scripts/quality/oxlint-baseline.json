@@ -4462,26 +4462,6 @@
         "severity": "error"
       }
     },
-    "21a429e53b6c52260878e4873ac31442e026c7be0c265df9bfe3aa4841dd8231": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(firstNext).toHaveBeenCalledOnce()",
-              "expect(pendingCheckAuth.has('token-1')).toBeFalsy()",
-              "})"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
-        "severity": "error"
-      }
-    },
     "21d0835d420e77c2400a14180601b7f3a462a1f3b93b59cb448eaa01c14cf444": {
       "count": 1,
       "diagnostic": {
@@ -5165,26 +5145,6 @@
         "severity": "error"
       }
     },
-    "2865fdcbce5c107796b603aff6565792dd3c7600b2127e4ec6ad61fd16436a0c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "processUnmarkedKillListChanges: vi.fn(),",
-              "recoverMultiAccount: vi.fn(),",
-              "}))"
-            ],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
     "288c80fbc1d4c0d73923c9f7b35fe32e98cf3501c576c9aa637b6e3d7d77715e": {
       "count": 1,
       "diagnostic": {
@@ -5238,26 +5198,6 @@
           }
         ],
         "message": "Unsafe member access .exit on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "28ac4b9c925ceed7da20da3154193a3a3806af0d99c10513e179fff85c4d6300": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(prefer-import-in-mock)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "vi.mock('../gsi-handler', () => ({ emitMinimapBlockerStatus: vi.fn() }))",
-              "vi.mock('../global-event-emitter', () => ({",
-              "newData: vi.fn(),"
-            ],
-            "message": "",
-            "span": "'../global-event-emitter', () => ({\n  newData: vi.fn(),\n  processChanges: () => vi.fn(),\n  processUnmarkedKillListChanges: vi.fn(),\n  recoverMultiAccount: vi.fn(),\n})"
-          }
-        ],
-        "message": "Mocked modules must be dynamic imported.",
         "severity": "error"
       }
     },
@@ -5437,26 +5377,6 @@
         "severity": "error"
       }
     },
-    "29dc38a8337a94f18037ef005c80fb3264d2ae52039b7fef50e63e98e3579721": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(jsonCalls).toStrictEqual([])",
-              "expect(pendingCheckAuth.has('token-1')).toBeFalsy()",
-              "vi.useRealTimers()"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
-        "severity": "error"
-      }
-    },
     "29e10af26e21fe42ca8dccbee4c3ecd5eca49ac3399b388fc57ec0e22796a9fb": {
       "count": 1,
       "diagnostic": {
@@ -5603,26 +5523,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "2add7600dd39c37710193a2d2d94fd1263b100e586b74a7c29d6086b2d3ce375": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "vi.mock('../setup-signals', () => ({ recordOverlaySocketActivity }))",
-              "vi.mock('../validate-token', () => ({ validateToken: vi.fn() }))",
-              ""
-            ],
-            "message": "",
-            "span": "vi.mock('../validate-token', () => ({ validateToken: vi.fn() }))"
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
         "severity": "error"
       }
     },
@@ -12429,26 +12329,6 @@
         "severity": "error"
       }
     },
-    "5ceb88aa5850b22febd8a5c939b997d10c70577d6b43c8cd60b8c4f229896529": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "expect(firstNext).toHaveBeenCalledOnce()",
-              "expect(pendingCheckAuth.has('token-1')).toBeFalsy()"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
-        "severity": "error"
-      }
-    },
     "5cede6fc9fdc5f5fd35bfcc9900484404d9cdf0a6de50976f69b4d797af548ae": {
       "count": 1,
       "diagnostic": {
@@ -15566,26 +15446,6 @@
         "severity": "error"
       }
     },
-    "794bde93ee0375edfac998a3d92036d4cf6b2263872cc350e4c681534c94701b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(prefer-import-in-mock)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "vi.mock('../setup-signals', () => ({ recordOverlaySocketActivity }))",
-              "vi.mock('../validate-token', () => ({ validateToken: vi.fn() }))",
-              ""
-            ],
-            "message": "",
-            "span": "'../validate-token', () => ({ validateToken: vi.fn() })"
-          }
-        ],
-        "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
     "797c8cdca899568d2e3703e8d1dc8f77e614c7defd27ba3926048f6971ed89b8": {
       "count": 1,
       "diagnostic": {
@@ -17316,26 +17176,6 @@
         "severity": "error"
       }
     },
-    "880a746d194fd29f7540cd4e5181e1a52a1f636331fc6c9a8b13d7e909a46740": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "vi.mock('../global-event-emitter', () => ({",
-              "newData: vi.fn(),",
-              "processChanges: () => vi.fn(),"
-            ],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
     "8843713a757a44dd90e8ba63864aaaf4a33c162d7ef218481a2e762a583ccee5": {
       "count": 1,
       "diagnostic": {
@@ -17793,26 +17633,6 @@
           }
         ],
         "message": "Expected method `registerEvent` to have this.",
-        "severity": "error"
-      }
-    },
-    "8c46718474329d0e4d360c464ec2f4ef86c6ea7bba89605fffcdbf0f2c25a465": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "newData: vi.fn(),",
-              "processChanges: () => vi.fn(),",
-              "processUnmarkedKillListChanges: vi.fn(),"
-            ],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
         "severity": "error"
       }
     },
@@ -22650,26 +22470,6 @@
         "severity": "error"
       }
     },
-    "af31981e239f9cac116febe1d259eeeef822b14afe83cd1d2d854ed9f1c7e981": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "vi.mock('../gsi-handler', () => ({ emitMinimapBlockerStatus: vi.fn() }))",
-              "vi.mock('../global-event-emitter', () => ({",
-              "newData: vi.fn(),"
-            ],
-            "message": "",
-            "span": "vi.mock('../global-event-emitter', () => ({\n  newData: vi.fn(),\n  processChanges: () => vi.fn(),\n  processUnmarkedKillListChanges: vi.fn(),\n  recoverMultiAccount: vi.fn(),\n}))"
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
     "af4c4e55d8e44f722efbff17868258ddc6fffff419e17e23db482a97d8ba8c92": {
       "count": 2,
       "diagnostic": {
@@ -22838,26 +22638,6 @@
         "severity": "error"
       }
     },
-    "affd72f9af66053c7ecf209fce726d8f577e807e811dacec99cf7ec20dd30cc6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(client.gsiUpdatedAt).toBeUndefined()",
-              "expect(next).not.toHaveBeenCalled()",
-              "expect(pendingCheckAuth.has('token-1')).toBeFalsy()"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
-        "severity": "error"
-      }
-    },
     "b097dfcd8e416076bf6adc9f9d0d35aeb152a616a322a3a75b3114235aee4167": {
       "count": 1,
       "diagnostic": {
@@ -22911,26 +22691,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "b0c8567fc41b9f51b25d4f2caa229b928bf12dd1b4a6922a53066fde0609ca17": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(next).not.toHaveBeenCalled()",
-              "expect(pendingCheckAuth.has('token-1')).toBeFalsy()",
-              "vi.useRealTimers()"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
         "severity": "error"
       }
     },
@@ -23359,26 +23119,6 @@
           }
         ],
         "message": "Unexpected empty function",
-        "severity": "error"
-      }
-    },
-    "b400ecbd109daa67cc625bfa34a4079705903bd304d41ee4db8971f2094b9e5a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "processChanges: () => vi.fn(),",
-              "processUnmarkedKillListChanges: vi.fn(),",
-              "recoverMultiAccount: vi.fn(),"
-            ],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
         "severity": "error"
       }
     },
@@ -25744,26 +25484,6 @@
           }
         ],
         "message": "Parameter `values` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
-    "c8fb47c158242637bc9446894891ad8d02a44207074abed85c936771cf7543f2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "vi.mock('../setup-signals', () => ({ recordOverlaySocketActivity }))",
-              "vi.mock('../validate-token', () => ({ validateToken: vi.fn() }))",
-              ""
-            ],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
         "severity": "error"
       }
     },

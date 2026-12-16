@@ -456,26 +456,6 @@ const processUnmarkedKillListChanges = function processUnmarkedKillListChanges(
   }
 }
 
-export const processLivePacket = async function processLivePacket(
-  packet: AuthenticatedGsiPacket,
-  res: GsiResponse
-): Promise<void> {
-  const token = packet.auth?.token
-  const handler = token !== undefined && token.length > 0 ? gsiHandlers.get(token) : undefined
-
-  if (
-    handler !== undefined &&
-    handler.client.multiAccount !== undefined &&
-    handler.client.multiAccount !== 0
-  ) {
-    await handler.updateSteam32Id()
-    multiAccountRecoveryPackets.add(packet)
-  }
-
-  fillMissingChanges(packet)
-  emitPacket(packet, res)
-}
-
 export const consumeMultiAccountRecovery = function consumeMultiAccountRecovery(
   packet: AuthenticatedGsiPacket
 ): boolean {
@@ -496,4 +476,24 @@ export const emitPacket = function emitPacket(
     events.emit('newdata', packet, token)
   }
   replyGsi(res, 'ok')
+}
+
+export const processLivePacket = async function processLivePacket(
+  packet: AuthenticatedGsiPacket,
+  res: GsiResponse
+): Promise<void> {
+  const token = packet.auth?.token
+  const handler = token !== undefined && token.length > 0 ? gsiHandlers.get(token) : undefined
+
+  if (
+    handler !== undefined &&
+    handler.client.multiAccount !== undefined &&
+    handler.client.multiAccount !== 0
+  ) {
+    await handler.updateSteam32Id()
+    multiAccountRecoveryPackets.add(packet)
+  }
+
+  fillMissingChanges(packet)
+  emitPacket(packet, res)
 }

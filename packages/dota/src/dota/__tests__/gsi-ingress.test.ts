@@ -24,10 +24,15 @@ fallback.post('/', (_req, res) => {
 fallback.get('/', (_req, res) => {
   res.send('healthy')
 })
-const listen = createGsiListener(fallback, (_req, res, body) => {
-  packets(body)
-  replyGsi(res, 'ok')
-})
+const listen = createGsiListener(
+  (req, res) => {
+    fallback(req, res)
+  },
+  (_req, res, body) => {
+    packets(body)
+    replyGsi(res, 'ok')
+  }
+)
 const server = createServer(listen)
 let url: string
 
@@ -67,8 +72,8 @@ describe(createGsiListener, () => {
     expect(packets).toHaveBeenCalledExactlyOnceWith(body)
     expect(result.status).toBe(200)
     expect(Object.fromEntries(result.headers)).toMatchObject({
-      'content-type': 'application/json; charset=utf-8',
       'content-length': '15',
+      'content-type': 'application/json; charset=utf-8',
       vary: 'Origin',
     })
     expect(result.headers.has('x-powered-by')).toBeFalsy()

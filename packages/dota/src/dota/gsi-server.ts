@@ -550,9 +550,14 @@ class GSIServer implements GSIServerInterface {
     const app = express()
     app.disable('x-powered-by')
     const httpServer = http.createServer(
-      createGsiListener(app, (req, res, body) => {
-        void handlePacket(req, res, body)
-      })
+      createGsiListener(
+        (req, res) => {
+          app(req, res)
+        },
+        (req, res, body) => {
+          void handlePacket(req, res, body)
+        }
+      )
     )
     this.io = new Server<ClientToServerEvents, DefaultEventsMap, InterServerEvents, GsiSocketData>(
       httpServer,
