@@ -1,6 +1,7 @@
 import { moderateText } from '@dotabod/profanity-filter'
 import { logger } from '@dotabod/shared-utils'
-import * as deepl from 'deepl-node'
+import { DeepLClient } from 'deepl-node'
+import type { TargetLanguageCode } from 'deepl-node'
 import { franc } from 'franc'
 
 import { DBSettings, getValueOrDefault } from '../../../settings'
@@ -22,60 +23,36 @@ import {
 
 const disableTranslation = false
 const authKey = process.env.DEEPL_KEY ?? ''
-const deeplClient = new deepl.DeepLClient(authKey)
+const deeplClient = new DeepLClient(authKey)
 
-// Mapping from app language codes to DeepL-supported target language codes
-// DeepL supported: BG, CS, DA, DE, EL, EN-GB, EN-US, ES, ET, FI, FR, HU, ID, IT, JA, KO, LT, LV, NB, NL, PL, PT-BR, PT-PT, RO, RU, SK, SL, SV, TR, UK, ZH
-const DEEPL_LANGUAGE_MAP: Record<string, string | null> = {
-  en: 'en-US',
-  'en-US': 'en-US',
-  'de-DE': 'DE',
-  'fr-FR': 'FR',
-  'es-ES': 'ES',
-  'pt-BR': 'PT-BR',
-  'pt-PT': 'PT-PT',
-  'ru-RU': 'RU',
-  'ja-JP': 'JA',
-  'ko-KR': 'KO',
-  'zh-CN': 'ZH',
-  'zh-TW': 'ZH',
-  'pl-PL': 'PL',
-  'it-IT': 'IT',
-  'nl-NL': 'NL',
-  'tr-TR': 'TR',
-  'uk-UA': 'UK',
-  'cs-CZ': 'CS',
-  'da-DK': 'DA',
-  'fi-FI': 'FI',
-  'el-GR': 'EL',
-  'hu-HU': 'HU',
-  'no-NO': 'NB',
-  'sv-SE': 'SV',
-  'ro-RO': 'RO',
-  // Unsupported languages map to null - skip translation for these
-  // Afrikaans not supported
-  'af-ZA': null,
-  // Arabic not supported
-  'ar-SA': null,
-  // Catalan not supported
-  'ca-ES': null,
-  // Farsi not supported
-  'fa-IR': null,
-  // Hebrew not supported
-  'he-IL': null,
-  // Serbian not supported
-  'sr-SP': null,
-  // Thai not supported
-  'th-TH': null,
-  // Tagalog not supported
-  'tl-PH': null,
-  // Vietnamese not supported
-  'vi-VN': null,
-}
-
-const getDeepLLanguage = function getDeepLLanguage(appLanguage: string): string | null {
-  return DEEPL_LANGUAGE_MAP[appLanguage] ?? null
-}
+// Unsupported locales have no DeepL target. Use the SDK's language codes.
+const DEEPL_LANGUAGE_MAP = new Map<string, TargetLanguageCode>([
+  ['cs-CZ', 'cs'],
+  ['da-DK', 'da'],
+  ['de-DE', 'de'],
+  ['el-GR', 'el'],
+  ['en', 'en-US'],
+  ['en-US', 'en-US'],
+  ['es-ES', 'es'],
+  ['fi-FI', 'fi'],
+  ['fr-FR', 'fr'],
+  ['hu-HU', 'hu'],
+  ['it-IT', 'it'],
+  ['ja-JP', 'ja'],
+  ['ko-KR', 'ko'],
+  ['nl-NL', 'nl'],
+  ['no-NO', 'nb'],
+  ['pl-PL', 'pl'],
+  ['pt-BR', 'pt-BR'],
+  ['pt-PT', 'pt-PT'],
+  ['ro-RO', 'ro'],
+  ['ru-RU', 'ru'],
+  ['sv-SE', 'sv'],
+  ['tr-TR', 'tr'],
+  ['uk-UA', 'uk'],
+  ['zh-CN', 'zh'],
+  ['zh-TW', 'zh'],
+])
 
 // Chatting detection constants
 // Minimum words to consider as "chatting"
@@ -105,15 +82,10 @@ const TRANSLATION_DEBOUNCE_TIME = 5000
 // Buffer for translation messages
 interface TranslationMessage {
   message: string
-  playerId: number
   speakerLabel: string
-  timestamp: number
 }
 
-const translationBuffers = new Map<
-  string,
-  { messages: TranslationMessage[]; timeout: NodeJS.Timeout | null }
->()
+const translationBuffers = new Map<string, TranslationMessage[]>()
 
 const detectNonLatinCharacters = function detectNonLatinCharacters(message: string): boolean {
   const hasCyrillic = /[\u0400-\u04FF]/u.test(message)
@@ -198,12 +170,12 @@ const sendChattingAlert = function sendChattingAlert(
   }
 }
 
-const processTranslationBuffer = async function processTranslationBuffer(
+const translateBatch = async function translateBatch(
   buffer: TranslationMessage[],
   dotaClient: GSIHandlerType,
   translateInChat: boolean,
   translateOnOverlay: boolean,
-  typedLanguage: deepl.TargetLanguageCode
+  typedLanguage: TargetLanguageCode
 ) {
   if (buffer.length === 0) {
     return
@@ -289,6 +261,57 @@ const processTranslationBuffer = async function processTranslationBuffer(
   }
 }
 
+const processTranslationBuffer = async function processTranslationBuffer(
+  ...args: Parameters<typeof translateBatch>
+): Promise<void> {
+  try {
+    await translateBatch(...args)
+  } catch (error) {
+    logger.error('[Translate] Failed to send translation batch', { error })
+  }
+}
+
+const shouldCountChatting = function shouldCountChatting(
+  { client }: GSIHandlerType,
+  playerId: number
+): boolean {
+  if (disableChatterMessage || client.gsi?.player?.player_slot !== playerId) {
+    return false
+  }
+
+  return getValueOrDefault(
+    DBSettings.chatters,
+    client.settings,
+    client.subscription,
+    'chattingSpamEmote'
+  ).chattingSpamEmote.enabled
+}
+
+const getTranslationOptions = function getTranslationOptions({ client }: GSIHandlerType) {
+  if (disableTranslation || authKey.length === 0) {
+    return null
+  }
+
+  const { settings, subscription } = client
+  const translateInChat = getValueOrDefault(DBSettings.autoTranslate, settings, subscription)
+  const translateOnOverlay = getValueOrDefault(
+    DBSettings.translateOnOverlay,
+    settings,
+    subscription
+  )
+  if (!translateInChat && !translateOnOverlay) {
+    return null
+  }
+
+  const language = DEEPL_LANGUAGE_MAP.get(
+    getValueOrDefault(DBSettings.translationLanguage, settings, subscription)
+  )
+  if (language === undefined) {
+    return null
+  }
+  return { language, translateInChat, translateOnOverlay }
+}
+
 eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
   handler: async (dotaClient, event: ChatMessageEvent) => {
     if (!dotaClient.client.stream_online) {
@@ -298,77 +321,30 @@ eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
       return
     }
 
+    const countChatting = shouldCountChatting(dotaClient, event.player_id)
+    const translation = getTranslationOptions(dotaClient)
+    if (!countChatting && translation === null) {
+      return
+    }
+
     const message = await moderateText(event.message?.trim())
     if (message === null || message === undefined || message.length === 0 || message === '***') {
       return
     }
 
-    // Check for chatting behavior
-    if (!disableChatterMessage && dotaClient.client.gsi?.player?.player_slot === event.player_id) {
-      // Check global chatter access
-      const {
-        chattingSpamEmote: { enabled: chattingEmoteEnabled },
-      } = getValueOrDefault(
-        DBSettings.chatters,
-        dotaClient.client.settings,
-        dotaClient.client.subscription,
-        'chattingSpamEmote'
+    if (countChatting) {
+      const severity = shouldTriggerChattingAlert(
+        dotaClient.client.name,
+        event.player_id,
+        message.split(/\s+/u).length
       )
-
-      if (chattingEmoteEnabled) {
-        const wordCount = message.split(/\s+/u).length
-        const chattingSeverity = shouldTriggerChattingAlert(
-          dotaClient.client.name,
-          event.player_id,
-          wordCount
-        )
-        if (chattingSeverity > 0) {
-          sendChattingAlert(dotaClient, event.player_id, chattingSeverity)
-        }
+      if (severity > 0) {
+        sendChattingAlert(dotaClient, event.player_id, severity)
       }
     }
 
-    // Translation logic with debouncing
-    if (disableTranslation || authKey.length === 0) {
+    if (translation === null) {
       return
-    }
-
-    const translateInChat = getValueOrDefault(
-      DBSettings.autoTranslate,
-      dotaClient.client.settings,
-      dotaClient.client.subscription
-    )
-
-    const translateOnOverlay = getValueOrDefault(
-      DBSettings.translateOnOverlay,
-      dotaClient.client.settings,
-      dotaClient.client.subscription
-    )
-
-    if (!translateInChat && !translateOnOverlay) {
-      return
-    }
-
-    // Check global chatter access
-    const toLanguage = getValueOrDefault(
-      DBSettings.translationLanguage,
-      dotaClient.client.settings,
-      dotaClient.client.subscription
-    )
-
-    // Validate and convert language code to DeepL-supported format
-    const deeplLanguage = getDeepLLanguage(toLanguage)
-    if (deeplLanguage === null || deeplLanguage.length === 0) {
-      // Language not supported by DeepL, skip translation to avoid API errors
-      return
-    }
-    const typedLanguage = deeplLanguage as deepl.TargetLanguageCode
-
-    const clientKey = dotaClient.client.name
-    let buffer = translationBuffers.get(clientKey)
-    if (!buffer) {
-      buffer = { messages: [], timeout: null }
-      translationBuffers.set(clientKey, buffer)
     }
 
     // Get hero name
@@ -393,27 +369,28 @@ eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
       dotaClient.client.locale
     )
 
-    // Add to buffer
-    buffer.messages.push({
-      message,
-      playerId: event.player_id,
-      speakerLabel,
-      timestamp: Date.now(),
-    })
+    // Resolve the roster before taking a buffer. A failed lookup must not leave
+    // an entry without a timer, and a slow lookup can outlive the previous batch.
+    const clientKey = dotaClient.client.name
+    const buffer = translationBuffers.get(clientKey)
+    const item = { message, speakerLabel }
+    if (buffer) {
+      buffer.push(item)
+      return
+    }
 
-    // Set timeout if not already set
-    buffer.timeout ??= setTimeout(async () => {
-      const currentBuffer = translationBuffers.get(clientKey)
-      if (currentBuffer) {
-        await processTranslationBuffer(
-          currentBuffer.messages,
-          dotaClient,
-          translateInChat,
-          translateOnOverlay,
-          typedLanguage
-        )
-        translationBuffers.delete(clientKey)
-      }
+    const batch = [item]
+    translationBuffers.set(clientKey, batch)
+    setTimeout(() => {
+      // Messages arriving while DeepL is in flight belong to the next batch.
+      translationBuffers.delete(clientKey)
+      void processTranslationBuffer(
+        batch,
+        dotaClient,
+        translation.translateInChat,
+        translation.translateOnOverlay,
+        translation.language
+      )
     }, TRANSLATION_DEBOUNCE_TIME)
   },
 })

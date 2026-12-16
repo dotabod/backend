@@ -315,13 +315,15 @@ vi.doMock('../../db/get-wl', async () => {
   }
 })
 
+const rankDetail = vi.fn<typeof import('../lib/ranks').getRankDetail>().mockResolvedValue(null)
+
 vi.doMock(import('../lib/ranks'), async () => {
   const real = await vi.importActual<typeof import('../lib/ranks')>('../lib/ranks')
   return {
     ...real,
     getDotabodRankProfile: async () => await Promise.resolve(null),
     getRankDescription: async () => await Promise.resolve(null),
-    getRankDetail: async () => await Promise.resolve(null),
+    getRankDetail: rankDetail,
     getRankTitle: () => 'Immortal',
   }
 })
@@ -1109,6 +1111,90 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     await handler.resetClientState()
 
     expect(handler.blockCache).toBeUndefined()
+  })
+})
+
+const makeLinkedHandler = function makeLinkedHandler() {
+  const steam32Id = 86_745_912
+  const account = { leaderboard_rank: null, mmr: 8000, name: 'Player', steam32Id }
+  return makeHandler(
+    makeClient({
+      SteamAccount: [account, { ...account, steam32Id: 440_614_454 }],
+      gsi: liveGsi({ player: { steamid: steam64(steam32Id) } }),
+      mmr: account.mmr,
+      steam32Id,
+    })
+  )
+}
+
+describe('packet-driven badge refreshes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    rankDetail.mockClear()
+    ioEmitCalls.length = 0
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('refreshes unchanged accounts once per minute and always on overlay requests', async () => {
+    const handler = makeLinkedHandler()
+    await handler.updateSteam32Id()
+    vi.advanceTimersByTime(59_999)
+    await handler.updateSteam32Id()
+    expect(rankDetail).toHaveBeenCalledExactlyOnceWith(8000, 86_745_912)
+    vi.advanceTimersByTime(1)
+    await handler.updateSteam32Id()
+    expect(rankDetail).toHaveBeenCalledTimes(2)
+    handler.emitBadgeUpdate()
+    expect(rankDetail).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not delay MMR changes, account switches or conflict recovery', async () => {
+    const handler = makeLinkedHandler()
+    await handler.updateSteam32Id()
+    handler.client.SteamAccount[0].mmr = 8100
+    await handler.updateSteam32Id()
+    expect(rankDetail).toHaveBeenLastCalledWith(8100, 86_745_912)
+    handler.client.gsi = liveGsi({ player: { steamid: steam64(440_614_454) } })
+    await handler.updateSteam32Id()
+    expect(rankDetail).toHaveBeenLastCalledWith(8000, 440_614_454)
+    handler.client.multiAccount = 440_614_454
+    handler.multiAccountRevalidatedAt = Date.now()
+    await handler.updateSteam32Id()
+    expect(handler.client.multiAccount).toBeUndefined()
+    expect(handler.multiAccountRevalidatedAt).toBeUndefined()
+    expect(rankDetail).toHaveBeenCalledTimes(4)
+  })
+
+  it('backs off after a Steam failure and retries on a later packet', async () => {
+    const handler = makeLinkedHandler()
+    rankDetail.mockResolvedValueOnce({
+      lookupFailed: true,
+      mmr: 8000,
+      myRank: { image: '80.png', range: [1001, 100_000], sparklingEffect: false },
+      standing: null,
+    })
+    await handler.updateSteam32Id()
+    vi.advanceTimersByTime(9999)
+    await handler.updateSteam32Id()
+    expect(rankDetail).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    await handler.updateSteam32Id()
+    expect(rankDetail).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores an older reply when a new request overtakes it', async () => {
+    const pending = Promise.withResolvers<null>()
+    rankDetail.mockReturnValueOnce(pending.promise)
+    const handler = makeLinkedHandler()
+    await handler.updateSteam32Id()
+    handler.client.gsi = liveGsi({ player: { steamid: steam64(440_614_454) } })
+    await handler.updateSteam32Id()
+    pending.resolve(null)
+    await pending.promise
+    expect(ioEmitCalls.filter(({ event }) => event === 'update-medal')).toHaveLength(1)
   })
 })
 

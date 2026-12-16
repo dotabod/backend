@@ -386,14 +386,14 @@ const createRussianLatinVariations = function createRussianLatinVariations(text:
   // Create a version where Latin characters are replaced with Cyrillic
   let cyrillicVersion = text.toLowerCase()
   for (const [latin, cyrillic] of Object.entries(latinToCyrillic)) {
-    cyrillicVersion = cyrillicVersion.replaceAll(new RegExp(latin, 'ug'), cyrillic)
+    cyrillicVersion = cyrillicVersion.replaceAll(latin, cyrillic)
   }
   variations.push(cyrillicVersion)
 
   // Create a version where Cyrillic characters are replaced with Latin
   let latinVersion = text.toLowerCase()
   for (const [latin, cyrillic] of Object.entries(latinToCyrillic)) {
-    latinVersion = latinVersion.replaceAll(new RegExp(cyrillic, 'ug'), latin)
+    latinVersion = latinVersion.replaceAll(cyrillic, latin)
   }
   variations.push(latinVersion)
 
@@ -449,13 +449,14 @@ const createRussianSubstitutionVariants = function createRussianSubstitutionVari
   return variants
 }
 
+// Only the dictionary is expanded. Keep no chat text, and use the same substring
+// checks for each spelling, including mixed-script substitutions.
+const russianSpellings = new Set(russianProfanityList.flatMap(createRussianSubstitutionVariants))
+
 const containsRussianProfanity = function containsRussianProfanity(variation: string): boolean {
   const lowerVariation = variation.toLowerCase()
-  for (const word of russianProfanityList) {
-    if (
-      lowerVariation.includes(word) ||
-      createRussianSubstitutionVariants(word).some((variant) => lowerVariation.includes(variant))
-    ) {
+  for (const spelling of russianSpellings) {
+    if (lowerVariation.includes(spelling)) {
       return true
     }
   }
