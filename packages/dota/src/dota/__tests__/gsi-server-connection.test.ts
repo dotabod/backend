@@ -21,11 +21,7 @@ interface MiddlewareSocket {
   disconnect: (close?: boolean) => unknown
   emit: (event: string, ...args: unknown[]) => unknown
   handshake: {
-    auth: {
-      client?: string
-      token?: string
-      twitchId?: string
-    }
+    auth: unknown
   }
 }
 type SocketMiddleware = (socket: MiddlewareSocket, next: (error?: Error) => void) => void
@@ -91,14 +87,6 @@ vi.mock('../../db/get-wl', () => ({ getWL }))
 vi.mock('../../twitch/index', () => ({ twitchEvent: { emit: vi.fn() } }))
 vi.mock('../dota-patch-checker', () => ({ initDotaPatchChecker: vi.fn() }))
 vi.mock('../gsi-handler', () => ({ emitMinimapBlockerStatus: vi.fn() }))
-vi.mock('../global-event-emitter', () => ({
-  expireChangeBaseline: vi.fn<() => boolean>(),
-  fillMissingChanges: vi.fn<() => void>(),
-  newData: vi.fn(),
-  processChanges: () => vi.fn(),
-  processUnmarkedKillListChanges: vi.fn(),
-  recoverMultiAccount: vi.fn(),
-}))
 vi.mock('../lib/consts', () => ({ gsiHandlers: gsiState.handlers }))
 vi.mock('../lib/matchData', () => ({ MatchDataService: class {} }))
 vi.mock('../lib/remind-unresolved-matches', () => ({
@@ -106,7 +94,6 @@ vi.mock('../lib/remind-unresolved-matches', () => ({
 }))
 vi.mock('../lib/twitch-utils', () => ({ deleteClipsBatch: vi.fn() }))
 vi.mock('../setup-signals', () => ({ recordOverlaySocketActivity }))
-vi.mock('../validate-token', () => ({ validateToken: vi.fn() }))
 
 const { default: GSIServer } = await import('../gsi-server')
 
@@ -191,6 +178,24 @@ describe('overlay socket connection state', () => {
 
     expect(getDBUser).toHaveBeenCalledWith({ twitchId: 'channel-1' })
     expect(socket.data).toStrictEqual({ clientType: 'profile-wl', dotabodClient: client })
+  })
+
+  it('releases malformed handshakes without starting a user lookup', () => {
+    const { io } = new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    const socket = {
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+      emit: vi.fn<MiddlewareSocket['emit']>(),
+      handshake: { auth: { token: 42 } },
+    }
+
+    socketState.middleware.get(io)?.(socket, next)
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Invalid token'))
+    expect(getDBUser).not.toHaveBeenCalled()
+    expect(socket.emit).not.toHaveBeenCalled()
+    expect(socket.disconnect).not.toHaveBeenCalled()
   })
 
   it('finishes rejected middleware so Socket.IO releases the pending handshake', async () => {
