@@ -2,11 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPacketStub } from '../../__tests__/shared-mocks'
 import type { Packet } from '../../types'
-import type {
-  ValidateTokenNext,
-  ValidateTokenRequest,
-  ValidateTokenResponse,
-} from '../validate-token'
+import type { GsiResponse } from '../gsi-response.js'
+import type { ValidateTokenNext, ValidateTokenRequest } from '../validate-token'
 
 const getDBUserMock = vi.fn()
 const recordGsiActivityMock = vi.fn()
@@ -39,25 +36,24 @@ const makeRequest = function makeRequest(token = 'token-1'): ValidateTokenReques
 }
 
 interface ResponseHarness {
-  response: ValidateTokenResponse
+  response: GsiResponse
   statusCalls: number[]
-  jsonCalls: unknown[]
+  bodies: string[]
 }
 
 const makeResponse = function makeResponse(): ResponseHarness {
   const statusCalls: number[] = []
-  const jsonCalls: unknown[] = []
-  const response: ValidateTokenResponse = {
-    json(value) {
-      jsonCalls.push(value)
-      return response
+  const bodies: string[] = []
+  const response: GsiResponse = {
+    end(value) {
+      bodies.push(value)
     },
+    setHeader: vi.fn<GsiResponse['setHeader']>(),
     status(code) {
       statusCalls.push(code)
-      return response
     },
   }
-  return { jsonCalls, response, statusCalls }
+  return { bodies, response, statusCalls }
 }
 
 interface TestClient {
@@ -89,7 +85,7 @@ describe('validateToken cleanup', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-09-02T12:00:00.000Z'))
     const request = makeRequest()
-    const { response, jsonCalls } = makeResponse()
+    const { response, bodies } = makeResponse()
     const client = makeClient()
     const next = vi.fn<ValidateTokenNext>()
     getDBUserMock.mockResolvedValue({ result: client })
@@ -97,12 +93,14 @@ describe('validateToken cleanup', () => {
     await validateToken(request, response, next)
 
     expect(client.gsi).toBe(request.body)
-    expect(client.gsiUpdatedAt).toBe(Date.now())
-    expect(client.pendingGsi).toBeUndefined()
-    expect(client.pendingGsiUpdatedAt).toBeUndefined()
+    expect([client.gsiUpdatedAt, client.pendingGsi, client.pendingGsiUpdatedAt]).toStrictEqual([
+      Date.now(),
+      undefined,
+      undefined,
+    ])
     expect(recordGsiActivityMock).toHaveBeenCalledWith('token-1')
     expect(next).toHaveBeenCalledOnce()
-    expect(jsonCalls).toStrictEqual([])
+    expect(bodies).toStrictEqual([])
     expect(pendingCheckAuth.has('token-1')).toBeFalsy()
     vi.useRealTimers()
   })
@@ -111,7 +109,7 @@ describe('validateToken cleanup', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-09-02T12:00:00.000Z'))
     const request = makeRequest()
-    const { response, statusCalls, jsonCalls } = makeResponse()
+    const { response, statusCalls, bodies } = makeResponse()
     const next = vi.fn<ValidateTokenNext>()
     const client = makeClient('token-1', false)
     getDBUserMock.mockResolvedValue({ result: client })
@@ -121,11 +119,17 @@ describe('validateToken cleanup', () => {
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
 
     expect(statusCalls).toStrictEqual([200])
-    expect(jsonCalls).toStrictEqual([{ error: 'Stream offline' }])
+    expect(bodies).toStrictEqual(['{"error":"Stream offline"}'])
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'Content-Type',
+      'application/json; charset=utf-8'
+    )
     expect(client.pendingGsi).toBe(request.body)
-    expect(client.pendingGsiUpdatedAt).toBe(receivedAt)
-    expect(client.gsi).toBeUndefined()
-    expect(client.gsiUpdatedAt).toBeUndefined()
+    expect([client.pendingGsiUpdatedAt, client.gsi, client.gsiUpdatedAt]).toStrictEqual([
+      receivedAt,
+      undefined,
+      undefined,
+    ])
     expect(next).not.toHaveBeenCalled()
     expect(pendingCheckAuth.has('token-1')).toBeFalsy()
     vi.useRealTimers()
@@ -134,14 +138,14 @@ describe('validateToken cleanup', () => {
   it('caches an invalid lookup and releases pending auth', async () => {
     vi.useFakeTimers()
     const request = makeRequest()
-    const { response, statusCalls, jsonCalls } = makeResponse()
+    const { response, statusCalls, bodies } = makeResponse()
     getDBUserMock.mockResolvedValue({ result: null })
 
     await validateToken(request, response, vi.fn<ValidateTokenNext>())
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
 
     expect(statusCalls).toStrictEqual([200])
-    expect(jsonCalls).toStrictEqual([{ error: 'Invalid token, skipping auth check' }])
+    expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
     expect(invalidTokens.has('token-1')).toBeTruthy()
     expect(pendingCheckAuth.has('token-1')).toBeFalsy()
     vi.useRealTimers()
@@ -150,14 +154,14 @@ describe('validateToken cleanup', () => {
   it('caches a rejected lookup and releases pending auth', async () => {
     vi.useFakeTimers()
     const request = makeRequest()
-    const { response, statusCalls, jsonCalls } = makeResponse()
+    const { response, statusCalls, bodies } = makeResponse()
     getDBUserMock.mockRejectedValue(new Error('lookup failed'))
 
     await validateToken(request, response, vi.fn<ValidateTokenNext>())
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
 
     expect(statusCalls).toStrictEqual([200])
-    expect(jsonCalls).toStrictEqual([{ error: 'Invalid token, skipping auth check' }])
+    expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
     expect(invalidTokens.has('token-1')).toBeTruthy()
     expect(pendingCheckAuth.has('token-1')).toBeFalsy()
     vi.useRealTimers()
@@ -166,15 +170,15 @@ describe('validateToken cleanup', () => {
   it('holds the reply to a discarded packet so the GSI client waits before sending again', async () => {
     vi.useFakeTimers()
     invalidTokens.add('token-1')
-    const { response, jsonCalls } = makeResponse()
+    const { response, bodies } = makeResponse()
 
     await validateToken(makeRequest(), response, vi.fn<ValidateTokenNext>())
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS - 1)
-    const repliesBeforeDelay = [...jsonCalls]
+    const repliesBeforeDelay = [...bodies]
     vi.advanceTimersByTime(1)
 
     expect(repliesBeforeDelay).toStrictEqual([])
-    expect(jsonCalls).toStrictEqual([{ error: 'Invalid token, skipping auth check' }])
+    expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
     expect(getDBUserMock).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
@@ -199,8 +203,8 @@ describe('validateToken cleanup', () => {
 
     expect(getDBUserMock).toHaveBeenCalledOnce()
     expect(secondResponse.statusCalls).toStrictEqual([200])
-    expect(secondResponse.jsonCalls).toStrictEqual([
-      { error: 'Still validating token, skipping requests until auth' },
+    expect(secondResponse.bodies).toStrictEqual([
+      '{"error":"Still validating token, skipping requests until auth"}',
     ])
     expect(pendingCheckAuth.has('token-1')).toBeTruthy()
 

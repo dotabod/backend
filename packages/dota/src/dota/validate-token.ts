@@ -3,6 +3,8 @@ import type { Request, RequestHandler } from 'express'
 
 import getDBUser from '../db/get-db-user'
 import type { Packet } from '../types'
+import { replyGsi } from './gsi-response.js'
+import type { GsiResponse } from './gsi-response.js'
 import { invalidTokens, lookingupToken, pendingCheckAuth } from './lib/consts'
 import { recordGsiActivity } from './setup-signals'
 
@@ -20,11 +22,6 @@ export interface ValidateTokenRequest {
   }
 }
 
-export interface ValidateTokenResponse {
-  json: (body: { error: string }) => ValidateTokenResponse
-  status: (code: number) => ValidateTokenResponse
-}
-
 export type ValidateTokenNext = () => void
 
 // Dota's GSI client never has two POSTs in flight, and its throttle and heartbeat
@@ -34,17 +31,16 @@ export type ValidateTokenNext = () => void
 // gives up on the request instead of waiting.
 export const DISCARDED_REPLY_DELAY_MS = 3000
 
-const INVALID_TOKEN_ERROR = 'Invalid token, skipping auth check'
-
-const replyDiscarded = function replyDiscarded(res: ValidateTokenResponse, error: string): void {
-  setTimeout(() => {
-    res.status(200).json({ error })
-  }, DISCARDED_REPLY_DELAY_MS)
+const replyDiscarded = function replyDiscarded(
+  res: GsiResponse,
+  reply: 'invalid' | 'offline'
+): void {
+  setTimeout(replyGsi, DISCARDED_REPLY_DELAY_MS, res, reply)
 }
 
 export const validateTokenRequest = async function validateTokenRequest(
   req: ValidateTokenRequest,
-  res: ValidateTokenResponse,
+  res: GsiResponse,
   next: ValidateTokenNext
 ): Promise<void> {
   const forwardedFor = req.headers['x-forwarded-for']
@@ -56,15 +52,13 @@ export const validateTokenRequest = async function validateTokenRequest(
   const token = req.body.auth?.token
 
   if (invalidTokens.has(token)) {
-    replyDiscarded(res, INVALID_TOKEN_ERROR)
+    replyDiscarded(res, 'invalid')
     return
   }
 
   if (token === undefined || token.length === 0) {
     logger.info('[GSI], Dropping message, no valid auth token', { forwardedIp })
-    res.status(200).json({
-      error: 'Invalid request! No token provided.',
-    })
+    replyGsi(res, 'missing')
     return
   }
 
@@ -72,9 +66,7 @@ export const validateTokenRequest = async function validateTokenRequest(
   // so getDBUser was returning null, which means this was sending a new auth error and then
   // no longer doing authentications. i think adding the `lookingupToken` check here fixes that
   if (pendingCheckAuth.has(token) || lookingupToken.has(token)) {
-    res.status(200).json({
-      error: 'Still validating token, skipping requests until auth',
-    })
+    replyGsi(res, 'pending')
     return
   }
 
@@ -92,7 +84,7 @@ export const validateTokenRequest = async function validateTokenRequest(
         // recover immediately without exposing the previous match through chat or tooltips.
         client.pendingGsi = req.body
         client.pendingGsiUpdatedAt = Date.now()
-        replyDiscarded(res, 'Stream offline')
+        replyDiscarded(res, 'offline')
         return
       }
 
@@ -105,11 +97,11 @@ export const validateTokenRequest = async function validateTokenRequest(
     }
 
     invalidTokens.add(token)
-    replyDiscarded(res, INVALID_TOKEN_ERROR)
+    replyDiscarded(res, 'invalid')
   } catch (error) {
     logger.info('[GSI] io.use Error checking auth 48', { error, token })
     invalidTokens.add(token)
-    replyDiscarded(res, INVALID_TOKEN_ERROR)
+    replyDiscarded(res, 'invalid')
   } finally {
     pendingCheckAuth.delete(token)
   }
