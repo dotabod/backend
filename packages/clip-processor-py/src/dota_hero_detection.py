@@ -31,6 +31,7 @@ Template Matching Optimizations:
 """
 
 import math
+import tempfile
 import os
 import sys
 import json
@@ -2517,18 +2518,17 @@ def _score_names(names):
 
 
 def _ocr_name_boxes(frame, boxes):
-    """OCR a list of name boxes, returning one (possibly None) string per box."""
+    """OCR a band in one call, preserving empty and out-of-frame slots."""
     h, w = frame.shape[:2]
-    names = []
+    names = [None] * len(boxes)
+    regions = {}
     for idx, (x1, y1, x2, y2) in enumerate(boxes):
         x1c, y1c = max(0, x1), max(0, y1)
         x2c, y2c = min(w, x2), min(h, y2)
-        if x2c <= x1c or y2c <= y1c:
-            names.append(None)
-            continue
-        text, _ = _ocr_text_from_region(frame[y1c:y2c, x1c:x2c], lang="eng+rus",
-                                        debug_name=f"namebox{idx+1}")
-        names.append(text.strip() if text else None)
+        if x2c > x1c and y2c > y1c:
+            regions[idx] = frame[y1c:y2c, x1c:x2c]
+    for idx, (text, _) in _ocr_regions(regions, "namebox").items():
+        names[idx] = text.strip() if text else None
     return names
 
 
@@ -2545,11 +2545,8 @@ def _read_draft_names(frame, debug=False):
     slot-indexed (Radiant 0-4, Dire 0-4); the cards list is not — see the draft ordering note
     in processDraft.
 
-    The result is memoized per frame. Reading both bands costs ~3.5s, and a draft clip calls
-    this twice — once to decide the frame IS a draft, then again to pull the names out — so
-    without the cache the two-band read doubles to ~7s of OCR per clip. That regression showed
-    up in production as draft-request latency climbing from ~139s to ~436s and the queue
-    backing up behind it, since draft requests are by far the slowest work in the pipeline.
+    The result is memoized per frame because draft detection and roster extraction
+    read the same bands. Each band uses one Tesseract process.
     """
     cache_key = _frame_cache_key(frame)
     if cache_key in _DRAFT_NAMES_CACHE:
@@ -2764,6 +2761,7 @@ def _read_top_bar_ranks(frame):
     """
     h, w = frame.shape[:2]
     ranks = []
+    missing = {}
     for idx, (x1, y1, x2, y2) in enumerate(_compute_top_bar_rank_boxes(w, h)):
         x1c, y1c = max(0, x1), max(0, y1)
         x2c, y2c = min(w, x2), min(h, y2)
@@ -2773,11 +2771,12 @@ def _read_top_bar_ranks(frame):
 
         rank = _read_rank_font_exact(frame, x1, y1, x2, y2)
         if rank is None:
-            text, conf = _ocr_text_from_region(frame[y1c:y2c, x1c:x2c], lang="eng+rus",
-                                               debug_name=f"rankbox{idx+1}",
-                                               config=_TOPBAR_RANK_CONFIG, upscale=4)
-            rank = _parse_top_bar_rank(text, conf)
+            missing[idx] = frame[y1c:y2c, x1c:x2c]
         ranks.append(rank)
+    if missing:
+        reads = _ocr_regions(missing, "rankbox", config=_TOPBAR_RANK_CONFIG, upscale=4)
+        for idx, (text, conf) in reads.items():
+            ranks[idx] = _parse_top_bar_rank(text, conf)
     return ranks
 
 
@@ -2831,68 +2830,88 @@ def _read_pick_screen_roster(frame_path, debug=False):
     return heroes
 
 
-def _ocr_text_from_region(img_bgr, lang="eng+rus", debug_name=None, config=None, upscale=1):
-    """Run OCR on a small region using conservative preprocessing.
+def _ocr_polarities(region, upscale):
+    if upscale != 1:
+        region = cv2.resize(region, None, fx=upscale, fy=upscale, interpolation=cv2.INTER_CUBIC)
+    gray = cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
+    levels = adjust_levels(gray, 80, 220, 3.0)
+    _, binary = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY)
+    return binary, cv2.bitwise_not(binary)
 
-    `config` overrides the default `--oem 3 --psm 7` tesseract config (e.g. a char
-    whitelist), and `upscale` magnifies the region with INTER_CUBIC before OCR — rank
-    digits are ~9-11px tall at 1080p, well under tesseract's comfort zone, so the rank
-    band reads far better at 3-4x. Both default to the long-standing name-box behaviour.
 
-    Returns tuple (text, avg_confidence). If OCR unavailable, returns (None, 0).
-    """
-    if not TESSERACT_AVAILABLE:
-        return None, 0.0
+def _ocr_pages(images, config):
+    """Run one Tesseract process for a list of independent, single-line images."""
+    options = dict(config=config or "--oem 3 --psm 7", lang="eng+rus",
+                   output_type=pytesseract.Output.DICT)
+    if len(images) == 1:
+        data = pytesseract.image_to_data(images[0], **options)
+        return [list(zip(data["text"], data["conf"], strict=True))]
 
+    # Each invocation has a private directory, including across gunicorn threads.
+    with tempfile.TemporaryDirectory(prefix="roster-") as directory:
+        paths = []
+        for i, image in enumerate(images):
+            path = str(Path(directory) / f"{i}.png")
+            if not cv2.imwrite(path, image):
+                raise OSError("Failed to write OCR crop")
+            paths.append(path)
+        manifest = Path(directory) / "pages.txt"
+        manifest.write_text("\n".join(paths) + "\n", encoding="utf-8")
+        data = pytesseract.image_to_data(str(manifest), **options)
+
+    # Even a blank page has a level-1 row. Never shift reads into a different
+    # player's slot if Tesseract returns an incomplete or malformed document.
+    pages = []
+    for page, level, text, conf in zip(data["page_num"], data["level"], data["text"],
+                                       data["conf"], strict=True):
+        if level == 1:
+            pages.append([])
+        if page != len(pages) or not pages:
+            raise ValueError("Unexpected OCR page number")
+        pages[-1].append((text, conf))
+    if len(pages) != len(images):
+        raise ValueError("Missing OCR pages")
+    return pages
+
+
+def _best_ocr_read(images, pages, debug_name):
+    variants = []
+    for image, words in zip(images, pages, strict=True):
+        texts = [t for t, _ in words if t and t.strip()]
+        confs = [c for t, c in words if t and t.strip() and c > 0]
+        variants.append((" ".join(texts).strip(), sum(confs) / len(confs) if confs else 0.0, image))
+    best_text, best_conf, best_img = max(variants, key=lambda x: (x[1], len(x[0])))
+    if os.environ.get("DEBUG_IMAGES", "").lower() in ("1", "true", "yes"):
+        save_debug_image(cv2.cvtColor(best_img, cv2.COLOR_GRAY2BGR), f"draft_ocr_{debug_name}",
+                         f"text='{best_text[:24]}', conf={best_conf:.1f}")
+    cleaned = re.sub(r"[^\w\s\-.]", "", best_text).strip()
+    return cleaned or None, float(best_conf)
+
+
+def _ocr_regions(regions, prefix, config=None, upscale=1):
+    """Read both polarities of every crop. Fall back to single images on batch failure."""
+    if not regions or not TESSERACT_AVAILABLE:
+        return {}
     try:
-        if upscale and upscale != 1:
-            img_bgr = cv2.resize(img_bgr, None, fx=upscale, fy=upscale,
-                                 interpolation=cv2.INTER_CUBIC)
-        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+        images = [image for crop in regions.values() for image in _ocr_polarities(crop, upscale)]
+        pages = _ocr_pages(images, config)
+        reads = {}
+        for index, idx in enumerate(regions):
+            start = index * 2
+            reads[idx] = _best_ocr_read(images[start:start+2], pages[start:start+2], f"{prefix}{idx+1}")
+        return reads
+    except Exception as exc:
+        logger.warning("Batch OCR failed, retrying individual crops: %s", exc)
 
-        # Levels adjustment and thresholding; try both polarities and pick best
-        levels = adjust_levels(gray, 80, 220, 3.0)
-
-        variants = []
-        for inv in (False, True):
-            if inv:
-                _, thr = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY_INV)
-            else:
-                _, thr = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY)
-            kernel = np.ones((1, 1), np.uint8)
-            thr = cv2.morphologyEx(thr, cv2.MORPH_OPEN, kernel)
-
-            data = pytesseract.image_to_data(
-                thr, config=config or r"--oem 3 --psm 7", lang=lang, output_type=pytesseract.Output.DICT
-            )
-            texts = [t for t in data.get('text', []) if t and t.strip()]
-            confs = [c for t, c in zip(data.get('text', []), data.get('conf', [])) if t and t.strip() and c > 0]
-            text_joined = " ".join(texts).strip()
-            avg_conf = (sum(confs) / len(confs)) if confs else 0.0
-            variants.append((text_joined, avg_conf, thr))
-
-        # Choose the variant with higher confidence and non-empty text
-        variants.sort(key=lambda x: (x[1], len(x[0])), reverse=True)
-        best_text, best_conf, best_img = variants[0]
-
-        if os.environ.get("DEBUG_IMAGES", "").lower() in ("1", "true", "yes") and debug_name:
-            dbg_img = best_img if len(best_img.shape) == 3 else cv2.cvtColor(best_img, cv2.COLOR_GRAY2BGR)
-            save_debug_image(
-                dbg_img,
-                f"draft_ocr_{debug_name}",
-                f"text='{(best_text or '').strip()[:24]}', conf={best_conf:.1f}"
-            )
-
-        # Clean up text: allow word chars, space, hyphen, dot
-        if best_text:
-            cleaned = re.sub(r"[^\w\s\-.]", "", best_text).strip()
-        else:
-            cleaned = ""
-
-        return cleaned if cleaned else None, float(best_conf)
-    except Exception as e:
-        logger.debug(f"Draft OCR error: {e}")
-        return None, 0.0
+    reads = {}
+    for idx, crop in regions.items():
+        try:
+            pair = _ocr_polarities(crop, upscale)
+            words = [_ocr_pages([image], config)[0] for image in pair]
+            reads[idx] = _best_ocr_read(pair, words, f"{prefix}{idx+1}")
+        except Exception as exc:
+            logger.debug("OCR failed for %s%d: %s", prefix, idx + 1, exc)
+    return reads
 
 
 def isFrameDraft(frame):
