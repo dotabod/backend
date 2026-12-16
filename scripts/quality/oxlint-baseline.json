@@ -2511,26 +2511,6 @@
         "severity": "error"
       }
     },
-    "100e7e49792e65c6b6c0689700f2bf7ac5a90a961eec38acbb67ac23d1f55fc6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-returns)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "public requestMatchDetails = async (matchIds: number): Promise<unknown> =>",
-              "await new Promise((resolve, reject) => {"
-            ],
-            "message": "",
-            "span": "Promise<unknown>"
-          }
-        ],
-        "message": "This function exposes `unknown` to its caller. Parse the value at its boundary and return a named domain type.",
-        "severity": "error"
-      }
-    },
     "102e296dcd62a00ebbc958fc629f5170a30329ee6a98a2ac9026a6ada9346743": {
       "count": 1,
       "diagnostic": {

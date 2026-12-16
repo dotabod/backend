@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { NEUTRAL_ITEM_TIER_TIMES } from '../neutral-item-timer'
+import { isNeutralItemWindow, NEUTRAL_ITEM_TIER_TIMES } from '../neutral-item-timer'
 
 /**
  * Tests confirming neutral item tier availability times are valid
@@ -62,5 +62,21 @@ describe('Neutral Item Tier Times (patch 7.41)', () => {
     const times = NEUTRAL_ITEM_TIER_TIMES.map((t) => t.normalTime)
     const sorted = [...times].sort((a, b) => a - b)
     expect(times).toStrictEqual(sorted)
+  })
+})
+
+describe(isNeutralItemWindow, () => {
+  it('keeps every second of the normal and Turbo windows, including the three-second grace period', () => {
+    const expected = new Set<number>()
+    for (const tier of NEUTRAL_ITEM_TIER_TIMES) {
+      for (const offset of [0, 1, 2, 3]) {
+        expected.add(tier.normalTime * 60 + offset)
+        expected.add(tier.turboTime * 60 + offset)
+      }
+    }
+    const seconds = Array.from({ length: 3660 }, (_, i) => i)
+    expect(seconds.filter(isNeutralItemWindow)).toStrictEqual(
+      seconds.filter((second) => expected.has(second))
+    )
   })
 })

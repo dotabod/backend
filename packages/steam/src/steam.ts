@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { promisify } from 'node:util'
 
 // @ts-expect-error no types
 import Dota2 from 'dota2'
@@ -605,21 +606,6 @@ class Dota {
     }
   }
 
-  public requestMatchDetails = async (matchIds: number): Promise<unknown> => {
-    if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-      throw new CustomError('Not connected to Dota 2 GC')
-    }
-    const request = Promise.withResolvers<unknown>()
-    this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {
-      if (err !== null && err !== undefined) {
-        request.reject(err instanceof Error ? err : new Error(String(err)))
-      } else {
-        request.resolve(data)
-      }
-    })
-    return await request.promise
-  }
-
   // node-dota2 emits this after ~30s of unanswered ClientHellos but does NOT
   // stand its own knock timer down. The old handler re-launched on a 30s
   // setTimeout, and that gap is what let a second knock loop spawn (see
@@ -735,20 +721,22 @@ class Dota {
     return card
   }
 
+  private readonly requestCard = promisify(
+    (account: number, done: (error: Error | null, card: Cards) => void) => {
+      this.dota2.requestProfileCard(account, done)
+    }
+  )
+
   private async fetchProfileCard(account: number): Promise<Cards> {
     if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
       throw new CustomError('Error getting medal')
     }
-    const request = Promise.withResolvers<Cards>()
-    this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {
-      if (err !== null && err !== undefined) {
-        logger.error('[STEAM] Error getting medal', { account, err })
-        request.reject(err instanceof Error ? err : new Error(String(err)))
-      } else {
-        request.resolve(card)
-      }
-    })
-    return await request.promise
+    try {
+      return await this.requestCard(account)
+    } catch (error) {
+      logger.error('[STEAM] Error getting medal', { account, err: error })
+      throw error
+    }
   }
 
   promiseTimeout = async <T>(promise: Promise<T>, ms: number, reason: string): Promise<T> =>
@@ -812,24 +800,19 @@ class Dota {
     return await this.playerSummaries.get(accounts)
   }
 
+  private readonly requestMinimal = promisify(
+    (ids: number[], done: (error: Error | null, details: MatchMinimalDetailsResponse) => void) => {
+      this.dota2.requestMatchMinimalDetails(ids, done)
+    }
+  )
+
   public requestMatchMinimalDetails = async (
     matchIds: number[]
   ): Promise<MatchMinimalDetailsResponse> => {
     if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
       throw new CustomError('Not connected to Dota 2 GC')
     }
-    const request = Promise.withResolvers<MatchMinimalDetailsResponse>()
-    this.dota2.requestMatchMinimalDetails(
-      matchIds,
-      (err: unknown, data: MatchMinimalDetailsResponse) => {
-        if (err !== null && err !== undefined) {
-          request.reject(err instanceof Error ? err : new Error(String(err)))
-        } else {
-          request.resolve(data)
-        }
-      }
-    )
-    return await request.promise
+    return await this.requestMinimal(matchIds)
   }
 
   public static getInstance(): Dota {
