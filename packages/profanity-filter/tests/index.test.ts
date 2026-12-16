@@ -231,6 +231,13 @@ describe('Profanity Filter', () => {
   })
 
   describe('Multilingual profanity detection', () => {
+    test('keeps mixed-script substring matching across repeated clean and flagged inputs', () => {
+      for (const word of ['СУКА', 'cук@', 'п1д0р', 'pidar']) {
+        expect(detectRussianProfanity('привет')).toBeFalsy()
+        expect(detectRussianProfanity(`prefix${word}suffix`)).toBeTruthy()
+      }
+    })
+
     test('should detect Russian profanity', async () => {
       const russian = 'сука блять'
       const moderated = await moderateText(russian)

@@ -56,6 +56,15 @@ import { getWinLossRoom } from './win-loss-socket'
 // their own `matches` rows (players load into a game at slightly different times).
 const STREAMERS_ANNOUNCE_DELAY_MS = 90_000
 const MULTI_ACCOUNT_REVALIDATION_COOLDOWN_MS = 30_000
+const BADGE_REFRESH_MS = 60_000
+const BADGE_RETRY_MS = 10_000
+
+interface BadgeRequest {
+  steam32Id: number | null
+  mmr: number
+  refreshAt: number
+}
+
 type Team = 'radiant' | 'dire'
 
 function parseTeam(team: string | null): Team | null {
@@ -165,6 +174,8 @@ class GSIHandler implements GSIHandlerType {
   // back to 0), so we fall back to this cache for the unresolved-match
   // snapshot. Keyed by matchId so a new game can't reuse stale numbers.
   private lastInGameSnapshot: InGameSnapshot | null = null
+
+  private badgeRequest: BadgeRequest | null = null
 
   mapBlocker: DataBroadcasterInterface
   neutralItemTimer: NeutralItemTimer
@@ -447,20 +458,58 @@ class GSIHandler implements GSIHandlerType {
       .eq('steam32Id', steam32Id)
   }
 
+  // Explicit refreshes (including a new overlay connection) always send a medal.
   emitBadgeUpdate() {
-    getRankDetail(this.getMmr(), this.getSteam32())
-      .then((deets) => {
-        server.io.to(this.client.token).emit('update-medal', deets)
+    const request = {
+      mmr: this.getMmr(),
+      refreshAt: Date.now() + BADGE_REFRESH_MS,
+      steam32Id: this.getSteam32(),
+    }
+    this.badgeRequest = request
+    void this.sendBadgeUpdate(request)
+  }
+
+  private async sendBadgeUpdate(request: BadgeRequest): Promise<void> {
+    try {
+      const detail = await getRankDetail(request.mmr, request.steam32Id)
+      if (this.badgeRequest !== request) {
+        return
+      }
+      if (detail !== null && 'lookupFailed' in detail && detail.lookupFailed === true) {
+        request.refreshAt = Date.now() + BADGE_RETRY_MS
+      }
+      server.io.to(this.client.token).emit('update-medal', detail)
+    } catch (error) {
+      request.refreshAt = Date.now() + BADGE_RETRY_MS
+      logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {
+        e: error instanceof Error ? error.message : error,
       })
-      .catch((error) => {
-        logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {
-          e: error instanceof Error ? error.message : error,
-        })
-      })
+    }
+  }
+
+  private useLinkedAccount({ steam32Id, mmr }: SocketClient['SteamAccount'][number]): void {
+    const previous = this.badgeRequest
+    const recovering = this.client.multiAccount !== undefined
+    this.client.steam32Id = steam32Id
+    this.client.mmr = mmr
+    if (recovering) {
+      delete this.client.multiAccount
+      delete this.multiAccountRevalidatedAt
+    }
+
+    // newdata runs on every tick. Only identical packet-driven requests can wait.
+    if (
+      recovering ||
+      previous?.steam32Id !== steam32Id ||
+      previous.mmr !== mmr ||
+      Date.now() >= previous.refreshAt
+    ) {
+      this.emitBadgeUpdate()
+    }
   }
 
   // Make sure user has a steam32Id saved in the database
-  // This runs once per every match start
+  // This runs on every newdata event
   // the user may have a steam account saved, but not this one for this match
   // so add to their list of steam accounts
   async updateSteam32Id() {
@@ -488,14 +537,7 @@ class GSIHandler implements GSIHandlerType {
       // User already has a steam32Id and its saved to the `steam_accounts` table
       const foundAct = this.client.SteamAccount.find((act) => act.steam32Id === steam32Id)
       if (foundAct) {
-        // Logged into a new steam account on the same twitch channel
-        Object.assign(this.client, {
-          mmr: foundAct.mmr,
-          multiAccount: undefined,
-          steam32Id,
-        })
-        this.multiAccountRevalidatedAt = undefined
-        this.emitBadgeUpdate()
+        this.useLinkedAccount(foundAct)
         return
       }
 

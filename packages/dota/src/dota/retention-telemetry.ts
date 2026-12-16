@@ -32,19 +32,29 @@ interface RetentionRegistrySizes {
 }
 
 interface RetentionTelemetrySources {
+  activeResources: readonly string[]
+  heapSpaces: readonly {
+    space_name: string
+    space_size: number
+    space_used_size: number
+  }[]
   clients: Iterable<RetentionClient>
   draftStartMatches: number
   gameInProgressClipMatches: number
   gsiPosts: number
   memoryUsage: NodeJS.MemoryUsage
-  newSpaceBytes: number | null
   now: number
   processCpuMicros: number
   registries: RetentionRegistrySizes
+  seenEventKeys: number
   uptimeSeconds: number
 }
 
 export interface DotaRetentionTelemetry {
+  activeResources: {
+    tcpSockets: number
+    timeouts: number
+  }
   gsiHandlers: {
     freshHandlers: number
     handlersWithoutPackets: number
@@ -52,6 +62,7 @@ export interface DotaRetentionTelemetry {
     offline: number
     online: number
     pendingPackets: number
+    seenEventKeys: number
     staleHandlers: number
     total: number
   }
@@ -65,7 +76,11 @@ export interface DotaRetentionTelemetry {
     externalBytes: number
     heapTotalBytes: number
     heapUsedBytes: number
+    codeSpaceUsedBytes: number | null
+    largeObjectSpaceUsedBytes: number | null
     newSpaceBytes: number | null
+    newSpaceUsedBytes: number | null
+    oldSpaceUsedBytes: number | null
     rssBytes: number
   }
   processCpuMicros: number
@@ -78,16 +93,39 @@ interface RetentionTelemetryRuntime {
   log: (message: string, telemetry: DotaRetentionTelemetry) => void
 }
 
+const summarizeMemory = function summarizeMemory(
+  memoryUsage: NodeJS.MemoryUsage,
+  heapSpaces: RetentionTelemetrySources['heapSpaces']
+): DotaRetentionTelemetry['memory'] {
+  // V8 can change the order or availability of spaces. Keep missing values
+  // distinct from an empty space and report used bytes separately from capacity.
+  const spaces = new Map(heapSpaces.map((space) => [space.space_name, space]))
+  return {
+    arrayBuffersBytes: memoryUsage.arrayBuffers,
+    codeSpaceUsedBytes: spaces.get('code_space')?.space_used_size ?? null,
+    externalBytes: memoryUsage.external,
+    heapTotalBytes: memoryUsage.heapTotal,
+    heapUsedBytes: memoryUsage.heapUsed,
+    largeObjectSpaceUsedBytes: spaces.get('large_object_space')?.space_used_size ?? null,
+    newSpaceBytes: spaces.get('new_space')?.space_size ?? null,
+    newSpaceUsedBytes: spaces.get('new_space')?.space_used_size ?? null,
+    oldSpaceUsedBytes: spaces.get('old_space')?.space_used_size ?? null,
+    rssBytes: memoryUsage.rss,
+  }
+}
+
 export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry({
+  activeResources,
   clients,
   draftStartMatches,
   gameInProgressClipMatches,
   gsiPosts,
+  heapSpaces,
   memoryUsage,
-  newSpaceBytes,
   now,
   processCpuMicros,
   registries,
+  seenEventKeys,
   uptimeSeconds,
 }: RetentionTelemetrySources): DotaRetentionTelemetry {
   let total = 0
@@ -133,6 +171,10 @@ export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry(
   }
 
   return {
+    activeResources: {
+      tcpSockets: activeResources.filter((name) => name === 'TCPSocketWrap').length,
+      timeouts: activeResources.filter((name) => name === 'Timeout').length,
+    },
     gsiHandlers: {
       freshHandlers,
       handlersWithoutPackets,
@@ -140,6 +182,7 @@ export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry(
       offline: total - online,
       online,
       pendingPackets,
+      seenEventKeys,
       staleHandlers,
       total,
     },
@@ -148,14 +191,7 @@ export const buildDotaRetentionTelemetry = function buildDotaRetentionTelemetry(
       draftStart: draftStartMatches,
       gameInProgressClip: gameInProgressClipMatches,
     },
-    memory: {
-      arrayBuffersBytes: memoryUsage.arrayBuffers,
-      externalBytes: memoryUsage.external,
-      heapTotalBytes: memoryUsage.heapTotal,
-      heapUsedBytes: memoryUsage.heapUsed,
-      newSpaceBytes,
-      rssBytes: memoryUsage.rss,
-    },
+    memory: summarizeMemory(memoryUsage, heapSpaces),
     processCpuMicros,
     registries,
     uptimeSeconds,
@@ -167,14 +203,20 @@ const collectDotaRetentionTelemetry = function collectDotaRetentionTelemetry(
 ): DotaRetentionTelemetry {
   // Compare deltas across samples to separate changes in load from CPU cost.
   const cpu = process.cpuUsage()
-  const newSpace = getHeapSpaceStatistics().find((space) => space.space_name === 'new_space')
+  const clients: RetentionClient[] = []
+  let seenEventKeys = 0
+  for (const handler of gsiHandlers.values()) {
+    clients.push(handler.client)
+    seenEventKeys += handler.seenEventKeys.size
+  }
   return buildDotaRetentionTelemetry({
-    clients: [...gsiHandlers.values()].map((handler) => handler.client),
+    activeResources: process.getActiveResourcesInfo(),
+    clients,
     draftStartMatches: draftStartByMatchId.size,
     gameInProgressClipMatches: gameInProgressClipByMatchId.size,
     gsiPosts: gsiIngressHealth.totalPosts(),
+    heapSpaces: getHeapSpaceStatistics(),
     memoryUsage: process.memoryUsage(),
-    newSpaceBytes: newSpace?.space_size ?? null,
     now,
     processCpuMicros: cpu.user + cpu.system,
     registries: {
@@ -183,6 +225,7 @@ const collectDotaRetentionTelemetry = function collectDotaRetentionTelemetry(
       twitchIdToToken: twitchIdToToken.size,
       twitchNameToToken: twitchNameToToken.size,
     },
+    seenEventKeys,
     uptimeSeconds: process.uptime(),
   })
 }

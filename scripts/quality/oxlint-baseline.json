@@ -355,26 +355,6 @@
         "severity": "error"
       }
     },
-    "02d816d0b72f0f7f346901521cfb58cc003572682a284e623432b19ccfba9262": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(sort-keys)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "// DeepL supported: BG, CS, DA, DE, EL, EN-GB, EN-US, ES, ET, FI, FR, HU, ID, IT, JA, KO, LT, LV, NB, NL, PL, PT-BR, PT-PT, RO, RU, SK, SL, SV, TR, UK, ZH",
-              "const DEEPL_LANGUAGE_MAP: Record<string, string | null> = {",
-              "en: 'en-US',"
-            ],
-            "message": "",
-            "span": "{\n  en: 'en-US',\n  'en-US': 'en-US',\n  'de-DE': 'DE',\n  'fr-FR': 'FR',\n  'es-ES': 'ES',\n  'pt-BR': 'PT-BR',\n  'pt-PT': 'PT-PT',\n  'ru-RU': 'RU',\n  'ja-JP': 'JA',\n  'ko-KR': 'KO',\n  'zh-CN': 'ZH',\n  'zh-TW': 'ZH',\n  'pl-PL': 'PL',\n  'it-IT': 'IT',\n  'nl-NL': 'NL',\n  'tr-TR': 'TR',\n  'uk-UA': 'UK',\n  'cs-CZ': 'CS',\n  'da-DK': 'DA',\n  'fi-FI': 'FI',\n  'el-GR': 'EL',\n  'hu-HU': 'HU',\n  'no-NO': 'NB',\n  'sv-SE': 'SV',\n  'ro-RO': 'RO',\n  // Unsupported languages map to null - skip translation for these\n  // Afrikaans not supported\n  'af-ZA': null,\n  // Arabic not supported\n  'ar-SA': null,\n  // Catalan not supported\n  'ca-ES': null,\n  // Farsi not supported\n  'fa-IR': null,\n  // Hebrew not supported\n  'he-IL': null,\n  // Serbian not supported\n  'sr-SP': null,\n  // Thai not supported\n  'th-TH': null,\n  // Tagalog not supported\n  'tl-PH': null,\n  // Vietnamese not supported\n  'vi-VN': null,\n}"
-          }
-        ],
-        "message": "Object keys should be sorted",
-        "severity": "error"
-      }
-    },
     "030cd8889a3a143142d72cf2b42505b20d29a9e7ea3ee5d069039ebc31f0f32c": {
       "count": 1,
       "diagnostic": {
@@ -1181,26 +1161,6 @@
           }
         ],
         "message": "Unnecessary return statement.",
-        "severity": "error"
-      }
-    },
-    "07f8a999157ea336f3a49ac4bbdc901fc539c56444a6537df85d531ea9df20e2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(consistent-function-scoping)",
-        "file": "packages/profanity-filter/src/utils/text-normalization.ts",
-        "labels": [
-          {
-            "context": [
-              "// Special characters need to be escaped in regular expressions",
-              "const escapeRegExp = (str: string) => str.replaceAll(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\$&')",
-              "const safeSubstitute = escapeRegExp(substitute)"
-            ],
-            "message": "",
-            "span": "escapeRegExp"
-          }
-        ],
-        "message": "Function `escapeRegExp` does not capture any variables from its parent scope",
         "severity": "error"
       }
     },
@@ -2392,22 +2352,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "0fadc40f86133d0fa3259987865f63a28f27933cce98f78fb761ee68768425ee": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["", "socketState.middleware?.(socket, next)", "await Promise.resolve()"],
-            "message": "",
-            "span": "next"
-          }
-        ],
-        "message": "Value-returning function used in a context where a void function is expected.",
         "severity": "error"
       }
     },
@@ -5952,46 +5896,6 @@
         "severity": "error"
       }
     },
-    "2d7f783cc76fa8b71ae878b9e57a97cd9c9413e8cbff14d7f6acfe347d744f57": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(constructor-for-side-effects)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "getDBUser.mockResolvedValue({ result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
-        "severity": "error"
-      }
-    },
-    "2dcaed7ba5c484cc345605054cd7bb242e3aec0c857fa8208f028bd9382cc6e7": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {",
-              "e: error instanceof Error ? error.message : error,",
-              "})"
-            ],
-            "message": "",
-            "span": "e: error instanceof Error ? error.message : error"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
     "2de32e45d5b499d71c00edeb9270bd50869f96d56781ee42c11148ddf856da1a": {
       "count": 1,
       "diagnostic": {
@@ -6615,26 +6519,6 @@
           }
         ],
         "message": "Unsafe member access .key on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "32b33502dc5632a549f1e1f52da4d91a1dfb73f7cd5b5a49a3f9727c3fc3f083": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-new)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              ".mockResolvedValueOnce({ reason: 'User successfully retrieved', result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Do not use 'new' for side effects.",
         "severity": "error"
       }
     },
@@ -10426,26 +10310,6 @@
         "severity": "error"
       }
     },
-    "4cfb776bb1511366eb9112dcb47375956b42b53eed30003e43d169b37632605c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(prefer-await-to-then)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "getRankDetail(this.getMmr(), this.getSteam32())",
-              ".then((deets) => {",
-              "server.io.to(this.client.token).emit('update-medal', deets)"
-            ],
-            "message": "",
-            "span": "then"
-          }
-        ],
-        "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
     "4d2c404fe474ee36b4f2df0722b5cde1e3f557f63554e3b0eaf32a13f7e31686": {
       "count": 1,
       "diagnostic": {
@@ -10499,26 +10363,6 @@
           }
         ],
         "message": "Expected the Promise rejection reason to be an Error",
-        "severity": "error"
-      }
-    },
-    "4dad60d7fbda4b06920b10cbde9560a278698b9850b0898c3f86f4cf241d478f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(constructor-for-side-effects)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
         "severity": "error"
       }
     },
@@ -10719,26 +10563,6 @@
           }
         ],
         "message": "Parameter '_ctx' is declared but never used.",
-        "severity": "error"
-      }
-    },
-    "4f425a780a540093b6629d062ec31345ece585313c94e97cae10bdda8f93e13d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-known-value-widening)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "// DeepL supported: BG, CS, DA, DE, EL, EN-GB, EN-US, ES, ET, FI, FR, HU, ID, IT, JA, KO, LT, LV, NB, NL, PL, PT-BR, PT-PT, RO, RU, SK, SL, SV, TR, UK, ZH",
-              "const DEEPL_LANGUAGE_MAP: Record<string, string | null> = {",
-              "en: 'en-US',"
-            ],
-            "message": "",
-            "span": "{\n  en: 'en-US',\n  'en-US': 'en-US',\n  'de-DE': 'DE',\n  'fr-FR': 'FR',\n  'es-ES': 'ES',\n  'pt-BR': 'PT-BR',\n  'pt-PT': 'PT-PT',\n  'ru-RU': 'RU',\n  'ja-JP': 'JA',\n  'ko-KR': 'KO',\n  'zh-CN': 'ZH',\n  'zh-TW': 'ZH',\n  'pl-PL': 'PL',\n  'it-IT': 'IT',\n  'nl-NL': 'NL',\n  'tr-TR': 'TR',\n  'uk-UA': 'UK',\n  'cs-CZ': 'CS',\n  'da-DK': 'DA',\n  'fi-FI': 'FI',\n  'el-GR': 'EL',\n  'hu-HU': 'HU',\n  'no-NO': 'NB',\n  'sv-SE': 'SV',\n  'ro-RO': 'RO',\n  // Unsupported languages map to null - skip translation for these\n  // Afrikaans not supported\n  'af-ZA': null,\n  // Arabic not supported\n  'ar-SA': null,\n  // Catalan not supported\n  'ca-ES': null,\n  // Farsi not supported\n  'fa-IR': null,\n  // Hebrew not supported\n  'he-IL': null,\n  // Serbian not supported\n  'sr-SP': null,\n  // Thai not supported\n  'th-TH': null,\n  // Tagalog not supported\n  'tl-PH': null,\n  // Vietnamese not supported\n  'vi-VN': null,\n}"
-          }
-        ],
-        "message": "The explicit open dictionary type on binding `DEEPL_LANGUAGE_MAP` discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
         "severity": "error"
       }
     },
@@ -12157,26 +11981,6 @@
         "severity": "error"
       }
     },
-    "5a4b11b06e68098930191d336d474da17abddcef36c4fd41fb253a6a4947259e": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(prefer-await-to-then)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "})",
-              ".catch((error) => {",
-              "logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {"
-            ],
-            "message": "",
-            "span": "catch"
-          }
-        ],
-        "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
     "5a5171c63a291454d3dbae71a8eaba04da1626292bc2dc50ac89630a799d1f1c": {
       "count": 1,
       "diagnostic": {
@@ -12718,26 +12522,6 @@
           }
         ],
         "message": "Unsafe member access .Dota2Client on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "5e2ed30fb65076345919218982161ea1b4a79e2b8c9664afae7f45f0cd6463d0": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-wildcard-import)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "import { logger } from '@dotabod/shared-utils'",
-              "import * as deepl from 'deepl-node'",
-              "import { franc } from 'franc'"
-            ],
-            "message": "",
-            "span": "* as deepl"
-          }
-        ],
-        "message": "Explicitly import the specific member needed.",
         "severity": "error"
       }
     },
@@ -15978,22 +15762,6 @@
         "severity": "error"
       }
     },
-    "7b064467a2cd4a9dac9be7eed0cf723f731e677b695e5b0189d3475bfda7e137": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["", "socketState.middleware?.(socket, next)", "await vi.waitFor(() => {"],
-            "message": "",
-            "span": "next"
-          }
-        ],
-        "message": "Value-returning function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
     "7b297f5681969a14780042825868d1f8cef2a510981fa5568a79214600116dd7": {
       "count": 1,
       "diagnostic": {
@@ -16375,22 +16143,6 @@
           }
         ],
         "message": "Return statement should not be used in Promise executor.",
-        "severity": "error"
-      }
-    },
-    "7e55e1a92eb26a20f37ba67aa127e418bad4064b441967568e78f3604011afca": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-undefined-assignment)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": ["mmr: foundAct.mmr,", "multiAccount: undefined,", "steam32Id,"],
-            "message": "",
-            "span": "undefined"
-          }
-        ],
-        "message": "Use null instead.",
         "severity": "error"
       }
     },
@@ -17872,26 +17624,6 @@
         "severity": "error"
       }
     },
-    "8ae7ebadd0fb6c3e7086af1f48a8110e682d61d1a97f17f30b10f5b7c358e197": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-new)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Do not use 'new' for side effects.",
-        "severity": "error"
-      }
-    },
     "8aed2c222bf9ce27f46bb2fa1c572238623010b71dbf56958e951ea4c038d982": {
       "count": 1,
       "diagnostic": {
@@ -18265,26 +17997,6 @@
         "severity": "error"
       }
     },
-    "8d8466ce100c988a6745f3ac5e4fd51171bba3696d324a885d1b680a2584db03": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(prefer-await-to-callbacks)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "})",
-              ".catch((error) => {",
-              "logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {"
-            ],
-            "message": "",
-            "span": "(error) => {\n        logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {\n          e: error instanceof Error ? error.message : error,\n        })\n      }"
-          }
-        ],
-        "message": "Prefer `async`/`await` to the callback pattern",
-        "severity": "error"
-      }
-    },
     "8d91069b7aeea91eaf5b80684114b98d8a8261016fbf1ae66d087dea324cfb36": {
       "count": 1,
       "diagnostic": {
@@ -18583,26 +18295,6 @@
           }
         ],
         "message": "Unsafe member access .delayedGames on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "8ed5892f86c6ef632ea2cea325d34d162a0ae8a559fb31ef43b4a93afa47d9b0": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(class-methods-use-this)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "Server: class {",
-              "use(handler: SocketMiddleware) {",
-              "socketState.middleware = handler"
-            ],
-            "message": "",
-            "span": "use"
-          }
-        ],
-        "message": "Expected method `use` to have this.",
         "severity": "error"
       }
     },
@@ -19179,26 +18871,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "93e4e550bdc255a216fb8c5701325cb69a60c9d5fc1f5faf04e0cadae7319b94": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(use-unknown-in-catch-callback-variable)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "})",
-              ".catch((error) => {",
-              "logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {"
-            ],
-            "message": "",
-            "span": "error"
-          }
-        ],
-        "message": "Prefer the safe `: unknown` for a `catch` callback variable.",
         "severity": "error"
       }
     },
@@ -20635,26 +20307,6 @@
         "severity": "error"
       }
     },
-    "9f0cb9a0bee3942699b2663f287dc019e4284e4d6f0822c161f361a60048d81b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-new)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "getDBUser.mockResolvedValue({ result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Do not use 'new' for side effects.",
-        "severity": "error"
-      }
-    },
     "9f2cd05ab3686cb448e40978623241c4eb7cfa43ba5945b316cba32aea41543a": {
       "count": 1,
       "diagnostic": {
@@ -20947,22 +20599,6 @@
         "severity": "error"
       }
     },
-    "a12522fd71ca9a86e58cb069aaf765cef1fdc0014675048970c38ffc9bf0a885": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": ["}", "const typedLanguage = deeplLanguage as deepl.TargetLanguageCode", ""],
-            "message": "",
-            "span": "deeplLanguage as deepl.TargetLanguageCode"
-          }
-        ],
-        "message": "Unsafe type assertion: type 'TargetLanguageCode' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
     "a14366f045333d5587a3db115958cb8d1eea2a2c641fea385a5dc8cb1f39a2c5": {
       "count": 1,
       "diagnostic": {
@@ -21072,27 +20708,6 @@
           }
         ],
         "message": "Make sure that using this pseudorandom number generator is safe here.",
-        "severity": "error"
-      }
-    },
-    "a1e22cc1ea938ad8228dd220b3d4b7f9f5e19421a5e4cd890ba3d303b53da817": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(await-thenable)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["", "await socketState.handlers.get('connection')?.(socket)", ""],
-            "message": "",
-            "span": "socketState.handlers.get('connection')?.(socket)"
-          },
-          {
-            "context": ["", "await socketState.handlers.get('connection')?.(socket)", ""],
-            "message": "",
-            "span": "await"
-          }
-        ],
-        "message": "Unexpected `await` of a non-Promise (non-\"Thenable\") value.",
         "severity": "error"
       }
     },
@@ -25276,26 +24891,6 @@
         "severity": "error"
       }
     },
-    "c1bad03f797692597d7878191d40f48444a1ea9d83ec315e2a8bf211fb2822f6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "// Set timeout if not already set",
-              "buffer.timeout ??= setTimeout(async () => {",
-              "const currentBuffer = translationBuffers.get(clientKey)"
-            ],
-            "message": "",
-            "span": "async () => {\n      const currentBuffer = translationBuffers.get(clientKey)\n      if (currentBuffer) {\n        await processTranslationBuffer(\n          currentBuffer.messages,\n          dotaClient,\n          translateInChat,\n          translateOnOverlay,\n          typedLanguage\n        )\n        translationBuffers.delete(clientKey)\n      }\n    }"
-          }
-        ],
-        "message": "Async function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
     "c1be837883a23dba092b7a5ec8a950faa4b17e83424be98156f4813ffdb7c760": {
       "count": 1,
       "diagnostic": {
@@ -25437,26 +25032,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "c3304ee86852eff0094dc948baa502c07446a12b74841595dfb1546cb59d86cf": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              "handlers: new Map<string, ServerConnectionHandler>(),",
-              "middleware: null as SocketMiddleware | null,",
-              "requestHandlers: new Map<string, SocketEventHandler>(),"
-            ],
-            "message": "",
-            "span": "null as SocketMiddleware | null"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -26950,22 +26525,6 @@
         "severity": "error"
       }
     },
-    "cdb28a0870d53ad17242c2caf8e6ea5d175cbd81937b76e533d065daa712bd0e": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": ["}", "const typedLanguage = deeplLanguage as deepl.TargetLanguageCode", ""],
-            "message": "",
-            "span": "deeplLanguage as deepl.TargetLanguageCode"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
     "cde360853f02c503c660cb10a2f6280bb908e5cb6bfe4f115655a97c80f6217d": {
       "count": 1,
       "diagnostic": {
@@ -27387,26 +26946,6 @@
           }
         ],
         "message": "Return statement should not be used in Promise executor.",
-        "severity": "error"
-      }
-    },
-    "d13c59a7bf6af388830ca4d90e659eff75155bcf7c899897e4287257d615b6e7": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(constructor-for-side-effects)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": [
-              ".mockResolvedValueOnce({ reason: 'User successfully retrieved', result: client })",
-              "new GSIServer()",
-              "const socket = {"
-            ],
-            "message": "",
-            "span": "new GSIServer"
-          }
-        ],
-        "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
         "severity": "error"
       }
     },
@@ -28882,26 +28421,6 @@
           }
         ],
         "message": "Parameter `val` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
-    "db1472ba1d89c5014616f21dd34538af556a7eb1cbf7b89f04c245c27a678cfe": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {",
-              "handler: async (dotaClient, event: ChatMessageEvent) => {",
-              "if (!dotaClient.client.stream_online) {"
-            ],
-            "message": "",
-            "span": "async (dotaClient, event: ChatMessageEvent) => {\n    if (!dotaClient.client.stream_online) {\n      return\n    }\n    if (!isPlayingMatch(dotaClient.client.gsi)) {\n      return\n    }\n\n    const message = await moderateText(event.message?.trim())\n    if (message === null || message === undefined || message.length === 0 || message === '***') {\n      return\n    }\n\n    // Check for chatting behavior\n    if (!disableChatterMessage && dotaClient.client.gsi?.player?.player_slot === event.player_id) {\n      // Check global chatter access\n      const {\n        chattingSpamEmote: { enabled: chattingEmoteEnabled },\n      } = getValueOrDefault(\n        DBSettings.chatters,\n        dotaClient.client.settings,\n        dotaClient.client.subscription,\n        'chattingSpamEmote'\n      )\n\n      if (chattingEmoteEnabled) {\n        const wordCount = message.split(/\\s+/u).length\n        const chattingSeverity = shouldTriggerChattingAlert(\n          dotaClient.client.name,\n          event.player_id,\n          wordCount\n        )\n        if (chattingSeverity > 0) {\n          sendChattingAlert(dotaClient, event.player_id, chattingSeverity)\n        }\n      }\n    }\n\n    // Translation logic with debouncing\n    if (disableTranslation || authKey.length === 0) {\n      return\n    }\n\n    const translateInChat = getValueOrDefault(\n      DBSettings.autoTranslate,\n      dotaClient.client.settings,\n      dotaClient.client.subscription\n    )\n\n    const translateOnOverlay = getValueOrDefault(\n      DBSettings.translateOnOverlay,\n      dotaClient.client.settings,\n      dotaClient.client.subscription\n    )\n\n    if (!translateInChat && !translateOnOverlay) {\n      return\n    }\n\n    // Check global chatter access\n    const toLanguage = getValueOrDefault(\n      DBSettings.translationLanguage,\n      dotaClient.client.settings,\n      dotaClient.client.subscription\n    )\n\n    // Validate and convert language code to DeepL-supported format\n    const deeplLanguage = getDeepLLanguage(toLanguage)\n    if (deeplLanguage === null || deeplLanguage.length === 0) {\n      // Language not supported by DeepL, skip translation to avoid API errors\n      return\n    }\n    const typedLanguage = deeplLanguage as deepl.TargetLanguageCode\n\n    const clientKey = dotaClient.client.name\n    let buffer = translationBuffers.get(clientKey)\n    if (!buffer) {\n      buffer = { messages: [], timeout: null }\n      translationBuffers.set(clientKey, buffer)\n    }\n\n    // Get hero name\n    const roster = await new MatchDataService(dotaClient.client).resolveRoster()\n    const { players } = roster\n    let playerIdIndex = players.findIndex((p) => p.slot === event.player_id)\n    const foundInMatchPlayers = playerIdIndex !== -1\n    if (!foundInMatchPlayers) {\n      playerIdIndex = event.player_id\n    }\n    const heroName = getHeroNameOrColor(players[playerIdIndex]?.heroId ?? 0, playerIdIndex)\n    const displayHeroName = resolveTranslatedHeroName({\n      foundInMatchPlayers,\n      heroName,\n      isHighMmr: is8500Plus(dotaClient.client),\n      locale: dotaClient.client.locale,\n      playerId: event.player_id,\n    })\n    const speakerLabel = formatTranslatedSpeakerLabel(\n      displayHeroName,\n      event.player_id,\n      dotaClient.client.locale\n    )\n\n    // Add to buffer\n    buffer.messages.push({\n      message,\n      playerId: event.player_id,\n      speakerLabel,\n      timestamp: Date.now(),\n    })\n\n    // Set timeout if not already set\n    buffer.timeout ??= setTimeout(async () => {\n      const currentBuffer = translationBuffers.get(clientKey)\n      if (currentBuffer) {\n        await processTranslationBuffer(\n          currentBuffer.messages,\n          dotaClient,\n          translateInChat,\n          translateOnOverlay,\n          typedLanguage\n        )\n        translationBuffers.delete(clientKey)\n      }\n    }, TRANSLATION_DEBOUNCE_TIME)\n  }"
-          }
-        ],
-        "message": "async function `handler` has a complexity of 25. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -31279,22 +30798,6 @@
         "severity": "error"
       }
     },
-    "ec5733c001339ee5f00504366c3cea1c160f7fa4c1fb56594c0690678e90fe5d": {
-      "count": 2,
-      "diagnostic": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "packages/dota/src/dota/__tests__/gsi-server-connection.test.ts",
-        "labels": [
-          {
-            "context": ["}", "const next = vi.fn()", ""],
-            "message": "",
-            "span": "fn"
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
     "ec5dd60cf22604824b48327f988b264ce8c997ad5bd57c757e385049e873ec34": {
       "count": 1,
       "diagnostic": {
@@ -32126,26 +31629,6 @@
           }
         ],
         "message": "Unsafe assignment of an error typed value.",
-        "severity": "error"
-      }
-    },
-    "f1cd32f20f1a8632ed09e4abb0f2dcc160a5afdde18ec3d1bc4f52464b072dd5": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-undefined-assignment)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "})",
-              "this.multiAccountRevalidatedAt = undefined",
-              "this.emitBadgeUpdate()"
-            ],
-            "message": "",
-            "span": "undefined"
-          }
-        ],
-        "message": "Use null instead.",
         "severity": "error"
       }
     },
@@ -33309,26 +32792,6 @@
           }
         ],
         "message": "Parameter `payload` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
-    "fc4bd8ef401f4a1f073f8af93c20bc2ce98b5de7a522e0b7956bbe1044411488": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-misused-promises)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "// Set timeout if not already set",
-              "buffer.timeout ??= setTimeout(async () => {",
-              "const currentBuffer = translationBuffers.get(clientKey)"
-            ],
-            "message": "",
-            "span": "async () => {\n      const currentBuffer = translationBuffers.get(clientKey)\n      if (currentBuffer) {\n        await processTranslationBuffer(\n          currentBuffer.messages,\n          dotaClient,\n          translateInChat,\n          translateOnOverlay,\n          typedLanguage\n        )\n        translationBuffers.delete(clientKey)\n      }\n    }"
-          }
-        ],
-        "message": "Promise returned in function argument where a void return was expected.",
         "severity": "error"
       }
     },

@@ -28,12 +28,12 @@ interface MiddlewareSocket {
     }
   }
 }
-type SocketMiddleware = (socket: MiddlewareSocket, next: () => void) => void
+type SocketMiddleware = (socket: MiddlewareSocket, next: (error?: Error) => void) => void
 
 const socketState = vi.hoisted(() => ({
   emits: [] as { room: string; event: string; payload: unknown }[],
   handlers: new Map<string, ServerConnectionHandler>(),
-  middleware: null as SocketMiddleware | null,
+  middleware: new WeakMap<object, SocketMiddleware>(),
   requestHandlers: new Map<string, SocketEventHandler>(),
 }))
 
@@ -58,7 +58,7 @@ vi.mock('node:http', () => ({
 vi.mock('socket.io', () => ({
   Server: class {
     use(handler: SocketMiddleware) {
-      socketState.middleware = handler
+      socketState.middleware.set(this, handler)
     }
 
     on(event: string, handler: ServerConnectionHandler) {
@@ -114,7 +114,6 @@ beforeEach(() => {
   vi.useFakeTimers()
   socketState.emits.length = 0
   socketState.handlers.clear()
-  socketState.middleware = null
   socketState.requestHandlers.clear()
   gsiState.handlers.clear()
   getDBUser.mockReset()
@@ -145,10 +144,12 @@ describe('overlay socket connection state', () => {
   })
 
   it('does not count a dashboard diagnostic socket as an OBS overlay', async () => {
-    new GSIServer()
+    const { io } = new GSIServer()
+    getDBUser.mockResolvedValue({ result: { token: 'diagnostic-token' } })
     const broadcastEmit = vi.fn<DiagnosticBroadcast>()
     const socket = {
-      data: { clientType: 'setup-diagnostic', dotabodClient: { token: 'diagnostic-token' } },
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
       emit: vi.fn(),
       handshake: { auth: { client: 'setup-diagnostic', token: 'diagnostic-token' } },
       join: vi.fn(),
@@ -156,7 +157,13 @@ describe('overlay socket connection state', () => {
       to: vi.fn<DiagnosticRoomTarget>().mockReturnValue({ emit: broadcastEmit }),
     }
 
-    await socketState.handlers.get('connection')?.(socket)
+    const auth = Promise.withResolvers<Error | undefined>()
+    socketState.middleware.get(io)?.(socket, auth.resolve)
+    const failure = await auth.promise
+    if (failure !== undefined) {
+      throw failure
+    }
+    socketState.handlers.get('connection')?.(socket)
 
     expect(recordOverlaySocketActivity).not.toHaveBeenCalled()
     expect(socket.join).not.toHaveBeenCalled()
@@ -168,16 +175,16 @@ describe('overlay socket connection state', () => {
   it('authenticates public WL sockets by Twitch channel ID', async () => {
     const client = { token: 'profile-token' }
     getDBUser.mockResolvedValue({ result: client })
-    new GSIServer()
+    const { io } = new GSIServer()
     const socket = {
       data: {},
       disconnect: vi.fn(),
       emit: vi.fn(),
       handshake: { auth: { client: 'profile-wl', twitchId: 'channel-1' } },
     }
-    const next = vi.fn()
+    const next = vi.fn<(error?: Error) => void>()
 
-    socketState.middleware?.(socket, next)
+    socketState.middleware.get(io)?.(socket, next)
     await vi.waitFor(() => {
       expect(next).toHaveBeenCalledOnce()
     })
@@ -186,21 +193,63 @@ describe('overlay socket connection state', () => {
     expect(socket.data).toStrictEqual({ clientType: 'profile-wl', dotabodClient: client })
   })
 
+  it('finishes rejected middleware so Socket.IO releases the pending handshake', async () => {
+    const { io } = new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    const socket = {
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+      emit: vi.fn<MiddlewareSocket['emit']>(),
+      handshake: { auth: { token: 'unknown-token' } },
+    }
+    getDBUser.mockResolvedValueOnce({ result: null })
+    socketState.middleware.get(io)?.(socket, next)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Invalid token'))
+    expect(socket.disconnect).not.toHaveBeenCalled()
+
+    next.mockClear()
+    getDBUser.mockRejectedValueOnce(new Error('lookup failed'))
+    socketState.middleware.get(io)?.(socket, next)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Authentication error'))
+    expect(socket.data).toStrictEqual({})
+  })
+
+  it('finishes the handshake exactly once after exhausting lookup retries', async () => {
+    const { io } = new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    getDBUser.mockResolvedValue({ reason: 'Token is currently being looked up', result: null })
+    socketState.middleware.get(io)?.(
+      {
+        data: {},
+        disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+        emit: vi.fn<MiddlewareSocket['emit']>(),
+        handshake: { auth: { token: 'busy-token' } },
+      },
+      next
+    )
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(next).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(101)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Invalid token'))
+  })
+
   it('waits for an in-flight user lookup instead of disconnecting the overlay', async () => {
     const client = { token: 'overlay-token' }
     getDBUser
       .mockResolvedValueOnce({ reason: 'Token is currently being looked up', result: null })
       .mockResolvedValueOnce({ reason: 'User successfully retrieved', result: client })
-    new GSIServer()
+    const { io } = new GSIServer()
     const socket = {
       data: {},
       disconnect: vi.fn(),
       emit: vi.fn(),
       handshake: { auth: { token: 'overlay-token' } },
     }
-    const next = vi.fn()
+    const next = vi.fn<(error?: Error) => void>()
 
-    socketState.middleware?.(socket, next)
+    socketState.middleware.get(io)?.(socket, next)
     await Promise.resolve()
 
     expect(socket.disconnect).not.toHaveBeenCalled()

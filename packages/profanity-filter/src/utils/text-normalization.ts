@@ -61,12 +61,7 @@ export const normalizeText = function normalizeText(text: string): string {
         continue
       }
 
-      // Special characters need to be escaped in regular expressions
-      const escapeRegExp = (str: string) => str.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')
-      const safeSubstitute = escapeRegExp(substitute)
-
-      // Replace all occurrences of the substitute with the standard char
-      normalized = normalized.replaceAll(new RegExp(safeSubstitute, 'ug'), char)
+      normalized = normalized.replaceAll(substitute, char)
     }
   }
 
@@ -122,7 +117,8 @@ export const createTextVariations = function createTextVariations(text: string):
 
   if (!hasPotentialObfuscation && !needsCompressedCheck) {
     // For normal-looking text, just return minimal variations
-    return [text, text.toLowerCase()]
+    const lower = text.toLowerCase()
+    return text === lower ? [text] : [text, lower]
   }
 
   // For suspect text, apply all transformations
