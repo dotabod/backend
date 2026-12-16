@@ -8,7 +8,6 @@
 // fails together). Import the SUTs from here, not from their real paths.
 import { vi } from 'vitest'
 
-import type { TwitchEventSubResponse } from '../interfaces.ts'
 import type { TwitchEventTypes } from '../twitch-event-types.ts'
 
 export type TestValue =
@@ -38,6 +37,7 @@ interface SubscribeCall {
 interface TestState {
   conduitId: string
   isBanned: boolean
+  botStatusChecks: number
   accountIds: string[]
   // Per-(userId,type) subscribe result; default true. Throw by setting an Error.
   subscribeResult: (userId: string, type: keyof TwitchEventTypes) => boolean | Promise<boolean>
@@ -113,6 +113,7 @@ export const state: TestState = {
   accountsLookupResults: [],
   addModeratorCalls: [],
   addModeratorError: null,
+  botStatusChecks: 0,
   channelCreationCount: 0,
   channelCreationError: null,
   channelHandlers: new Map(),
@@ -144,6 +145,7 @@ export const state: TestState = {
 export const resetState = function resetState() {
   state.conduitId = 'conduit-1'
   state.isBanned = false
+  state.botStatusChecks = 0
   state.accountIds = []
   state.subscribeResult = () => true
   state.subscribeCalls = []
@@ -314,7 +316,10 @@ class ModeratorApiError extends Error {
 
 vi.doMock('@dotabod/shared-utils', () => ({
   botStatus: { isBanned: false },
-  checkBotStatus: async () => await Promise.resolve(state.isBanned),
+  checkBotStatus: async () => {
+    state.botStatusChecks += 1
+    return await Promise.resolve(state.isBanned)
+  },
   commandDisable: {
     disable: async (userId: string, reason: string, metadata?: TestRecord) => {
       state.commandDisableCalls.push({ kind: 'disable', metadata, reason, userId })
@@ -413,7 +418,8 @@ vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
 })
 
 // Import after mocks are registered.
-export const { eventSubMap } = await import('../chat-sub-ids')
+const { eventSubMap, recordSubscription } = await import('../chat-sub-ids')
+export { eventSubMap }
 export const { runSubscriptionHealthCheck } = await import('../utils/subscription-health-check')
 export const { RateLimiter } = await import('../utils/rate-limiter-core')
 export const { fetchExistingSubscriptions, subsToCleanup } =
@@ -444,13 +450,10 @@ export const seedSubscriptions = function seedSubscriptions(
   userId: string,
   types: readonly (keyof TwitchEventTypes)[]
 ) {
-  const subscriptions: Partial<
-    Record<keyof TwitchEventTypes, Pick<TwitchEventSubResponse['data'][0], 'id' | 'status'>>
-  > = {}
+  eventSubMap.set(userId, {})
   for (const type of types) {
-    subscriptions[type] = { id: `${userId}-${type}`, status: 'enabled' }
+    recordSubscription(userId, type, `${userId}-${type}`)
   }
-  eventSubMap.set(userId, subscriptions)
 }
 
 export const clearSubscriptions = function clearSubscriptions() {

@@ -1204,124 +1204,83 @@ def resolve_hero_duplicates(hero_candidates, debug=False):
 
     return resolved_heroes
 
-def extract_player_name(top_bar, center_x, team, position, debug=False):
-    """
-    Extract the player name from the bottom portion of a hero portrait.
+def _player_name_image(top_bar, center_x, team, position, debug):
+    x, y, width, height = get_player_name_area_coordinates(top_bar, center_x, team, position)
+    area = top_bar[y:y+height, x:x+width]
+    gray = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
+    levels = adjust_levels(gray, 80, 220, 3.0)
+    _, binary = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY_INV)
+    if debug:
+        prefix = f"{team.lower()}_pos{position+1}_player"
+        save_debug_image(area, f"{prefix}_area")
+        save_debug_image(levels, f"{prefix}_levels")
+        save_debug_image(binary, f"{prefix}_thresh")
+    return binary
 
-    Args:
-        top_bar: The top bar image containing all heroes
-        center_x: X-coordinate of the center of the frame
-        team: "Radiant" or "Dire"
-        position: Position index (0-4)
-        debug: Whether to save debug images
 
-    Returns:
-        string: The extracted player name or None if not found
-    """
+def _name_reads(images, language):
+    """Preserve the strategy panel's confidence rule, including zero-confidence words."""
+    if not images:
+        return {}
+    config = "--oem 3 --psm 7"
     try:
-        # Get dimensions of the input image
-        height, width = top_bar.shape[:2]
+        pages = _ocr_pages(list(images.values()), config, lang=language)
+    except Exception as exc:
+        if len(images) == 1:
+            logger.warning("Name OCR failed for %s: %s", language, exc)
+            return {}
+        logger.warning("Retrying %s name OCR per slot: %s", language, exc)
+        reads = {}
+        for slot, image in images.items():
+            reads.update(_name_reads({slot: image}, language))
+        return reads
 
-        # Get player name area coordinates
-        x_start, player_y_start, player_width, player_height = get_player_name_area_coordinates(
-            top_bar, center_x, team, position)
+    reads = {}
+    for slot, page in zip(images, pages, strict=True):
+        words = [(text, conf) for text, conf in page if text.strip()]
+        if words:
+            name = " ".join(text for text, conf in words if conf > 0).strip()
+            reads[slot] = name, sum(conf for _, conf in words) / len(words)
+    return reads
 
-        # Get the player name area
-        player_area = top_bar[player_y_start:player_y_start+player_height,
-                             x_start:x_start+player_width]
 
-        if debug:
-            save_debug_image(player_area, f"{team.lower()}_pos{position+1}_player_area")
+def _player_names(top_bar, center_x, slots, debug):
+    """Batch each language independently. Only uncertain English reads need Russian."""
+    if not TESSERACT_AVAILABLE:
+        return {}
+    images = {}
+    for slot in slots:
+        try:
+            images[slot] = _player_name_image(top_bar, center_x, *slot, debug)
+        except Exception as exc:
+            logger.warning("Could not crop player name for %s: %s", slot, exc)
 
-        # Try to extract text if Tesseract is available
-        player_name = None
-        if TESSERACT_AVAILABLE:
+    english = _name_reads(images, "eng")
+    russian = _name_reads({
+        slot: image for slot, image in images.items()
+        if slot not in english or english[slot][1] < 60
+    }, "rus")
+    names = {}
+    for slot, image in images.items():
+        name, confidence = english.get(slot, ("", 0))
+        if slot in russian and (slot not in english or russian[slot][1] > confidence):
+            name = russian[slot][0]
+        if not name:
             try:
-                # Convert to grayscale for better OCR
-                gray = cv2.cvtColor(player_area, cv2.COLOR_BGR2GRAY)
+                name = pytesseract.image_to_string(image, config="--oem 3 --psm 7 -l eng+rus")
+            except Exception as exc:
+                logger.warning("Name OCR fallback failed for %s: %s", slot, exc)
+                continue
+        cleaned = re.sub(r"[^\w\s\-.]", "", name).strip()
+        if len(cleaned) >= 2:
+            names[slot] = cleaned
+    return names
 
-                # Apply a less aggressive levels adjustment to preserve 'o' characters
-                # Using more conservative values to avoid 'o' looking like 'a'
-                levels_adjusted = adjust_levels(gray, 80, 220, 3.0)
 
-                # Apply threshold with a higher value to better separate text
-                _, thresh = cv2.threshold(levels_adjusted, 150, 255, cv2.THRESH_BINARY_INV)
+def extract_player_name(top_bar, center_x, team, position, debug=False):
+    slot = (team, position)
+    return _player_names(top_bar, center_x, [slot], debug).get(slot)
 
-                # Apply morphological operations to clean up the text
-                kernel = np.ones((1, 1), np.uint8)
-                thresh = cv2.morphologyEx(thresh, cv2.MORPH_OPEN, kernel)
-
-                if debug:
-                    save_debug_image(levels_adjusted, f"{team.lower()}_pos{position+1}_player_levels")
-                    save_debug_image(thresh, f"{team.lower()}_pos{position+1}_player_thresh")
-                # Configure tesseract for player names
-                # Use --oem 3 for LSTM neural net mode and --psm 7 for single line of text
-                # First try with English only
-                eng_config = r'--oem 3 --psm 7 -l eng'
-
-                # Get English OCR results with confidence data
-                eng_data = pytesseract.image_to_data(thresh, config=eng_config, output_type=pytesseract.Output.DICT)
-
-                # Check if any text was detected in English
-                eng_confidences = [conf for conf, text in zip(eng_data['conf'], eng_data['text']) if text.strip()]
-
-                # Calculate average confidence for English if we have results
-                eng_avg_confidence = 0
-                if eng_confidences:
-                    eng_avg_confidence = sum(eng_confidences) / len(eng_confidences)
-                    # Join all text parts that have confidence
-                    player_name = ' '.join([text for conf, text in
-                                          zip(eng_data['conf'], eng_data['text'])
-                                          if text.strip() and conf > 0]).strip()
-
-                    logger.debug(f"English OCR confidence: {eng_avg_confidence:.2f}")
-
-                # Only try Russian if English confidence is low (below 60%)
-                if not eng_confidences or eng_avg_confidence < 60:
-                    logger.debug("Low English confidence, trying Russian")
-                    rus_config = r'--oem 3 --psm 7 -l rus'
-                    rus_data = pytesseract.image_to_data(thresh, config=rus_config, output_type=pytesseract.Output.DICT)
-
-                    # Check if any text was detected in Russian
-                    rus_confidences = [conf for conf, text in zip(rus_data['conf'], rus_data['text']) if text.strip()]
-
-                    if rus_confidences:
-                        rus_avg_confidence = sum(rus_confidences) / len(rus_confidences)
-                        rus_text = ' '.join([text for conf, text in
-                                           zip(rus_data['conf'], rus_data['text'])
-                                           if text.strip() and conf > 0]).strip()
-
-                        logger.debug(f"Russian OCR confidence: {rus_avg_confidence:.2f}")
-
-                        # Use Russian result if it has higher confidence
-                        if not eng_confidences or rus_avg_confidence > eng_avg_confidence:
-                            player_name = rus_text
-                            logger.debug("Selected Russian text due to higher confidence")
-
-                # If we still don't have a player name, try with both languages as fallback
-                if not player_name:
-                    fallback_config = r'--oem 3 --psm 7 -l eng+rus'
-                    player_name = pytesseract.image_to_string(thresh, config=fallback_config).strip()
-                    logger.debug("Using fallback OCR with both languages")
-
-                # Clean up player name
-                if player_name:
-                    # Remove special characters and normalize
-                    player_name = re.sub(r'[^\w\s\-\.]', '', player_name).strip()
-
-                    # If name is very short or very long, it might be an error
-                    if len(player_name) < 2 or len(player_name) > 20:
-                        logger.warning(f"Suspicious player name length: '{player_name}' ({len(player_name)} chars)")
-                        if len(player_name) < 2:
-                            player_name = None
-            except Exception as e:
-                logger.error(f"Error extracting player name with OCR: {e}")
-                player_name = None
-
-        return player_name
-    except Exception as e:
-        logger.error(f"Error extracting player name for {team} position {position+1}: {e}")
-        return None
 
 def get_player_name_area_coordinates(top_bar, center_x, team, position):
     """
@@ -1451,7 +1410,7 @@ def extract_team_captains_from_frame(frame_path, debug=False):
         logger.error(f"Error extracting team captains: {e}")
         return {}
 
-def process_frame_for_heroes(frame_path, debug=False):
+def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
     """
     Process a single frame to identify heroes.
 
@@ -1491,6 +1450,15 @@ def process_frame_for_heroes(frame_path, debug=False):
             logger.warning(f"Could not extract hero bar from frame: {frame_path}")
             return []
 
+        # A NumPy slice keeps its entire decoded frame alive. Preserve just the
+        # top strip through matching and OCR, including scaled glyph padding.
+        read_ranks = os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes")
+        height, width = frame.shape[:2]
+        rank_boxes = _compute_top_bar_rank_boxes(width, height) if read_ranks else []
+        rows = max((box[3] + _RANK_PAD_B for box in rank_boxes), default=0)
+        frame = frame[:max(top_bar.shape[0], rows)].copy()
+        top_bar = frame[:top_bar.shape[0]]
+
         # Create the annotated version with rank areas outlined
         if debug:
             performance_timer.start('annotate_rank_areas')
@@ -1522,24 +1490,45 @@ def process_frame_for_heroes(frame_path, debug=False):
         # Store rank banners and text for each position when in debug mode
         rank_data = {}
 
-        # Read every rank badge off the full frame by matching Radiance glyphs, ahead of
-        # the Tesseract fallback below. Tesseract is at its worst on the four-digit
+        # Debug annotations need every rank badge before duplicate resolution. Prefer
+        # matching Radiance glyphs. Tesseract is at its worst on the four-digit
         # standings this path sees most: on a verified Russian frame it read
         # "Ранг: 3 761" as 3762, while glyph matching got all ten right. Slot order here
         # is _compute_top_bar_rank_boxes order — Radiant 0-4 then Dire 0-4.
         font_ranks = [None] * 10
-        if os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
+        if debug and read_ranks:
             performance_timer.start('rank_font_exact')
-            fh, fw = frame.shape[:2]
-            for idx, box in enumerate(_compute_top_bar_rank_boxes(fw, fh)):
+            for idx, box in enumerate(rank_boxes):
                 font_ranks[idx] = _read_rank_font_exact(frame, *box)
             performance_timer.stop('rank_font_exact')
 
         templates = _prepare_match_templates(heroes_data)
         with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 4)) as pool:
+            def match_icon(icon):
+                performance_timer.start('get_top_hero_matches')
+                matches = get_top_hero_matches(
+                    icon, heroes_data, debug=debug, prepared_templates=templates, executor=pool,
+                )
+                performance_timer.stop('get_top_hero_matches')
+                return matches
+
+            # Duplicate resolution can only lower a slot's best score. If no
+            # weak slot can improve, there is no reason to match the others.
+            # Otherwise reuse these reads in the original order (ties matter).
+            checked = {}
+            if improve_over is not None and not debug:
+                for team, position, icon in hero_icons:
+                    key = (team, position)
+                    if key in improve_over:
+                        checked[key] = match_icon(icon)
+                if not any(matches and matches[0]["match_score"] > improve_over[key]
+                           for key, matches in checked.items()):
+                    performance_timer.stop('identify_all_heroes')
+                    return []
+
             for team, position, hero_icon in hero_icons:
                 # Only extract rank banner once during debugging, not twice
-                if debug and os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
+                if debug and read_ranks:
                     performance_timer.start('crop_rank_banner')
                     rank_banner = crop_rank_banner(top_bar, center_x, team, position, debug=debug)
                     performance_timer.stop('crop_rank_banner')
@@ -1571,11 +1560,9 @@ def process_frame_for_heroes(frame_path, debug=False):
                             rank_data[position_key]['rank_text'] = rank_text
 
                 # Get top matches for this hero position, not just the best match
-                performance_timer.start('get_top_hero_matches')
-                hero_matches = get_top_hero_matches(
-                    hero_icon, heroes_data, debug=debug, prepared_templates=templates, executor=pool,
-                )
-                performance_timer.stop('get_top_hero_matches')
+                hero_matches = checked.get((team, position))
+                if hero_matches is None:
+                    hero_matches = match_icon(hero_icon)
 
                 if hero_matches:
                     # Add team and position information to all candidates
@@ -1595,21 +1582,32 @@ def process_frame_for_heroes(frame_path, debug=False):
 
         # Release the bordered images before running OCR.
         del templates
+        performance_timer.stop('identify_all_heroes')
 
         # Resolve duplicates to ensure each hero appears only once
         identified_heroes = resolve_hero_duplicates(hero_candidates, debug=debug)
 
-        # Extract and store player names and rank banners for the final identified heroes
-        if TESSERACT_AVAILABLE:
+        # Duplicate resolution needs all ten portraits. On a rescan only an
+        # improved weak slot can replace a row, so skip OCR for all other slots.
+        if improve_over is not None:
+            identified_heroes = [
+                hero for hero in identified_heroes
+                if hero.get("match_score", 0) > improve_over.get(
+                    (hero["team"], hero["position"]), math.inf
+                )
+            ]
+
+        if TESSERACT_AVAILABLE and identified_heroes:
+            slots = [(hero["team"], hero["position"]) for hero in identified_heroes]
+            performance_timer.start('extract_player_name')
+            names = _player_names(top_bar, center_x, slots, debug)
+            performance_timer.stop('extract_player_name')
             for hero in identified_heroes:
                 team = hero['team']
                 position = hero['position']
                 slot = position if team == "Radiant" else 5 + position
 
-                # Extract player name for this hero position
-                performance_timer.start('extract_player_name')
-                player_name = extract_player_name(top_bar, center_x, team, position, debug=debug)
-                performance_timer.stop('extract_player_name')
+                player_name = names.get((team, position))
 
                 if player_name:
                     # Store the player name
@@ -1618,7 +1616,7 @@ def process_frame_for_heroes(frame_path, debug=False):
 
                 # Check if we already have rank data for this position (from debug mode)
                 position_key = f"{team}_{position}"
-                if debug and os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes") and position_key in rank_data:
+                if debug and read_ranks and position_key in rank_data:
                     # Use the stored rank data
                     hero['rank_banner_shape'] = rank_data[position_key]['shape']
                     if rank_data[position_key]['rank_number'] is not None:
@@ -1631,7 +1629,7 @@ def process_frame_for_heroes(frame_path, debug=False):
                                     f"{team.lower()}_pos{position+1}_{hero['hero_localized_name'].replace(' ', '_')}{rank_info}_rank_banner")
 
                 # Extract rank banner for this hero position, only if we haven't already done it in debug mode
-                elif os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
+                elif read_ranks:
                     performance_timer.start('crop_rank_banner')
                     rank_banner = crop_rank_banner(top_bar, center_x, team, position, debug=False)
                     performance_timer.stop('crop_rank_banner')
@@ -1644,7 +1642,7 @@ def process_frame_for_heroes(frame_path, debug=False):
                         # slots it declined. Most declines are slots with no badge drawn
                         # at all (unranked / "Not Calibrated"), which Tesseract also
                         # rejects, so this is a small cost for a meaningful accuracy win.
-                        rank_number = font_ranks[slot]
+                        rank_number = _read_rank_font_exact(frame, *rank_boxes[slot])
                         rank_text = f"Rank {rank_number}" if rank_number is not None else None
                         if rank_number is None:
                             performance_timer.start('extract_rank_text')
@@ -2123,7 +2121,10 @@ def redetect_low_confidence_slots(heroes, extra_frame_paths, threshold=HERO_CONF
         if not weak_slots:
             break
         try:
-            candidates = process_frame_for_heroes(frame_path, debug=debug)
+            candidates = process_frame_for_heroes(
+                frame_path, debug=debug,
+                improve_over={slot: by_slot[slot].get("match_score", 0.0) for slot in weak_slots},
+            )
         except Exception as e:
             logger.warning(f"Re-scan failed for frame {frame_path}: {e}")
             continue
@@ -2839,9 +2840,9 @@ def _ocr_polarities(region, upscale):
     return binary, cv2.bitwise_not(binary)
 
 
-def _ocr_pages(images, config):
+def _ocr_pages(images, config, *, lang="eng+rus"):
     """Run one Tesseract process for a list of independent, single-line images."""
-    options = dict(config=config or "--oem 3 --psm 7", lang="eng+rus",
+    options = dict(config=config or "--oem 3 --psm 7", lang=lang,
                    output_type=pytesseract.Output.DICT)
     if len(images) == 1:
         data = pytesseract.image_to_data(images[0], **options)

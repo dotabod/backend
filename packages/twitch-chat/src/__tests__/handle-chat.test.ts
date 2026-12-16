@@ -184,7 +184,10 @@ describe(handleChatMessage, () => {
     })
     await handleChatMessage(makeMessage({ text: '!ping' }))
 
-    expect(requestAt(0)).toMatchObject({ message: 't:rebooting', reply_parent_message_id: 'msg-1' })
+    expect(requestAt(0)).toMatchObject({
+      message: 'Servers are rebooting...Try again soon PauseChamp',
+      reply_parent_message_id: 'msg-1',
+    })
     expect(state.logWarn).toHaveLength(1)
     expect(state.logWarn[0].meta).toMatchObject({
       attempts: 1,
@@ -192,7 +195,9 @@ describe(handleChatMessage, () => {
       reason: 'msg_rejected',
       threaded: true,
     })
-    expect(JSON.stringify(state.logWarn)).not.toMatch(/private Twitch detail|t:rebooting/u)
+    expect(JSON.stringify(state.logWarn)).not.toMatch(
+      /private Twitch detail|Servers are rebooting/u
+    )
   })
 })
 

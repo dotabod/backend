@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 logger.info("=== API Server logging initialized ===")
 NUM_WORKER_THREADS = int(os.environ.get('NUM_WORKER_THREADS', '5'))
 worker_threads = []
+_worker_start_lock = Lock()
 
 
 # Import the hero detection and hero data modules
@@ -124,8 +125,16 @@ worker_running = False
 # Flag to track if app is initialized
 app_initialized = False
 
+_initialization_lock = Lock()
+
+
 def initialize_app():
-    """Initialize the application - load hero data, setup database, start worker thread."""
+    """Concurrent first requests must share one asset refresh and worker pool."""
+    with _initialization_lock:
+        return _initialize_app()
+
+
+def _initialize_app():
     global heroes_data, app_initialized
 
     # Only initialize once
@@ -192,57 +201,41 @@ def initialize_app():
         return False
 
 def start_worker_thread():
-    """Start multiple worker threads to process queued requests if not already running."""
-    global worker_running, worker_threads
+    """Fill empty worker slots, keeping any live workers and their in-flight jobs."""
+    global worker_running
 
-    # Don't start worker thread if running locally
     if os.environ.get('RUN_LOCALLY') == 'true':
         logger.info("Running locally, not starting worker thread")
         return
 
-    if not worker_running:
-        worker_running = True
-        worker_threads = []
-
-        for i in range(NUM_WORKER_THREADS):
-            worker_thread = threading.Thread(
+    # Enqueues can race the monitor. Replacing the entire list when just one
+    # worker dies would leave its siblings polling and processing indefinitely.
+    with _worker_start_lock:
+        for slot in range(NUM_WORKER_THREADS):
+            if slot < len(worker_threads) and worker_threads[slot].is_alive():
+                continue
+            worker = threading.Thread(
                 target=process_queue_worker,
                 daemon=True,
-                name=f"Worker-{i+1}"
+                name=f"Worker-{slot+1}",
             )
-            worker_thread.start()
-            worker_threads.append(worker_thread)
-            logger.info(f"Started queue worker thread {i+1}/{NUM_WORKER_THREADS}")
+            worker.start()
+            if slot < len(worker_threads):
+                worker_threads[slot] = worker
+                logger.warning("Replaced stopped queue worker %s", worker.name)
+            else:
+                worker_threads.append(worker)
+                logger.info("Started queue worker %s", worker.name)
+        worker_running = bool(worker_threads)
 
-        logger.info(f"Started {NUM_WORKER_THREADS} queue worker threads")
-    else:
-        logger.debug("Worker threads are already running")
 
-# Update start_worker_monitor to check all threads
 def start_worker_monitor():
-    """Start a thread to monitor the worker threads and restart them if needed."""
-    def check_worker_threads():
-        global worker_running, worker_threads
-
-        logger.debug(f"Checking worker threads status. Current status: running={worker_running}, threads={len(worker_threads)}")
-
-        # Check if any threads have died
-        alive_threads = [t for t in worker_threads if t.is_alive()]
-        dead_count = len(worker_threads) - len(alive_threads)
-
-        if dead_count > 0 or not worker_running:
-            logger.warning(f"Found {dead_count} dead worker threads, restarting all workers...")
-            worker_running = False
-            worker_threads = []
-            start_worker_thread()
-
-        # Also check for stuck requests
-        reset_stuck_processing_requests()
-
+    """Replace stopped workers and recover stuck requests."""
     def periodic_worker_check():
         while True:
             time.sleep(300)  # Check every 5 minutes (reduced from 60s)
-            check_worker_threads()
+            start_worker_thread()
+            reset_stuck_processing_requests()
 
     # Start the monitor thread
     monitor_thread = threading.Thread(target=periodic_worker_check, daemon=True)
@@ -341,7 +334,6 @@ def start_temp_cleanup_sweeper():
 
 def process_queue_worker():
     """Worker thread function to process queued requests."""
-    global worker_running
 
     thread_name = threading.current_thread().name
     logger.info(f"[{thread_name}] Queue worker thread started")
@@ -516,7 +508,6 @@ def process_queue_worker():
         logger.error(f"[{thread_name}] Queue worker thread error: {e}")
         logger.error(traceback.format_exc())
     finally:
-        # Don't set worker_running to False here since other threads might still be running
         logger.info(f"[{thread_name}] Queue worker thread stopped")
 
 # Initialize app before first request

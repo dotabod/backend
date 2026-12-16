@@ -103,6 +103,7 @@ const cleanUpSubscriptions = async function cleanUpSubscriptions(): Promise<void
     },
     total: subsToCleanup.length,
   })
+  subsToCleanup.length = 0
 }
 
 const reconcileSubscriptions = async function reconcileSubscriptions(): Promise<void> {

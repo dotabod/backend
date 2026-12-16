@@ -27,13 +27,13 @@ export const stopUserSubscriptions = async (providerAccountId: string) => {
 
   // Delete each subscription and remove from map
   await Promise.all(
-    Object.values(subscriptions).map(async (subscription) => {
+    Object.values(subscriptions).map(async (id) => {
       try {
-        await deleteSubscription(subscription.id)
+        await deleteSubscription(id)
       } catch (error) {
         logger.info('[TWITCHEVENTS] could not delete subscription', {
           error,
-          id: subscription.id,
+          id,
         })
       }
     })

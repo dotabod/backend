@@ -7,11 +7,79 @@ These pin behavior before `process_queue_worker` (145 lines) and
 
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import api_server
+
+
+def test_concurrent_initialization_shares_refresh_and_worker_start(monkeypatch):
+    monkeypatch.setattr(api_server, "app_initialized", False)
+    monkeypatch.setattr(api_server, "heroes_data", None)
+    callers = Barrier(4)
+    entered = Event()
+    resume = Event()
+
+    def refresh(*, refresh):
+        assert refresh
+        entered.set()
+        assert resume.wait(timeout=5)
+        return [{"id": 1}]
+
+    def initialize():
+        callers.wait(timeout=5)
+        return api_server.initialize_app()
+
+    with (
+        patch.object(api_server, "get_hero_data", side_effect=refresh) as fetch,
+        patch.object(api_server, "load_heroes_data", return_value=[{"id": 1}]) as load,
+        patch("src.db_migration.run_migrations", return_value=True) as migrate,
+        patch.object(api_server, "db_client") as database,
+        patch.object(api_server, "start_worker_thread") as start,
+        ThreadPoolExecutor(max_workers=4) as pool,
+    ):
+        results = [pool.submit(initialize) for _ in range(4)]
+        assert entered.wait(timeout=5)
+        resume.set()
+        assert all(result.result(timeout=5) for result in results)
+    fetch.assert_called_once_with(refresh=True)
+    load.assert_called_once_with()
+    migrate.assert_called_once_with()
+    database.initialize.assert_called_once_with()
+    start.assert_called_once_with()
+
+
+def test_concurrent_worker_recovery_only_replaces_stopped_threads(monkeypatch):
+    monkeypatch.setenv("RUN_LOCALLY", "false")
+    monkeypatch.setattr(api_server, "NUM_WORKER_THREADS", 3)
+    monkeypatch.setattr(api_server, "worker_running", True)
+    first, stopped, last = MagicMock(), MagicMock(), MagicMock()
+    first.is_alive.return_value = last.is_alive.return_value = True
+    stopped.is_alive.return_value = False
+    monkeypatch.setattr(api_server, "worker_threads", [first, stopped, last])
+
+    callers = Barrier(4)
+
+    def recover():
+        callers.wait(timeout=5)
+        api_server.start_worker_thread()
+
+    # Only stub the thread factory in api_server. The executor uses real threads.
+    with patch.object(api_server, "threading") as threads, ThreadPoolExecutor(max_workers=4) as pool:
+        replacement = threads.Thread.return_value
+        replacement.is_alive.return_value = True
+        results = [pool.submit(recover) for _ in range(4)]
+        for result in results:
+            result.result(timeout=5)
+        threads.Thread.assert_called_once_with(
+            target=api_server.process_queue_worker, daemon=True, name="Worker-2"
+        )
+        replacement.start.assert_called_once_with()
+        assert api_server.worker_threads == [first, replacement, last]
+        assert api_server.worker_running
 
 
 class _StopLoop(Exception):

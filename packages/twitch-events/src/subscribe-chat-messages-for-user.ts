@@ -1,7 +1,7 @@
 import { checkBotStatus, getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
-import { eventSubMap } from './chat-sub-ids'
+import { recordSubscription } from './chat-sub-ids'
 import { EVENT_SUB_STATUSES } from './interfaces'
 import type { TwitchEventTypes } from './twitch-event-types'
 import { revokeEvent } from './twitch/lib/revoke-event'
@@ -204,12 +204,7 @@ export const genericSubscribe = async function genericSubscribe(
         return false
       }
 
-      const subscriptions = eventSubMap.get(broadcasterId) ?? {}
-      subscriptions[type] = {
-        id: subscription.id,
-        status: subscription.status,
-      }
-      eventSubMap.set(broadcasterId, subscriptions)
+      recordSubscription(broadcasterId, type, subscription.id)
       return true
     } catch (error) {
       if (error instanceof Error) {

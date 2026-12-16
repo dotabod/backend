@@ -1,9 +1,23 @@
 import { io as connect } from 'socket.io-client'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
-import { hasDotabodSocket, io, setupSocketServer } from '../utils/socket-manager.ts'
+import {
+  emitChatMessage,
+  hasDotabodSocket,
+  io,
+  setupSocketServer,
+} from '../utils/socket-manager.ts'
 
 const PORT = 15_005
+
+const send = (text: string) => {
+  emitChatMessage('channel', 'viewer', text, {
+    channelId: '1',
+    commandMessageId: text,
+    messageId: text,
+    userInfo: { isBroadcaster: false, isMod: false, isSubscriber: true, userId: '2' },
+  })
+}
 
 describe(setupSocketServer, () => {
   afterAll(async () => {
@@ -25,6 +39,37 @@ describe(setupSocketServer, () => {
       expect(onSay).toHaveBeenCalledWith('123', 'hello')
     })
     expect(hasDotabodSocket()).toBeTruthy()
-    client.close()
+    const peer = connect(`http://127.0.0.1:${PORT}`, { transports: ['websocket'] })
+    const primary: string[] = []
+    const secondary: string[] = []
+    client.on('msg', (_channel: string, _viewer: string, text: string) => {
+      primary.push(text)
+    })
+    peer.on('msg', (_channel: string, _viewer: string, text: string) => {
+      secondary.push(text)
+    })
+    try {
+      await vi.waitFor(() => {
+        expect(io.sockets.sockets.size).toBe(2)
+      })
+      send('both')
+      await vi.waitFor(() => {
+        expect(secondary).toStrictEqual(['both'])
+      })
+      peer.close()
+      await vi.waitFor(() => {
+        expect(io.sockets.sockets.size).toBe(1)
+      })
+      send('one')
+      await vi.waitFor(() => {
+        expect(primary).toStrictEqual(['both', 'one'])
+      })
+    } finally {
+      client.close()
+      peer.close()
+    }
+    await vi.waitFor(() => {
+      expect(hasDotabodSocket()).toBeFalsy()
+    })
   })
 })

@@ -6,6 +6,11 @@ on:
       - master
   pull_request:
   workflow_dispatch:
+    inputs:
+      compare_resources:
+        description: Compare isolated service workloads with master on ARM
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,13 +72,61 @@ jobs:
       - name: Test Vision portraits and frame detection
         working-directory: packages/clip-processor-py
         run: |
-          python -m pip install -c requirements.txt pytest==9.0.3 requests beautifulsoup4 Pillow numpy opencv-python
+          python -m pip install -c requirements.txt pytest==9.0.3 requests beautifulsoup4 Pillow numpy opencv-python flask psutil psycopg2-binary
           python -m pytest tests/test_clip_utils.py tests/test_dota_heroes.py \
-            tests/test_dota_hero_detection.py tests/test_in_game_detection.py
+            tests/test_dota_hero_detection.py tests/test_in_game_detection.py \
+            tests/test_stream_utils.py tests/test_api_server.py::test_concurrent_initialization_shares_refresh_and_worker_start \
+            tests/test_api_server.py::test_concurrent_worker_recovery_only_replaces_stopped_threads
       - name: Test deployment orchestration
         run: python -m unittest discover -s scripts/deploy -p 'test_*.py' -v
       - name: Build all packages
         run: pnpm run build:all
+
+  resources:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_resources
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.2.2
+          package_json_file: candidate/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare the locked dependencies for each revision
+        run: |
+          for tree in base candidate; do
+            (
+              cd "$tree"
+              echo "$tree $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+              pnpm install --frozen-lockfile --filter @dotabod/shared-utils --filter @dotabod/profanity-filter
+              pnpm --filter @dotabod/shared-utils --filter @dotabod/profanity-filter run build
+              pnpm install --frozen-lockfile
+            )
+          done
+          sudo apt-get update
+          sudo apt-get install -y libgl1 tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus
+          python -m pip install -r candidate/packages/clip-processor-py/requirements.txt
+      - name: Alternate revisions on the same machine and verify synthetic outputs
+        run: |
+          failed=0
+          for service in dota steam twitch-chat twitch-events clip-processor-py; do
+            python candidate/.github/scripts/compare_resources.py "$service" || failed=1
+          done
+          exit "$failed"
 
   build-images:
     needs: test

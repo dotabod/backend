@@ -1,7 +1,7 @@
 import { checkBotStatus, getTwitchHeaders, logger } from '@dotabod/shared-utils'
-import { t } from 'i18next'
 import { z } from 'zod'
 
+import english from '../locales/en/translation.json' with { type: 'json' }
 import { withChatTimeout } from './chat-timeout.js'
 import { isBroadcasterBeingDisabled } from './disable-cache'
 import { emitChatMessage, hasDotabodSocket } from './utils/socket-manager'
@@ -85,12 +85,19 @@ const extractUserInfo = function extractUserInfo(
   isSubscriber: boolean
   userId: string
 } {
+  let isMod = false
+  let isSubscriber = false
+  for (const badge of badges) {
+    if (badge.set_id === 'moderator' || badge.set_id === 'lead_moderator') {
+      isMod = true
+    } else if (badge.set_id === 'subscriber') {
+      isSubscriber = true
+    }
+  }
   return {
     isBroadcaster: broadcasterUserId === chatterUserId,
-    isMod: badges.some(
-      (badge) => badge.set_id === 'moderator' || badge.set_id === 'lead_moderator'
-    ),
-    isSubscriber: badges.some((badge) => badge.set_id === 'subscriber'),
+    isMod,
+    isSubscriber,
     userId: chatterUserId,
   }
 }
@@ -354,7 +361,7 @@ const dotabodOfflineHandler = async function dotabodOfflineHandler(
     await sendTwitchChatMessage(
       {
         broadcaster_id: channelId,
-        message: t('rebooting', { emote: 'PauseChamp', lng: 'en' }),
+        message: english.rebooting.replaceAll('{{emote}}', 'PauseChamp'),
         reply_parent_message_id: replyParentId,
         sender_id: process.env.TWITCH_BOT_PROVIDERID ?? '',
       },
@@ -400,7 +407,6 @@ export const handleChatMessage = async function handleChatMessage(
     messageText = messageText.replace(/^[^ ]+/u, '').trim()
   }
 
-  const userInfo = extractUserInfo(badges, channelId, chatter_user_id)
   const replyMessageId = nonEmptyTextOr(reply?.parent_message_id, message_id)
 
   if (hasDotabodSocket()) {
@@ -408,7 +414,7 @@ export const handleChatMessage = async function handleChatMessage(
       channelId,
       commandMessageId: message_id,
       messageId: replyMessageId,
-      userInfo,
+      userInfo: extractUserInfo(badges, channelId, chatter_user_id),
     })
     return
   }
