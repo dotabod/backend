@@ -221,6 +221,30 @@ describe('overlay socket connection state', () => {
     expect(socket.data).toStrictEqual({})
   })
 
+  it('releases the handshake once when a retried lookup throws', async () => {
+    const { io } = new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    const socket = {
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+      emit: vi.fn<MiddlewareSocket['emit']>(),
+      handshake: { auth: { token: 'retry-token' } },
+    }
+    getDBUser
+      .mockResolvedValueOnce({ reason: 'Token is currently being looked up', result: null })
+      .mockRejectedValueOnce(new Error('lookup failed'))
+
+    socketState.middleware.get(io)?.(socket, next)
+    await vi.advanceTimersByTimeAsync(99)
+    expect(next).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2100)
+
+    expect(getDBUser).toHaveBeenCalledTimes(2)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Authentication error'))
+    expect(socket.disconnect).not.toHaveBeenCalled()
+    expect(socket.data).toStrictEqual({})
+  })
+
   it('finishes the handshake exactly once after exhausting lookup retries', async () => {
     const { io } = new GSIServer()
     const next = vi.fn<(error?: Error) => void>()
