@@ -40,6 +40,17 @@ interface GcQueries {
   ) => void
 }
 
+const hasGcQueries = function hasGcQueries(value: unknown): value is GcQueries {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'requestProfileCard' in value &&
+    typeof value.requestProfileCard === 'function' &&
+    'requestMatchMinimalDetails' in value &&
+    typeof value.requestMatchMinimalDetails === 'function'
+  )
+}
+
 // How long the Dota GC may stay continuously not-ready — through login stalls,
 // unanswered ClientHellos, or a degraded Valve GC — before we stop nursing the
 // (unmaintained, hidden-timer-laden) node-dota2 connection and exit for a clean
@@ -731,7 +742,11 @@ class Dota {
   }
 
   private get gcQueries(): GcQueries {
-    return this.dota2 as GcQueries
+    const client: unknown = this.dota2
+    if (!hasGcQueries(client)) {
+      throw new TypeError('Dota 2 client does not support game coordinator queries')
+    }
+    return client
   }
 
   private readonly requestCard = promisify(
