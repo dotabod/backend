@@ -59,18 +59,20 @@ describe(createGsiListener, () => {
   it('parses a BOM and preserves the exact response on a real POST', async () => {
     const body = { auth: { token: 'test' }, player: { name: 'Борис' } }
     const result = await fetch(url, {
-      body: '\uFEFF' + JSON.stringify(body),
+      body: `\uFEFF${JSON.stringify(body)}`,
       headers: json,
       method: 'POST',
     })
 
     expect(packets).toHaveBeenCalledExactlyOnceWith(body)
     expect(result.status).toBe(200)
-    expect(result.headers.get('content-type')).toBe('application/json; charset=utf-8')
-    expect(result.headers.get('content-length')).toBe('15')
-    expect(result.headers.get('vary')).toBe('Origin')
+    expect(Object.fromEntries(result.headers)).toMatchObject({
+      'content-type': 'application/json; charset=utf-8',
+      'content-length': '15',
+      vary: 'Origin',
+    })
     expect(result.headers.has('x-powered-by')).toBeFalsy()
-    expect(await result.text()).toBe('{"status":"ok"}')
+    await expect(result.text()).resolves.toBe('{"status":"ok"}')
   })
 
   it('decodes fragmented UTF-8 once and releases the data listener before dispatch', () => {
@@ -107,7 +109,7 @@ describe(createGsiListener, () => {
       const result = await fetch(url, { body, headers: json, method: 'POST' })
 
       expect(result.status).toBe(400)
-      expect(await result.text()).not.toContain('private')
+      await expect(result.text()).resolves.not.toContain('private')
       expect(packets).not.toHaveBeenCalled()
     }
   )
@@ -122,7 +124,7 @@ describe(createGsiListener, () => {
     expect(result.headers.get('access-control-allow-origin')).toBe(origin)
     expect(result.headers.get('x-fallback')).toBe('yes')
     expect(result.headers.get('content-length')).toBe('26')
-    expect(await result.text()).toBe('{"error":"Stream offline"}')
+    await expect(result.text()).resolves.toBe('{"error":"Stream offline"}')
     expect(packets).not.toHaveBeenCalled()
   })
 
@@ -134,7 +136,7 @@ describe(createGsiListener, () => {
       method: 'POST',
     })
 
-    expect(await result.text()).toBe('healthy')
+    await expect(result.text()).resolves.toBe('healthy')
     expect(oversized.status).toBe(413)
     expect(packets).not.toHaveBeenCalled()
   })
@@ -147,11 +149,11 @@ describe(createGsiListener, () => {
     { 'content-length': '0' },
     { 'content-length': String(GSI_BODY_LIMIT + 1) },
   ])('delegates %j without touching the stream', (headers) => {
-    const delegate = vi.fn()
+    const delegate = vi.fn<() => void>()
     const req = makePost(2)
     Object.assign(req.headers, headers)
     const res = new ServerResponse(req)
-    createGsiListener(delegate, vi.fn())(req, res)
+    createGsiListener(delegate, vi.fn<() => void>())(req, res)
 
     expect(delegate).toHaveBeenCalledExactlyOnceWith(req, res)
     expect(req.listenerCount('data')).toBe(0)

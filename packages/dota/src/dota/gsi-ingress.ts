@@ -1,5 +1,7 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 
+import { z } from 'zod'
+
 import { replyGsi } from './gsi-response.js'
 import type { AuthenticatedGsiPacket } from './validate-token.js'
 
@@ -11,20 +13,19 @@ type PacketHandler = (
   packet: AuthenticatedGsiPacket
 ) => void
 
+// This is the same shallow wire contract as express.json({ strict: true }).
+// Preserve optional and unknown game fields. Token validation follows on both paths.
+const packetEnvelope = z.custom<AuthenticatedGsiPacket>((value) => value instanceof Object)
+
 const parsePacket = function parsePacket(bytes: Buffer): AuthenticatedGsiPacket | undefined {
-  const text = bytes.toString('utf8')
+  const text = bytes.toString('utf-8')
   try {
-    // Match express.json's UTF-8 BOM handling and strict object/array policy.
-    const value: unknown = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
-    if (value !== null && typeof value === 'object') {
-      // SAFETY: Same wire type as the Express route. Authentication still runs on every packet.
-      return value as AuthenticatedGsiPacket
-    }
+    const value: unknown = JSON.parse(text.startsWith('\uFEFF') ? text.slice(1) : text)
+    return packetEnvelope.safeParse(value).data
   } catch {
     // SyntaxError can contain part of the packet, including the auth token.
     return undefined
   }
-  return undefined
 }
 
 const readPacket = function readPacket(
@@ -33,8 +34,8 @@ const readPacket = function readPacket(
   length: number,
   handle: PacketHandler
 ): void {
-  let first: Buffer | undefined
-  let rest: Buffer[] | undefined
+  let first: Buffer | null = null
+  let rest: Buffer[] | null = null
   let received = 0
   const collect = (chunk: Buffer) => {
     // Node frames the request using Content-Length. Most packets fit in one
@@ -44,7 +45,7 @@ const readPacket = function readPacket(
       req.destroy()
       return
     }
-    if (first === undefined) {
+    if (first === null) {
       first = chunk
     } else {
       rest ??= [first]
@@ -53,14 +54,14 @@ const readPacket = function readPacket(
   }
   const discard = () => {
     req.off('data', collect)
-    first = undefined
-    rest = undefined
+    first = null
+    rest = null
   }
   req.once('error', discard)
   req.once('end', () => {
-    const bytes = rest === undefined ? first : Buffer.concat(rest, received)
+    const bytes = rest === null ? first : Buffer.concat(rest, received)
     const packet =
-      req.complete && received === length && bytes !== undefined ? parsePacket(bytes) : undefined
+      req.complete && received === length && bytes !== null ? parsePacket(bytes) : undefined
     // The response can stay open for seconds. Release the raw body before auth.
     discard()
     req.off('error', discard)
@@ -78,21 +79,24 @@ export const createGsiListener = function createGsiListener(
   handle: PacketHandler
 ): RequestListener {
   return (req, res) => {
+    if (req.method !== 'POST' || req.url !== '/') {
+      fallback(req, res)
+      return
+    }
     const { headers } = req
     const length = Number(headers['content-length'])
     // Delegate before reading a byte. Express owns CORS, compression, alternate
     // encodings, chunked requests, size errors and every other route.
     if (
-      req.method !== 'POST' ||
-      req.url !== '/' ||
       headers.origin !== undefined ||
       headers['content-type'] !== 'application/json' ||
       headers['content-encoding'] !== undefined ||
-      headers['transfer-encoding'] !== undefined ||
-      !Number.isSafeInteger(length) ||
-      length <= 0 ||
-      length > GSI_BODY_LIMIT
+      headers['transfer-encoding'] !== undefined
     ) {
+      fallback(req, res)
+      return
+    }
+    if (!Number.isSafeInteger(length) || length <= 0 || length > GSI_BODY_LIMIT) {
       fallback(req, res)
       return
     }

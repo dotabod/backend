@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPacketStub } from '../../__tests__/shared-mocks'
 import type { Packet } from '../../types'
 import type { GsiResponse } from '../gsi-response.js'
-import type { ValidateTokenNext, ValidateTokenRequest } from '../validate-token'
+import type { ValidateTokenRequest } from '../validate-token'
 
 const getDBUserMock = vi.fn()
 const recordGsiActivityMock = vi.fn()
@@ -80,17 +80,30 @@ describe('validateToken cleanup', () => {
     pendingCheckAuth.clear()
   })
 
+  it('preserves the delayed invalid response for a missing token', async () => {
+    vi.useFakeTimers()
+    const request = makeRequest()
+    delete request.body.auth
+    const { response, bodies } = makeResponse()
+
+    await expect(validateToken(request, response)).resolves.toBeFalsy()
+    expect(bodies).toStrictEqual([])
+    vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
+    expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
+    expect(getDBUserMock).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
   it('rejects non-string tokens before caching or looking up a user', async () => {
     const request = makeRequest()
     Object.assign(request.body, { auth: { token: 123 } })
     const { response, bodies } = makeResponse()
-    const next = vi.fn<ValidateTokenNext>()
 
-    await validateToken(request, response, next)
+    const live = await validateToken(request, response)
 
     expect(bodies).toStrictEqual(['{"error":"Invalid request! No token provided."}'])
     expect(getDBUserMock).not.toHaveBeenCalled()
-    expect(next).not.toHaveBeenCalled()
+    expect(live).toBeFalsy()
     expect(pendingCheckAuth.size).toBe(0)
   })
 
@@ -100,10 +113,9 @@ describe('validateToken cleanup', () => {
     const request = makeRequest()
     const { response, bodies } = makeResponse()
     const client = makeClient()
-    const next = vi.fn<ValidateTokenNext>()
     getDBUserMock.mockResolvedValue({ result: client })
 
-    await validateToken(request, response, next)
+    const live = await validateToken(request, response)
 
     expect(client.gsi).toBe(request.body)
     expect([client.gsiUpdatedAt, client.pendingGsi, client.pendingGsiUpdatedAt]).toStrictEqual([
@@ -112,9 +124,7 @@ describe('validateToken cleanup', () => {
       undefined,
     ])
     expect(recordGsiActivityMock).toHaveBeenCalledWith('token-1')
-    expect(next).toHaveBeenCalledOnce()
-    expect(bodies).toStrictEqual([])
-    expect(pendingCheckAuth.has('token-1')).toBeFalsy()
+    expect([live, bodies, pendingCheckAuth.has('token-1')]).toStrictEqual([true, [], false])
     vi.useRealTimers()
   })
 
@@ -123,11 +133,10 @@ describe('validateToken cleanup', () => {
     vi.setSystemTime(new Date('2026-09-02T12:00:00.000Z'))
     const request = makeRequest()
     const { response, statusCalls, bodies } = makeResponse()
-    const next = vi.fn<ValidateTokenNext>()
     const client = makeClient('token-1', false)
     getDBUserMock.mockResolvedValue({ result: client })
 
-    await validateToken(request, response, next)
+    const live = await validateToken(request, response)
     const receivedAt = Date.now()
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
 
@@ -139,8 +148,7 @@ describe('validateToken cleanup', () => {
       undefined,
       undefined,
     ])
-    expect(next).not.toHaveBeenCalled()
-    expect(pendingCheckAuth.has('token-1')).toBeFalsy()
+    expect([live, pendingCheckAuth.has('token-1')]).toStrictEqual([false, false])
     vi.useRealTimers()
   })
 
@@ -150,7 +158,7 @@ describe('validateToken cleanup', () => {
     const { response, statusCalls, bodies } = makeResponse()
     getDBUserMock.mockResolvedValue({ result: null })
 
-    await validateToken(request, response, vi.fn<ValidateTokenNext>())
+    await validateToken(request, response)
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
 
     expect(statusCalls).toStrictEqual([200])
@@ -166,7 +174,7 @@ describe('validateToken cleanup', () => {
     const { response, statusCalls, bodies } = makeResponse()
     getDBUserMock.mockRejectedValue(new Error('lookup failed'))
 
-    await validateToken(request, response, vi.fn<ValidateTokenNext>())
+    await validateToken(request, response)
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
 
     expect(statusCalls).toStrictEqual([200])
@@ -181,7 +189,7 @@ describe('validateToken cleanup', () => {
     invalidTokens.add('token-1')
     const { response, bodies } = makeResponse()
 
-    await validateToken(makeRequest(), response, vi.fn<ValidateTokenNext>())
+    await validateToken(makeRequest(), response)
     vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS - 1)
     const repliesBeforeDelay = [...bodies]
     vi.advanceTimersByTime(1)
@@ -202,18 +210,17 @@ describe('validateToken cleanup', () => {
     })
     const firstRequest = makeRequest()
     const firstResponse = makeResponse()
-    const firstNext = vi.fn<ValidateTokenNext>()
 
-    const firstValidation = validateToken(firstRequest, firstResponse.response, firstNext)
+    const firstValidation = validateToken(firstRequest, firstResponse.response)
     expect(pendingCheckAuth.has('token-1')).toBeTruthy()
 
     const secondResponse = makeResponse()
-    await validateToken(makeRequest(), secondResponse.response, vi.fn<ValidateTokenNext>())
+    await validateToken(makeRequest(), secondResponse.response)
 
     expect(getDBUserMock).toHaveBeenCalledOnce()
-    expect(secondResponse.statusCalls).toStrictEqual([200])
-    expect(secondResponse.bodies).toStrictEqual([
-      '{"error":"Still validating token, skipping requests until auth"}',
+    expect([secondResponse.statusCalls, secondResponse.bodies]).toStrictEqual([
+      [200],
+      ['{"error":"Still validating token, skipping requests until auth"}'],
     ])
     expect(pendingCheckAuth.has('token-1')).toBeTruthy()
 
@@ -222,9 +229,7 @@ describe('validateToken cleanup', () => {
       throw new Error('lookup did not start')
     }
     releaseLookup()
-    await firstValidation
-
-    expect(firstNext).toHaveBeenCalledOnce()
+    await expect(firstValidation).resolves.toBeTruthy()
     expect(pendingCheckAuth.has('token-1')).toBeFalsy()
   })
 })

@@ -519,14 +519,18 @@ const allowedOrigins = [
   'https://tooltips.dotabod.com',
 ]
 
-const handlePacket = function handlePacket(
+const handlePacket = async function handlePacket(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   body: AuthenticatedGsiPacket
-): void {
+): Promise<void> {
   // Count every parsed post, even bad tokens, to measure the tunnel.
   gsiIngressHealth.record()
-  const fail = (error: unknown) => {
+  try {
+    if (await validateTokenRequest({ body, headers: req.headers, socket: req.socket }, res)) {
+      await processLivePacket(body, res)
+    }
+  } catch (error) {
     logger.error('[GSI] Packet processing failed', {
       error: error instanceof Error ? error.name : 'unknown',
     })
@@ -535,10 +539,6 @@ const handlePacket = function handlePacket(
       res.end()
     }
   }
-  const request = { body, headers: req.headers, socket: req.socket }
-  void validateTokenRequest(request, res, () => {
-    void processLivePacket(body, res).catch(fail)
-  }).catch(fail)
 }
 
 class GSIServer implements GSIServerInterface {
@@ -549,7 +549,11 @@ class GSIServer implements GSIServerInterface {
 
     const app = express()
     app.disable('x-powered-by')
-    const httpServer = http.createServer(createGsiListener(app, handlePacket))
+    const httpServer = http.createServer(
+      createGsiListener(app, (req, res, body) => {
+        void handlePacket(req, res, body)
+      })
+    )
     this.io = new Server<ClientToServerEvents, DefaultEventsMap, InterServerEvents, GsiSocketData>(
       httpServer,
       {
@@ -569,7 +573,7 @@ class GSIServer implements GSIServerInterface {
     app.post(
       '/',
       (req: Request<Record<string, string>, unknown, AuthenticatedGsiPacket>, res: Response) => {
-        handlePacket(req, res, req.body)
+        void handlePacket(req, res, req.body)
       }
     )
 
