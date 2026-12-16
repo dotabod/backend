@@ -21,11 +21,7 @@ interface MiddlewareSocket {
   disconnect: (close?: boolean) => unknown
   emit: (event: string, ...args: unknown[]) => unknown
   handshake: {
-    auth: {
-      client?: string
-      token?: string
-      twitchId?: string
-    }
+    auth: unknown
   }
 }
 type SocketMiddleware = (socket: MiddlewareSocket, next: (error?: Error) => void) => void
@@ -191,6 +187,24 @@ describe('overlay socket connection state', () => {
 
     expect(getDBUser).toHaveBeenCalledWith({ twitchId: 'channel-1' })
     expect(socket.data).toStrictEqual({ clientType: 'profile-wl', dotabodClient: client })
+  })
+
+  it('releases malformed handshakes without starting a user lookup', () => {
+    const { io } = new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    const socket = {
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+      emit: vi.fn<MiddlewareSocket['emit']>(),
+      handshake: { auth: { token: 42 } },
+    }
+
+    socketState.middleware.get(io)?.(socket, next)
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Invalid token'))
+    expect(getDBUser).not.toHaveBeenCalled()
+    expect(socket.emit).not.toHaveBeenCalled()
+    expect(socket.disconnect).not.toHaveBeenCalled()
   })
 
   it('finishes rejected middleware so Socket.IO releases the pending handshake', async () => {
