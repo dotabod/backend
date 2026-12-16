@@ -9,6 +9,7 @@ import {
 } from '../../__tests__/shared-mocks'
 import {
   events,
+  expireChangeBaseline,
   fillMissingChanges,
   newData,
   processChanges,
@@ -329,6 +330,15 @@ describe('global event emitter', () => {
       expect(body.previously).toBe(previously)
       expect(body.added).toBeUndefined()
       expect(callCount('map:win_team')).toBe(0)
+    })
+
+    it('retires a packet only after the reconstruction window closes', () => {
+      const handler = createGsiHandlerStub(createSocketClientStub({ token: 'tkn' }))
+      gsiHandlers.set('tkn', handler)
+      runFilledPost(inProgressPacket, 1000)
+      expect(expireChangeBaseline(handler, 61_000)).toBeFalsy()
+      expect(expireChangeBaseline(handler, 61_001)).toBeTruthy()
+      expect(expireChangeBaseline(handler, 61_002)).toBeFalsy()
     })
 
     it('does not rebuild from a baseline older than a minute', () => {

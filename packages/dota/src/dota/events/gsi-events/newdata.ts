@@ -400,17 +400,7 @@ const saveMatchData = async function saveMatchData(client: SocketClient) {
     // Update the debounce map to mark execution as complete
     const currentDebounce = saveMatchDataDebounceMap.get(debounceKey)
     if (currentDebounce) {
-      saveMatchDataDebounceMap.set(debounceKey, { ...currentDebounce, inProgress: false })
-
-      // Set up an automatic cleanup for the debounce map entry after 5 minutes of inactivity
-      setTimeout(() => {
-        const entry = saveMatchDataDebounceMap.get(debounceKey)
-        if (entry && Date.now() - entry.lastExecuted > 300_000) {
-          // 5 minutes
-          saveMatchDataDebounceMap.delete(debounceKey)
-        }
-        // 5 minutes
-      }, 300_000)
+      currentDebounce.inProgress = false
     }
   }
 }
@@ -421,6 +411,12 @@ const cleanupMatchDataCache = function cleanupMatchDataCache() {
   for (const [key, value] of matchDataCache.entries()) {
     if (now - value.timestamp > CACHE_EXPIRATION) {
       matchDataCache.delete(key)
+    }
+  }
+  // Reuse this sweep instead of retaining a five-minute timer for each lookup.
+  for (const [token, entry] of saveMatchDataDebounceMap) {
+    if (!entry.inProgress && now - entry.lastExecuted >= DEBOUNCE_INTERVAL) {
+      saveMatchDataDebounceMap.delete(token)
     }
   }
   // Run cleanup every minute
@@ -840,12 +836,9 @@ eventHandler.registerEvent('newdata', {
 
 const handleNewEvents = function handleNewEvents(data: Packet, dotaClient: GSIHandlerType) {
   // Deduped against already-seen events by `${game_time}-${event_type}`.
-  const newEvents = selectNewEvents(dotaClient.events, data.events)
+  const newEvents = selectNewEvents(dotaClient.seenEventKeys, data.events)
 
   if (newEvents.length > 0) {
-    // Merge new and existing events
-    dotaClient.events = [...dotaClient.events, ...newEvents]
-
     // Emit events and log if necessary
     newEvents.forEach((event) => {
       const rawData = event.data

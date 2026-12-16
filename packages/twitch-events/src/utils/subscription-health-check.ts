@@ -96,36 +96,27 @@ const repairCriticalSubscription = async function repairCriticalSubscription(
   }
 }
 
-const processHealthCheckUser = async function processHealthCheckUser(
+// The normal sweep is all hits. Only allocate work for missing subscriptions.
+const queueMissingSubscriptions = function queueMissingSubscriptions(
   context: HealthCheckContext,
-  userId: string
-): Promise<void> {
-  try {
-    const existingSubscriptions = eventSubMap.get(userId)
-    const missingCritical = CRITICAL_SUBSCRIPTION_TYPES.filter(
-      (type) =>
-        existingSubscriptions?.[type] === undefined &&
-        !(type === CHAT_SUBSCRIPTION_TYPE && context.isBanned)
-    )
-    if (missingCritical.length === 0) {
-      return
+  userId: string,
+  repairs: Promise<void>[]
+): void {
+  const existing = eventSubMap.get(userId)
+  let missing: CriticalSubscriptionType[] | undefined
+  for (const type of CRITICAL_SUBSCRIPTION_TYPES) {
+    if (existing?.[type] !== undefined || (context.isBanned && type === CHAT_SUBSCRIPTION_TYPE)) {
+      continue
     }
-
-    context.usersWithMissingCritical.set(userId, missingCritical)
+    missing ??= []
+    missing.push(type)
+    repairs.push(repairCriticalSubscription(context.conduitId, userId, type, context.result))
+  }
+  if (missing !== undefined) {
     context.result.usersWithIssues += 1
-    await Promise.all(
-      missingCritical.map(async (type) => {
-        await repairCriticalSubscription(context.conduitId, userId, type, context.result)
-      })
-    )
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error)
-    context.result.errorCount += 1
-    context.result.userErrors[errorMessage] = (context.result.userErrors[errorMessage] ?? 0) + 1
-    logger.error('[TWITCHEVENTS] Error checking user subscriptions', {
-      error: errorMessage,
-      userId,
-    })
+    if (context.usersWithMissingCritical.size < 10) {
+      context.usersWithMissingCritical.set(userId, missing)
+    }
   }
 }
 
@@ -149,22 +140,25 @@ const logHealthCheckProgress = function logHealthCheckProgress(context: HealthCh
 }
 
 const processAccountChunks = async function processAccountChunks(
-  context: HealthCheckContext,
-  startIndex = 0
+  context: HealthCheckContext
 ): Promise<void> {
-  const chunk = context.accountIds.slice(startIndex, startIndex + 25)
-  if (chunk.length === 0) {
-    return
+  const repairs: Promise<void>[] = []
+  while (context.processedCount < context.accountIds.length) {
+    queueMissingSubscriptions(context, context.accountIds[context.processedCount], repairs)
+    context.processedCount += 1
+    if (context.processedCount % 25 === 0 || context.processedCount === context.accountIds.length) {
+      if (repairs.length > 0) {
+        // Keep the existing 25-channel backpressure when repairs are required.
+        break
+      }
+      logHealthCheckProgress(context)
+    }
   }
-
-  await Promise.all(
-    chunk.map(async (userId) => {
-      await processHealthCheckUser(context, userId)
-    })
-  )
-  context.processedCount += chunk.length
-  logHealthCheckProgress(context)
-  await processAccountChunks(context, startIndex + chunk.length)
+  if (repairs.length > 0) {
+    await Promise.all(repairs)
+    logHealthCheckProgress(context)
+    await processAccountChunks(context)
+  }
 }
 
 const storeSubscriptionPage = function storeSubscriptionPage(
@@ -308,10 +302,11 @@ export const runSubscriptionHealthCheck =
     // Create detailed report of users with missing critical subscriptions
     if (usersWithMissingCritical.size > 0) {
       logger.warn('[TWITCHEVENTS] Users with missing critical subscriptions', {
-        count: usersWithMissingCritical.size,
-        firstTen: [...usersWithMissingCritical.entries()]
-          .slice(0, 10)
-          .map(([userId, types]) => ({ missingTypes: types, userId })),
+        count: result.usersWithIssues,
+        firstTen: [...usersWithMissingCritical.entries()].map(([userId, types]) => ({
+          missingTypes: types,
+          userId,
+        })),
       })
     }
 

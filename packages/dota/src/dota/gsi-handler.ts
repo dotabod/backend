@@ -13,7 +13,6 @@ import { refundTwitchBet } from '../twitch/lib/refund-twitch-bets'
 import { DotaGcTeam, EMatchOutcome } from '../types'
 import type {
   BlockType,
-  DotaEvent,
   MatchClosingDetailsResponse,
   MatchMinimalDetailsResponse,
   SocketClient,
@@ -142,7 +141,7 @@ class GSIHandler implements GSIHandlerType {
   // But that's okay they will get reset based on current match state
 
   blockCache: BlockType | undefined
-  events: DotaEvent[] = []
+  readonly seenEventKeys = new Set<string>()
   bountyHeroNames: string[] = []
   noTpChatter: {
     taskId?: string
@@ -227,7 +226,7 @@ class GSIHandler implements GSIHandlerType {
   }
 
   private resetPlayerData() {
-    this.events = []
+    this.seenEventKeys.clear()
     this.treadsData = { manaAtLastToggle: 0, manaSaved: 0, treadToggles: 0 }
     this.creatingSteamAccount = false
     this.checkingEarlyDCWinner = false

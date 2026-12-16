@@ -1,14 +1,5 @@
 import { logger, supabase } from '@dotabod/shared-utils'
 
-interface AccountRow {
-  providerAccountId: string | null
-  users: { followers: number | null } | { followers: number | null }[] | null
-}
-
-const pluckProviderIds = function pluckProviderIds(rows: AccountRow[] | null): string[] {
-  return (rows ?? []).map((r) => r.providerAccountId).filter((id): id is string => Boolean(id))
-}
-
 // PostgREST caps unpaginated selects at 1000 rows. Ordering by followers desc
 // meant only the top ~1000 most-followed channels were ever health-checked -
 // any account below that cutoff could lose a subscription (e.g. a failed,
@@ -16,7 +7,10 @@ const pluckProviderIds = function pluckProviderIds(rows: AccountRow[] | null): s
 // Page through with .range() so every account is covered.
 const PAGE_SIZE = 1000
 
-const fetchAccountPage = async function fetchAccountPage(from: number): Promise<string[]> {
+const fetchAccountPage = async function fetchAccountPage(
+  from: number,
+  ids: string[]
+): Promise<void> {
   const { data, error } = await supabase
     .from('accounts')
     .select('providerAccountId, users!inner(followers)')
@@ -32,16 +26,20 @@ const fetchAccountPage = async function fetchAccountPage(from: number): Promise<
     throw error
   }
 
-  const providerIds = pluckProviderIds(data)
-  if (data.length < PAGE_SIZE) {
-    return providerIds
+  for (const row of data) {
+    if (row.providerAccountId.length > 0) {
+      ids.push(row.providerAccountId)
+    }
   }
-  return [...providerIds, ...(await fetchAccountPage(from + PAGE_SIZE))]
+  if (data.length === PAGE_SIZE) {
+    await fetchAccountPage(from + PAGE_SIZE, ids)
+  }
 }
 
 export const getAccountIds = async function getAccountIds(): Promise<string[]> {
   logger.info('[TWITCHSETUP] Running getAccountIds')
-  const providerIds = await fetchAccountPage(0)
+  const providerIds: string[] = []
+  await fetchAccountPage(0, providerIds)
 
   if (providerIds.length < 10) {
     logger.info(`[TWITCHEVENTS] joining ${providerIds.length} channels`, { providerIds })

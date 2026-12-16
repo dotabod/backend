@@ -264,6 +264,20 @@ const PACKET_META_KEYS: ReadonlySet<string> = new Set(['added', 'auth', 'previou
 const NO_KEYS: ReadonlySet<string> = new Set()
 const lastProcessedPackets = new WeakMap<object, { at: number; body: AuthenticatedGsiPacket }>()
 
+// A cached handler can outlive a stream by days. Drop its unusable snapshot
+// even when no subsequent packet arrives to replace it.
+export const expireChangeBaseline = function expireChangeBaseline(
+  handler: object,
+  now: number
+): boolean {
+  const baseline = lastProcessedPackets.get(handler)
+  return (
+    baseline !== undefined &&
+    now - baseline.at > MAX_BASELINE_AGE_MS &&
+    lastProcessedPackets.delete(handler)
+  )
+}
+
 const hasKeys = (value: JsonObject) => Object.keys(value).length > 0
 
 const markAdded = function markAdded(value: Json): Json {

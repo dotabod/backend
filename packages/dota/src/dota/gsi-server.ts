@@ -10,6 +10,7 @@ import { z } from 'zod'
 
 import getDBUser from '../db/get-db-user'
 import { getWL } from '../db/get-wl'
+import { expirePendingGsi } from '../db/handle-stream-status-transition.js'
 import { MAX_WL_STATS_DAYS, normalizeStatsStartDate } from '../db/win-loss-window'
 import { steamSocket } from '../steam/ws'
 import { twitchEvent } from '../twitch/index'
@@ -18,6 +19,7 @@ import type { Abilities, Items, SocketClient } from '../types'
 import { getDiagnosticPayload } from './diagnostic-payload'
 import { initDotaPatchChecker } from './dota-patch-checker'
 import {
+  expireChangeBaseline,
   fillMissingChanges,
   newData,
   processChanges,
@@ -704,12 +706,15 @@ class GSIServer implements GSIServerInterface {
     // game. Once its heartbeat expires, clear the browser source instead of leaving the last
     // match visible indefinitely. A fresh packet will repopulate the blocker on the next tick.
     setInterval(() => {
+      const now = Date.now()
       for (const handler of gsiHandlers.values()) {
+        expirePendingGsi(handler.client, now)
+        expireChangeBaseline(handler, now)
         if (
           handler.disabled ||
           !handler.client.stream_online ||
           !handler.blockCache ||
-          isGsiFresh(handler.client)
+          isGsiFresh(handler.client, now)
         ) {
           continue
         }

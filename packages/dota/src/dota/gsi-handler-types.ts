@@ -1,4 +1,4 @@
-import type { BlockType, DotaEvent, MatchClosingDetailsResponse, SocketClient } from '../types'
+import type { BlockType, MatchClosingDetailsResponse, SocketClient } from '../types'
 import type { DataBroadcasterInterface } from './events/minimap/data-broadcaster-types'
 
 interface NeutralItemTimerInterface {
@@ -22,7 +22,7 @@ export interface GSIHandlerType {
   emitWLUpdate: (allowOffline?: boolean) => void
   client: SocketClient
   blockCache: BlockType | undefined
-  events: DotaEvent[]
+  seenEventKeys: Set<string>
   bountyHeroNames: string[]
   noTpChatter: {
     taskId?: string

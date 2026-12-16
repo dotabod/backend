@@ -19,6 +19,22 @@ interface StreamStatusTransitionResult {
   wentOffline: boolean
 }
 
+// Offline packets can only be promoted inside this window. Discard them even if
+// the streamer never goes online, without touching live match or bet state.
+export const expirePendingGsi = function expirePendingGsi(
+  client: Pick<SocketClient, 'pendingGsi' | 'pendingGsiUpdatedAt'>,
+  now: number
+): void {
+  if (client.pendingGsi === undefined) {
+    return
+  }
+  const updatedAt = client.pendingGsiUpdatedAt
+  if (updatedAt === undefined || updatedAt === 0 || now - updatedAt > GSI_STALE_AFTER_MS) {
+    delete client.pendingGsi
+    delete client.pendingGsiUpdatedAt
+  }
+}
+
 export const handleStreamStatusTransition = function handleStreamStatusTransition({
   client,
   connectedUser,
@@ -47,12 +63,8 @@ export const handleStreamStatusTransition = function handleStreamStatusTransitio
   }
 
   if (client.stream_online) {
-    if (
-      client.pendingGsi &&
-      client.pendingGsiUpdatedAt !== undefined &&
-      client.pendingGsiUpdatedAt !== 0 &&
-      Date.now() - client.pendingGsiUpdatedAt <= GSI_STALE_AFTER_MS
-    ) {
+    expirePendingGsi(client, Date.now())
+    if (client.pendingGsi) {
       client.gsi = client.pendingGsi
       client.gsiUpdatedAt = client.pendingGsiUpdatedAt
     }

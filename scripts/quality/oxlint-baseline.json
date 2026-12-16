@@ -2719,31 +2719,6 @@
         "severity": "error"
       }
     },
-    "116e28a170130dd5da1420d2a8c96a919bc3513397711bf8a87edbea80a77638": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-shadow)",
-        "file": "packages/steam/src/utils/logger.ts",
-        "labels": [
-          {
-            "context": [
-              "const customFormat = printf(",
-              "({ message, level, timestamp, ...rest }) =>",
-              "`[${String(timestamp)}] ${level}: ${String(message)}${Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : ''}`"
-            ],
-            "message": "",
-            "span": "timestamp"
-          },
-          {
-            "context": ["", "const { combine, printf, errors, json, timestamp } = format", ""],
-            "message": "",
-            "span": "timestamp"
-          }
-        ],
-        "message": "'timestamp' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
     "11b5ff53f302a7f6b405e7440e872460152a533294024c98470e6f2ff2909971": {
       "count": 1,
       "diagnostic": {
@@ -3488,26 +3463,6 @@
           }
         ],
         "message": "This dictionary's unknown value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
-        "severity": "error"
-      }
-    },
-    "18b3c9597c0481eb3e5b75dfa8d69b01cf3ce84f277be1ded7246e52adef1254": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(consistent-function-scoping)",
-        "file": "packages/steam/src/index.ts",
-        "labels": [
-          {
-            "context": [
-              "// Add timeout for long-running operations (e.g., 30 seconds)",
-              "const withTimeout = async <T>(fn: Promise<T>, timeoutMs = 30_000): Promise<T> =>",
-              "await Promise.race(["
-            ],
-            "message": "",
-            "span": "withTimeout"
-          }
-        ],
-        "message": "Function `withTimeout` does not capture any variables from its parent scope",
         "severity": "error"
       }
     },
@@ -5170,26 +5125,6 @@
         "severity": "error"
       }
     },
-    "257165b31eb39c90b150081db3100135576735dd706c01d0c35353639b01dd7c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-identical-functions)",
-        "file": "packages/dota/src/dota/events/gsi-events/__tests__/select-new-events.test.ts",
-        "labels": [
-          {
-            "context": [
-              "const emitted: string[] = []",
-              "const processTick = (incoming: DotaEvent[]) => {",
-              "const fresh = selectNewEvents(seen, incoming)"
-            ],
-            "message": "",
-            "span": "=>"
-          }
-        ],
-        "message": "Update this function so that its implementation is not identical to the one on line 58.",
-        "severity": "error"
-      }
-    },
     "25a7b6000c4818f50b8ce8ad7228aea27fac1af8df15641840ebd67ec1503ad0": {
       "count": 1,
       "diagnostic": {
@@ -6080,26 +6015,6 @@
             ],
             "message": "",
             "span": "(whispersInLastSecond -= 1)"
-          }
-        ],
-        "message": "Value returned in a context where a void return is expected.",
-        "severity": "error"
-      }
-    },
-    "2b8bad0af2ec89627780777ac6435379a1032c64bf0967c701d98ebb1a01f628": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/steam/src/index.ts",
-        "labels": [
-          {
-            "context": [
-              "new Promise<never>((_, reject) =>",
-              "setTimeout(() => {",
-              "reject(new Error('Operation timed out'))"
-            ],
-            "message": "",
-            "span": "setTimeout(() => {\n          reject(new Error('Operation timed out'))\n        }, timeoutMs)"
           }
         ],
         "message": "Value returned in a context where a void return is expected.",
@@ -7482,26 +7397,6 @@
           }
         ],
         "message": "Unnecessary return statement.",
-        "severity": "error"
-      }
-    },
-    "34f8bd7d05521d6ac3181b9cf622ed286ebeb1776e7d19e4da026c3a5bae5f10": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-promise-executor-return)",
-        "file": "packages/steam/src/index.ts",
-        "labels": [
-          {
-            "context": [
-              "new Promise<never>((_, reject) =>",
-              "setTimeout(() => {",
-              "reject(new Error('Operation timed out'))"
-            ],
-            "message": "",
-            "span": "setTimeout(() => {\n          reject(new Error('Operation timed out'))\n        }, timeoutMs)"
-          }
-        ],
-        "message": "Return statement should not be used in Promise executor.",
         "severity": "error"
       }
     },
@@ -9493,22 +9388,6 @@
           }
         ],
         "message": "Unsafe type assertion: type '\"advancedBets\" | \"aegis\" | \"autoCommandsOnMatchStart\" | \"autoOptInNewFeatures\" | \"autoTranslate\" | \"battlepass\" | \"bets\" | \"betsInfo\" | \"chatter\" | \"chatters\" | \"chatters.bounties\" | ... 115 more ... | \"wlStatsStartDate\"' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
-    "42559fa0e9648e27c26da1a87cf4b898054a847d15486aaa125064715a631afe": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(no-multiple-resolved)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["}", "resolve(data)", "})"],
-            "message": "",
-            "span": "resolve(data)"
-          }
-        ],
-        "message": "Promise should not be resolved multiple times. Promise is potentially resolved on line 621.",
         "severity": "error"
       }
     },
@@ -12328,26 +12207,6 @@
           }
         ],
         "message": "Forbidden non-null assertion.",
-        "severity": "error"
-      }
-    },
-    "5715859896114cadb51db2650d297cb9bf22966b77fc29478d45e0dec5a170eb": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(no-useless-undefined)",
-        "file": "packages/dota/src/dota/events/gsi-events/__tests__/select-new-events.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(selectNewEvents([], undefined)).toStrictEqual([])",
-              "expect(selectNewEvents([ev(1, DotaEventTypes.Tip)], undefined)).toStrictEqual([])",
-              "})"
-            ],
-            "message": "",
-            "span": "undefined"
-          }
-        ],
-        "message": "Do not use useless `undefined`.",
         "severity": "error"
       }
     },
@@ -15182,22 +15041,6 @@
           }
         ],
         "message": "Require test cases and hooks to be inside a `describe` block",
-        "severity": "error"
-      }
-    },
-    "6d1966ce6a00e6b5d5f472bd1f1883449f02b59cab3eb69c814abc7a47c90271": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/index.ts",
-        "labels": [
-          {
-            "context": ["fn,", "new Promise<never>((_, reject) =>", "setTimeout(() => {"],
-            "message": "",
-            "span": "new Promise<never>((_, reject) =>\n        setTimeout(() => {\n          reject(new Error('Operation timed out'))\n        }, timeoutMs)\n      )"
-          }
-        ],
-        "message": "Avoid creating new promises",
         "severity": "error"
       }
     },
@@ -19304,26 +19147,6 @@
           }
         ],
         "message": "Do not use `Array#forEach`",
-        "severity": "error"
-      }
-    },
-    "8e7ca890cec220d993cb21823665ef7c24cd6921d063342517a8d17a1b329241": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(no-useless-undefined)",
-        "file": "packages/dota/src/dota/events/gsi-events/__tests__/select-new-events.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(selectNewEvents([], [])).toStrictEqual([])",
-              "expect(selectNewEvents([], undefined)).toStrictEqual([])",
-              "expect(selectNewEvents([ev(1, DotaEventTypes.Tip)], undefined)).toStrictEqual([])"
-            ],
-            "message": "",
-            "span": "undefined"
-          }
-        ],
-        "message": "Do not use useless `undefined`.",
         "severity": "error"
       }
     },
@@ -24160,26 +23983,6 @@
         "severity": "error"
       }
     },
-    "b0ac93758a4677e7b9b08fdb2befe69bfe674443f6febf2485d78f8e984ccb8b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(no-array-reduce)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "while (this.cache.size > MAX_CACHE_SIZE) {",
-              "const oldestKey = [...this.cache.entries()].reduce<number | null>((oldest, [key, entry]) => {",
-              "if (oldest === null || oldest === 0) {"
-            ],
-            "message": "",
-            "span": "reduce"
-          }
-        ],
-        "message": "Don't use `Array#reduce()` and `Array#reduceRight()`, use `for` loops instead.",
-        "severity": "error"
-      }
-    },
     "b0b6a5486582c4e85a72815d13a1fe07b731473f9bfd82d1b535c1e0b615e0b4": {
       "count": 1,
       "diagnostic": {
@@ -24277,31 +24080,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "b16ee619f14f85240e93f1bbdbf4d46df32e345f2cbf587d263d348e53d40709": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-shadow)",
-        "file": "packages/shared-utils/src/logger-impl.ts",
-        "labels": [
-          {
-            "context": [
-              "const customFormat = printf(",
-              "({ message, level, timestamp, ...rest }) =>",
-              "`[${String(timestamp)}] ${level}: ${String(message)}${Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : ''}`"
-            ],
-            "message": "",
-            "span": "timestamp"
-          },
-          {
-            "context": ["", "const { combine, printf, errors, json, timestamp } = format", ""],
-            "message": "",
-            "span": "timestamp"
-          }
-        ],
-        "message": "'timestamp' is already declared in the upper scope.",
         "severity": "error"
       }
     },
@@ -26152,22 +25930,6 @@
         "severity": "error"
       }
     },
-    "c1376fc2e63d2f46ed0bf4d5e93d904e7c28cda426d0f2cfe69b95f99237fdc1": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(no-multiple-resolved)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["}", "resolve(data)", "}"],
-            "message": "",
-            "span": "resolve(data)"
-          }
-        ],
-        "message": "Promise should not be resolved multiple times. Promise is potentially resolved on line 875.",
-        "severity": "error"
-      }
-    },
     "c14126100713d389d2e5537ef4b297f11132a2f400ccbfe684499f304bd4c914": {
       "count": 1,
       "diagnostic": {
@@ -27025,22 +26787,6 @@
           }
         ],
         "message": "private async method `checkEarlyDCWinner` has a complexity of 23. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
-    "c7733173c1c6f9e18bd97ad6d7a282f874ffc11311d66414a0616a8b4ae333fd": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(param-names)",
-        "file": "packages/steam/src/index.ts",
-        "labels": [
-          {
-            "context": ["fn,", "new Promise<never>((_, reject) =>", "setTimeout(() => {"],
-            "message": "",
-            "span": "_"
-          }
-        ],
-        "message": "Promise constructor parameters must be named to match `^_?resolve$`",
         "severity": "error"
       }
     },
@@ -31161,22 +30907,6 @@
           }
         ],
         "message": "Expected method `logSteamError` to have this.",
-        "severity": "error"
-      }
-    },
-    "e31fae80ead62c97400187c27dd5da37ef21a743aea2c8aea20c561de9048868": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(no-multiple-resolved)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["}", "resolve(card)", "})"],
-            "message": "",
-            "span": "resolve(card)"
-          }
-        ],
-        "message": "Promise should not be resolved multiple times. Promise is potentially resolved on line 751.",
         "severity": "error"
       }
     },

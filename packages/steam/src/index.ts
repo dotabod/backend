@@ -1,4 +1,4 @@
-import { startHeartbeat } from '@dotabod/shared-utils'
+import { startHeartbeat } from '@dotabod/shared-utils/heartbeat'
 import type { Socket } from 'socket.io'
 
 import { initSpectatorProtobuff } from './init-spectator-protobuff'
@@ -6,6 +6,7 @@ import { getSocketIoServer } from './socket-server'
 import Dota, { GetRealTimeStats } from './steam'
 import type { MatchMinimalDetailsResponse } from './types/match-minimal-details'
 import { logger } from './utils/logger'
+import { withTimeout } from './utils/with-timeout.js'
 
 process.on('SIGTERM', () => process.exit(0))
 process.on('SIGINT', () => process.exit(0))
@@ -82,17 +83,6 @@ socketIoServer.on('connection', (socket) => {
     console.error('Socket error:', error)
     cleanupSocket(socket)
   })
-
-  // Add timeout for long-running operations (e.g., 30 seconds)
-  const withTimeout = async <T>(fn: Promise<T>, timeoutMs = 30_000): Promise<T> =>
-    await Promise.race([
-      fn,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => {
-          reject(new Error('Operation timed out'))
-        }, timeoutMs)
-      ),
-    ])
 
   socket.on('getVersion', (ack: (commitHash: string | null) => void) => {
     ack(process.env.COMMIT_HASH ?? null)

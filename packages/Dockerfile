@@ -80,7 +80,7 @@ ENV COMMIT_HASH=$COMMIT_HASH
 ENV SERVICE_CONTEXT=$BUILD_CONTEXT
 # Reports `unhealthy` when steam's GC has been dead/stale (visibility + alerting;
 # the app self-restarts via process.exit once the GC is unrecoverable). Other
-# services short-circuit to exit 0.
+# services exit successfully without starting a Node process for every probe.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=5s --retries=3 \
-  CMD node healthcheck.mjs
+  CMD case "$SERVICE_CONTEXT" in *steam) exec node healthcheck.mjs ;; esac
 CMD ["sh", "-c", "exec node ${CPU_PROF:+--cpu-prof --cpu-prof-dir=/tmp/profiles} dist/index.js"]

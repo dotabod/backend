@@ -9,7 +9,7 @@ import steamErrors from 'steam-errors'
 // @ts-expect-error no types exist for steam-user
 import SteamUser from 'steam-user'
 
-import { PROFILE_CARD_CACHE_TTL_MS, shouldRefreshCard } from './card-cache'
+import { ProfileCardCache, shouldRefreshCard } from './card-cache'
 import { hasSteamData } from './has-steam-data'
 import MongoDBSingleton from './mongo-db-singleton'
 import { SteamPlayerSummaryService } from './player-summaries'
@@ -30,12 +30,6 @@ import { logger } from './utils/logger'
 import { computeReconnectDelay } from './utils/reconnect-backoff'
 import { retryCustom } from './utils/retry'
 
-interface CacheEntry {
-  timestamp: number
-  card: Cards
-}
-
-const MAX_CACHE_SIZE = 5000
 // How long the Dota GC may stay continuously not-ready — through login stalls,
 // unanswered ClientHellos, or a degraded Valve GC — before we stop nursing the
 // (unmaintained, hidden-timer-laden) node-dota2 connection and exit for a clean
@@ -157,7 +151,7 @@ const sortPlayersBySlot = function sortPlayersBySlot(game: DelayedGames) {
 class Dota {
   private interval: NodeJS.Timeout | undefined
   private static instance: Dota | undefined
-  private readonly cache = new Map<number, CacheEntry>()
+  private readonly cache = new ProfileCardCache()
   private readonly user: SteamUserClient
   private readonly playerSummaries: SteamPlayerSummaryService
   public dota2
@@ -619,6 +613,7 @@ class Dota {
         this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {
           if (err !== null && err !== undefined) {
             reject(err)
+            return
           }
           resolve(data)
         })
@@ -749,6 +744,7 @@ class Dota {
           if (err !== null && err !== undefined) {
             logger.error('[STEAM] Error getting medal', { account, err })
             reject(err)
+            return
           }
           resolve(card)
         })
@@ -779,55 +775,9 @@ class Dota {
     })
 
   public async getCard(account: number): Promise<Cards> {
-    const now = Date.now()
-    const cacheEntry = this.cache.get(account)
-
-    if (cacheEntry && now - cacheEntry.timestamp < PROFILE_CARD_CACHE_TTL_MS) {
-      return cacheEntry.card
-    }
-
-    // If not cached or cache is stale, fetch the profile card
-    const card = await this.promiseTimeout(
-      this.fetchProfileCard(account),
-      1000,
-      'Error getting medal'
+    return await this.cache.get(account, () =>
+      this.promiseTimeout(this.fetchProfileCard(account), 1000, 'Error getting medal')
     )
-
-    // Evict entries based on time
-    this.evictOldCacheEntries()
-    this.cache.set(account, {
-      card,
-      timestamp: now,
-    })
-
-    // Evict extra entries if cache size exceeds MAX_CACHE_SIZE
-    this.evictExtraCacheEntries()
-
-    return card
-  }
-
-  private evictOldCacheEntries() {
-    const now = Date.now()
-    for (const [key, value] of this.cache.entries()) {
-      if (now - value.timestamp > PROFILE_CARD_CACHE_TTL_MS) {
-        this.cache.delete(key)
-      }
-    }
-  }
-
-  private evictExtraCacheEntries() {
-    while (this.cache.size > MAX_CACHE_SIZE) {
-      const oldestKey = [...this.cache.entries()].reduce<number | null>((oldest, [key, entry]) => {
-        if (oldest === null || oldest === 0) {
-          return key
-        }
-        return entry.timestamp < (this.cache.get(oldest)?.timestamp ?? 0) ? key : oldest
-      }, null)
-
-      if (oldestKey !== null) {
-        this.cache.delete(oldestKey)
-      }
-    }
   }
 
   public async getCards(accounts: number[], refetchCards = false): Promise<Cards[]> {
@@ -873,6 +823,7 @@ class Dota {
           (err: unknown, data: MatchMinimalDetailsResponse) => {
             if (err !== null && err !== undefined) {
               reject(err)
+              return
             }
             resolve(data)
           }

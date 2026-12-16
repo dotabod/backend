@@ -55,6 +55,22 @@ describe(runSubscriptionHealthCheck, () => {
     expect(state.subscribeCalls).toHaveLength(0)
   })
 
+  it('repairs across chunk boundaries but retains only ten examples for the summary', async () => {
+    state.accountIds = Array.from({ length: 53 }, (_, index) => String(index))
+    for (const userId of state.accountIds) {
+      seedSubscriptions(userId, Number(userId) < 26 ? CRITICAL : CRITICAL.slice(1))
+    }
+    const result = await runSubscriptionHealthCheck()
+    expect(result.usersWithIssues).toBe(27)
+    expect(result.fixedSubscriptions).toBe(27)
+    expect(state.subscribeCalls.map((call) => call.userId)).toStrictEqual(
+      state.accountIds.slice(26)
+    )
+    const summary = state.logWarn.find((entry) => entry.message.includes('Users with missing'))
+    expect(summary?.meta.count).toBe(27)
+    expect(summary?.meta.firstTen).toHaveLength(10)
+  })
+
   it('ignores missing secondary subscriptions (predictions/polls)', async () => {
     state.accountIds = ['111']
     // Critical present, all secondary missing -> sweep should do nothing.

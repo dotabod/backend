@@ -101,7 +101,9 @@ export class EventsubSocket extends EventEmitter {
       return
     }
     this.counter += 1
-    this.eventsub = new WebSocket(url)
+    // EventSub is a continuous stream of small frames. Avoid per-frame zlib work
+    // and its native buffers on the single conduit socket.
+    this.eventsub = new WebSocket(url, { perMessageDeflate: false })
     this.eventsub.counter = this.counter
 
     this.eventsub.addEventListener('open', this.handleOpen.bind(this))
@@ -329,12 +331,17 @@ export class EventsubSocket extends EventEmitter {
     if (this.disposed) {
       return
     }
+    const previousWindow = this.silenceTime
     if (keepalive_timeout_seconds !== undefined && keepalive_timeout_seconds !== 0) {
       this.silenceTime = keepalive_timeout_seconds + 1
     }
     // Any keepalive/notification proves the connection is live — refresh the
     // flag so a stale close can't leave it stuck false while events still flow.
     eventsubConnected = true
+    if (this.silenceHandler && previousWindow === this.silenceTime) {
+      this.silenceHandler.refresh()
+      return
+    }
     clearTimeout(this.silenceHandler)
     this.silenceHandler = setTimeout(() => {
       if (this.disposed) {
