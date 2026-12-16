@@ -4,7 +4,6 @@ import { DeepLClient } from 'deepl-node'
 import type { TargetLanguageCode } from 'deepl-node'
 import { franc } from 'franc'
 
-import { DBSettings, getValueOrDefault } from '../../../settings'
 import { chatClient, sayChatReplies } from '../../../twitch/chat-client'
 import { DotaEventTypes } from '../../../types'
 import type { ChatMessageEvent } from '../../../types'
@@ -15,44 +14,15 @@ import { isPlayingMatch } from '../../lib/is-playing-match'
 import { MatchDataService } from '../../lib/matchData'
 import { server } from '../../server'
 import eventHandler from '../event-handler'
+import { prepareChatMessage } from './prepare-chat-message.js'
 import {
   formatTranslatedInGameChatMessages,
   formatTranslatedSpeakerLabel,
   resolveTranslatedHeroName,
 } from './translation-message-format'
 
-const disableTranslation = false
 const authKey = process.env.DEEPL_KEY ?? ''
 const deeplClient = new DeepLClient(authKey)
-
-// Unsupported locales have no DeepL target. Use the SDK's language codes.
-const DEEPL_LANGUAGE_MAP = new Map<string, TargetLanguageCode>([
-  ['cs-CZ', 'cs'],
-  ['da-DK', 'da'],
-  ['de-DE', 'de'],
-  ['el-GR', 'el'],
-  ['en', 'en-US'],
-  ['en-US', 'en-US'],
-  ['es-ES', 'es'],
-  ['fi-FI', 'fi'],
-  ['fr-FR', 'fr'],
-  ['hu-HU', 'hu'],
-  ['it-IT', 'it'],
-  ['ja-JP', 'ja'],
-  ['ko-KR', 'ko'],
-  ['nl-NL', 'nl'],
-  ['no-NO', 'nb'],
-  ['pl-PL', 'pl'],
-  ['pt-BR', 'pt-BR'],
-  ['pt-PT', 'pt-PT'],
-  ['ro-RO', 'ro'],
-  ['ru-RU', 'ru'],
-  ['sv-SE', 'sv'],
-  ['tr-TR', 'tr'],
-  ['uk-UA', 'uk'],
-  ['zh-CN', 'zh'],
-  ['zh-TW', 'zh'],
-])
 
 // Chatting detection constants
 // Minimum words to consider as "chatting"
@@ -64,7 +34,7 @@ const CHATTING_TIME_WINDOW = 5000
 // 30 seconds cooldown between "Chatting" messages
 const CHATTING_COOLDOWN = 30_000
 // Disable chatting detection for now
-const disableChatterMessage = true
+const chatFeatures = { chatting: false, translation: authKey.length > 0 }
 
 // Track messages per player for chatting detection
 interface PlayerMessage {
@@ -271,47 +241,6 @@ const processTranslationBuffer = async function processTranslationBuffer(
   }
 }
 
-const shouldCountChatting = function shouldCountChatting(
-  { client }: GSIHandlerType,
-  playerId: number
-): boolean {
-  if (disableChatterMessage || client.gsi?.player?.player_slot !== playerId) {
-    return false
-  }
-
-  return getValueOrDefault(
-    DBSettings.chatters,
-    client.settings,
-    client.subscription,
-    'chattingSpamEmote'
-  ).chattingSpamEmote.enabled
-}
-
-const getTranslationOptions = function getTranslationOptions({ client }: GSIHandlerType) {
-  if (disableTranslation || authKey.length === 0) {
-    return null
-  }
-
-  const { settings, subscription } = client
-  const translateInChat = getValueOrDefault(DBSettings.autoTranslate, settings, subscription)
-  const translateOnOverlay = getValueOrDefault(
-    DBSettings.translateOnOverlay,
-    settings,
-    subscription
-  )
-  if (!translateInChat && !translateOnOverlay) {
-    return null
-  }
-
-  const language = DEEPL_LANGUAGE_MAP.get(
-    getValueOrDefault(DBSettings.translationLanguage, settings, subscription)
-  )
-  if (language === undefined) {
-    return null
-  }
-  return { language, translateInChat, translateOnOverlay }
-}
-
 eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
   handler: async (dotaClient, event: ChatMessageEvent) => {
     if (!dotaClient.client.stream_online) {
@@ -321,16 +250,11 @@ eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
       return
     }
 
-    const countChatting = shouldCountChatting(dotaClient, event.player_id)
-    const translation = getTranslationOptions(dotaClient)
-    if (!countChatting && translation === null) {
+    const prepared = await prepareChatMessage(dotaClient.client, event, chatFeatures, moderateText)
+    if (prepared === null) {
       return
     }
-
-    const message = await moderateText(event.message?.trim())
-    if (message === null || message === undefined || message.length === 0 || message === '***') {
-      return
-    }
+    const { countChatting, message, translation } = prepared
 
     if (countChatting) {
       const severity = shouldTriggerChattingAlert(
