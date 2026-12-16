@@ -5776,26 +5776,6 @@
         "severity": "error"
       }
     },
-    "29f3948334071d7ec6e5430bdbc2f956a090ce2ee233effbe5efae6d1ee7897a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-parameters)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "unknown"
-          }
-        ],
-        "message": "Parameter `data` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
     "2a0fa6eadf3719e2e7563cd130cebaf15b6702a45075bd48b96b22714b227fc3": {
       "count": 1,
       "diagnostic": {
@@ -6752,26 +6732,6 @@
         "severity": "error"
       }
     },
-    "319d61cc56c01a232876292c390b80cb92954c6b7fe40700cfa9eeac05ef8255": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-parameters)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "matchIds,",
-              "(err: unknown, data: MatchMinimalDetailsResponse) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "unknown"
-          }
-        ],
-        "message": "Parameter `err` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
     "31bbe618ccc1f7110463a27c55a4735e46adeecb9d87e76645e628549076040a": {
       "count": 1,
       "diagnostic": {
@@ -7193,26 +7153,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "3433615aea2d6a785647a12f5b0db8de6cac654df1dcabada8da069f48b95480": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "this.dota2.requestMatchDetails"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -13177,26 +13117,6 @@
           }
         ],
         "message": "The explicit anonymous object type on binding `gsiState` discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
-        "severity": "error"
-      }
-    },
-    "5e5562882dd4fef043f47a54577b14c4629144757e5ffa0643dd8bcb5ddc9af6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "this.dota2.requestProfileCard"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -22038,26 +21958,6 @@
         "severity": "error"
       }
     },
-    "a42492fcb4e4c3f9a6c9a309a1d3ba85e67bff634c5296fc0a75a2d462ddd584": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "requestProfileCard"
-          }
-        ],
-        "message": "Unsafe member access .requestProfileCard on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "a4379b7764e9db530345b3e0461cce93daf669b306be732cc95483d4805cfa4b": {
       "count": 1,
       "diagnostic": {
@@ -26170,26 +26070,6 @@
         "severity": "error"
       }
     },
-    "c392fda8ad4e75c7d88973c0bb986906a25427d223c48bbe9853e743618c58dc": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "requestMatchDetails"
-          }
-        ],
-        "message": "Unsafe member access .requestMatchDetails on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "c3cd9d6975806d6eb20a5df80b43d67ebf9ff202c5cd363af459daac5be30d82": {
       "count": 1,
       "diagnostic": {
@@ -28125,26 +28005,6 @@
         "severity": "error"
       }
     },
-    "d096f5390ba294ab8449fe2130b4407788154d70f069f50300fdf96c892eedf1": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-parameters)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "unknown"
-          }
-        ],
-        "message": "Parameter `err` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
     "3ba8ded88eaaeae8e6707afd12a5be825363b248d41c221c8d5dc7f690179d2a": {
       "count": 1,
       "diagnostic": {
@@ -28666,22 +28526,6 @@
           }
         ],
         "message": "Unsafe construction of a(n) `error` type typed value.",
-        "severity": "error"
-      }
-    },
-    "d42a3316fc612528bf0f453522dcbaa403c8f081aec8aac1ff3b2d4c2bd65f86": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["} else {", "this.dota2.requestMatchMinimalDetails(", "matchIds,"],
-            "message": "",
-            "span": "requestMatchMinimalDetails"
-          }
-        ],
-        "message": "Unsafe member access .requestMatchMinimalDetails on an `error` typed value.",
         "severity": "error"
       }
     },
@@ -30014,26 +29858,6 @@
           }
         ],
         "message": "Promise returned in function argument where a void return was expected.",
-        "severity": "error"
-      }
-    },
-    "dd09fe634d5342e101ccbb2b9382ebca164218ace71c1604df80bfcd5d5920de": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-parameters)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "} else {",
-              "this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {",
-              "if (err !== null && err !== undefined) {"
-            ],
-            "message": "",
-            "span": "unknown"
-          }
-        ],
-        "message": "Parameter `err` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
         "severity": "error"
       }
     },
@@ -34035,22 +33859,6 @@
             ],
             "message": "",
             "span": "db.heroes.createIndex"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
-        "severity": "error"
-      }
-    },
-    "fa7fccb213837843addadee7ae95b4d92914e0e2c244409c3745a13ee19431aa": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["} else {", "this.dota2.requestMatchMinimalDetails(", "matchIds,"],
-            "message": "",
-            "span": "this.dota2.requestMatchMinimalDetails"
           }
         ],
         "message": "Unsafe call of a(n) `error` type typed value.",

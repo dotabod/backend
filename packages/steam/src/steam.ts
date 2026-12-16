@@ -31,6 +31,15 @@ import { logger } from './utils/logger'
 import { computeReconnectDelay } from './utils/reconnect-backoff'
 import { retryCustom } from './utils/retry'
 
+// The callback API of the untyped node-dota2 fork used by our two queries.
+interface GcQueries {
+  requestProfileCard: (account: number, done: (error: Error | null, card: Cards) => void) => void
+  requestMatchMinimalDetails: (
+    ids: number[],
+    done: (error: Error | null, details: MatchMinimalDetailsResponse) => void
+  ) => void
+}
+
 // How long the Dota GC may stay continuously not-ready — through login stalls,
 // unanswered ClientHellos, or a degraded Valve GC — before we stop nursing the
 // (unmaintained, hidden-timer-laden) node-dota2 connection and exit for a clean
@@ -721,9 +730,13 @@ class Dota {
     return card
   }
 
+  private get gcQueries(): GcQueries {
+    return this.dota2 as GcQueries
+  }
+
   private readonly requestCard = promisify(
     (account: number, done: (error: Error | null, card: Cards) => void) => {
-      this.dota2.requestProfileCard(account, done)
+      this.gcQueries.requestProfileCard(account, done)
     }
   )
 
@@ -802,7 +815,7 @@ class Dota {
 
   private readonly requestMinimal = promisify(
     (ids: number[], done: (error: Error | null, details: MatchMinimalDetailsResponse) => void) => {
-      this.dota2.requestMatchMinimalDetails(ids, done)
+      this.gcQueries.requestMatchMinimalDetails(ids, done)
     }
   )
 
