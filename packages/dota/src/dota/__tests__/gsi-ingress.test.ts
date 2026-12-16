@@ -15,6 +15,7 @@ const origin = 'https://dotabod.com'
 const json = { 'Content-Type': 'application/json' }
 const packets = vi.fn<(body: AuthenticatedGsiPacket) => void>()
 const fallback = express()
+fallback.disable('x-powered-by')
 fallback.use(cors({ origin: [origin] }))
 fallback.use(express.json({ limit: GSI_BODY_LIMIT }))
 fallback.post('/', (_req, res) => {
@@ -131,6 +132,15 @@ describe(createGsiListener, () => {
     expect(result.headers.get('content-length')).toBe('26')
     await expect(result.text()).resolves.toBe('{"error":"Stream offline"}')
     expect(packets).not.toHaveBeenCalled()
+  })
+
+  it('accepts a request at the exact byte limit', async () => {
+    const body = '{"auth":{"token":"test"}}'.padEnd(GSI_BODY_LIMIT)
+    const result = await fetch(url, { body, headers: json, method: 'POST' })
+
+    expect(result.status).toBe(200)
+    expect(packets).toHaveBeenCalledExactlyOnceWith({ auth: { token: 'test' } })
+    await expect(result.text()).resolves.toBe('{"status":"ok"}')
   })
 
   it('leaves health checks and size errors to Express', async () => {
