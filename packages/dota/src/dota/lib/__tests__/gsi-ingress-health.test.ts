@@ -28,6 +28,15 @@ const runSeconds = function runSeconds(
 }
 
 describe(createGsiIngressHealth, () => {
+  it('counts every POST across completed and open sampling windows', () => {
+    const health = createGsiIngressHealth(0)
+    runSeconds(health, 0, 2, 200)
+    health.record()
+    expect(health.totalPosts()).toBe(401)
+    health.sample(3000)
+    expect(health.totalPosts()).toBe(401)
+  })
+
   it('counts seconds with under half the usual traffic as downtime', () => {
     const health = createGsiIngressHealth(0)
     const outageStart = runSeconds(health, 0, 120, 200)

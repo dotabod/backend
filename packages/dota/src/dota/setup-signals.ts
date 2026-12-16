@@ -42,19 +42,6 @@ const recordFirstSeen = async function recordFirstSeen(userId: string, key: Setu
   }
 }
 
-const recordLastSeen = async function recordLastSeen(userId: string, key: SetupSignalKey) {
-  const now = new Date().toISOString()
-  const { error } = await supabase
-    .from('settings')
-    .upsert(
-      { key, updated_at: now, userId, value: true },
-      { ignoreDuplicates: false, onConflict: 'userId, key' }
-    )
-  if (error) {
-    logger.info('[setup-signals] last-seen upsert failed', { error, key, userId })
-  }
-}
-
 const recordFirstSeenSafely = async function recordFirstSeenSafely(
   userId: string,
   key: SetupSignalKey
@@ -66,15 +53,50 @@ const recordFirstSeenSafely = async function recordFirstSeenSafely(
   }
 }
 
-const recordLastSeenSafely = async function recordLastSeenSafely(
-  userId: string,
+// Keep the activity timestamp from the packet, not the flush. First-seen
+// verification still goes out immediately and uses a different conflict policy.
+interface ActivityRow {
   key: SetupSignalKey
-): Promise<void> {
+  updated_at: string
+  userId: string
+  value: boolean
+}
+
+const pendingActivity = new Map<string, ActivityRow>()
+let flushTimer: NodeJS.Timeout | null = null
+
+const writeActivity = async function writeActivity(rows: ActivityRow[]): Promise<void> {
   try {
-    await recordLastSeen(userId, key)
+    const { error } = await supabase.from('settings').upsert(rows.length === 1 ? rows[0] : rows, {
+      ignoreDuplicates: false,
+      onConflict: 'userId, key',
+    })
+    if (error) {
+      // A deleted account can reject the whole transaction. Isolate bad rows
+      // on data/constraint errors only, never fan out on a network outage.
+      if (rows.length > 1 && (error.code.startsWith('23') || error.code.startsWith('22'))) {
+        await Promise.all(
+          rows.map(async (row) => {
+            await writeActivity([row])
+          })
+        )
+        return
+      }
+      logger.info('[setup-signals] last-seen upsert failed', { count: rows.length, error })
+    }
   } catch (error) {
-    logger.info('[setup-signals] last-seen recording failed', { error, key, userId })
+    logger.info('[setup-signals] last-seen recording failed', { count: rows.length, error })
   }
+}
+
+const flushActivity = function flushActivity(): void {
+  if (flushTimer !== null) {
+    clearTimeout(flushTimer)
+    flushTimer = null
+  }
+  const rows = [...pendingActivity.values()]
+  pendingActivity.clear()
+  void writeActivity(rows)
 }
 
 // Cache populates before the upsert resolves: on the GSI hot path (5/sec/user) we'd
@@ -105,7 +127,17 @@ const recordThrottled = function recordThrottled(userId: string, key: SetupSigna
     }
   }
   lastSeenWrites.set(cacheKey, now)
-  void recordLastSeenSafely(userId, key)
+  pendingActivity.set(cacheKey, {
+    key,
+    updated_at: new Date(now).toISOString(),
+    userId,
+    value: true,
+  })
+  if (pendingActivity.size >= 50) {
+    flushActivity()
+  } else {
+    flushTimer ??= setTimeout(flushActivity, 1000)
+  }
 }
 
 export const recordGsiFirstSeen = function recordGsiFirstSeen(userId: string): void {

@@ -56,6 +56,10 @@ def text_signal(img_bgr, box=None, blur_sigma=4.0):
     g = g.astype(np.float32)
     bg = cv2.GaussianBlur(g, (0, 0), blur_sigma)
     s = np.clip(g - bg, 0, None)
+    # On a flat plate float32 blur can leave tiny positive residuals. OpenCV's
+    # normalized correlation can then score an empty window as a perfect label,
+    # sending a readable badge to the much slower OCR fallback.
+    s[s < 1e-4] = 0
     return s / (s.max() + 1e-6)
 
 

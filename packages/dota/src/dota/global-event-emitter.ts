@@ -1,7 +1,9 @@
 import type { Json } from '@dotabod/shared-utils'
-import type { NextFunction } from 'express'
 
 import type { DotaEvent } from '../types'
+import type { GSIHandlerType } from './gsi-handler-types.js'
+import { replyGsi } from './gsi-response.js'
+import type { GsiResponse } from './gsi-response.js'
 import { gsiHandlers } from './lib/consts'
 import { isPlayingMatch } from './lib/is-playing-match'
 import type { AuthenticatedGsiPacket } from './validate-token'
@@ -68,15 +70,6 @@ const multiAccountRecoveryPackets = new WeakSet<AuthenticatedGsiPacket>()
 const killListSnapshots = new WeakMap<object, { matchId: string; values: Record<string, number> }>()
 type JsonObject = Extract<Json, Record<string, Json | undefined>>
 type GsiChangeSection = 'added' | 'previously'
-
-export interface GsiEventRequest {
-  body: AuthenticatedGsiPacket
-}
-
-export interface GsiEventResponse {
-  json: (body: { status: string }) => GsiEventResponse
-  status: (code: number) => GsiEventResponse
-}
 
 // Snapshot of registered event names + every dotted prefix. Built lazily on
 // the first POST so all gsiEventLoader registrations have run. Audit confirms
@@ -240,15 +233,15 @@ const recursiveEmit = function recursiveEmit(
   }
 }
 
-export const processChanges = function processChanges(section: GsiChangeSection) {
-  return function handle(req: GsiEventRequest, _res: GsiEventResponse, next: NextFunction) {
-    const changed = asJsonObject(req.body[section])
-    const body = asJsonObject(req.body)
-    const token = req.body.auth?.token
-    if (changed !== null && body !== null && token !== undefined && token.length > 0) {
-      recursiveEmit('', changed, body, { knownEvents: ensureIndex(), token })
-    }
-    next()
+const processChanges = function processChanges(
+  packet: AuthenticatedGsiPacket,
+  section: GsiChangeSection
+): void {
+  const changed = asJsonObject(packet[section])
+  const body = asJsonObject(packet)
+  const token = packet.auth?.token
+  if (changed !== null && body !== null && token !== undefined && token.length > 0) {
+    recursiveEmit('', changed, body, { knownEvents: ensureIndex(), token })
   }
 }
 
@@ -264,7 +257,19 @@ const PACKET_META_KEYS: ReadonlySet<string> = new Set(['added', 'auth', 'previou
 const NO_KEYS: ReadonlySet<string> = new Set()
 const lastProcessedPackets = new WeakMap<object, { at: number; body: AuthenticatedGsiPacket }>()
 
-const hasKeys = (value: JsonObject) => Object.keys(value).length > 0
+// A cached handler can outlive a stream by days. Drop its unusable snapshot
+// even when no subsequent packet arrives to replace it.
+export const expireChangeBaseline = function expireChangeBaseline(
+  handler: GSIHandlerType,
+  now: number
+): boolean {
+  const baseline = lastProcessedPackets.get(handler)
+  return (
+    baseline !== undefined &&
+    now - baseline.at > MAX_BASELINE_AGE_MS &&
+    lastProcessedPackets.delete(handler)
+  )
+}
 
 const markAdded = function markAdded(value: Json): Json {
   const object = asJsonObject(value)
@@ -285,50 +290,75 @@ const sameLeaf = (was: Json, now: Json) =>
   was === now ||
   (Array.isArray(was) && Array.isArray(now) && JSON.stringify(was) === JSON.stringify(now))
 
-interface ChangeRebuilder {
-  rebuild: (before: JsonObject, after: JsonObject, skip: ReadonlySet<string>) => RebuiltChanges
-  record: (changes: RebuiltChanges, key: string, was: Json | undefined, now: Json) => void
+const mergeChanges = function mergeChanges(
+  changes: Partial<RebuiltChanges>,
+  key: string,
+  nested: Partial<RebuiltChanges>
+): void {
+  if (nested.added !== undefined) {
+    changes.added ??= {}
+    changes.added[key] = nested.added
+  }
+  if (nested.previously !== undefined) {
+    changes.previously ??= {}
+    changes.previously[key] = nested.previously
+  }
 }
 
-const changeRebuilder: ChangeRebuilder = {
-  rebuild(before, after, skip) {
-    const changes: RebuiltChanges = { added: {}, previously: {} }
-    const tracked = (key: string) => key !== '__proto__' && !skip.has(key)
-    for (const key of Object.keys(after).filter(tracked)) {
-      const now = after[key]
-      if (now !== undefined) {
-        changeRebuilder.record(changes, key, before[key], now)
-      }
+const recordRemovals = function recordRemovals(
+  changes: Partial<RebuiltChanges>,
+  before: JsonObject,
+  after: JsonObject,
+  skip?: ReadonlySet<string>
+): void {
+  for (const key of Object.keys(before)) {
+    if (
+      key === '__proto__' ||
+      skip?.has(key) === true ||
+      (after[key] !== undefined && Object.hasOwn(after, key))
+    ) {
+      continue
     }
-    for (const key of Object.keys(before).filter(tracked)) {
-      const was = before[key]
-      if (was !== undefined && after[key] === undefined) {
-        changes.previously[key] = asJsonObject(was) === null ? was : true
-      }
+    const was = before[key]
+    if (was !== undefined) {
+      changes.previously ??= {}
+      changes.previously[key] = isJsonObject(was) ? true : was
     }
-    return changes
-  },
-  record(changes, key, was, now) {
+  }
+}
+
+// A typical heartbeat changes only the clock. Allocate each half of the
+// change tree only once a child actually differs.
+const diffPacket = function diffPacket(
+  before: JsonObject,
+  after: JsonObject,
+  skip?: ReadonlySet<string>
+): Partial<RebuiltChanges> {
+  const changes: Partial<RebuiltChanges> = {}
+  let retained = 0
+  for (const key of Object.keys(after)) {
+    const now = after[key]
+    if (key === '__proto__' || now === undefined || skip?.has(key) === true) {
+      continue
+    }
+    const was = Object.hasOwn(before, key) ? before[key] : undefined
+    if (was !== undefined) {
+      retained += 1
+    }
     if (was === undefined) {
+      changes.added ??= {}
       changes.added[key] = markAdded(now)
-      return
+    } else if (isJsonObject(was) && isJsonObject(now)) {
+      mergeChanges(changes, key, diffPacket(was, now))
+    } else if (!sameLeaf(was, now)) {
+      changes.previously ??= {}
+      changes.previously[key] = was
     }
-    const nowObject = asJsonObject(now)
-    const wasObject = asJsonObject(was)
-    if (nowObject === null || wasObject === null) {
-      if (!sameLeaf(was, now)) {
-        changes.previously[key] = was
-      }
-      return
-    }
-    const nested = changeRebuilder.rebuild(wasObject, nowObject, NO_KEYS)
-    if (hasKeys(nested.previously)) {
-      changes.previously[key] = nested.previously
-    }
-    if (hasKeys(nested.added)) {
-      changes.added[key] = nested.added
-    }
-  },
+  }
+  if (retained !== Object.keys(before).length) {
+    recordRemovals(changes, before, after, skip)
+  }
+  return changes
 }
 
 // Builds the `previously`/`added` sections Dota would have sent for the step from `before`
@@ -339,137 +369,91 @@ export const rebuildChanges = function rebuildChanges(
   after: JsonObject,
   skip: ReadonlySet<string> = NO_KEYS
 ): RebuiltChanges {
-  return changeRebuilder.rebuild(before, after, skip)
+  const { added = {}, previously = {} } = diffPacket(before, after, skip)
+  return { added, previously }
 }
 
 // After a POST times out, Dota sends the next packet as full state with no `previously` or
 // `added`, so every transition in it (game end, game state, hero) would never be emitted.
 // Rebuild those sections from the last packet this handler processed.
 export const fillMissingChanges = function fillMissingChanges(
-  req: GsiEventRequest,
-  _res: GsiEventResponse,
-  next: NextFunction
+  packet: AuthenticatedGsiPacket
 ): void {
-  const token = req.body.auth?.token
+  const token = packet.auth?.token
   const handler = token === undefined || token.length === 0 ? undefined : gsiHandlers.get(token)
   if (handler === undefined) {
-    next()
     return
   }
 
   const now = Date.now()
   const baseline = lastProcessedPackets.get(handler)
-  lastProcessedPackets.set(handler, { at: now, body: req.body })
+  lastProcessedPackets.set(handler, { at: now, body: packet })
 
-  const hasDotaChanges = req.body.previously !== undefined || req.body.added !== undefined
+  const hasDotaChanges = packet.previously !== undefined || packet.added !== undefined
   const recent = baseline !== undefined && now - baseline.at <= MAX_BASELINE_AGE_MS
   const before = recent ? asJsonObject(baseline.body) : null
-  const after = asJsonObject(req.body)
+  const after = asJsonObject(packet)
   if (!hasDotaChanges && before !== null && after !== null) {
-    const { added, previously } = rebuildChanges(before, after, PACKET_META_KEYS)
-    Object.assign(
-      req.body,
-      hasKeys(previously) ? { previously } : {},
-      hasKeys(added) ? { added } : {}
-    )
+    Object.assign(packet, diffPacket(before, after, PACKET_META_KEYS))
   }
-  next()
 }
 
-const getKillListDeltaKeys = function getKillListDeltaKeys(body: AuthenticatedGsiPacket) {
-  const keys = new Set<string>()
-  const current = body.player?.kill_list
+const hasKillMarker = function hasKillMarker(
+  section: AuthenticatedGsiPacket['added'] | AuthenticatedGsiPacket['previously'],
+  key: string
+): boolean {
+  const player = asJsonObject(asJsonObject(section)?.player)
+  const marker = player?.kill_list
+  return marker === true || (isJsonObject(marker) && Object.hasOwn(marker, key))
+}
 
-  for (const section of ['previously', 'added'] as const) {
-    const sectionValue = asJsonObject(body[section])
-    const changedPlayer = asJsonObject(sectionValue?.player)
-    const changed = changedPlayer?.kill_list
-    if (changed === true && current !== undefined) {
-      for (const key of Object.keys(current)) {
-        if (key === '__proto__') {
-          continue
-        }
-        keys.add(key)
-      }
-    } else {
-      const changedObject = asJsonObject(changed)
-      for (const key of Object.keys(changedObject ?? {})) {
-        if (key === '__proto__') {
-          continue
-        }
-        keys.add(key)
-      }
+const snapshotKills = function snapshotKills(
+  handler: GSIHandlerType,
+  body: AuthenticatedGsiPacket,
+  current: Record<string, number>
+): Record<string, number> | undefined {
+  const matchId = body.map?.matchid ?? ''
+  const previous = killListSnapshots.get(handler)
+  // Only inspect the change markers when a count actually increases. Snapshot
+  // numeric leaves so later mutations cannot change the next tick's baseline.
+  const baseline = previous?.matchId === matchId ? previous.values : undefined
+  const values: Record<string, number> = {}
+  let unmarkedIncreases: Record<string, number> | undefined
+  for (const key of Object.keys(current)) {
+    const count = current[key]
+    if (key === '__proto__' || !Number.isFinite(count)) {
+      continue
+    }
+    values[key] = count
+    const increased = baseline !== undefined && count > (baseline[key] ?? 0)
+    if (increased && !hasKillMarker(body.previously, key) && !hasKillMarker(body.added, key)) {
+      unmarkedIncreases ??= {}
+      unmarkedIncreases[key] = count
     }
   }
+  killListSnapshots.set(handler, { matchId, values })
 
-  return keys
+  return unmarkedIncreases
 }
 
-export const processUnmarkedKillListChanges = function processUnmarkedKillListChanges(
-  req: GsiEventRequest,
-  _res: GsiEventResponse,
-  next: NextFunction
+const processUnmarkedKillListChanges = function processUnmarkedKillListChanges(
+  packet: AuthenticatedGsiPacket
 ): void {
-  const token = req.body.auth?.token
+  const token = packet.auth?.token
   if (token === undefined || token.length === 0) {
-    next()
     return
   }
   const handler = gsiHandlers.get(token)
-  const current = req.body.player?.kill_list
+  const current = packet.player?.kill_list
 
-  if (!handler || !isPlayingMatch(req.body) || current === null || current === undefined) {
-    next()
+  if (!handler || !isPlayingMatch(packet) || current === null || current === undefined) {
     return
   }
 
-  const matchId = req.body.map?.matchid ?? ''
-  const previous = killListSnapshots.get(handler)
-  const currentValues = Object.fromEntries(
-    Object.entries(current).filter(
-      (entry): entry is [string, number] => typeof entry[1] === 'number'
-    )
-  )
-
-  killListSnapshots.set(handler, { matchId, values: currentValues })
-
-  if (!previous || previous.matchId !== matchId) {
-    next()
-    return
-  }
-
-  const markedKeys = getKillListDeltaKeys(req.body)
-  const unmarkedIncreases = Object.fromEntries(
-    Object.entries(currentValues).filter(
-      ([key, value]) => !markedKeys.has(key) && value > (previous.values[key] ?? 0)
-    )
-  )
-
-  if (Object.keys(unmarkedIncreases).length > 0) {
+  const unmarkedIncreases = snapshotKills(handler, packet, current)
+  if (unmarkedIncreases !== undefined) {
     events.emit('player:kill_list', unmarkedIncreases, token)
   }
-
-  next()
-}
-
-export const recoverMultiAccount = async function recoverMultiAccount(
-  req: GsiEventRequest,
-  _res: GsiEventResponse,
-  next: NextFunction
-): Promise<void> {
-  const token = req.body.auth?.token
-  const handler = token !== undefined && token.length > 0 ? gsiHandlers.get(token) : undefined
-
-  if (
-    handler !== undefined &&
-    handler.client.multiAccount !== undefined &&
-    handler.client.multiAccount !== 0
-  ) {
-    await handler.updateSteam32Id()
-    multiAccountRecoveryPackets.add(req.body)
-  }
-
-  next()
 }
 
 export const consumeMultiAccountRecovery = function consumeMultiAccountRecovery(
@@ -480,10 +464,36 @@ export const consumeMultiAccountRecovery = function consumeMultiAccountRecovery(
   return recovered
 }
 
-export const newData = function newData(req: GsiEventRequest, res: GsiEventResponse) {
-  const token = req.body.auth?.token
+export const emitPacket = function emitPacket(
+  packet: AuthenticatedGsiPacket,
+  res: GsiResponse
+): void {
+  processChanges(packet, 'previously')
+  processChanges(packet, 'added')
+  processUnmarkedKillListChanges(packet)
+  const token = packet.auth?.token
   if (token !== undefined && token.length > 0) {
-    events.emit('newdata', req.body, token)
+    events.emit('newdata', packet, token)
   }
-  res.status(200).json({ status: 'ok' })
+  replyGsi(res, 'ok')
+}
+
+export const processLivePacket = async function processLivePacket(
+  packet: AuthenticatedGsiPacket,
+  res: GsiResponse
+): Promise<void> {
+  const token = packet.auth?.token
+  const handler = token !== undefined && token.length > 0 ? gsiHandlers.get(token) : undefined
+
+  if (
+    handler !== undefined &&
+    handler.client.multiAccount !== undefined &&
+    handler.client.multiAccount !== 0
+  ) {
+    await handler.updateSteam32Id()
+    multiAccountRecoveryPackets.add(packet)
+  }
+
+  fillMissingChanges(packet)
+  emitPacket(packet, res)
 }

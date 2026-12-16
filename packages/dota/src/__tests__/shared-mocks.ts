@@ -125,7 +125,6 @@ export const createGsiHandlerStub = function createGsiHandlerStub(
     emitWLUpdate: () => {},
     enable: () => {},
     endingBets: false,
-    events: [],
     getChannelId: () => client.Account?.providerAccountId ?? '',
     getMmr: () => client.mmr,
     getSteam32: () => client.steam32Id,
@@ -161,6 +160,7 @@ export const createGsiHandlerStub = function createGsiHandlerStub(
     resetClientState: async () => {
       await completed
     },
+    seenEventKeys: new Set(),
     setupOBSBlockers: async () => {
       await completed
     },

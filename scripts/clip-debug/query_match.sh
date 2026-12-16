@@ -4,8 +4,7 @@
 #
 # Usage: scripts/clip-debug/query_match.sh <matchId>
 #
-# Note: draft rows (only_draft=t) are always marked 'failed' even when they
-# succeed — check clip_results for the real outcome.
+# Older workers marked successful drafts as failed. Check clip_results for historical rows.
 set -euo pipefail
 
 MATCH_ID="${1:?usage: query_match.sh <matchId>}"

@@ -42,6 +42,14 @@ export const closeTwitchBet = async function closeTwitchBet(
     }
 
     const [prediction] = predictions
+    if (prediction.status !== 'ACTIVE' && prediction.status !== 'LOCKED') {
+      logger.info('[BETS] Skipping ended prediction', {
+        matchId,
+        status: prediction.status,
+        twitchId,
+      })
+      return
+    }
     const [wonOutcome, lossOutcome] = prediction.outcomes
     const discardZeroBets = getValueOrDefault(DBSettings.discardZeroBets, settings, subscription)
     if (discardZeroBets && (wonOutcome.users === 0 || lossOutcome.users === 0)) {

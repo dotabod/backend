@@ -1,25 +1,23 @@
 import fs from 'node:fs'
+import { promisify } from 'node:util'
 
 // @ts-expect-error no types
 import Dota2 from 'dota2'
-import { Long } from 'mongodb'
 import retry from 'retry'
 // @ts-expect-error no types
 import steamErrors from 'steam-errors'
 // @ts-expect-error no types exist for steam-user
 import SteamUser from 'steam-user'
 
-import { PROFILE_CARD_CACHE_TTL_MS, shouldRefreshCard } from './card-cache'
+import { ProfileCardCache, shouldRefreshCard } from './card-cache'
 import { hasSteamData } from './has-steam-data'
 import MongoDBSingleton from './mongo-db-singleton'
 import { SteamPlayerSummaryService } from './player-summaries'
 import type { SteamPlayerSummary } from './player-summaries'
 import { getSocketIoServer } from './socket-server'
-import { isBadSourceTvGamesResponse } from './source-tv-games'
-import type { SourceTvGamesResponse } from './source-tv-games'
+import { hasSourceTvClient, SourceTvPoll, uniqueSourceTvGames } from './source-tv-games.js'
 import type { Cards, DelayedGames } from './types/index'
 import type { MatchMinimalDetailsResponse } from './types/match-minimal-details'
-import type { SteamMatchDetails } from './types/steam-match-details'
 import CustomError from './utils/custom-error'
 import { patchNodeDota2GcForSteamUser } from './utils/dota2-steam-user'
 import type { SteamLogOnDetails, SteamUserClient } from './utils/dota2-steam-user'
@@ -30,12 +28,27 @@ import { logger } from './utils/logger'
 import { computeReconnectDelay } from './utils/reconnect-backoff'
 import { retryCustom } from './utils/retry'
 
-interface CacheEntry {
-  timestamp: number
-  card: Cards
+// The callback API of the untyped node-dota2 fork used by our two queries.
+interface GcQueries {
+  requestProfileCard: (account: number, done: (error: Error | null, card: Cards) => void) => void
+  requestMatchMinimalDetails: (
+    ids: number[],
+    done: (error: Error | null, details: MatchMinimalDetailsResponse) => void
+  ) => void
 }
 
-const MAX_CACHE_SIZE = 5000
+const hasGcQueries = function hasGcQueries(value: unknown): value is GcQueries {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  return (
+    'requestProfileCard' in value &&
+    typeof value.requestProfileCard === 'function' &&
+    'requestMatchMinimalDetails' in value &&
+    typeof value.requestMatchMinimalDetails === 'function'
+  )
+}
+
 // How long the Dota GC may stay continuously not-ready — through login stalls,
 // unanswered ClientHellos, or a degraded Valve GC — before we stop nursing the
 // (unmaintained, hidden-timer-laden) node-dota2 connection and exit for a clean
@@ -157,7 +170,8 @@ const sortPlayersBySlot = function sortPlayersBySlot(game: DelayedGames) {
 class Dota {
   private interval: NodeJS.Timeout | undefined
   private static instance: Dota | undefined
-  private readonly cache = new Map<number, CacheEntry>()
+  private readonly cache = new ProfileCardCache()
+  private readonly sourceTv = new SourceTvPoll()
   private readonly user: SteamUserClient
   private readonly playerSummaries: SteamPlayerSummaryService
   public dota2
@@ -308,8 +322,11 @@ class Dota {
     const time = new Date()
 
     try {
-      const games = await this.fetchGames()
-      const uniqueGames = this.getUniqueGames(games, time)
+      if (!hasSourceTvClient(this.dota2)) {
+        throw new Error('Steam client does not support SourceTV')
+      }
+      const games = await this.sourceTv.fetch(this.dota2)
+      const uniqueGames = uniqueSourceTvGames(games)
 
       if (uniqueGames.length) {
         const mongo = MongoDBSingleton
@@ -349,89 +366,6 @@ class Dota {
     } catch (error) {
       logger.error('Error fetching games:', error)
     }
-  }
-
-  // Fetch games from the Dota2 game coordinator
-  private async fetchGames(): Promise<SteamMatchDetails[]> {
-    return await new Promise((resolve, _reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        return
-      }
-
-      const games: SteamMatchDetails[] = []
-      const startGame = 90
-      let listenerRemoved = false
-      let callbackNotSpecificGames: ((data: SourceTvGamesResponse | null) => void) | null = null
-
-      const removeListener = () => {
-        if (!listenerRemoved) {
-          listenerRemoved = true
-          this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)
-        }
-        callbackNotSpecificGames = null
-      }
-
-      // node-dota2 emits null for malformed GC responses; ignore it before accumulation.
-      callbackNotSpecificGames = (data) => {
-        if (!isBadSourceTvGamesResponse(data)) {
-          games.push(...data.game_list.filter((game) => game.players.length > 0))
-          // add match ids to unique set
-          if (data.league_id === 0 && startGame === data.start_game) {
-            removeListener()
-            resolve(this.filterUniqueGames(games))
-          }
-        }
-      }
-
-      this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)
-
-      // Timeout to clean up the listener if the promise never resolves
-      setTimeout(() => {
-        removeListener()
-      }, 30_000)
-
-      for (let start = 0; start < 100; start += 10) {
-        setTimeout(() => {
-          try {
-            this.dota2.requestSourceTVGames({ start_game: start })
-          } catch (error) {
-            logger.error('Error in Dota2Client.requestSourceTVGames:', error)
-          }
-        }, 50 * start)
-      }
-    })
-  }
-
-  // Filter unique games based on lobby_id
-  private filterUniqueGames(games: SteamMatchDetails[]): SteamMatchDetails[] {
-    return games.filter(
-      (game, index, self) =>
-        index === self.findIndex((candidate) => candidate.lobby_id.equals(game.lobby_id))
-    )
-  }
-
-  // Get unique games and map them to the required structure
-  private getUniqueGames(games: SteamMatchDetails[], time: Date) {
-    return games
-      .map((match) => ({
-        average_mmr: match.average_mmr,
-        createdAt: time,
-        game_mode: match.game_mode,
-        lobby_type: match.lobby_type,
-        match_id: new Long(match.match_id.low, match.match_id.high).toString(),
-        players:
-          // Removing underscores to save to db, so its in the same format as steam web api delayed games
-          match.players.map((player) => ({
-            accountid: player.account_id,
-            heroid: player.hero_id,
-          })),
-        server_steam_id: new Long(match.server_steam_id.low, match.server_steam_id.high).toString(),
-        spectators: match.spectators,
-      }))
-      .filter(
-        (match, index, self) =>
-          index === self.findIndex((tempMatch) => tempMatch.match_id === match.match_id)
-      )
   }
 
   private getCredentials(): { accountName: string; password: string } {
@@ -611,20 +545,6 @@ class Dota {
     }
   }
 
-  public requestMatchDetails = async (matchIds: number): Promise<unknown> =>
-    await new Promise((resolve, reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        reject(new CustomError('Not connected to Dota 2 GC'))
-      } else {
-        this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {
-          if (err !== null && err !== undefined) {
-            reject(err)
-          }
-          resolve(data)
-        })
-      }
-    })
-
   // node-dota2 emits this after ~30s of unanswered ClientHellos but does NOT
   // stand its own knock timer down. The old handler re-launched on a 30s
   // setTimeout, and that gap is what let a second knock loop spawn (see
@@ -740,20 +660,30 @@ class Dota {
     return card
   }
 
+  private get gcQueries(): GcQueries {
+    const client: unknown = this.dota2
+    if (!hasGcQueries(client)) {
+      throw new TypeError('Dota 2 client does not support game coordinator queries')
+    }
+    return client
+  }
+
+  private readonly requestCard = promisify(
+    (account: number, done: (error: Error | null, card: Cards) => void) => {
+      this.gcQueries.requestProfileCard(account, done)
+    }
+  )
+
   private async fetchProfileCard(account: number): Promise<Cards> {
-    return await new Promise<Cards>((resolve, reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        reject(new CustomError('Error getting medal'))
-      } else {
-        this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {
-          if (err !== null && err !== undefined) {
-            logger.error('[STEAM] Error getting medal', { account, err })
-            reject(err)
-          }
-          resolve(card)
-        })
-      }
-    })
+    if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
+      throw new CustomError('Error getting medal')
+    }
+    try {
+      return await this.requestCard(account)
+    } catch (error) {
+      logger.error('[STEAM] Error getting medal', { account, err: error })
+      throw error
+    }
   }
 
   promiseTimeout = async <T>(promise: Promise<T>, ms: number, reason: string): Promise<T> =>
@@ -779,55 +709,11 @@ class Dota {
     })
 
   public async getCard(account: number): Promise<Cards> {
-    const now = Date.now()
-    const cacheEntry = this.cache.get(account)
-
-    if (cacheEntry && now - cacheEntry.timestamp < PROFILE_CARD_CACHE_TTL_MS) {
-      return cacheEntry.card
-    }
-
-    // If not cached or cache is stale, fetch the profile card
-    const card = await this.promiseTimeout(
-      this.fetchProfileCard(account),
-      1000,
-      'Error getting medal'
+    return await this.cache.get(
+      account,
+      async () =>
+        await this.promiseTimeout(this.fetchProfileCard(account), 1000, 'Error getting medal')
     )
-
-    // Evict entries based on time
-    this.evictOldCacheEntries()
-    this.cache.set(account, {
-      card,
-      timestamp: now,
-    })
-
-    // Evict extra entries if cache size exceeds MAX_CACHE_SIZE
-    this.evictExtraCacheEntries()
-
-    return card
-  }
-
-  private evictOldCacheEntries() {
-    const now = Date.now()
-    for (const [key, value] of this.cache.entries()) {
-      if (now - value.timestamp > PROFILE_CARD_CACHE_TTL_MS) {
-        this.cache.delete(key)
-      }
-    }
-  }
-
-  private evictExtraCacheEntries() {
-    while (this.cache.size > MAX_CACHE_SIZE) {
-      const oldestKey = [...this.cache.entries()].reduce<number | null>((oldest, [key, entry]) => {
-        if (oldest === null || oldest === 0) {
-          return key
-        }
-        return entry.timestamp < (this.cache.get(oldest)?.timestamp ?? 0) ? key : oldest
-      }, null)
-
-      if (oldestKey !== null) {
-        this.cache.delete(oldestKey)
-      }
-    }
   }
 
   public async getCards(accounts: number[], refetchCards = false): Promise<Cards[]> {
@@ -861,24 +747,20 @@ class Dota {
     return await this.playerSummaries.get(accounts)
   }
 
+  private readonly requestMinimal = promisify(
+    (ids: number[], done: (error: Error | null, details: MatchMinimalDetailsResponse) => void) => {
+      this.gcQueries.requestMatchMinimalDetails(ids, done)
+    }
+  )
+
   public requestMatchMinimalDetails = async (
     matchIds: number[]
-  ): Promise<MatchMinimalDetailsResponse> =>
-    await new Promise((resolve, reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        reject(new CustomError('Not connected to Dota 2 GC'))
-      } else {
-        this.dota2.requestMatchMinimalDetails(
-          matchIds,
-          (err: unknown, data: MatchMinimalDetailsResponse) => {
-            if (err !== null && err !== undefined) {
-              reject(err)
-            }
-            resolve(data)
-          }
-        )
-      }
-    })
+  ): Promise<MatchMinimalDetailsResponse> => {
+    if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
+      throw new CustomError('Not connected to Dota 2 GC')
+    }
+    return await this.requestMinimal(matchIds)
+  }
 
   public static getInstance(): Dota {
     Dota.instance ??= new Dota()
@@ -888,6 +770,7 @@ class Dota {
   public async exit(): Promise<boolean> {
     return await new Promise((resolve) => {
       clearInterval(this.interval)
+      this.sourceTv.cancel()
       clearInterval(this.gcTick)
       this.resetReconnectBackoff()
       this.dota2.exit()

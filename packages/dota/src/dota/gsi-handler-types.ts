@@ -1,4 +1,4 @@
-import type { BlockType, DotaEvent, MatchClosingDetailsResponse, SocketClient } from '../types'
+import type { BlockType, MatchClosingDetailsResponse, SocketClient } from '../types'
 import type { DataBroadcasterInterface } from './events/minimap/data-broadcaster-types'
 
 interface NeutralItemTimerInterface {
@@ -12,7 +12,7 @@ export interface GSIHandlerType {
     team: 'radiant' | 'dire' | null,
     gcData?: MatchClosingDetailsResponse
   ) => Promise<void>
-  openBets: (client: SocketClient) => Promise<void>
+  openBets: (client: SocketClient, matchLookup?: Promise<string | null>) => Promise<void>
   openTheBet: (matchId: string, heroName: string, myTeam?: string) => Promise<void>
   emitNotablePlayers: () => Promise<void>
   emitStreamersInMatch: () => Promise<void>
@@ -22,7 +22,7 @@ export interface GSIHandlerType {
   emitWLUpdate: (allowOffline?: boolean) => void
   client: SocketClient
   blockCache: BlockType | undefined
-  events: DotaEvent[]
+  seenEventKeys: Set<string>
   bountyHeroNames: string[]
   noTpChatter: {
     taskId?: string

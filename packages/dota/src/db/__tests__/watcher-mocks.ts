@@ -22,6 +22,7 @@ type ChannelHandler = (payload: {
 export const watcherState: {
   channelHandlers: Map<string, ChannelHandler>
   channelSubscribeCallbacks: ((status: string, err?: Error) => void)[]
+  tokenReloads: string[]
   channelCreationCount: number
   // Captured calls to the mocked clearCacheForUser. Side effect: removes the
   // client's token from gsiHandlers (mimicking the real implementation), but
@@ -45,6 +46,7 @@ export const watcherState: {
   loggerInfoCalls: [],
   socketEmits: [],
   toggleDotabodCalls: [],
+  tokenReloads: [],
 }
 
 export const resetWatcherState = function resetWatcherState() {
@@ -52,6 +54,7 @@ export const resetWatcherState = function resetWatcherState() {
   watcherState.channelSubscribeCallbacks = []
   watcherState.channelCreationCount = 0
   watcherState.clearCacheCalls = []
+  watcherState.tokenReloads = []
   watcherState.toggleDotabodCalls = []
   watcherState.loggerInfoCalls = []
   watcherState.loggerErrorCalls = []
@@ -121,10 +124,12 @@ vi.doMock('@dotabod/shared-utils', () =>
   buildSharedUtilsMock({
     supabase: supabaseMock,
     logger: loggerMock,
-    // Twurple auth provider — watcher's UPDATE:accounts handler calls
-    // removeUser when the token is refreshed.
-    getAuthProvider: () => ({ removeUser: () => {} }),
-    getTwitchAPI: async () => await Promise.resolve({}),
+    getTwitchAPI: async (id?: string, options?: { reloadTokens: boolean }) => {
+      if (id !== undefined && options?.reloadTokens === true) {
+        watcherState.tokenReloads.push(id)
+      }
+      return await Promise.resolve({})
+    },
   })
 )
 

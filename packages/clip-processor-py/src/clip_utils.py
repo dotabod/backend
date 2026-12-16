@@ -101,7 +101,6 @@ def _resolve_available_download_url(qualities, token):
     # error instead of returning a URL we know is dead, so the queue worker
     # can classify this as transient and retry rather than burning four
     # escalating downloads in download_single_frame and failing permanently.
-    logger.error("All candidate renditions returned 404 or failed to probe")
     raise ValueError(
         "Clip renditions not yet available (all candidates returned 404); "
         "clip is likely still transcoding"
@@ -273,7 +272,7 @@ def download_clip(clip_details):
         response.raise_for_status()
 
         total_size = int(response.headers.get("content-length", 0))
-        block_size = 1024  # 1 Kibibyte
+        block_size = 64 * 1024  # Amortize Python and progress updates over 64 KiB.
 
         with (
             open(output_path, "wb") as f,
@@ -490,6 +489,8 @@ def download_single_frame(clip_details, timestamp=None):
     logger.info(f"Fetching single frame at timestamp {timestamp}s from clip {clip_id}")
 
     temp_path = None
+    cap = None
+    frame = None
     try:
         # Create a temporary file for the video segment
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as temp_file:
@@ -610,7 +611,7 @@ def download_single_frame(clip_details, timestamp=None):
                 full_download = False
         else:
             # Check if we can actually read a frame with just the header
-            ret, _ = cap.read()
+            ret, frame = cap.read()
             if not ret:
                 # If we can't read a frame, we need more data
                 logger.info(
@@ -638,14 +639,17 @@ def download_single_frame(clip_details, timestamp=None):
                             f.write(chunk)
 
                 cap = cv2.VideoCapture(temp_path)
-                full_download = not (cap.isOpened() and cap.read()[0])
+                full_download = True
+                if cap.isOpened():
+                    ret, frame = cap.read()
+                    full_download = not ret
             else:
-                cap.release()  # Release and reopen after we know it works
-                cap = cv2.VideoCapture(temp_path)
                 full_download = False
 
         # If we need to download the full clip as a last resort
         if full_download:
+            cap.release()
+            frame = None
             logger.warning(
                 "Optimized approaches failed. Downloading entire clip as last resort."
             )
@@ -681,13 +685,14 @@ def download_single_frame(clip_details, timestamp=None):
             f"Video properties: FPS={fps}, Frames={frame_count}, Duration={actual_duration:.2f}s, Resolution={orig_width}x{orig_height}"
         )
 
-        # For first frame, we'll use frame index 0
-        frame_idx = 0
-        logger.info(f"Seeking to first frame (frame {frame_idx})")
-        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
-        ret, frame = cap.read()
+        # A successful probe already decoded frame zero. Only read again
+        # after switching to a new file that has not been probed.
+        if frame is None:
+            ret, frame = cap.read()
+            if not ret:
+                frame = None
 
-        if not ret:
+        if frame is None:
             # If seeking to first frame fails, try getting a frame near the beginning
             logger.warning(f"Could not read first frame, trying alternate frames")
 
@@ -713,13 +718,6 @@ def download_single_frame(clip_details, timestamp=None):
         # Save the frame
         cv2.imwrite(str(frame_path), frame)
 
-        # Clean up
-        cap.release()
-        try:
-            os.unlink(temp_path)
-        except Exception as e:
-            logger.warning(f"Failed to delete temporary file {temp_path}: {e}")
-
         # Verify the frame was saved successfully
         if not frame_path.exists() or frame_path.stat().st_size == 0:
             raise ValueError(f"Failed to save frame to {frame_path}")
@@ -729,10 +727,12 @@ def download_single_frame(clip_details, timestamp=None):
 
     except Exception as e:
         logger.error(f"Error extracting single frame: {e}")
-        # Clean up temporary file if it exists
-        try:
-            if temp_path is not None and os.path.exists(temp_path):
-                os.unlink(temp_path)
-        except:
-            pass
         raise
+    finally:
+        if cap is not None:
+            cap.release()
+        if temp_path is not None:
+            try:
+                os.unlink(temp_path)
+            except OSError as error:
+                logger.warning(f"Failed to delete temporary file {temp_path}: {error}")

@@ -511,6 +511,21 @@ def test_process_clip_request_in_game_skips_completed_match_cache(monkeypatch):
     db.add_to_queue.assert_called_once()
 
 
+def test_worker_completes_draft_with_names_and_no_heroes():
+    db = MagicMock()
+    request = {
+        "request_id": "req_draft", "request_type": "clip", "only_draft": True,
+        "clip_id": "abc", "clip_url": "https://clips.twitch.tv/abc",
+        "debug": False, "force": False, "include_image": False,
+    }
+    draft = {"is_draft": True, "draft_player_order": [None, "Player"]}
+    with patch.object(api_server, "process_clip_request", return_value=draft):
+        _run_worker_once(db, request)
+
+    db.update_queue_status.assert_called_with("req_draft", "completed", result_id="abc")
+    db.save_clip_result.assert_called_once()
+
+
 def test_worker_marks_failed_when_no_players_detected():
     db = MagicMock()
     clip_request = {
@@ -535,7 +550,7 @@ def test_worker_marks_failed_when_no_players_detected():
 # --------------------------------------------------------------------------- #
 def test_clip_request_returns_existing_draft_for_match():
     db = MagicMock()
-    db.get_latest_draft_for_match.return_value = {"is_draft": True, "clip_id": "old"}
+    db.get_latest_draft_for_match.return_value = {"is_draft": True, "clip_id": "old", "draft_player_order": ["Player"]}
     with patch.object(api_server, "db_client", db):
         result = api_server.process_clip_request(
             clip_url="u", clip_id="abc", match_id="m1", only_draft=True,
@@ -560,7 +575,7 @@ def test_clip_request_reuses_completed_match_result():
 
 def test_clip_request_returns_cached_draft_when_only_draft():
     db = MagicMock()
-    db.get_clip_result.return_value = {"is_draft": True, "players": [], "saved_image_path": None}
+    db.get_clip_result.return_value = {"is_draft": True, "draft_player_order": ["Player"], "saved_image_path": None}
     with patch.object(api_server, "db_client", db):
         result = api_server.process_clip_request(
             clip_url="u", clip_id="abc", only_draft=True,

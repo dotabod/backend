@@ -31,6 +31,7 @@ Template Matching Optimizations:
 """
 
 import math
+import tempfile
 import os
 import sys
 import json
@@ -100,42 +101,41 @@ class PerformanceTimer:
         self.timings = {}
 
     def start(self, label):
+        # The worker lives across clips. Keep only the aggregates and the
+        # current measurement rather than every timestamp since startup.
         if label not in self.timings:
-            self.timings[label] = {'starts': [], 'stops': [], 'totals': [], 'stopped': False}
-        else:
-            # Reset the stopped flag when starting a new timer
-            self.timings[label]['stopped'] = False
-        self.timings[label]['starts'].append(time.time())
+            self.timings[label] = {'count': 0, 'total': 0.0}
+        data = self.timings[label]
+        data['stopped'] = False
+        data['start'] = time.time()
 
     def stop(self, label):
-        if label in self.timings and len(self.timings[label]['starts']) > len(self.timings[label]['stops']) and not self.timings[label]['stopped']:
-            start_time = self.timings[label]['starts'][-1]
-            stop_time = time.time()
-            duration = stop_time - start_time
-            self.timings[label]['stops'].append(stop_time)
-            self.timings[label]['totals'].append(duration)
-            self.timings[label]['stopped'] = True
-            return duration
-        elif label in self.timings and self.timings[label]['stopped'] and len(self.timings[label]['totals']) > 0:
-            # If already stopped, just return the last duration
-            return self.timings[label]['totals'][-1]
-        return 0
+        data = self.timings.get(label)
+        if data is None:
+            return 0
+        if data['stopped']:
+            return data['last']
+
+        duration = time.time() - data['start']
+        data['count'] += 1
+        data['total'] += duration
+        data['last'] = duration
+        data['max'] = max(data.get('max', duration), duration)
+        data['min'] = min(data.get('min', duration), duration)
+        data['stopped'] = True
+        return duration
 
     def get_summary(self):
-        summary = {}
-        for label, data in self.timings.items():
-            counts = len(data['totals'])
-            if counts > 0:
-                total_time = sum(data['totals'])
-                avg_time = total_time / counts
-                summary[label] = {
-                    'count': counts,
-                    'total': total_time,
-                    'avg': avg_time,
-                    'max': max(data['totals']) if data['totals'] else 0,
-                    'min': min(data['totals']) if data['totals'] else 0
-                }
-        return summary
+        return {
+            label: {
+                'count': data['count'],
+                'total': data['total'],
+                'avg': data['total'] / data['count'],
+                'max': data['max'],
+                'min': data['min'],
+            }
+            for label, data in self.timings.items() if data['count']
+        }
 
 # Create global timer
 performance_timer = PerformanceTimer()
@@ -889,7 +889,40 @@ def crop_rank_banner(top_bar, center_x, team, position, debug=False):
         logger.error(f"Error cropping rank banner for {team} position {position+1}: {e}")
         return None
 
-def get_top_hero_matches(hero_icon, heroes_data, top_n=5, min_score=0.4, debug=False):
+def _prepare_match_templates(heroes_data):
+    """Prepare the read-only variants shared by all ten slots of one frame."""
+    blur = os.environ.get("APPLY_BLUR", "").lower() in ("1", "true", "yes")
+    border = 20 if os.environ.get("ADD_BORDER", "").lower() in ("1", "true", "yes") else 0
+    templates = []
+    for hero in heroes_data:
+        for variant in hero.get('variants', []):
+            template = variant.get('cached_template')
+            if template is None:
+                continue
+            if blur:
+                template = cv2.GaussianBlur(template, (5, 5), 0)
+            if border:
+                template = cv2.copyMakeBorder(
+                    template, border, border, border, border,
+                    cv2.BORDER_CONSTANT, value=[0, 0, 0],
+                )
+            templates.append((template, hero, variant.get('variant'), hero.get('id'),
+                              hero.get('name'), hero.get('localized_name'), border))
+    return templates
+
+
+def _match_portraits(icon, templates, executor):
+    # Amortize scheduling over several matches. map preserves variant order
+    # (including ties) and each candidate still gets its own OpenCV score.
+    def score_batch(start):
+        return [match_template((icon, *item)) for item in templates[start:start + 8]]
+
+    batches = executor.map(score_batch, range(0, len(templates), 8))
+    return [match for batch in batches for match in batch]
+
+
+def get_top_hero_matches(hero_icon, heroes_data, top_n=5, min_score=0.4, debug=False,
+                         *, prepared_templates=None, executor=None):
     """
     Get top N hero matches for a hero icon instead of just the best match.
 
@@ -936,54 +969,13 @@ def get_top_hero_matches(hero_icon, heroes_data, top_n=5, min_score=0.4, debug=F
         # Setup for parallel processing
         performance_timer.start('template_matching_total')
 
-        # Check if we should add borders to templates
-        add_border = os.environ.get("ADD_BORDER", "").lower() in ("1", "true", "yes")
-        border_size = 20 if add_border else 0  # pixels on each side
-
-        # Prepare tasks for parallel execution
-        tasks = []
-        for hero in heroes_data:
-            hero_id = hero.get('id')
-            hero_name = hero.get('name')
-            hero_localized_name = hero.get('localized_name')
-
-            for variant in hero.get('variants', []):
-                variant_name = variant.get('variant')
-                template = variant.get('cached_template')
-
-                # Only add to task list if template exists
-                if template is not None:
-                    # Apply the same blur to the template if enabled
-                    if os.environ.get("APPLY_BLUR", "").lower() in ("1", "true", "yes"):
-                        template = cv2.GaussianBlur(template, (5, 5), 0)
-
-                    # Create a version of the template to use based on options
-                    template_to_use = template
-
-                    # Add a border around the template to allow for "sliding window" matching if enabled
-                    if add_border:
-                        template_to_use = cv2.copyMakeBorder(
-                            template,
-                            border_size, border_size, border_size, border_size,
-                            cv2.BORDER_CONSTANT,
-                            value=[0, 0, 0]  # Black border
-                        )
-
-                    tasks.append((
-                        hero_icon_resized,
-                        template_to_use,  # Use appropriate template (with or without border)
-                        hero,
-                        variant_name,
-                        hero_id,
-                        hero_name,
-                        hero_localized_name,
-                        border_size  # Pass border size for match_template function
-                    ))
-
-        # Use ThreadPoolExecutor to parallelize template matching
-        max_workers = min(os.cpu_count() or 4, 4)
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            matches = list(executor.map(match_template, tasks))
+        if prepared_templates is None:
+            prepared_templates = _prepare_match_templates(heroes_data)
+        if executor is None:
+            with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 4)) as pool:
+                matches = _match_portraits(hero_icon_resized, prepared_templates, pool)
+        else:
+            matches = _match_portraits(hero_icon_resized, prepared_templates, executor)
 
         performance_timer.stop('template_matching_total')
 
@@ -1543,59 +1535,66 @@ def process_frame_for_heroes(frame_path, debug=False):
                 font_ranks[idx] = _read_rank_font_exact(frame, *box)
             performance_timer.stop('rank_font_exact')
 
-        for team, position, hero_icon in hero_icons:
-            # Only extract rank banner once during debugging, not twice
-            if debug and os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
-                performance_timer.start('crop_rank_banner')
-                rank_banner = crop_rank_banner(top_bar, center_x, team, position, debug=debug)
-                performance_timer.stop('crop_rank_banner')
+        templates = _prepare_match_templates(heroes_data)
+        with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 4)) as pool:
+            for team, position, hero_icon in hero_icons:
+                # Only extract rank banner once during debugging, not twice
+                if debug and os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
+                    performance_timer.start('crop_rank_banner')
+                    rank_banner = crop_rank_banner(top_bar, center_x, team, position, debug=debug)
+                    performance_timer.stop('crop_rank_banner')
 
-                if rank_banner is not None:
-                    logger.debug(f"Rank banner extracted for {team} position {position+1}, size: {rank_banner.shape[:2]}")
+                    if rank_banner is not None:
+                        logger.debug(f"Rank banner extracted for {team} position {position+1}, size: {rank_banner.shape[:2]}")
 
-                    # Store the data for later use to avoid duplicate calls
-                    position_key = f"{team}_{position}"
-                    rank_data[position_key] = {
-                        'banner': rank_banner,
-                        'shape': rank_banner.shape[:2],
-                        'rank_number': None,
-                        'rank_text': None
-                    }
+                        # Store the data for later use to avoid duplicate calls
+                        position_key = f"{team}_{position}"
+                        rank_data[position_key] = {
+                            'banner': rank_banner,
+                            'shape': rank_banner.shape[:2],
+                            'rank_number': None,
+                            'rank_text': None
+                        }
 
-                    # Prefer the glyph-matched read; fall back to OCR per slot.
-                    slot = position if team == "Radiant" else 5 + position
-                    rank_number = font_ranks[slot]
-                    rank_text = f"Rank {rank_number}" if rank_number is not None else None
-                    if rank_number is None and TESSERACT_AVAILABLE:
-                        performance_timer.start('extract_rank_text')
-                        rank_number, rank_text = extract_rank_text(rank_banner, debug=debug)
-                        performance_timer.stop('extract_rank_text')
+                        # Prefer the glyph-matched read; fall back to OCR per slot.
+                        slot = position if team == "Radiant" else 5 + position
+                        rank_number = font_ranks[slot]
+                        rank_text = f"Rank {rank_number}" if rank_number is not None else None
+                        if rank_number is None and TESSERACT_AVAILABLE:
+                            performance_timer.start('extract_rank_text')
+                            rank_number, rank_text = extract_rank_text(rank_banner, debug=debug)
+                            performance_timer.stop('extract_rank_text')
 
-                    if rank_number:
-                        logger.debug(f"Rank detected for {team} position {position+1}: {rank_number}")
-                        rank_data[position_key]['rank_number'] = rank_number
-                        rank_data[position_key]['rank_text'] = rank_text
+                        if rank_number:
+                            logger.debug(f"Rank detected for {team} position {position+1}: {rank_number}")
+                            rank_data[position_key]['rank_number'] = rank_number
+                            rank_data[position_key]['rank_text'] = rank_text
 
-            # Get top matches for this hero position, not just the best match
-            performance_timer.start('get_top_hero_matches')
-            hero_matches = get_top_hero_matches(hero_icon, heroes_data, debug=debug)
-            performance_timer.stop('get_top_hero_matches')
+                # Get top matches for this hero position, not just the best match
+                performance_timer.start('get_top_hero_matches')
+                hero_matches = get_top_hero_matches(
+                    hero_icon, heroes_data, debug=debug, prepared_templates=templates, executor=pool,
+                )
+                performance_timer.stop('get_top_hero_matches')
 
-            if hero_matches:
-                # Add team and position information to all candidates
-                for match in hero_matches:
-                    match['team'] = team
-                    match['position'] = position
+                if hero_matches:
+                    # Add team and position information to all candidates
+                    for match in hero_matches:
+                        match['team'] = team
+                        match['position'] = position
 
-                # Store candidate matches for this position
-                hero_candidates.append(hero_matches)
-                logger.debug(f"Found {len(hero_matches)} potential matches for {team} hero at position {position+1}")
-                logger.debug(f"Top match: {hero_matches[0]['hero_localized_name']} ({hero_matches[0]['variant']}) "
-                           f"(confidence: {hero_matches[0]['match_score']:.3f})")
-            else:
-                logger.debug(f"Could not identify {team} hero at position {position+1}")
-                # Add empty list as placeholder
-                hero_candidates.append([])
+                    # Store candidate matches for this position
+                    hero_candidates.append(hero_matches)
+                    logger.debug(f"Found {len(hero_matches)} potential matches for {team} hero at position {position+1}")
+                    logger.debug(f"Top match: {hero_matches[0]['hero_localized_name']} ({hero_matches[0]['variant']}) "
+                               f"(confidence: {hero_matches[0]['match_score']:.3f})")
+                else:
+                    logger.debug(f"Could not identify {team} hero at position {position+1}")
+                    # Add empty list as placeholder
+                    hero_candidates.append([])
+
+        # Release the bordered images before running OCR.
+        del templates
 
         # Resolve duplicates to ensure each hero appears only once
         identified_heroes = resolve_hero_duplicates(hero_candidates, debug=debug)
@@ -2065,7 +2064,7 @@ def process_frames_for_heroes(frame_paths, debug=False):
         if best_color_match_score >= 0.7:  # At least 7/10 matches
             logger.warning(f"No perfect match found, using best match with score {best_color_match_score:.2f} (frame {best_color_frame_index+1})")
         else:
-            logger.error(f"No good color match found, best score was only {best_color_match_score:.2f} in frame {best_color_frame_index+1}")
+            logger.info(f"No good color match found, best score was only {best_color_match_score:.2f} in frame {best_color_frame_index+1}")
             # Stop timing for all frames
             total_duration = performance_timer.stop('process_all_frames')
             logger.info(f"Processing failed due to insufficient color match score (required >= 0.7)")
@@ -2519,18 +2518,17 @@ def _score_names(names):
 
 
 def _ocr_name_boxes(frame, boxes):
-    """OCR a list of name boxes, returning one (possibly None) string per box."""
+    """OCR a band in one call, preserving empty and out-of-frame slots."""
     h, w = frame.shape[:2]
-    names = []
+    names = [None] * len(boxes)
+    regions = {}
     for idx, (x1, y1, x2, y2) in enumerate(boxes):
         x1c, y1c = max(0, x1), max(0, y1)
         x2c, y2c = min(w, x2), min(h, y2)
-        if x2c <= x1c or y2c <= y1c:
-            names.append(None)
-            continue
-        text, _ = _ocr_text_from_region(frame[y1c:y2c, x1c:x2c], lang="eng+rus",
-                                        debug_name=f"namebox{idx+1}")
-        names.append(text.strip() if text else None)
+        if x2c > x1c and y2c > y1c:
+            regions[idx] = frame[y1c:y2c, x1c:x2c]
+    for idx, (text, _) in _ocr_regions(regions, "namebox").items():
+        names[idx] = text.strip() if text else None
     return names
 
 
@@ -2547,11 +2545,8 @@ def _read_draft_names(frame, debug=False):
     slot-indexed (Radiant 0-4, Dire 0-4); the cards list is not — see the draft ordering note
     in processDraft.
 
-    The result is memoized per frame. Reading both bands costs ~3.5s, and a draft clip calls
-    this twice — once to decide the frame IS a draft, then again to pull the names out — so
-    without the cache the two-band read doubles to ~7s of OCR per clip. That regression showed
-    up in production as draft-request latency climbing from ~139s to ~436s and the queue
-    backing up behind it, since draft requests are by far the slowest work in the pipeline.
+    The result is memoized per frame because draft detection and roster extraction
+    read the same bands. Each band uses one Tesseract process.
     """
     cache_key = _frame_cache_key(frame)
     if cache_key in _DRAFT_NAMES_CACHE:
@@ -2713,6 +2708,13 @@ def _read_rank_font_exact(frame, x1, y1, x2, y2):
         if box[2] <= box[0] or box[3] <= box[1]:
             return None
         band = text_signal(frame, box)
+        # A normalized match on a completely blank window is undefined and can
+        # score 1.0 on x86. Skip empty badges and trim trailing padding while
+        # keeping the pen origin and a four-pixel margin for glyph alignment.
+        rows, cols = np.nonzero(band)
+        if not rows.size:
+            return None
+        band = band[:rows.max() + 5, :cols.max() + 5]
 
         best = None
         for label in _RANK_LABELS:
@@ -2759,6 +2761,7 @@ def _read_top_bar_ranks(frame):
     """
     h, w = frame.shape[:2]
     ranks = []
+    missing = {}
     for idx, (x1, y1, x2, y2) in enumerate(_compute_top_bar_rank_boxes(w, h)):
         x1c, y1c = max(0, x1), max(0, y1)
         x2c, y2c = min(w, x2), min(h, y2)
@@ -2768,11 +2771,12 @@ def _read_top_bar_ranks(frame):
 
         rank = _read_rank_font_exact(frame, x1, y1, x2, y2)
         if rank is None:
-            text, conf = _ocr_text_from_region(frame[y1c:y2c, x1c:x2c], lang="eng+rus",
-                                               debug_name=f"rankbox{idx+1}",
-                                               config=_TOPBAR_RANK_CONFIG, upscale=4)
-            rank = _parse_top_bar_rank(text, conf)
+            missing[idx] = frame[y1c:y2c, x1c:x2c]
         ranks.append(rank)
+    if missing:
+        reads = _ocr_regions(missing, "rankbox", config=_TOPBAR_RANK_CONFIG, upscale=4)
+        for idx, (text, conf) in reads.items():
+            ranks[idx] = _parse_top_bar_rank(text, conf)
     return ranks
 
 
@@ -2826,68 +2830,88 @@ def _read_pick_screen_roster(frame_path, debug=False):
     return heroes
 
 
-def _ocr_text_from_region(img_bgr, lang="eng+rus", debug_name=None, config=None, upscale=1):
-    """Run OCR on a small region using conservative preprocessing.
+def _ocr_polarities(region, upscale):
+    if upscale != 1:
+        region = cv2.resize(region, None, fx=upscale, fy=upscale, interpolation=cv2.INTER_CUBIC)
+    gray = cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
+    levels = adjust_levels(gray, 80, 220, 3.0)
+    _, binary = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY)
+    return binary, cv2.bitwise_not(binary)
 
-    `config` overrides the default `--oem 3 --psm 7` tesseract config (e.g. a char
-    whitelist), and `upscale` magnifies the region with INTER_CUBIC before OCR — rank
-    digits are ~9-11px tall at 1080p, well under tesseract's comfort zone, so the rank
-    band reads far better at 3-4x. Both default to the long-standing name-box behaviour.
 
-    Returns tuple (text, avg_confidence). If OCR unavailable, returns (None, 0).
-    """
-    if not TESSERACT_AVAILABLE:
-        return None, 0.0
+def _ocr_pages(images, config):
+    """Run one Tesseract process for a list of independent, single-line images."""
+    options = dict(config=config or "--oem 3 --psm 7", lang="eng+rus",
+                   output_type=pytesseract.Output.DICT)
+    if len(images) == 1:
+        data = pytesseract.image_to_data(images[0], **options)
+        return [list(zip(data["text"], data["conf"], strict=True))]
 
+    # Each invocation has a private directory, including across gunicorn threads.
+    with tempfile.TemporaryDirectory(prefix="roster-") as directory:
+        paths = []
+        for i, image in enumerate(images):
+            path = str(Path(directory) / f"{i}.png")
+            if not cv2.imwrite(path, image):
+                raise OSError("Failed to write OCR crop")
+            paths.append(path)
+        manifest = Path(directory) / "pages.txt"
+        manifest.write_text("\n".join(paths) + "\n", encoding="utf-8")
+        data = pytesseract.image_to_data(str(manifest), **options)
+
+    # Even a blank page has a level-1 row. Never shift reads into a different
+    # player's slot if Tesseract returns an incomplete or malformed document.
+    pages = []
+    for page, level, text, conf in zip(data["page_num"], data["level"], data["text"],
+                                       data["conf"], strict=True):
+        if level == 1:
+            pages.append([])
+        if page != len(pages) or not pages:
+            raise ValueError("Unexpected OCR page number")
+        pages[-1].append((text, conf))
+    if len(pages) != len(images):
+        raise ValueError("Missing OCR pages")
+    return pages
+
+
+def _best_ocr_read(images, pages, debug_name):
+    variants = []
+    for image, words in zip(images, pages, strict=True):
+        texts = [t for t, _ in words if t and t.strip()]
+        confs = [c for t, c in words if t and t.strip() and c > 0]
+        variants.append((" ".join(texts).strip(), sum(confs) / len(confs) if confs else 0.0, image))
+    best_text, best_conf, best_img = max(variants, key=lambda x: (x[1], len(x[0])))
+    if os.environ.get("DEBUG_IMAGES", "").lower() in ("1", "true", "yes"):
+        save_debug_image(cv2.cvtColor(best_img, cv2.COLOR_GRAY2BGR), f"draft_ocr_{debug_name}",
+                         f"text='{best_text[:24]}', conf={best_conf:.1f}")
+    cleaned = re.sub(r"[^\w\s\-.]", "", best_text).strip()
+    return cleaned or None, float(best_conf)
+
+
+def _ocr_regions(regions, prefix, config=None, upscale=1):
+    """Read both polarities of every crop. Fall back to single images on batch failure."""
+    if not regions or not TESSERACT_AVAILABLE:
+        return {}
     try:
-        if upscale and upscale != 1:
-            img_bgr = cv2.resize(img_bgr, None, fx=upscale, fy=upscale,
-                                 interpolation=cv2.INTER_CUBIC)
-        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+        images = [image for crop in regions.values() for image in _ocr_polarities(crop, upscale)]
+        pages = _ocr_pages(images, config)
+        reads = {}
+        for index, idx in enumerate(regions):
+            start = index * 2
+            reads[idx] = _best_ocr_read(images[start:start+2], pages[start:start+2], f"{prefix}{idx+1}")
+        return reads
+    except Exception as exc:
+        logger.warning("Batch OCR failed, retrying individual crops: %s", exc)
 
-        # Levels adjustment and thresholding; try both polarities and pick best
-        levels = adjust_levels(gray, 80, 220, 3.0)
-
-        variants = []
-        for inv in (False, True):
-            if inv:
-                _, thr = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY_INV)
-            else:
-                _, thr = cv2.threshold(levels, 150, 255, cv2.THRESH_BINARY)
-            kernel = np.ones((1, 1), np.uint8)
-            thr = cv2.morphologyEx(thr, cv2.MORPH_OPEN, kernel)
-
-            data = pytesseract.image_to_data(
-                thr, config=config or r"--oem 3 --psm 7", lang=lang, output_type=pytesseract.Output.DICT
-            )
-            texts = [t for t in data.get('text', []) if t and t.strip()]
-            confs = [c for t, c in zip(data.get('text', []), data.get('conf', [])) if t and t.strip() and c > 0]
-            text_joined = " ".join(texts).strip()
-            avg_conf = (sum(confs) / len(confs)) if confs else 0.0
-            variants.append((text_joined, avg_conf, thr))
-
-        # Choose the variant with higher confidence and non-empty text
-        variants.sort(key=lambda x: (x[1], len(x[0])), reverse=True)
-        best_text, best_conf, best_img = variants[0]
-
-        if os.environ.get("DEBUG_IMAGES", "").lower() in ("1", "true", "yes") and debug_name:
-            dbg_img = best_img if len(best_img.shape) == 3 else cv2.cvtColor(best_img, cv2.COLOR_GRAY2BGR)
-            save_debug_image(
-                dbg_img,
-                f"draft_ocr_{debug_name}",
-                f"text='{(best_text or '').strip()[:24]}', conf={best_conf:.1f}"
-            )
-
-        # Clean up text: allow word chars, space, hyphen, dot
-        if best_text:
-            cleaned = re.sub(r"[^\w\s\-.]", "", best_text).strip()
-        else:
-            cleaned = ""
-
-        return cleaned if cleaned else None, float(best_conf)
-    except Exception as e:
-        logger.debug(f"Draft OCR error: {e}")
-        return None, 0.0
+    reads = {}
+    for idx, crop in regions.items():
+        try:
+            pair = _ocr_polarities(crop, upscale)
+            words = [_ocr_pages([image], config)[0] for image in pair]
+            reads[idx] = _best_ocr_read(pair, words, f"{prefix}{idx+1}")
+        except Exception as exc:
+            logger.debug("OCR failed for %s%d: %s", prefix, idx + 1, exc)
+    return reads
 
 
 def isFrameDraft(frame):
@@ -3154,10 +3178,13 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
 
             logger.info(f"Captured {len(frame_paths)} frames from stream")
 
-        frame = load_image(frame_paths[0])
-        if frame is None:
-            logger.error(f"Could not load frame: {frame_paths[0]}")
-            return None
+        # Strategy scans decode their own candidates. Do not hold a redundant
+        # full-resolution frame throughout sampling, recognition and OCR.
+        if only_draft or in_game:
+            frame = load_image(frame_paths[0])
+            if frame is None:
+                logger.error(f"Could not load frame: {frame_paths[0]}")
+                return None
 
         # If explicitly handling draft-only endpoint, run draft detection here
         if only_draft:
@@ -3334,7 +3361,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
 
             return result
         else:
-            logger.error("No heroes identified in any frames")
             # The colour gate finds nothing on an All Pick pick screen (heroes aren't
             # picked yet, so there are no colour bars), but that frame carries every
             # player name and rank in the top bar — the richest roster view in the
@@ -3355,6 +3381,7 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
                     'source_type': source_type,
                     'source': media_source,
                 }
+            logger.warning("Neither heroes nor a pick-screen roster could be identified")
             return None
     except Exception as e:
         logger.error(f"Error processing media: {e}")

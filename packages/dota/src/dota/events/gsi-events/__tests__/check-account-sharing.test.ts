@@ -20,6 +20,7 @@ import {
   initTestI18n,
 } from '../../../../__tests__/shared-mocks'
 import type { SocketClient } from '../../../../types'
+import type { GsiResponse } from '../../../gsi-response.js'
 
 type SharedUtilsMockOptions = Parameters<typeof buildSharedUtilsMock>[0]
 type CommandDisableMock = NonNullable<SharedUtilsMockOptions['commandDisable']>
@@ -186,10 +187,12 @@ vi.doMock(import('../../../say'), () => ({
 await initTestI18n()
 
 const { redisClient } = await import('../../../../db/redis-instance')
+const redisReads: string[] = []
 const installRedisClient = function installRedisClient(shouldThrow = false) {
   Object.assign(redisClient, {
     client: {
-      get: async () => {
+      get: async (key: string) => {
+        redisReads.push(key)
         if (shouldThrow) {
           return await Promise.reject(new Error('redis down'))
         }
@@ -205,8 +208,7 @@ const installRedisClient = function installRedisClient(shouldThrow = false) {
 installRedisClient()
 
 const { checkAccountSharing, __resetAccountSharingLogCacheForTests } = await import('../newdata')
-const { events, newData, processChanges, recoverMultiAccount } =
-  await import('../../../global-event-emitter')
+const { events, processLivePacket } = await import('../../../global-event-emitter')
 const { gsiHandlers } = await import('../../../lib/consts')
 const eventHandlerModule = await import('../../event-handler')
 const eventHandler = eventHandlerModule.default
@@ -235,10 +237,87 @@ const baseClient = () =>
 describe('account sharing safeguards', () => {
   beforeEach(() => {
     resetState()
+    redisReads.length = 0
     __resetAccountSharingLogCacheForTests()
     gsiHandlers.clear()
     gameplayHandlerCalls = 0
     winTeamHandlerCalls = 0
+  })
+
+  it('shares one match lookup with openBets and fetches a fresh value on the next packet', async () => {
+    const token = 'live-token'
+    const packet = createPacketStub({
+      map: { clock_time: 1, matchid: '123', win_team: 'none' },
+      player: { activity: 'playing' },
+    })
+    const client = createSocketClientStub({ gsi: packet, stream_online: true, token })
+    const matches: (string | null | undefined)[] = []
+    gsiHandlers.set(
+      token,
+      createGsiHandlerStub(client, {
+        openBets: async (_client, matchLookup) => {
+          matches.push(await matchLookup)
+        },
+      })
+    )
+
+    events.emit('newdata', packet, token)
+    await delay(0)
+    state.redisGetReturn = '123'
+    events.emit('newdata', packet, token)
+    await delay(0)
+
+    expect(matches).toStrictEqual([null, '123'])
+    expect(redisReads.filter((key) => key === 'live-token:matchId')).toHaveLength(2)
+  })
+
+  it('checks account sharing every tick without rereading missing Steam metadata', async () => {
+    const token = 'metadata-token'
+    const packet = createPacketStub({
+      map: { clock_time: 1, matchid: '456', win_team: 'none' },
+      player: { activity: 'playing' },
+    })
+    const client = createSocketClientStub({
+      gsi: packet,
+      steam32Id: 11_111,
+      stream_online: true,
+      token,
+    })
+    gsiHandlers.set(token, createGsiHandlerStub(client))
+    const keys: string[] = []
+    const batch = {
+      exec: async () => await Promise.resolve([null, null]),
+      get(key: string) {
+        keys.push(key)
+        return batch
+      },
+    }
+    Object.assign(redisClient.client, {
+      get: async (key: string) => {
+        redisReads.push(key)
+        return await Promise.resolve(key.endsWith(':matchId') ? '456' : null)
+      },
+      multi: () => batch,
+    })
+    try {
+      events.emit('newdata', packet, token)
+      await delay(0)
+      events.emit('newdata', packet, token)
+      await delay(0)
+      expect(keys).toStrictEqual([
+        '456:metadata-token:steamServerId',
+        '456:metadata-token:lobbyType',
+      ])
+      expect(redisReads).toStrictEqual([
+        'metadata-token:playingHeroSlot',
+        'metadata-token:matchId',
+        'token:metadata-token:activeSteam32Ids',
+        'metadata-token:matchId',
+        'token:metadata-token:activeSteam32Ids',
+      ])
+    } finally {
+      installRedisClient()
+    }
   })
 
   describe('newdata multi-account recovery gate', () => {
@@ -313,27 +392,19 @@ describe('account sharing safeguards', () => {
         ward_purchase_cooldown: 0,
         win_team: 'radiant',
       }
-      const req: Parameters<typeof recoverMultiAccount>[0] = {
-        body: createPacketStub({
-          auth: { token },
-          map: currentMap,
-          previously: createPacketStub({
-            map: { ...currentMap, win_team: 'none' },
-          }),
+      const packet = createPacketStub({
+        auth: { token },
+        map: currentMap,
+        previously: createPacketStub({
+          map: { ...currentMap, win_team: 'none' },
         }),
-      }
-      const res: Parameters<typeof recoverMultiAccount>[1] = {
-        json: () => res,
-        status: () => res,
+      })
+      const res: GsiResponse = {
+        end: vi.fn<GsiResponse['end']>(),
+        writeHead: vi.fn<GsiResponse['writeHead']>(),
       }
 
-      await recoverMultiAccount(req, res, () => {
-        processChanges('previously')(req, res, () => {
-          processChanges('added')(req, res, () => {
-            newData(req, res)
-          })
-        })
-      })
+      await processLivePacket(packet, res)
       order.push(winTeamHandlerCalls ? 'win' : 'missing-win')
 
       expect(order).toStrictEqual(['recover', 'win'])

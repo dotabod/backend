@@ -346,3 +346,29 @@ def test_extract_frames_no_resize_when_1080(tmp_path):
         )
     assert len(out) == 2
     cv2.resize.assert_not_called()
+
+
+@pytest.mark.parametrize("failed_probe", [False, True])
+def test_single_frame_reuses_successful_probe_and_releases_capture(tmp_path, failed_probe):
+    response = MagicMock(status_code=206)
+    response.iter_content.return_value = [b"video"]
+    with (
+        patch.object(clip_utils, "TEMP_DIR", tmp_path),
+        patch.object(clip_utils, "cv2") as cv2,
+        patch.object(clip_utils.requests, "get", return_value=response) as get,
+    ):
+        cap = _opened_capture(cv2)
+        if failed_probe:
+            failed = MagicMock()
+            failed.isOpened.return_value = True
+            failed.read.return_value = (False, None)
+            cv2.VideoCapture.side_effect = [failed, cap]
+        result = clip_utils.download_single_frame({"id": "first", "download_url": "http://x"})
+        assert result.endswith("first.jpg")
+        assert get.call_count == cv2.VideoCapture.call_count == 1 + int(failed_probe)
+        if failed_probe:
+            failed.release.assert_called_once()
+        cap.read.assert_called_once()
+        cap.set.assert_not_called()
+        cap.release.assert_called_once()
+        assert cv2.resize.call_args.args[0] is cap.read.return_value[1]

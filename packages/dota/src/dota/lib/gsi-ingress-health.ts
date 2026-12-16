@@ -32,6 +32,7 @@ export interface GsiIngressHealth {
   downtimeBetween: (from: number, to: number) => number
   record: () => void
   sample: (now: number) => void
+  totalPosts: () => number
 }
 
 export const createGsiIngressHealth = function createGsiIngressHealth(
@@ -41,6 +42,7 @@ export const createGsiIngressHealth = function createGsiIngressHealth(
   let currentOutage: Outage | null = null
   let lowSince: number | null = null
   let packets = 0
+  let sampledPosts = 0
   let windowStart = startedAt
   let usualPerSecond = 0
   let healthySamples = 0
@@ -105,11 +107,14 @@ export const createGsiIngressHealth = function createGsiIngressHealth(
       } else {
         recordHealthySecond(perSecond)
       }
+      sampledPosts += packets
       packets = 0
       windowStart = now
       const firstRetained = outages.findIndex((outage) => outage.end >= now - OUTAGE_RETENTION_MS)
       outages.splice(0, firstRetained === -1 ? outages.length : firstRetained)
     },
+    // Include the current partial second without resetting the outage detector.
+    totalPosts: () => sampledPosts + packets,
   }
 }
 

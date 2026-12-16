@@ -159,6 +159,27 @@ describe('EventsubSocket lifecycle', () => {
     sock.dispose()
   })
 
+  it('refreshes one timer on notifications and honors a changed welcome window', async () => {
+    const sock = new EventsubSocket()
+    const ws = FakeWebSocket.latest()
+    ws.open()
+    ws.message(welcomeMsg())
+    const silenced = vi.fn<() => void>()
+    sock.on('session_silenced', silenced)
+    await vi.advanceTimersByTimeAsync(10_000)
+    ws.message({
+      metadata: { message_type: 'notification' },
+      payload: { subscription: { type: 'channel.chat.message' } },
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(silenced).not.toHaveBeenCalled()
+    ws.message(welcomeMsg('sess-2', 3))
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(silenced).toHaveBeenCalledOnce()
+    sock.dispose()
+  })
+
   it('a keepalive resets the silence timer and keeps the connection live', async () => {
     const sock = new EventsubSocket()
     FakeWebSocket.latest().open()

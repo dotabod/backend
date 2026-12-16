@@ -60,6 +60,19 @@ def test_performance_timer_start_stop_summary():
     assert summary["a"]["total"] == pytest.approx(first)
 
 
+def test_timer_keeps_constant_space_and_exact_aggregates():
+    timer = dhd.PerformanceTimer()
+    with patch.object(dhd.time, "time", side_effect=[1, 3, 4, 9, 10, 11]):
+        for duration in (2, 5, 1):
+            timer.start("frame")
+            assert timer.stop("frame") == duration
+            assert timer.stop("frame") == duration
+    assert timer.get_summary()["frame"] == {
+        "count": 3, "total": 8, "avg": 8 / 3, "max": 5, "min": 1,
+    }
+    assert all(isinstance(value, (int, float)) for value in timer.timings["frame"].values())
+
+
 def test_performance_timer_stop_unknown_label_returns_zero():
     assert dhd.PerformanceTimer().stop("never-started") == 0
 
@@ -285,6 +298,13 @@ def test_read_rank_font_exact_joins_the_thousands_separator():
     assert dhd._read_rank_font_exact(frame, 10, 8, w - 10, h - 8) == 2726
 
 
+def test_flat_plate_has_no_rank_signal():
+    from glyph_matcher import text_signal
+
+    plate = np.full((34, 200, 3), (45, 40, 60), dtype=np.uint8)
+    assert not np.any(text_signal(plate))
+
+
 def test_read_rank_font_exact_rejects_rather_than_guesses():
     """Noise must yield None. These ranks reach chat with no cross-check."""
     noise = np.random.default_rng(0).integers(0, 255, (34, 200, 3), dtype=np.uint8)
@@ -301,7 +321,7 @@ def test_read_top_bar_ranks_falls_back_to_ocr(monkeypatch):
     either alone — that is the whole reason the OCR path is kept.
     """
     monkeypatch.setattr(dhd, "_read_rank_font_exact", lambda *a, **k: None)
-    monkeypatch.setattr(dhd, "_ocr_text_from_region", lambda *a, **k: ("Rank 123", 90.0))
+    monkeypatch.setattr(dhd, "_ocr_regions", lambda regions, *a, **k: {i: ("Rank 123", 90.0) for i in regions})
     ranks = dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8))
     assert ranks == [123] * 10
 
@@ -313,18 +333,18 @@ def test_read_top_bar_ranks_prefers_font_exact(monkeypatch):
     def _boom(*a, **k):  # pragma: no cover - must not run
         raise AssertionError("OCR should not be called when font matching succeeds")
 
-    monkeypatch.setattr(dhd, "_ocr_text_from_region", _boom)
+    monkeypatch.setattr(dhd, "_ocr_regions", _boom)
     assert dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8)) == [2726] * 10
 
 
 def test_read_top_bar_ranks_uses_whitelist_config_and_upscale(monkeypatch):
     calls = []
 
-    def fake_ocr(region, lang=None, debug_name=None, config=None, upscale=1):
-        calls.append((config, upscale, region.shape))
-        return ("Rank 344", 96.0) if len(calls) == 6 else (None, 0.0)
+    def fake_ocr(regions, prefix, config=None, upscale=1):
+        calls.extend((config, upscale, region.shape) for region in regions.values())
+        return {5: ("Rank 344", 96.0)}
 
-    monkeypatch.setattr(dhd, "_ocr_text_from_region", fake_ocr)
+    monkeypatch.setattr(dhd, "_ocr_regions", fake_ocr)
     ranks = dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8))
     assert ranks == [None, None, None, None, None, 344, None, None, None, None]
     assert all(c[0] == dhd._TOPBAR_RANK_CONFIG and c[1] == 4 for c in calls)
@@ -342,7 +362,7 @@ def test_process_frame_for_heroes_prefers_font_exact_ranks(monkeypatch):
     """
     monkeypatch.setenv("EXTRACT_RANK_BANNERS", "1")
     monkeypatch.setattr(dhd, "load_image", lambda *a, **k: np.zeros((1080, 1920, 3), np.uint8))
-    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: {"1": {}})
+    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: [{"id": 1}])
     monkeypatch.setattr(dhd, "extract_hero_bar",
                         lambda *a, **k: (True, np.zeros((118, 1920, 3), np.uint8), 960))
     monkeypatch.setattr(dhd, "extract_hero_icons",
@@ -371,7 +391,7 @@ def test_process_frame_for_heroes_falls_back_to_ocr_ranks(monkeypatch):
     """A slot the matcher declines still gets its Tesseract attempt on this path."""
     monkeypatch.setenv("EXTRACT_RANK_BANNERS", "1")
     monkeypatch.setattr(dhd, "load_image", lambda *a, **k: np.zeros((1080, 1920, 3), np.uint8))
-    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: {"1": {}})
+    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: [{"id": 1}])
     monkeypatch.setattr(dhd, "extract_hero_bar",
                         lambda *a, **k: (True, np.zeros((118, 1920, 3), np.uint8), 960))
     monkeypatch.setattr(dhd, "extract_hero_icons",
@@ -663,11 +683,12 @@ def test_process_media_clip_happy_path():
     heroes, info = _heroes_and_info()
     with patch.object(dhd, "get_clip_details", return_value={"id": "c1", "duration": 30}), \
          patch.object(dhd, "download_single_frame", return_value="frame0.jpg"), \
-         patch.object(dhd, "load_image", return_value=np.zeros((120, 1920, 3), np.uint8)), \
+         patch.object(dhd, "load_image") as load_image, \
          patch.object(dhd, "process_frames_for_heroes", return_value=(heroes, info)), \
          patch.object(dhd, "is_valid_hud", return_value=True), \
          patch.object(dhd, "extract_team_captains_from_frame", return_value={}):
         result = dhd.process_media("http://clip", source_type="clip")
+    load_image.assert_not_called()
     assert result is not None
     assert len(result["players"]) == 8
     assert result["source_type"] == "clip"
@@ -830,6 +851,43 @@ def test_get_top_hero_matches_empty_data_returns_empty():
     assert dhd.get_top_hero_matches(np.zeros((66, 108, 3), np.uint8), []) == []
 
 
+def test_frame_prepares_portraits_once_and_matches_every_slot_in_order(monkeypatch):
+    monkeypatch.setenv("ADD_BORDER", "1")
+    monkeypatch.setenv("APPLY_BLUR", "1")
+    monkeypatch.setenv("EXTRACT_RANK_BANNERS", "0")
+    monkeypatch.setattr(dhd, "TESSERACT_AVAILABLE", False)
+    rng = np.random.default_rng(42)
+    icon = rng.integers(0, 256, (66, 108, 3), dtype=np.uint8)
+    template = cv2.resize(dhd.crop_hero_portrait(icon), (128, 72))
+    heroes = [
+        {"id": i, "localized_name": str(i), "variants": [
+            {"variant": "base", "cached_template": template},
+            {"variant": "missing", "cached_template": None},
+        ]} for i in range(11)
+    ]
+    # Equal scores across a batch boundary must preserve original hero order.
+    expected = dhd.get_top_hero_matches(icon, heroes)
+    assert [m["hero_id"] for m in expected] == list(range(5))
+    slots = [(team, i, icon) for team in ("Radiant", "Dire") for i in range(5)]
+    with (
+        patch.object(dhd, "load_image", return_value=np.zeros((1080, 1920, 3), np.uint8)),
+        patch.object(dhd, "load_heroes_data", return_value=heroes),
+        patch.object(dhd, "extract_hero_icons", return_value=slots),
+        patch.object(dhd.cv2, "copyMakeBorder", wraps=cv2.copyMakeBorder) as border,
+        patch.object(dhd.cv2, "GaussianBlur", wraps=cv2.GaussianBlur) as blur,
+        patch.object(dhd, "ThreadPoolExecutor", wraps=dhd.ThreadPoolExecutor) as pool,
+        patch.object(dhd, "resolve_hero_duplicates", return_value=[]) as resolve,
+    ):
+        dhd.process_frame_for_heroes("frame.jpg")
+    assert pool.call_count == 1
+    assert border.call_count == len(heroes)
+    assert blur.call_count == len(heroes) + len(slots)
+    assert resolve.call_args.args[0] == [
+        [dict(match, team=team, position=position) for match in expected]
+        for team, position, _ in slots
+    ]
+
+
 def test_get_top_hero_matches_ranks_matching_template_first(monkeypatch):
     monkeypatch.delenv("ADD_BORDER", raising=False)
     monkeypatch.delenv("APPLY_BLUR", raising=False)
@@ -848,7 +906,8 @@ def test_get_top_hero_matches_ranks_matching_template_first(monkeypatch):
         {"id": 9, "name": "npc_dota_hero_mirana", "localized_name": "Mirana",
          "variants": [{"variant": "base", "cached_template": inverted}]},
     ]
-    matches = dhd.get_top_hero_matches(icon, heroes_data, min_score=0.0)
+    # Include the inverted score even when OpenCV rounds zero slightly negative.
+    matches = dhd.get_top_hero_matches(icon, heroes_data, min_score=-1e-6)
     assert matches[0]["hero_id"] == 7
     assert matches[0]["match_score"] > 0.8
     inverted_score = next(m["match_score"] for m in matches if m["hero_id"] == 9)
@@ -962,15 +1021,75 @@ def test_detect_color_bars_matches_when_colors_present():
 # --------------------------------------------------------------------------- #
 # isFrameDraft / processDraft
 # --------------------------------------------------------------------------- #
+def test_ocr_band_uses_one_process_and_preserves_slot_and_polarity(monkeypatch):
+    from pathlib import Path
+
+    paths = []
+
+    def read(manifest, **kwargs):
+        paths.extend(Path(manifest).read_text().splitlines())
+        assert kwargs["lang"] == "eng+rus"
+        assert kwargs["config"] == "--oem 3 --psm 7"
+        assert len(paths) == 6
+        a, b = [cv2.imread(path, 0) for path in paths[:2]]
+        assert np.all(a + b == 255)
+        return {
+            "page_num": [1, 1, 2, 2, 3, 4, 5, 5, 6, 6],
+            "level": [1, 5, 1, 5, 1, 1, 1, 5, 1, 5],
+            "text": ["", "noise", "", "Иван", "", "", "", "Long.er!", "", "alt"],
+            "conf": [-1, 34, -1, 80, -1, -1, -1, 72, -1, 72],
+        }
+
+    monkeypatch.setattr(dhd.pytesseract, "image_to_data", read)
+    boxes = [(0, 0, 20, 18), (-10, 0, -1, 20), (20, 0, 40, 18), (40, 0, 60, 18)]
+    assert dhd._ocr_name_boxes(np.zeros((18, 60, 3), np.uint8), boxes) == [
+        "Иван", None, None, "Long.er"
+    ]
+    assert all(not Path(path).exists() for path in paths)
+
+
+@pytest.mark.parametrize("pages", [[1, 2], [1, 2, 4, 3]])
+def test_incomplete_or_disordered_ocr_retries_individual_images(monkeypatch, pages):
+    calls = []
+
+    def read(image, **kwargs):
+        if isinstance(image, str):
+            return {"page_num": pages, "level": [1] * len(pages),
+                    "text": ["wrong"] * len(pages), "conf": [99] * len(pages)}
+        calls.append(image.shape)
+        return {"text": [f"name{len(calls)}"], "conf": [len(calls)]}
+
+    monkeypatch.setattr(dhd.pytesseract, "image_to_data", read)
+    crop = np.zeros((10, 20, 3), np.uint8)
+    assert dhd._ocr_regions({2: crop, 8: crop}, "namebox") == {
+        2: ("name2", 2.0), 8: ("name4", 4.0)
+    }
+    assert len(calls) == 4
+
+
+def test_read_top_bar_ranks_batches_only_missing_slots(monkeypatch):
+    ranks = iter([321, None, 43, None, 63, 7, 500, 1, 3991, 2026])
+    monkeypatch.setattr(dhd, "_read_rank_font_exact", lambda *args: next(ranks))
+
+    def read(regions, prefix, **kwargs):
+        assert list(regions) == [1, 3]
+        return {1: ("Rank 199", 94.0), 3: (None, 0.0)}
+
+    monkeypatch.setattr(dhd, "_ocr_regions", read)
+    assert dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8)) == [
+        321, 199, 43, None, 63, 7, 500, 1, 3991, 2026
+    ]
+
+
 def test_is_frame_draft_true_when_names_detected():
     frame = np.zeros((1080, 1920, 3), np.uint8)
-    with patch.object(dhd, "_ocr_text_from_region", return_value=("PlayerName", 90.0)):
+    with patch.object(dhd, "_ocr_regions", side_effect=lambda regions, prefix: {i: ("PlayerName", 90.0) for i in regions}):
         assert dhd.isFrameDraft(frame) is True
 
 
 def test_is_frame_draft_false_when_no_names():
     frame = np.zeros((1080, 1920, 3), np.uint8)
-    with patch.object(dhd, "_ocr_text_from_region", return_value=(None, 0.0)):
+    with patch.object(dhd, "_ocr_regions", return_value={}):
         assert dhd.isFrameDraft(frame) is False
 
 

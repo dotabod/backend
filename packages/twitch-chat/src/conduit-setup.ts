@@ -14,6 +14,7 @@ import { updateUserEvent } from './event-handlers/update-user-event'
 import { EventsubSocket, isEventsubConnected } from './event-sub-socket'
 import { twitchEvent } from './events'
 import { handleChatMessage } from './handle-chat'
+import { acceptRevocation, expireRevocations } from './revocation-window.js'
 import { emitEvent, hasDotabodSocket } from './utils/socket-manager'
 
 const _headers = await getTwitchHeaders()
@@ -82,8 +83,10 @@ eventsSocket.on('disconnect', (reason) => {
 // to retrigger init — EventSub stays dead until a manual restart (seen
 // 2026-06-09). This interval reconciles that state unconditionally: link up but
 // EventSub down with no init in flight means we wedged, so re-init.
+const recentRevocations = new Map<string, number>()
 const EVENTSUB_WATCHDOG_MS = 30_000
 setInterval(() => {
+  expireRevocations(recentRevocations, Date.now())
   if (eventsSocket.connected && !isEventsubConnected() && !eventSubInitInFlight) {
     logger.warn('[TWITCHCHAT] Watchdog: twitch-events link up but EventSub down, re-initializing')
     void ensureEventSubInitialized('watchdog')
@@ -361,11 +364,7 @@ const initializeSocket = async function initializeSocket() {
       }, 5000)
     })
 
-    const DEBOUNCE_TIME = 3000
-    const userRevocationState = new Map<
-      string,
-      { windowStart: number; types: Set<string>; hasEmitted: boolean }
-    >()
+    recentRevocations.clear()
 
     mySocket.on(
       'revocation',
@@ -424,35 +423,21 @@ const initializeSocket = async function initializeSocket() {
           return
         }
 
-        const now = Date.now()
-        const subscriptionType = payload.subscription.type
-
-        let state = userRevocationState.get(userId)
-        if (!state || now - state.windowStart > DEBOUNCE_TIME) {
-          state = { hasEmitted: false, types: new Set([subscriptionType]), windowStart: now }
-          userRevocationState.set(userId, state)
-        } else {
-          state.types.add(subscriptionType)
-        }
-
-        if (state.hasEmitted) {
+        if (!acceptRevocation(recentRevocations, userId, Date.now())) {
           return
         }
 
-        const isOnlyChatMessage = state.types.size === 1 && state.types.has('channel.chat.message')
-
-        if (isOnlyChatMessage) {
+        if (payload.subscription.type === 'channel.chat.message') {
           botStatus.isBanned = true
           logger.info('Bot was banned by Twitch! isOnlyChatMessage')
         } else {
           logger.info('Revocation with multiple types or non-chat type', {
             payload,
-            types: [...state.types],
+            types: [payload.subscription.type],
             userId,
           })
           twitchEvent.emit('revoke', userId)
         }
-        state.hasEmitted = true
       }
     )
 

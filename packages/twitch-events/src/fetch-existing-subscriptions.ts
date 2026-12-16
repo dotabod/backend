@@ -193,6 +193,10 @@ export const fetchExistingSubscriptions =
   async function fetchExistingSubscriptions(): Promise<void> {
     resetMetrics()
     logger.info('[TWITCHEVENTS] Fetching existing subscriptions')
-    const pageCount = await fetchPages(undefined, { lastLogTime: Date.now(), pageCount: 0 })
-    logSummary(pageCount)
+    try {
+      const pageCount = await fetchPages(undefined, { lastLogTime: Date.now(), pageCount: 0 })
+      logSummary(pageCount)
+    } finally {
+      uniqueBroadcasters.clear()
+    }
   }

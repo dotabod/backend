@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPacketStub } from '../../__tests__/shared-mocks'
-import { handleStreamStatusTransition } from '../handle-stream-status-transition'
+import { GSI_STALE_AFTER_MS } from '../../dota/lib/get-current-match-id.js'
+import { expirePendingGsi, handleStreamStatusTransition } from '../handle-stream-status-transition'
 
 const createIo = () => {
   const emit = vi.fn((_event: string, ..._args: unknown[]) => {})
@@ -22,6 +23,23 @@ const createClient = (streamOnline: boolean): TransitionClient => ({
   name: 'tester',
   stream_online: streamOnline,
   token: 'token-1',
+})
+
+describe(expirePendingGsi, () => {
+  it('expires offline packets only after the promotion window and leaves live data alone', () => {
+    const client = createClient(false)
+    const live = client.gsi
+    const pending = createPacketStub()
+    client.pendingGsi = pending
+    client.pendingGsiUpdatedAt = 100
+    expirePendingGsi(client, 100 + GSI_STALE_AFTER_MS)
+    expect(client.pendingGsi).toBe(pending)
+    expirePendingGsi(client, 101 + GSI_STALE_AFTER_MS)
+    expect(client.pendingGsi).toBeUndefined()
+    expect(client.pendingGsiUpdatedAt).toBeUndefined()
+    expect(client.gsi).toBe(live)
+    expect(client.gsiUpdatedAt).toBe(123)
+  })
 })
 
 describe(handleStreamStatusTransition, () => {

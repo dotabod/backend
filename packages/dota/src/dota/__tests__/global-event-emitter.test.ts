@@ -9,13 +9,13 @@ import {
 } from '../../__tests__/shared-mocks'
 import {
   events,
+  expireChangeBaseline,
   fillMissingChanges,
-  newData,
-  processChanges,
-  processUnmarkedKillListChanges,
+  emitPacket,
   rebuildChanges,
 } from '../global-event-emitter'
-import type { GsiEventData, GsiEventRequest, GsiEventResponse } from '../global-event-emitter'
+import type { GsiEventData } from '../global-event-emitter'
+import type { GsiResponse } from '../gsi-response.js'
 import { gsiHandlers } from '../lib/consts'
 
 // The 19 listener names registered by dota/events/gsiEventLoader.ts in
@@ -55,11 +55,9 @@ let savedListeners: [string, SavedListener[]][] = []
 type JsonObject = Extract<Json, Record<string, Json | undefined>>
 type TestPacketInput = JsonObject | Parameters<typeof createPacketStub>[0]
 
-const next = function next(): void {}
-
-const response: GsiEventResponse = {
-  json: () => response,
-  status: () => response,
+const response: GsiResponse = {
+  end: vi.fn<GsiResponse['end']>(),
+  writeHead: vi.fn<GsiResponse['writeHead']>(),
 }
 
 const installHandlerSnapshot = function installHandlerSnapshot() {
@@ -82,28 +80,18 @@ const installSpies = function installSpies() {
 
 const runPost = function runPost(body: TestPacketInput) {
   const packet = Object.assign(createPacketStub(), body)
-  const req: GsiEventRequest = {
-    body: Object.assign(packet, { auth: { token: 'tkn' } }),
-  }
-  processChanges('previously')(req, response, next)
-  processChanges('added')(req, response, next)
-  processUnmarkedKillListChanges(req, response, next)
-  newData(req, response)
+  const bodyWithAuth = Object.assign(packet, { auth: { token: 'tkn' } })
+  emitPacket(bodyWithAuth, response)
 }
 
 // The production chain from gsi-server.ts, with the clock set to the packet's arrival time
 const runFilledPost = function runFilledPost(body: TestPacketInput, arrivedAtMs: number) {
   vi.setSystemTime(arrivedAtMs)
   const packet = Object.assign(createPacketStub(), body)
-  const req: GsiEventRequest = {
-    body: Object.assign(packet, { auth: { token: 'tkn' } }),
-  }
-  fillMissingChanges(req, response, next)
-  processChanges('previously')(req, response, next)
-  processChanges('added')(req, response, next)
-  processUnmarkedKillListChanges(req, response, next)
-  newData(req, response)
-  return req.body
+  const bodyWithAuth = Object.assign(packet, { auth: { token: 'tkn' } })
+  fillMissingChanges(bodyWithAuth)
+  emitPacket(bodyWithAuth, response)
+  return bodyWithAuth
 }
 
 // Sanitized from a live capture (2026-10-20): the game-end packet arrived after a
@@ -155,7 +143,36 @@ describe('global event emitter', () => {
     }
   })
 
+  it('acknowledges the live packet with a JSON success response', () => {
+    runPost(inProgressPacket)
+    expect(response.writeHead).toHaveBeenLastCalledWith(200, {
+      'Content-Length': 15,
+      'Content-Type': 'application/json; charset=utf-8',
+      Vary: 'Origin',
+    })
+    expect(response.end).toHaveBeenLastCalledWith('{"status":"ok"}')
+  })
+
   describe('unmarked kill-list fallback', () => {
+    it('snapshots counts and dispatches only missing victims alongside both marker types', () => {
+      installHandlerSnapshot()
+      const counts = { victimid_2: 1, victimid_7: 1 }
+      const player = { ...inProgressPacket.player, kill_list: counts }
+      runPost({ map: inProgressPacket.map, player })
+      counts.victimid_7 = 2
+      runPost({
+        added: { player: { kill_list: { victimid_8: true } } },
+        map: inProgressPacket.map,
+        player: { ...player, kill_list: { ...counts, victimid_2: 2, victimid_8: 1 } },
+        previously: { player: { kill_list: { victimid_2: 1 } } },
+      })
+      expect(spies.get('player:kill_list')).toStrictEqual([
+        { args: [{ victimid_2: 2 }, 'tkn'] },
+        { args: [{ victimid_8: 1 }, 'tkn'] },
+        { args: [{ victimid_7: 2 }, 'tkn'] },
+      ])
+    })
+
     it('emits a positive increase when the one-shot kill-list marker packet was skipped', () => {
       installHandlerSnapshot()
       runPost({
@@ -282,6 +299,15 @@ describe('global event emitter', () => {
       })
     })
 
+    it('keeps own properties on additions and removals and ignores __proto__', () => {
+      const after = { constructor: 2, empty: null, map: { clock_time: 22 } }
+      Object.defineProperty(after, '__proto__', { enumerable: true, value: { bad: true } })
+      expect(rebuildChanges({ map: { clock_time: 22 }, toString: 5 }, after)).toStrictEqual({
+        added: { constructor: true, empty: true },
+        previously: { toString: 5 },
+      })
+    })
+
     it('ignores skipped keys', () => {
       expect(
         rebuildChanges(
@@ -329,6 +355,15 @@ describe('global event emitter', () => {
       expect(body.previously).toBe(previously)
       expect(body.added).toBeUndefined()
       expect(callCount('map:win_team')).toBe(0)
+    })
+
+    it('retires a packet only after the reconstruction window closes', () => {
+      const handler = createGsiHandlerStub(createSocketClientStub({ token: 'tkn' }))
+      gsiHandlers.set('tkn', handler)
+      runFilledPost(inProgressPacket, 1000)
+      expect(expireChangeBaseline(handler, 61_000)).toBeFalsy()
+      expect(expireChangeBaseline(handler, 61_001)).toBeTruthy()
+      expect(expireChangeBaseline(handler, 61_002)).toBeFalsy()
     })
 
     it('does not rebuild from a baseline older than a minute', () => {
@@ -672,7 +707,7 @@ describe('global event emitter', () => {
   describe('downstream read path: client.gsi.* stays accessible (mirrors actual readers)', () => {
     // validateToken (runs before our middleware) sets client.gsi = req.body.
     // We simulate that here, then verify the field paths that real handlers read
-    // are still reachable after processChanges/newData run.
+    // are still reachable after emitPacket runs.
     it('items.teleport0.purchaser (newdata.ts:684 — hero slot detection)', () => {
       const body = {
         hero: { id: 74 },

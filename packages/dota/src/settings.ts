@@ -78,12 +78,11 @@ export function getRawSettingValue(
   key: SettingKeys,
   data?: { key: string; value: unknown }[]
 ): unknown {
-  // Rest of existing logic for handling settings
-  if (!Array.isArray(data) || !data.length || !data.filter(Boolean).length) {
+  if (!Array.isArray(data) || data.length === 0) {
     return defaultSettings[key]
   }
 
-  const dbVal = data.find((s) => s.key === key)?.value
+  const dbVal = data.find((s) => s?.key === key)?.value
   const defaultValue = defaultSettings[key]
 
   // Undefined is not touching the option in FE yet
