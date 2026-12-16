@@ -3962,22 +3962,6 @@
         "severity": "error"
       }
     },
-    "1baaa6ea9a130539ba1e5173807697c40c7e12db3979ddbec210338d62d27bf1": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/twitch-chat/src/conduit-setup.ts",
-        "labels": [
-          {
-            "context": ["'revocation',", "({", "payload,"],
-            "message": "",
-            "span": "({\n        payload,\n      }: {\n        payload: {\n          subscription: {\n            condition: {\n              broadcaster_user_id?: string\n              user_id?: string\n            }\n            cost: number\n            created_at: string\n            id: string\n            status: string\n            transport: {\n              conduit_id: string\n              method: string\n            }\n            type: string\n            version: number\n          }\n          event?: {\n            user_id: string\n          }\n        }\n      }) => {\n        // Twitch sent 8k revocations for the bot when the bot got banned\n        // The user_id was the bot\n        // The broadcaster_user_id was the streamer\n\n        const broadcasterUserId = payload.subscription?.condition?.broadcaster_user_id\n        const eventUserId = payload.event?.user_id\n        const conditionUserId = payload.subscription?.condition?.user_id\n        const userId =\n          broadcasterUserId !== undefined && broadcasterUserId.length > 0\n            ? broadcasterUserId\n            : eventUserId !== undefined && eventUserId.length > 0\n              ? eventUserId\n              : conditionUserId\n\n        if (userId === undefined || userId.length === 0) {\n          logger.info('No user_id or broadcaster_user_id found in revocation event', { payload })\n          return\n        }\n\n        if (\n          payload.subscription.type === 'channel.chat.message' &&\n          payload.subscription?.condition?.user_id === process.env.TWITCH_BOT_PROVIDERID &&\n          payload.subscription.condition.broadcaster_user_id === process.env.TWITCH_BOT_PROVIDERID\n        ) {\n          logger.info('Bot was banned by Twitch! Checked the in-memory bot status')\n          botStatus.isBanned = true\n          twitchEvent.emit('revoke', process.env.TWITCH_BOT_PROVIDERID)\n          return\n        }\n\n        const now = Date.now()\n        const subscriptionType = payload.subscription.type\n\n        let state = userRevocationState.get(userId)\n        if (!state || now - state.windowStart > DEBOUNCE_TIME) {\n          state = { hasEmitted: false, types: new Set([subscriptionType]), windowStart: now }\n          userRevocationState.set(userId, state)\n        } else {\n          state.types.add(subscriptionType)\n        }\n\n        if (state.hasEmitted) {\n          return\n        }\n\n        const isOnlyChatMessage = state.types.size === 1 && state.types.has('channel.chat.message')\n\n        if (isOnlyChatMessage) {\n          botStatus.isBanned = true\n          logger.info('Bot was banned by Twitch! isOnlyChatMessage')\n        } else {\n          logger.info('Revocation with multiple types or non-chat type', {\n            payload,\n            types: [...state.types],\n            userId,\n          })\n          twitchEvent.emit('revoke', userId)\n        }\n        state.hasEmitted = true\n      }"
-          }
-        ],
-        "message": "function has a complexity of 22. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "1c11f7a62247137436dffc3c8cdef6006c917e5b4d40700f7414df1d63af487e": {
       "count": 1,
       "diagnostic": {
