@@ -272,6 +272,8 @@ const emitInactiveOverlayState = function emitInactiveOverlayState(
   io.to(token).emit('notable-players', [])
 }
 
+// Socket.IO tracks handshakes until middleware calls next. Before a socket
+// connects, disconnect() is a no-op and leaves the whole transport in memory.
 const authenticateSocket = async function authenticateSocket(
   socket: GsiSocket,
   next: (err?: Error) => void,
@@ -279,8 +281,7 @@ const authenticateSocket = async function authenticateSocket(
 ): Promise<void> {
   const parsedAuth = socketAuthSchema.safeParse(socket.handshake.auth)
   if (!parsedAuth.success) {
-    socket.emit('auth_error', 'Invalid token')
-    socket.disconnect(true)
+    next(new Error('Invalid token'))
     return
   }
 
@@ -304,12 +305,10 @@ const authenticateSocket = async function authenticateSocket(
       return
     }
 
-    socket.emit('auth_error', 'Invalid token')
-    socket.disconnect(true)
+    next(new Error('Invalid token'))
   } catch (error) {
     logger.info('[GSI] Error checking auth', { error, token, twitchId })
-    socket.emit('auth_error', 'Authentication error')
-    socket.disconnect(true)
+    next(new Error('Authentication error'))
   }
 }
 

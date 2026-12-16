@@ -28,7 +28,7 @@ interface MiddlewareSocket {
     }
   }
 }
-type SocketMiddleware = (socket: MiddlewareSocket, next: () => void) => void
+type SocketMiddleware = (socket: MiddlewareSocket, next: (error?: Error) => void) => void
 
 const socketState = vi.hoisted(() => ({
   emits: [] as { room: string; event: string; payload: unknown }[],
@@ -184,6 +184,48 @@ describe('overlay socket connection state', () => {
 
     expect(getDBUser).toHaveBeenCalledWith({ twitchId: 'channel-1' })
     expect(socket.data).toStrictEqual({ clientType: 'profile-wl', dotabodClient: client })
+  })
+
+  it('finishes rejected middleware so Socket.IO releases the pending handshake', async () => {
+    new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    const socket = {
+      data: {},
+      disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+      emit: vi.fn<MiddlewareSocket['emit']>(),
+      handshake: { auth: { token: 'unknown-token' } },
+    }
+    getDBUser.mockResolvedValueOnce({ result: null })
+    socketState.middleware?.(socket, next)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Invalid token'))
+    expect(socket.disconnect).not.toHaveBeenCalled()
+
+    next.mockClear()
+    getDBUser.mockRejectedValueOnce(new Error('lookup failed'))
+    socketState.middleware?.(socket, next)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Authentication error'))
+    expect(socket.data).toStrictEqual({})
+  })
+
+  it('finishes the handshake exactly once after exhausting lookup retries', async () => {
+    new GSIServer()
+    const next = vi.fn<(error?: Error) => void>()
+    getDBUser.mockResolvedValue({ reason: 'Token is currently being looked up', result: null })
+    socketState.middleware?.(
+      {
+        data: {},
+        disconnect: vi.fn<MiddlewareSocket['disconnect']>(),
+        emit: vi.fn<MiddlewareSocket['emit']>(),
+        handshake: { auth: { token: 'busy-token' } },
+      },
+      next
+    )
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(next).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(101)
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Invalid token'))
   })
 
   it('waits for an in-flight user lookup instead of disconnecting the overlay', async () => {
