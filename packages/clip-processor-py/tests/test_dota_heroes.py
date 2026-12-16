@@ -1,6 +1,7 @@
 """Tests for Dota hero roster refresh behavior (ported to pytest)."""
 
 import json
+import logging
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -437,6 +438,8 @@ def missing_portrait(status):
 
 
 def test_alternate_404_is_cached_until_retry_then_recovered(portrait_roster, tmp_path, caplog):
+    # Image processing imports configure INFO logging when the suite runs together.
+    caplog.set_level(logging.WARNING)
     with patch.object(dota_heroes, "get_hero_list", return_value=portrait_roster), \
          patch.object(dota_heroes, "download_hero_abilities", return_value={}), \
          patch.object(dota_heroes.requests, "get", side_effect=[

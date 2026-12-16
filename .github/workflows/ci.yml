@@ -61,11 +61,13 @@ jobs:
       - name: Test Vision queue results
         working-directory: packages/clip-processor-py
         run: python -m unittest discover -s tests -p 'test_queue_result.py' -v
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - name: Test Vision portraits and frame detection
         working-directory: packages/clip-processor-py
         run: |
-          python -m pip install pytest==9.0.3 requests==2.34.2 beautifulsoup4==4.14.3 \
-            Pillow==13.0.0 numpy==2.4.6 opencv-python-headless==4.13.0.92
+          python -m pip install -c requirements.txt pytest==9.0.3 requests beautifulsoup4 Pillow numpy opencv-python
           python -m pytest tests/test_clip_utils.py tests/test_dota_heroes.py \
             tests/test_dota_hero_detection.py tests/test_in_game_detection.py
       - name: Test deployment orchestration

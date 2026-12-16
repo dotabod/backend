@@ -298,6 +298,13 @@ def test_read_rank_font_exact_joins_the_thousands_separator():
     assert dhd._read_rank_font_exact(frame, 10, 8, w - 10, h - 8) == 2726
 
 
+def test_flat_plate_has_no_rank_signal():
+    from glyph_matcher import text_signal
+
+    plate = np.full((34, 200, 3), (45, 40, 60), dtype=np.uint8)
+    assert not np.any(text_signal(plate))
+
+
 def test_read_rank_font_exact_rejects_rather_than_guesses():
     """Noise must yield None. These ranks reach chat with no cross-check."""
     noise = np.random.default_rng(0).integers(0, 255, (34, 200, 3), dtype=np.uint8)
