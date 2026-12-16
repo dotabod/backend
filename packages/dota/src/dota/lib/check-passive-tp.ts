@@ -12,6 +12,32 @@ interface PassiveTpData {
   told: number
 }
 
+// Only this singleton starts a missing-scroll timer. Remember a confirmed
+// idle state while the same player keeps the scroll. The first tick after
+// restart or a match change must still recover any pending reminder.
+const idleScrolls = new WeakMap<SocketClient, { matchId: string; token: string }>()
+
+const hasScroll = function hasScroll(client: SocketClient): boolean {
+  const tp = client.gsi?.items?.teleport0
+  return tp !== undefined && tp.name !== 'empty'
+}
+
+const alreadyIdle = function alreadyIdle(client: SocketClient): boolean {
+  const idle = idleScrolls.get(client)
+  if (idle === undefined) {
+    return false
+  }
+  if (
+    idle.matchId === client.gsi?.map?.matchid &&
+    idle.token === client.token &&
+    hasScroll(client)
+  ) {
+    return true
+  }
+  idleScrolls.delete(client)
+  return false
+}
+
 // todo: make sure streamer has gold to buy tp?
 export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {
   if (!isPlayingMatch(client.gsi)) {
@@ -24,15 +50,27 @@ export const checkPassiveTp = async function checkPassiveTp(client: SocketClient
     return
   }
 
+  if (alreadyIdle(client)) {
+    return
+  }
+
+  const packet = client.gsi
   const passiveTpData = (await redisClient.getJson<PassiveTpData>(`${client.token}:passiveTp`)) ?? {
     firstNoticedPassive: 0,
     told: 0,
   }
 
-  const tp = client.gsi?.items?.teleport0
-  const hasTp = tp !== undefined && tp.name !== 'empty'
+  const hasTp = hasScroll(client)
   const deadge = client.gsi?.hero?.alive === false
   if (hasTp) {
+    const matchId = packet?.map?.matchid
+    if (passiveTpData.firstNoticedPassive === 0 && passiveTpData.told === 0) {
+      if (matchId && packet === client.gsi) {
+        idleScrolls.set(client, { matchId, token: client.token })
+      }
+      return
+    }
+
     // they got a tp within 30s so no scolding
     if (passiveTpData.firstNoticedPassive !== 0 && passiveTpData.told === 0) {
       await resetPassiveTime(client.token)

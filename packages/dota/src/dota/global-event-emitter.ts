@@ -279,8 +279,6 @@ export const expireChangeBaseline = function expireChangeBaseline(
   )
 }
 
-const hasKeys = (value: JsonObject) => Object.keys(value).length > 0
-
 const markAdded = function markAdded(value: Json): Json {
   const object = asJsonObject(value)
   if (object === null) {
@@ -300,50 +298,75 @@ const sameLeaf = (was: Json, now: Json) =>
   was === now ||
   (Array.isArray(was) && Array.isArray(now) && JSON.stringify(was) === JSON.stringify(now))
 
-interface ChangeRebuilder {
-  rebuild: (before: JsonObject, after: JsonObject, skip: ReadonlySet<string>) => RebuiltChanges
-  record: (changes: RebuiltChanges, key: string, was: Json | undefined, now: Json) => void
+const mergeChanges = function mergeChanges(
+  changes: Partial<RebuiltChanges>,
+  key: string,
+  nested: Partial<RebuiltChanges>
+): void {
+  if (nested.added !== undefined) {
+    changes.added ??= {}
+    changes.added[key] = nested.added
+  }
+  if (nested.previously !== undefined) {
+    changes.previously ??= {}
+    changes.previously[key] = nested.previously
+  }
 }
 
-const changeRebuilder: ChangeRebuilder = {
-  rebuild(before, after, skip) {
-    const changes: RebuiltChanges = { added: {}, previously: {} }
-    const tracked = (key: string) => key !== '__proto__' && !skip.has(key)
-    for (const key of Object.keys(after).filter(tracked)) {
-      const now = after[key]
-      if (now !== undefined) {
-        changeRebuilder.record(changes, key, before[key], now)
-      }
+const recordRemovals = function recordRemovals(
+  changes: Partial<RebuiltChanges>,
+  before: JsonObject,
+  after: JsonObject,
+  skip?: ReadonlySet<string>
+): void {
+  for (const key of Object.keys(before)) {
+    if (
+      key === '__proto__' ||
+      skip?.has(key) === true ||
+      (after[key] !== undefined && Object.hasOwn(after, key))
+    ) {
+      continue
     }
-    for (const key of Object.keys(before).filter(tracked)) {
-      const was = before[key]
-      if (was !== undefined && after[key] === undefined) {
-        changes.previously[key] = asJsonObject(was) === null ? was : true
-      }
+    const was = before[key]
+    if (was !== undefined) {
+      changes.previously ??= {}
+      changes.previously[key] = isJsonObject(was) ? true : was
     }
-    return changes
-  },
-  record(changes, key, was, now) {
+  }
+}
+
+// A typical heartbeat changes only the clock. Allocate each half of the
+// change tree only once a child actually differs.
+const diffPacket = function diffPacket(
+  before: JsonObject,
+  after: JsonObject,
+  skip?: ReadonlySet<string>
+): Partial<RebuiltChanges> {
+  const changes: Partial<RebuiltChanges> = {}
+  let retained = 0
+  for (const key of Object.keys(after)) {
+    const now = after[key]
+    if (key === '__proto__' || now === undefined || skip?.has(key) === true) {
+      continue
+    }
+    const was = Object.hasOwn(before, key) ? before[key] : undefined
+    if (was !== undefined) {
+      retained += 1
+    }
     if (was === undefined) {
+      changes.added ??= {}
       changes.added[key] = markAdded(now)
-      return
+    } else if (isJsonObject(was) && isJsonObject(now)) {
+      mergeChanges(changes, key, diffPacket(was, now))
+    } else if (!sameLeaf(was, now)) {
+      changes.previously ??= {}
+      changes.previously[key] = was
     }
-    const nowObject = asJsonObject(now)
-    const wasObject = asJsonObject(was)
-    if (nowObject === null || wasObject === null) {
-      if (!sameLeaf(was, now)) {
-        changes.previously[key] = was
-      }
-      return
-    }
-    const nested = changeRebuilder.rebuild(wasObject, nowObject, NO_KEYS)
-    if (hasKeys(nested.previously)) {
-      changes.previously[key] = nested.previously
-    }
-    if (hasKeys(nested.added)) {
-      changes.added[key] = nested.added
-    }
-  },
+  }
+  if (retained !== Object.keys(before).length) {
+    recordRemovals(changes, before, after, skip)
+  }
+  return changes
 }
 
 // Builds the `previously`/`added` sections Dota would have sent for the step from `before`
@@ -354,7 +377,8 @@ export const rebuildChanges = function rebuildChanges(
   after: JsonObject,
   skip: ReadonlySet<string> = NO_KEYS
 ): RebuiltChanges {
-  return changeRebuilder.rebuild(before, after, skip)
+  const { added = {}, previously = {} } = diffPacket(before, after, skip)
+  return { added, previously }
 }
 
 // After a POST times out, Dota sends the next packet as full state with no `previously` or
@@ -381,12 +405,7 @@ export const fillMissingChanges = function fillMissingChanges(
   const before = recent ? asJsonObject(baseline.body) : null
   const after = asJsonObject(req.body)
   if (!hasDotaChanges && before !== null && after !== null) {
-    const { added, previously } = rebuildChanges(before, after, PACKET_META_KEYS)
-    Object.assign(
-      req.body,
-      hasKeys(previously) ? { previously } : {},
-      hasKeys(added) ? { added } : {}
-    )
+    Object.assign(req.body, diffPacket(before, after, PACKET_META_KEYS))
   }
   next()
 }
