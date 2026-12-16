@@ -89,11 +89,7 @@ vi.mock('../dota-patch-checker', () => ({ initDotaPatchChecker: vi.fn() }))
 vi.mock('../gsi-handler', () => ({ emitMinimapBlockerStatus: vi.fn() }))
 vi.mock('../global-event-emitter', () => ({
   expireChangeBaseline: vi.fn<() => boolean>(),
-  fillMissingChanges: vi.fn<() => void>(),
-  newData: vi.fn(),
-  processChanges: () => vi.fn(),
-  processUnmarkedKillListChanges: vi.fn(),
-  recoverMultiAccount: vi.fn(),
+  processLivePacket: vi.fn(),
 }))
 vi.mock('../lib/consts', () => ({ gsiHandlers: gsiState.handlers }))
 vi.mock('../lib/matchData', () => ({ MatchDataService: class {} }))
@@ -102,7 +98,7 @@ vi.mock('../lib/remind-unresolved-matches', () => ({
 }))
 vi.mock('../lib/twitch-utils', () => ({ deleteClipsBatch: vi.fn() }))
 vi.mock('../setup-signals', () => ({ recordOverlaySocketActivity }))
-vi.mock('../validate-token', () => ({ validateToken: vi.fn() }))
+vi.mock('../validate-token', () => ({ validateTokenRequest: vi.fn() }))
 
 const { default: GSIServer } = await import('../gsi-server')
 

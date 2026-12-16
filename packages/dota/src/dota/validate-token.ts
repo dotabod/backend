@@ -1,5 +1,6 @@
+import type { IncomingHttpHeaders } from 'node:http'
+
 import { logger } from '@dotabod/shared-utils'
-import type { Request, RequestHandler } from 'express'
 
 import getDBUser from '../db/get-db-user'
 import type { Packet } from '../types'
@@ -16,7 +17,7 @@ export interface AuthenticatedGsiPacket extends Packet {
 
 export interface ValidateTokenRequest {
   body: AuthenticatedGsiPacket
-  headers: Request['headers']
+  headers: IncomingHttpHeaders
   socket: {
     remoteAddress?: string
   }
@@ -51,14 +52,14 @@ export const validateTokenRequest = async function validateTokenRequest(
   // Sent from dota gsi config file
   const token = req.body.auth?.token
 
-  if (invalidTokens.has(token)) {
-    replyDiscarded(res, 'invalid')
+  if (typeof token !== 'string' || token.length === 0) {
+    logger.info('[GSI], Dropping message, no valid auth token', { forwardedIp })
+    replyGsi(res, 'missing')
     return
   }
 
-  if (token === undefined || token.length === 0) {
-    logger.info('[GSI], Dropping message, no valid auth token', { forwardedIp })
-    replyGsi(res, 'missing')
+  if (invalidTokens.has(token)) {
+    replyDiscarded(res, 'invalid')
     return
   }
 
@@ -99,18 +100,12 @@ export const validateTokenRequest = async function validateTokenRequest(
     invalidTokens.add(token)
     replyDiscarded(res, 'invalid')
   } catch (error) {
-    logger.info('[GSI] io.use Error checking auth 48', { error, token })
+    logger.info('[GSI] Error checking auth', {
+      error: error instanceof Error ? error.name : 'unknown',
+    })
     invalidTokens.add(token)
     replyDiscarded(res, 'invalid')
   } finally {
     pendingCheckAuth.delete(token)
   }
-}
-
-export const validateToken: RequestHandler<
-  Record<string, string>,
-  { error: string },
-  AuthenticatedGsiPacket
-> = async (req, res, next) => {
-  await validateTokenRequest(req, res, next)
 }

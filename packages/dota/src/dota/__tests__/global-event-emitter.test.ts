@@ -11,12 +11,10 @@ import {
   events,
   expireChangeBaseline,
   fillMissingChanges,
-  newData,
-  processChanges,
-  processUnmarkedKillListChanges,
+  emitPacket,
   rebuildChanges,
 } from '../global-event-emitter'
-import type { GsiEventData, GsiEventRequest } from '../global-event-emitter'
+import type { GsiEventData } from '../global-event-emitter'
 import type { GsiResponse } from '../gsi-response.js'
 import { gsiHandlers } from '../lib/consts'
 
@@ -57,12 +55,9 @@ let savedListeners: [string, SavedListener[]][] = []
 type JsonObject = Extract<Json, Record<string, Json | undefined>>
 type TestPacketInput = JsonObject | Parameters<typeof createPacketStub>[0]
 
-const next = function next(): void {}
-
 const response: GsiResponse = {
   end: vi.fn<GsiResponse['end']>(),
-  setHeader: vi.fn<GsiResponse['setHeader']>(),
-  status: vi.fn<GsiResponse['status']>(),
+  writeHead: vi.fn<GsiResponse['writeHead']>(),
 }
 
 const installHandlerSnapshot = function installHandlerSnapshot() {
@@ -85,28 +80,18 @@ const installSpies = function installSpies() {
 
 const runPost = function runPost(body: TestPacketInput) {
   const packet = Object.assign(createPacketStub(), body)
-  const req: GsiEventRequest = {
-    body: Object.assign(packet, { auth: { token: 'tkn' } }),
-  }
-  processChanges('previously')(req, response, next)
-  processChanges('added')(req, response, next)
-  processUnmarkedKillListChanges(req, response, next)
-  newData(req, response)
+  const bodyWithAuth = Object.assign(packet, { auth: { token: 'tkn' } })
+  emitPacket(bodyWithAuth, response)
 }
 
 // The production chain from gsi-server.ts, with the clock set to the packet's arrival time
 const runFilledPost = function runFilledPost(body: TestPacketInput, arrivedAtMs: number) {
   vi.setSystemTime(arrivedAtMs)
   const packet = Object.assign(createPacketStub(), body)
-  const req: GsiEventRequest = {
-    body: Object.assign(packet, { auth: { token: 'tkn' } }),
-  }
-  fillMissingChanges(req, response, next)
-  processChanges('previously')(req, response, next)
-  processChanges('added')(req, response, next)
-  processUnmarkedKillListChanges(req, response, next)
-  newData(req, response)
-  return req.body
+  const bodyWithAuth = Object.assign(packet, { auth: { token: 'tkn' } })
+  fillMissingChanges(bodyWithAuth)
+  emitPacket(bodyWithAuth, response)
+  return bodyWithAuth
 }
 
 // Sanitized from a live capture (2026-10-20): the game-end packet arrived after a
@@ -160,11 +145,11 @@ describe('global event emitter', () => {
 
   it('acknowledges the live packet with a JSON success response', () => {
     runPost(inProgressPacket)
-    expect(response.status).toHaveBeenLastCalledWith(200)
-    expect(response.setHeader).toHaveBeenLastCalledWith(
-      'Content-Type',
-      'application/json; charset=utf-8'
-    )
+    expect(response.writeHead).toHaveBeenLastCalledWith(200, {
+      'Content-Length': 15,
+      'Content-Type': 'application/json; charset=utf-8',
+      Vary: 'Origin',
+    })
     expect(response.end).toHaveBeenLastCalledWith('{"status":"ok"}')
   })
 
@@ -722,7 +707,7 @@ describe('global event emitter', () => {
   describe('downstream read path: client.gsi.* stays accessible (mirrors actual readers)', () => {
     // validateToken (runs before our middleware) sets client.gsi = req.body.
     // We simulate that here, then verify the field paths that real handlers read
-    // are still reachable after processChanges/newData run.
+    // are still reachable after emitPacket runs.
     it('items.teleport0.purchaser (newdata.ts:684 — hero slot detection)', () => {
       const body = {
         hero: { id: 74 },

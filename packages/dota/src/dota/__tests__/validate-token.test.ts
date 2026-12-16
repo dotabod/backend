@@ -48,8 +48,7 @@ const makeResponse = function makeResponse(): ResponseHarness {
     end(value) {
       bodies.push(value)
     },
-    setHeader: vi.fn<GsiResponse['setHeader']>(),
-    status(code) {
+    writeHead(code) {
       statusCalls.push(code)
     },
   }
@@ -79,6 +78,20 @@ describe('validateToken cleanup', () => {
     invalidTokens.clear()
     lookingupToken.clear()
     pendingCheckAuth.clear()
+  })
+
+  it('rejects non-string tokens before caching or looking up a user', async () => {
+    const request = makeRequest()
+    Object.assign(request.body, { auth: { token: 123 } })
+    const { response, bodies } = makeResponse()
+    const next = vi.fn<ValidateTokenNext>()
+
+    await validateToken(request, response, next)
+
+    expect(bodies).toStrictEqual(['{"error":"Invalid request! No token provided."}'])
+    expect(getDBUserMock).not.toHaveBeenCalled()
+    expect(next).not.toHaveBeenCalled()
+    expect(pendingCheckAuth.size).toBe(0)
   })
 
   it('releases pending auth after a successful online lookup and assigns GSI', async () => {
@@ -120,10 +133,6 @@ describe('validateToken cleanup', () => {
 
     expect(statusCalls).toStrictEqual([200])
     expect(bodies).toStrictEqual(['{"error":"Stream offline"}'])
-    expect(response.setHeader).toHaveBeenCalledWith(
-      'Content-Type',
-      'application/json; charset=utf-8'
-    )
     expect(client.pendingGsi).toBe(request.body)
     expect([client.pendingGsiUpdatedAt, client.gsi, client.gsiUpdatedAt]).toStrictEqual([
       receivedAt,

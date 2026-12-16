@@ -1,5 +1,4 @@
 import type { Json } from '@dotabod/shared-utils'
-import type { NextFunction } from 'express'
 
 import type { DotaEvent } from '../types'
 import type { GSIHandlerType } from './gsi-handler-types.js'
@@ -71,10 +70,6 @@ const multiAccountRecoveryPackets = new WeakSet<AuthenticatedGsiPacket>()
 const killListSnapshots = new WeakMap<object, { matchId: string; values: Record<string, number> }>()
 type JsonObject = Extract<Json, Record<string, Json | undefined>>
 type GsiChangeSection = 'added' | 'previously'
-
-export interface GsiEventRequest {
-  body: AuthenticatedGsiPacket
-}
 
 // Snapshot of registered event names + every dotted prefix. Built lazily on
 // the first POST so all gsiEventLoader registrations have run. Audit confirms
@@ -238,15 +233,15 @@ const recursiveEmit = function recursiveEmit(
   }
 }
 
-export const processChanges = function processChanges(section: GsiChangeSection) {
-  return function handle(req: GsiEventRequest, _res: GsiResponse, next: NextFunction) {
-    const changed = asJsonObject(req.body[section])
-    const body = asJsonObject(req.body)
-    const token = req.body.auth?.token
-    if (changed !== null && body !== null && token !== undefined && token.length > 0) {
-      recursiveEmit('', changed, body, { knownEvents: ensureIndex(), token })
-    }
-    next()
+const processChanges = function processChanges(
+  packet: AuthenticatedGsiPacket,
+  section: GsiChangeSection
+): void {
+  const changed = asJsonObject(packet[section])
+  const body = asJsonObject(packet)
+  const token = packet.auth?.token
+  if (changed !== null && body !== null && token !== undefined && token.length > 0) {
+    recursiveEmit('', changed, body, { knownEvents: ensureIndex(), token })
   }
 }
 
@@ -382,29 +377,25 @@ export const rebuildChanges = function rebuildChanges(
 // `added`, so every transition in it (game end, game state, hero) would never be emitted.
 // Rebuild those sections from the last packet this handler processed.
 export const fillMissingChanges = function fillMissingChanges(
-  req: GsiEventRequest,
-  _res: GsiResponse,
-  next: NextFunction
+  packet: AuthenticatedGsiPacket
 ): void {
-  const token = req.body.auth?.token
+  const token = packet.auth?.token
   const handler = token === undefined || token.length === 0 ? undefined : gsiHandlers.get(token)
   if (handler === undefined) {
-    next()
     return
   }
 
   const now = Date.now()
   const baseline = lastProcessedPackets.get(handler)
-  lastProcessedPackets.set(handler, { at: now, body: req.body })
+  lastProcessedPackets.set(handler, { at: now, body: packet })
 
-  const hasDotaChanges = req.body.previously !== undefined || req.body.added !== undefined
+  const hasDotaChanges = packet.previously !== undefined || packet.added !== undefined
   const recent = baseline !== undefined && now - baseline.at <= MAX_BASELINE_AGE_MS
   const before = recent ? asJsonObject(baseline.body) : null
-  const after = asJsonObject(req.body)
+  const after = asJsonObject(packet)
   if (!hasDotaChanges && before !== null && after !== null) {
-    Object.assign(req.body, diffPacket(before, after, PACKET_META_KEYS))
+    Object.assign(packet, diffPacket(before, after, PACKET_META_KEYS))
   }
-  next()
 }
 
 const hasKillMarker = function hasKillMarker(
@@ -445,38 +436,31 @@ const snapshotKills = function snapshotKills(
   return unmarkedIncreases
 }
 
-export const processUnmarkedKillListChanges = function processUnmarkedKillListChanges(
-  req: GsiEventRequest,
-  _res: GsiResponse,
-  next: NextFunction
+const processUnmarkedKillListChanges = function processUnmarkedKillListChanges(
+  packet: AuthenticatedGsiPacket
 ): void {
-  const token = req.body.auth?.token
+  const token = packet.auth?.token
   if (token === undefined || token.length === 0) {
-    next()
     return
   }
   const handler = gsiHandlers.get(token)
-  const current = req.body.player?.kill_list
+  const current = packet.player?.kill_list
 
-  if (!handler || !isPlayingMatch(req.body) || current === null || current === undefined) {
-    next()
+  if (!handler || !isPlayingMatch(packet) || current === null || current === undefined) {
     return
   }
 
-  const unmarkedIncreases = snapshotKills(handler, req.body, current)
+  const unmarkedIncreases = snapshotKills(handler, packet, current)
   if (unmarkedIncreases !== undefined) {
     events.emit('player:kill_list', unmarkedIncreases, token)
   }
-
-  next()
 }
 
-export const recoverMultiAccount = async function recoverMultiAccount(
-  req: GsiEventRequest,
-  _res: GsiResponse,
-  next: NextFunction
+export const processLivePacket = async function processLivePacket(
+  packet: AuthenticatedGsiPacket,
+  res: GsiResponse
 ): Promise<void> {
-  const token = req.body.auth?.token
+  const token = packet.auth?.token
   const handler = token !== undefined && token.length > 0 ? gsiHandlers.get(token) : undefined
 
   if (
@@ -485,10 +469,11 @@ export const recoverMultiAccount = async function recoverMultiAccount(
     handler.client.multiAccount !== 0
   ) {
     await handler.updateSteam32Id()
-    multiAccountRecoveryPackets.add(req.body)
+    multiAccountRecoveryPackets.add(packet)
   }
 
-  next()
+  fillMissingChanges(packet)
+  emitPacket(packet, res)
 }
 
 export const consumeMultiAccountRecovery = function consumeMultiAccountRecovery(
@@ -499,10 +484,16 @@ export const consumeMultiAccountRecovery = function consumeMultiAccountRecovery(
   return recovered
 }
 
-export const newData = function newData(req: GsiEventRequest, res: GsiResponse) {
-  const token = req.body.auth?.token
+export const emitPacket = function emitPacket(
+  packet: AuthenticatedGsiPacket,
+  res: GsiResponse
+): void {
+  processChanges(packet, 'previously')
+  processChanges(packet, 'added')
+  processUnmarkedKillListChanges(packet)
+  const token = packet.auth?.token
   if (token !== undefined && token.length > 0) {
-    events.emit('newdata', req.body, token)
+    events.emit('newdata', packet, token)
   }
   replyGsi(res, 'ok')
 }

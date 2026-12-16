@@ -208,8 +208,7 @@ const installRedisClient = function installRedisClient(shouldThrow = false) {
 installRedisClient()
 
 const { checkAccountSharing, __resetAccountSharingLogCacheForTests } = await import('../newdata')
-const { events, newData, processChanges, recoverMultiAccount } =
-  await import('../../../global-event-emitter')
+const { events, processLivePacket } = await import('../../../global-event-emitter')
 const { gsiHandlers } = await import('../../../lib/consts')
 const eventHandlerModule = await import('../../event-handler')
 const eventHandler = eventHandlerModule.default
@@ -393,28 +392,19 @@ describe('account sharing safeguards', () => {
         ward_purchase_cooldown: 0,
         win_team: 'radiant',
       }
-      const req: Parameters<typeof recoverMultiAccount>[0] = {
-        body: createPacketStub({
-          auth: { token },
-          map: currentMap,
-          previously: createPacketStub({
-            map: { ...currentMap, win_team: 'none' },
-          }),
+      const packet = createPacketStub({
+        auth: { token },
+        map: currentMap,
+        previously: createPacketStub({
+          map: { ...currentMap, win_team: 'none' },
         }),
-      }
+      })
       const res: GsiResponse = {
         end: vi.fn<GsiResponse['end']>(),
-        setHeader: vi.fn<GsiResponse['setHeader']>(),
-        status: vi.fn<GsiResponse['status']>(),
+        writeHead: vi.fn<GsiResponse['writeHead']>(),
       }
 
-      await recoverMultiAccount(req, res, () => {
-        processChanges('previously')(req, res, () => {
-          processChanges('added')(req, res, () => {
-            newData(req, res)
-          })
-        })
-      })
+      await processLivePacket(packet, res)
       order.push(winTeamHandlerCalls ? 'win' : 'missing-win')
 
       expect(order).toStrictEqual(['recover', 'win'])
