@@ -23,7 +23,7 @@
       "entry": ["src/example-client.ts", "tests/**/*.ts"]
     },
     "packages/shared-utils": {},
-    "packages/steam": {},
+    "packages/steam": { "entry": ["src/__tests__/resource-workload.ts"] },
     "packages/twitch-chat": {
       "entry": ["src/**/__tests__/**/*.ts"]
     },

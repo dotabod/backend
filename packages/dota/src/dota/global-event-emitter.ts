@@ -1,6 +1,7 @@
 import type { Json } from '@dotabod/shared-utils'
 
-import type { DotaEvent } from '../types'
+import { GsiEvent } from './gsi-event.js'
+import type { GsiEventData } from './gsi-event.js'
 import type { GSIHandlerType } from './gsi-handler-types.js'
 import { replyGsi } from './gsi-response.js'
 import type { GsiResponse } from './gsi-response.js'
@@ -8,20 +9,9 @@ import { gsiHandlers } from './lib/consts'
 import { isPlayingMatch } from './lib/is-playing-match'
 import type { AuthenticatedGsiPacket } from './validate-token'
 
-export type GsiEventData = AuthenticatedGsiPacket | DotaEvent | Json
+export type { GsiEventData } from './gsi-event.js'
 type GsiEventListener = (data: GsiEventData, token: string) => void
 type TargetListener = (event: Event) => void
-
-class GsiEvent extends Event {
-  readonly data: GsiEventData
-  readonly token: string
-
-  constructor(name: string, data: GsiEventData, token: string) {
-    super(name)
-    this.data = data
-    this.token = token
-  }
-}
 
 export class GsiEventBus {
   private readonly target = new EventTarget()

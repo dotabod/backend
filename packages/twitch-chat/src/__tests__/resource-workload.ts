@@ -55,7 +55,7 @@ const sendBatch = async function sendBatch(batch: number): Promise<void> {
     begin()
   }
   delivered = Promise.withResolvers<number>()
-  await Promise.all(Array.from({ length: 100 }, (_, i) => send(i)))
+  await Promise.all(Array.from({ length: 100 }, async (_, i) => await send(i)))
   await delivered.promise
   if (batch < 110) {
     await sendBatch(batch + 1)
