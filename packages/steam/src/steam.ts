@@ -41,9 +41,10 @@ interface GcQueries {
 }
 
 const hasGcQueries = function hasGcQueries(value: unknown): value is GcQueries {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
   return (
-    typeof value === 'object' &&
-    value !== null &&
     'requestProfileCard' in value &&
     typeof value.requestProfileCard === 'function' &&
     'requestMatchMinimalDetails' in value &&
