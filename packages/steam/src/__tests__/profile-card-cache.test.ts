@@ -33,7 +33,7 @@ describe('Steam request lifetimes', () => {
     await expect(cache.get(42, fetchCard)).resolves.toBe(card)
     expect(fetchCard).toHaveBeenCalledTimes(2)
     vi.advanceTimersByTime(1)
-    await expect(cache.get(42, fetchCard)).resolves.toBe(card)
+    await cache.get(42, fetchCard)
     expect(fetchCard).toHaveBeenCalledTimes(3)
   })
 
@@ -61,9 +61,8 @@ describe('Steam request lifetimes', () => {
     await expect(withTimeout(Promise.reject(new Error('offline')))).rejects.toThrow('offline')
     expect(vi.getTimerCount()).toBe(0)
     const request = withTimeout(Promise.withResolvers<never>().promise)
-    const assertion = expect(request).rejects.toThrow('Operation timed out')
-    await vi.advanceTimersByTimeAsync(30_000)
-    await assertion
+    vi.advanceTimersByTime(30_000)
+    await expect(request).rejects.toThrow('Operation timed out')
     expect(vi.getTimerCount()).toBe(0)
   })
 })

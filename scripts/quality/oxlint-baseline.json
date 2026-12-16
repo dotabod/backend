@@ -12540,22 +12540,6 @@
         "severity": "error"
       }
     },
-    "599ba65ce31daac8e59d35169e6df52a2ba055df4cc8e932a25183285d161f92": {
-      "count": 2,
-      "diagnostic": {
-        "code": "typescript(prefer-promise-reject-errors)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["if (err !== null && err !== undefined) {", "reject(err)", "}"],
-            "message": "",
-            "span": "reject(err)"
-          }
-        ],
-        "message": "Expected the Promise rejection reason to be an Error.",
-        "severity": "error"
-      }
-    },
     "59e32136dc94b58e35170dca58120bb3b8db2ea1040e37bfe3222d169422163b": {
       "count": 1,
       "diagnostic": {
@@ -14421,26 +14405,6 @@
           }
         ],
         "message": "Unsafe call of a(n) `error` type typed value.",
-        "severity": "error"
-      }
-    },
-    "666e24f52073dc3a1a3ac72fe1810655e6677483004c9fe8fc30fee149f3fa3d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "public requestMatchDetails = async (matchIds: number): Promise<unknown> =>",
-              "await new Promise((resolve, reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "new Promise((resolve, reject) => {\n      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {\n        reject(new CustomError('Not connected to Dota 2 GC'))\n      } else {\n        this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {\n          if (err !== null && err !== undefined) {\n            reject(err)\n          }\n          resolve(data)\n        })\n      }\n    })"
-          }
-        ],
-        "message": "Avoid creating new promises",
         "severity": "error"
       }
     },
@@ -19694,26 +19658,6 @@
         "severity": "error"
       }
     },
-    "9269324a6586329a08a8116ed9ee5dcca67be24d9697203689bb0fc3a34c3208": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(prefer-promise-reject-errors)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "logger.error('[STEAM] Error getting medal', { account, err })",
-              "reject(err)",
-              "}"
-            ],
-            "message": "",
-            "span": "reject(err)"
-          }
-        ],
-        "message": "Expected the Promise rejection reason to be an Error.",
-        "severity": "error"
-      }
-    },
     "92d519c9e6dc1d31226ad155f23810edec01b5c3c5303b51af8848deaecc5905": {
       "count": 1,
       "diagnostic": {
@@ -23088,26 +23032,6 @@
           }
         ],
         "message": "Unsafe member access .requires_refresh on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "aa2176b07bebae66d42a5cb667e508384b25e16b55f79875a3039439874d8bb8": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "): Promise<MatchMinimalDetailsResponse> =>",
-              "await new Promise((resolve, reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "new Promise((resolve, reject) => {\n      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {\n        reject(new CustomError('Not connected to Dota 2 GC'))\n      } else {\n        this.dota2.requestMatchMinimalDetails(\n          matchIds,\n          (err: unknown, data: MatchMinimalDetailsResponse) => {\n            if (err !== null && err !== undefined) {\n              reject(err)\n            }\n            resolve(data)\n          }\n        )\n      }\n    })"
-          }
-        ],
-        "message": "Avoid creating new promises",
         "severity": "error"
       }
     },
@@ -34199,26 +34123,6 @@
           }
         ],
         "message": "Promise returned in function argument where a void return was expected.",
-        "severity": "error"
-      }
-    },
-    "faaf35283dbe4a5e9cfdedb58b718a530f3bd8dec37d827a9f471a6518f3bbaa": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "private async fetchProfileCard(account: number): Promise<Cards> {",
-              "return await new Promise<Cards>((resolve, reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "new Promise<Cards>((resolve, reject) => {\n      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {\n        reject(new CustomError('Error getting medal'))\n      } else {\n        this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {\n          if (err !== null && err !== undefined) {\n            logger.error('[STEAM] Error getting medal', { account, err })\n            reject(err)\n          }\n          resolve(card)\n        })\n      }\n    })"
-          }
-        ],
-        "message": "Avoid creating new promises",
         "severity": "error"
       }
     },

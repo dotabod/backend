@@ -2,6 +2,7 @@ import type { Json } from '@dotabod/shared-utils'
 import type { NextFunction } from 'express'
 
 import type { DotaEvent } from '../types'
+import type { GSIHandlerType } from './gsi-handler-types.js'
 import { gsiHandlers } from './lib/consts'
 import { isPlayingMatch } from './lib/is-playing-match'
 import type { AuthenticatedGsiPacket } from './validate-token'
@@ -267,7 +268,7 @@ const lastProcessedPackets = new WeakMap<object, { at: number; body: Authenticat
 // A cached handler can outlive a stream by days. Drop its unusable snapshot
 // even when no subsequent packet arrives to replace it.
 export const expireChangeBaseline = function expireChangeBaseline(
-  handler: object,
+  handler: GSIHandlerType,
   now: number
 ): boolean {
   const baseline = lastProcessedPackets.get(handler)

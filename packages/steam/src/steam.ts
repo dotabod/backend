@@ -605,20 +605,20 @@ class Dota {
     }
   }
 
-  public requestMatchDetails = async (matchIds: number): Promise<unknown> =>
-    await new Promise((resolve, reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        reject(new CustomError('Not connected to Dota 2 GC'))
+  public requestMatchDetails = async (matchIds: number): Promise<unknown> => {
+    if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
+      throw new CustomError('Not connected to Dota 2 GC')
+    }
+    const request = Promise.withResolvers<unknown>()
+    this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {
+      if (err !== null && err !== undefined) {
+        request.reject(err instanceof Error ? err : new Error(String(err)))
       } else {
-        this.dota2.requestMatchDetails(matchIds, (err: unknown, data: unknown) => {
-          if (err !== null && err !== undefined) {
-            reject(err)
-            return
-          }
-          resolve(data)
-        })
+        request.resolve(data)
       }
     })
+    return await request.promise
+  }
 
   // node-dota2 emits this after ~30s of unanswered ClientHellos but does NOT
   // stand its own knock timer down. The old handler re-launched on a 30s
@@ -736,20 +736,19 @@ class Dota {
   }
 
   private async fetchProfileCard(account: number): Promise<Cards> {
-    return await new Promise<Cards>((resolve, reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        reject(new CustomError('Error getting medal'))
+    if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
+      throw new CustomError('Error getting medal')
+    }
+    const request = Promise.withResolvers<Cards>()
+    this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {
+      if (err !== null && err !== undefined) {
+        logger.error('[STEAM] Error getting medal', { account, err })
+        request.reject(err instanceof Error ? err : new Error(String(err)))
       } else {
-        this.dota2.requestProfileCard(account, (err: unknown, card: Cards) => {
-          if (err !== null && err !== undefined) {
-            logger.error('[STEAM] Error getting medal', { account, err })
-            reject(err)
-            return
-          }
-          resolve(card)
-        })
+        request.resolve(card)
       }
     })
+    return await request.promise
   }
 
   promiseTimeout = async <T>(promise: Promise<T>, ms: number, reason: string): Promise<T> =>
@@ -775,8 +774,10 @@ class Dota {
     })
 
   public async getCard(account: number): Promise<Cards> {
-    return await this.cache.get(account, () =>
-      this.promiseTimeout(this.fetchProfileCard(account), 1000, 'Error getting medal')
+    return await this.cache.get(
+      account,
+      async () =>
+        await this.promiseTimeout(this.fetchProfileCard(account), 1000, 'Error getting medal')
     )
   }
 
@@ -813,23 +814,23 @@ class Dota {
 
   public requestMatchMinimalDetails = async (
     matchIds: number[]
-  ): Promise<MatchMinimalDetailsResponse> =>
-    await new Promise((resolve, reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        reject(new CustomError('Not connected to Dota 2 GC'))
-      } else {
-        this.dota2.requestMatchMinimalDetails(
-          matchIds,
-          (err: unknown, data: MatchMinimalDetailsResponse) => {
-            if (err !== null && err !== undefined) {
-              reject(err)
-              return
-            }
-            resolve(data)
-          }
-        )
+  ): Promise<MatchMinimalDetailsResponse> => {
+    if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
+      throw new CustomError('Not connected to Dota 2 GC')
+    }
+    const request = Promise.withResolvers<MatchMinimalDetailsResponse>()
+    this.dota2.requestMatchMinimalDetails(
+      matchIds,
+      (err: unknown, data: MatchMinimalDetailsResponse) => {
+        if (err !== null && err !== undefined) {
+          request.reject(err instanceof Error ? err : new Error(String(err)))
+        } else {
+          request.resolve(data)
+        }
       }
-    })
+    )
+    return await request.promise
+  }
 
   public static getInstance(): Dota {
     Dota.instance ??= new Dota()
