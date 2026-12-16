@@ -811,7 +811,7 @@ eventHandler.registerEvent('newdata', {
     const handleNewEventsPromise = handleNewEvents(data, dotaClient)
     const openBetsPromise = dotaClient.openBets(dotaClient.client)
     const checkPassiveMidasPromise = checkPassiveMidas(dotaClient.client)
-    const checkPassiveTpPromise = checkPassiveTp(dotaClient.client)
+    const checkPassiveTpPromise = checkPassiveTp(dotaClient.client, redisClient, say)
     const checkNeutralItemsPromise = dotaClient.neutralItemTimer.checkNeutralItems()
 
     // Create an array of promises, filtering out any that are undefined or null

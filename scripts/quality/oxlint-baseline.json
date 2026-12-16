@@ -563,26 +563,6 @@
         "severity": "error"
       }
     },
-    "04a2174b3e8a595657f1c566d38f31d280ef16c990dd783b53d58c7d270a1600": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "listenerRemoved = true",
-              "this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)",
-              "}"
-            ],
-            "message": "",
-            "span": "removeListener"
-          }
-        ],
-        "message": "Unsafe member access .removeListener on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "04a25289838a0ead6f7c1c155fabcdc30ac8d64da955027ae8947e47827df638": {
       "count": 1,
       "diagnostic": {
@@ -3357,35 +3337,6 @@
         "severity": "error"
       }
     },
-    "17b307cfc2a1d29b065771076be6f8d2dfedd257690ed8b9477319bbed5ced7a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "if (passiveTpData.firstNoticedPassive !== 0 && passiveTpData.told === 0) {",
-              "await resetPassiveTime(client.token)",
-              "return"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          },
-          {
-            "context": [
-              "",
-              "const resetPassiveTime = async function resetPassiveTime(token: string) {",
-              "// Reset the passive tp data in Redis"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          }
-        ],
-        "message": "'resetPassiveTime' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "1816646a2281bad2f4ce9abad42d5637551a1ece9279919957c5e812619b5c74": {
       "count": 1,
       "diagnostic": {
@@ -4196,26 +4147,6 @@
           }
         ],
         "message": "Unsafe member access .schema on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "1e72fde56c85315afca1039a48d8a9c270fac800c35bfbafa9295801354ecf5d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "this.dota2.requestSourceTVGames({ start_game: start })",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "this.dota2.requestSourceTVGames"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -5902,26 +5833,6 @@
           }
         ],
         "message": "'heroName' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
-    "2b3793babc5b421fd159589d90e38d111bc04aa8dd241d9eb7a3b4052d744a0f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "listenerRemoved = true",
-              "this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)",
-              "}"
-            ],
-            "message": "",
-            "span": "this.dota2.removeListener"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -13678,26 +13589,6 @@
         "severity": "error"
       }
     },
-    "624c54d7ee4ed0090648fd54695d0959a2409cd0771eb8d3ed04f54511ce4ef2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "this.dota2.requestSourceTVGames({ start_game: start })",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "requestSourceTVGames"
-          }
-        ],
-        "message": "Unsafe member access .requestSourceTVGames on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "626e34b5b778f004b99a4f2f11b6c163c4e4c56f0fadd09e6c35ca8e887b50fc": {
       "count": 1,
       "diagnostic": {
@@ -15103,26 +14994,6 @@
           }
         ],
         "message": "Value returned in a context where a void return is expected.",
-        "severity": "error"
-      }
-    },
-    "6f3e29aeeb69d5b458ec77faa549687067084d03526fff9dba8a84747e1e7bd8": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-unused-vars)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "private async fetchGames(): Promise<SteamMatchDetails[]> {",
-              "return await new Promise((resolve, _reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "_reject"
-          }
-        ],
-        "message": "Parameter '_reject' is declared but never used.",
         "severity": "error"
       }
     },
@@ -16659,22 +16530,6 @@
           }
         ],
         "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
-    "7cf4d4718f418406cb719bfdbe392305d194c71ac5a80bffb78912c27beb228d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["", "this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)", ""],
-            "message": "",
-            "span": "this.dota2.on"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -23735,26 +23590,6 @@
         "severity": "error"
       }
     },
-    "b0993001e6ef9d2b7c27661181444554b95496ea482886fe158ecea29fd9bc34": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "// todo: make sure streamer has gold to buy tp?",
-              "export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {",
-              "if (!isPlayingMatch(client.gsi)) {"
-            ],
-            "message": "",
-            "span": "async function checkPassiveTp(client: SocketClient) {\n  if (!isPlayingMatch(client.gsi)) {\n    return\n  }\n  if (!client.stream_online) {\n    return\n  }\n  if (Number(client.gsi?.map?.clock_time) <= 30) {\n    return\n  }\n\n  const passiveTpData = (await redisClient.getJson<PassiveTpData>(`${client.token}:passiveTp`)) ?? {\n    firstNoticedPassive: 0,\n    told: 0,\n  }\n\n  const tp = client.gsi?.items?.teleport0\n  const hasTp = tp !== undefined && tp.name !== 'empty'\n  const deadge = client.gsi?.hero?.alive === false\n  if (hasTp) {\n    // they got a tp within 30s so no scolding\n    if (passiveTpData.firstNoticedPassive !== 0 && passiveTpData.told === 0) {\n      await resetPassiveTime(client.token)\n      return\n    }\n\n    // they got a tp after 30s so tell how long its been\n    if (passiveTpData.told !== 0) {\n      const seconds = Math.round(\n        (Date.now() - passiveTpData.told + PASSIVE_THRESHOLD_SECONDS) / 1000\n      )\n\n      if (deadge) {\n        say(\n          client,\n          t('chatters.tpFromDeath', {\n            channel: `@${client.name}`,\n            emote: 'Okayeg \ud83d\udc4d',\n            lng: client.locale,\n            seconds,\n          }),\n          { chattersKey: 'noTp' }\n        )\n        await resetPassiveTime(client.token)\n        return\n      }\n\n      say(\n        client,\n        t('chatters.tpFound', {\n          channel: `@${client.name}`,\n          emote: 'Okayeg \ud83d\udc4d',\n          lng: client.locale,\n          seconds,\n        }),\n        { chattersKey: 'noTp' }\n      )\n\n      await resetPassiveTime(client.token)\n      return\n    }\n  }\n\n  const currentTime = Date.now()\n  if (!hasTp && passiveTpData.told === 0 && passiveTpData.firstNoticedPassive === 0) {\n    // Set the time when passive midas was first noticed\n    await redisClient.setJson(`${client.token}:passiveTp`, {\n      ...passiveTpData,\n      firstNoticedPassive: currentTime,\n    })\n    return false\n  }\n  if (\n    !hasTp &&\n    currentTime - passiveTpData.firstNoticedPassive > PASSIVE_THRESHOLD_SECONDS &&\n    passiveTpData.told === 0\n  ) {\n    await redisClient.setJson(`${client.token}:passiveTp`, {\n      ...passiveTpData,\n      told: Date.now(),\n    })\n    say(\n      client,\n      t('chatters.noTp', {\n        channel: `@${client.name}`,\n        emote: 'HECANT',\n        lng: client.locale,\n      }),\n      { chattersKey: 'noTp' }\n    )\n    return true\n  }\n}"
-          }
-        ],
-        "message": "async function `checkPassiveTp` has a complexity of 23. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "b0a8924033a90006f7826370ff0a9e94f4ad1739e6c3ac725d5130fa4097e694": {
       "count": 1,
       "diagnostic": {
@@ -24487,31 +24322,6 @@
         "severity": "error"
       }
     },
-    "b732d12fd7ccf2767db1ee932366200e838df1e240211ead9795ed762857f4bf": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [")", "await resetPassiveTime(client.token)", "return"],
-            "message": "",
-            "span": "resetPassiveTime"
-          },
-          {
-            "context": [
-              "",
-              "const resetPassiveTime = async function resetPassiveTime(token: string) {",
-              "// Reset the passive tp data in Redis"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          }
-        ],
-        "message": "'resetPassiveTime' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "b7459a85025227a283cad476a50486623acc5d2ed2ab4ac6dce1053bae51784a": {
       "count": 1,
       "diagnostic": {
@@ -24945,31 +24755,6 @@
         "severity": "error"
       }
     },
-    "bad6db85d463da2e1a78d0cc0b38c3d2dc1eb296ee13c81f8aa9a3a585d815ae": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": ["", "await resetPassiveTime(client.token)", "return"],
-            "message": "",
-            "span": "resetPassiveTime"
-          },
-          {
-            "context": [
-              "",
-              "const resetPassiveTime = async function resetPassiveTime(token: string) {",
-              "// Reset the passive tp data in Redis"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          }
-        ],
-        "message": "'resetPassiveTime' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "badda0cef32a90571d2238cd65a79213acc99b1027483677764bceaa2351e61f": {
       "count": 1,
       "diagnostic": {
@@ -25095,22 +24880,6 @@
           }
         ],
         "message": "Promise constructor parameters must be named to match `^_?resolve$`",
-        "severity": "error"
-      }
-    },
-    "bbfa719efc9379e940ef657ac8058a960b7123fda3f7d6449810f939d06f887d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["", "this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)", ""],
-            "message": "",
-            "span": "on"
-          }
-        ],
-        "message": "Unsafe member access .on on an `error` typed value.",
         "severity": "error"
       }
     },
@@ -27777,26 +27546,6 @@
         "severity": "error"
       }
     },
-    "cee0f1e26daac1d75a27fa95371c7a594bbcbc3b89124c1a4127ad4a5f47ae08": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-warning-comments)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "// todo: make sure streamer has gold to buy tp?",
-              "export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {"
-            ],
-            "message": "",
-            "span": "// todo: make sure streamer has gold to buy tp?"
-          }
-        ],
-        "message": "Unexpected 'todo' comment: todo: make sure streamer has gold to buy...",
-        "severity": "error"
-      }
-    },
     "cf21b4d365d42fb52b3cea7b5d1269043ed681a17edde500b994cc19074a74f4": {
       "count": 1,
       "diagnostic": {
@@ -28365,22 +28114,6 @@
         "severity": "error"
       }
     },
-    "d33a3429d7d3bc96142914ee435cc110d843659d3fa07b77585f3ca4fa61c21a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(consistent-return)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [")", "return true", "}"],
-            "message": "",
-            "span": "return true"
-          }
-        ],
-        "message": "Async function 'checkPassiveTp' expected no return value.",
-        "severity": "error"
-      }
-    },
     "d370e0dc0b785510c80861ee3849c057213fa86f5804859b1151731898b7c7c8": {
       "count": 1,
       "diagnostic": {
@@ -28454,26 +28187,6 @@
           }
         ],
         "message": "Unsafe assignment of an error typed value.",
-        "severity": "error"
-      }
-    },
-    "d3cf22af7cfbeff7bb8a5d67d31c34281c178c6a7dfed5d64f09224d360ec79b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(class-methods-use-this)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "// Get unique games and map them to the required structure",
-              "private getUniqueGames(games: SteamMatchDetails[], time: Date) {",
-              "return games"
-            ],
-            "message": "",
-            "span": "getUniqueGames"
-          }
-        ],
-        "message": "Expected method `getUniqueGames` to have this.",
         "severity": "error"
       }
     },
@@ -28806,26 +28519,6 @@
           }
         ],
         "message": "Refactor this union type to have less than 3 elements.",
-        "severity": "error"
-      }
-    },
-    "d5e97b656cfaf5f9be825329463e25a32b52b7846b2084dd0a2f4b4e86115dd9": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(todo-tag)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "// todo: make sure streamer has gold to buy tp?",
-              "export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {"
-            ],
-            "message": "",
-            "span": "todo"
-          }
-        ],
-        "message": "Complete the task associated to this \"TODO\" comment.",
         "severity": "error"
       }
     },
@@ -32106,42 +31799,6 @@
         "severity": "error"
       }
     },
-    "ece0cd402042a25c1214ce294bea6f93f6e16186f15aca6af938ba81a346a33c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "private async fetchGames(): Promise<SteamMatchDetails[]> {",
-              "return await new Promise((resolve, _reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "new Promise((resolve, _reject) => {\n      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {\n        return\n      }\n\n      let games: SteamMatchDetails[] = []\n      const startGame = 90\n      let listenerRemoved = false\n\n      // get a count of the match ids that are unique\n\n      const removeListener = () => {\n        if (!listenerRemoved) {\n          listenerRemoved = true\n          this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)\n        }\n      }\n\n      const callbackNotSpecificGames = (data: {\n        specific_games: boolean\n        game_list: SteamMatchDetails[]\n        league_id: number\n        start_game: number\n      }) => {\n        games = games.concat(data?.game_list?.filter((game) => game.players?.length > 0))\n        // add match ids to unique set\n        if (data?.league_id === 0 && startGame === data?.start_game) {\n          removeListener()\n          resolve(this.filterUniqueGames(games))\n        }\n      }\n\n      this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)\n\n      // Timeout to clean up the listener if the promise never resolves\n      setTimeout(() => {\n        removeListener()\n      }, 30_000)\n\n      for (let start = 0; start < 100; start += 10) {\n        setTimeout(() => {\n          try {\n            this.dota2.requestSourceTVGames({ start_game: start })\n          } catch (error) {\n            logger.error('Error in Dota2Client.requestSourceTVGames:', error)\n          }\n        }, 50 * start)\n      }\n    })"
-          }
-        ],
-        "message": "Avoid creating new promises",
-        "severity": "error"
-      }
-    },
-    "ecee9815a07b57576867185606ecafee1a5745316a33c6937e7f592eec49fba3": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(consistent-return)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": ["})", "return false", "}"],
-            "message": "",
-            "span": "return false"
-          }
-        ],
-        "message": "Async function 'checkPassiveTp' expected no return value.",
-        "severity": "error"
-      }
-    },
     "ed0d0346e452aa247410d54ac8c7d9f8d75901435b0eeefde69496f89f012f22": {
       "count": 1,
       "diagnostic": {
@@ -33270,26 +32927,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "f5f798ea1ed06126b8d08f937df2428d1967d9fa484da650ad8779bdd16975cb": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(class-methods-use-this)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "// Filter unique games based on lobby_id",
-              "private filterUniqueGames(games: SteamMatchDetails[]): SteamMatchDetails[] {",
-              "return games.filter("
-            ],
-            "message": "",
-            "span": "filterUniqueGames"
-          }
-        ],
-        "message": "Expected method `filterUniqueGames` to have this.",
         "severity": "error"
       }
     },

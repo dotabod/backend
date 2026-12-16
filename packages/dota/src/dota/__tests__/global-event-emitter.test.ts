@@ -283,6 +283,15 @@ describe('global event emitter', () => {
       })
     })
 
+    it('keeps own properties on additions and removals and ignores __proto__', () => {
+      const after = { constructor: 2, empty: null, map: { clock_time: 22 } }
+      Object.defineProperty(after, '__proto__', { enumerable: true, value: { bad: true } })
+      expect(rebuildChanges({ map: { clock_time: 22 }, toString: 5 }, after)).toStrictEqual({
+        added: { constructor: true, empty: true },
+        previously: { toString: 5 },
+      })
+    })
+
     it('ignores skipped keys', () => {
       expect(
         rebuildChanges(

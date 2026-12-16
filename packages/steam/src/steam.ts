@@ -3,7 +3,6 @@ import { promisify } from 'node:util'
 
 // @ts-expect-error no types
 import Dota2 from 'dota2'
-import { Long } from 'mongodb'
 import retry from 'retry'
 // @ts-expect-error no types
 import steamErrors from 'steam-errors'
@@ -16,11 +15,9 @@ import MongoDBSingleton from './mongo-db-singleton'
 import { SteamPlayerSummaryService } from './player-summaries'
 import type { SteamPlayerSummary } from './player-summaries'
 import { getSocketIoServer } from './socket-server'
-import { isBadSourceTvGamesResponse } from './source-tv-games'
-import type { SourceTvGamesResponse } from './source-tv-games'
+import { hasSourceTvClient, SourceTvPoll, uniqueSourceTvGames } from './source-tv-games.js'
 import type { Cards, DelayedGames } from './types/index'
 import type { MatchMinimalDetailsResponse } from './types/match-minimal-details'
-import type { SteamMatchDetails } from './types/steam-match-details'
 import CustomError from './utils/custom-error'
 import { patchNodeDota2GcForSteamUser } from './utils/dota2-steam-user'
 import type { SteamLogOnDetails, SteamUserClient } from './utils/dota2-steam-user'
@@ -174,6 +171,7 @@ class Dota {
   private interval: NodeJS.Timeout | undefined
   private static instance: Dota | undefined
   private readonly cache = new ProfileCardCache()
+  private readonly sourceTv = new SourceTvPoll()
   private readonly user: SteamUserClient
   private readonly playerSummaries: SteamPlayerSummaryService
   public dota2
@@ -324,8 +322,11 @@ class Dota {
     const time = new Date()
 
     try {
-      const games = await this.fetchGames()
-      const uniqueGames = this.getUniqueGames(games, time)
+      if (!hasSourceTvClient(this.dota2)) {
+        throw new Error('Steam client does not support SourceTV')
+      }
+      const games = await this.sourceTv.fetch(this.dota2)
+      const uniqueGames = uniqueSourceTvGames(games)
 
       if (uniqueGames.length) {
         const mongo = MongoDBSingleton
@@ -365,89 +366,6 @@ class Dota {
     } catch (error) {
       logger.error('Error fetching games:', error)
     }
-  }
-
-  // Fetch games from the Dota2 game coordinator
-  private async fetchGames(): Promise<SteamMatchDetails[]> {
-    return await new Promise((resolve, _reject) => {
-      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {
-        return
-      }
-
-      const games: SteamMatchDetails[] = []
-      const startGame = 90
-      let listenerRemoved = false
-      let callbackNotSpecificGames: ((data: SourceTvGamesResponse | null) => void) | null = null
-
-      const removeListener = () => {
-        if (!listenerRemoved) {
-          listenerRemoved = true
-          this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)
-        }
-        callbackNotSpecificGames = null
-      }
-
-      // node-dota2 emits null for malformed GC responses; ignore it before accumulation.
-      callbackNotSpecificGames = (data) => {
-        if (!isBadSourceTvGamesResponse(data)) {
-          games.push(...data.game_list.filter((game) => game.players.length > 0))
-          // add match ids to unique set
-          if (data.league_id === 0 && startGame === data.start_game) {
-            removeListener()
-            resolve(this.filterUniqueGames(games))
-          }
-        }
-      }
-
-      this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)
-
-      // Timeout to clean up the listener if the promise never resolves
-      setTimeout(() => {
-        removeListener()
-      }, 30_000)
-
-      for (let start = 0; start < 100; start += 10) {
-        setTimeout(() => {
-          try {
-            this.dota2.requestSourceTVGames({ start_game: start })
-          } catch (error) {
-            logger.error('Error in Dota2Client.requestSourceTVGames:', error)
-          }
-        }, 50 * start)
-      }
-    })
-  }
-
-  // Filter unique games based on lobby_id
-  private filterUniqueGames(games: SteamMatchDetails[]): SteamMatchDetails[] {
-    return games.filter(
-      (game, index, self) =>
-        index === self.findIndex((candidate) => candidate.lobby_id.equals(game.lobby_id))
-    )
-  }
-
-  // Get unique games and map them to the required structure
-  private getUniqueGames(games: SteamMatchDetails[], time: Date) {
-    return games
-      .map((match) => ({
-        average_mmr: match.average_mmr,
-        createdAt: time,
-        game_mode: match.game_mode,
-        lobby_type: match.lobby_type,
-        match_id: new Long(match.match_id.low, match.match_id.high).toString(),
-        players:
-          // Removing underscores to save to db, so its in the same format as steam web api delayed games
-          match.players.map((player) => ({
-            accountid: player.account_id,
-            heroid: player.hero_id,
-          })),
-        server_steam_id: new Long(match.server_steam_id.low, match.server_steam_id.high).toString(),
-        spectators: match.spectators,
-      }))
-      .filter(
-        (match, index, self) =>
-          index === self.findIndex((tempMatch) => tempMatch.match_id === match.match_id)
-      )
   }
 
   private getCredentials(): { accountName: string; password: string } {
@@ -852,6 +770,7 @@ class Dota {
   public async exit(): Promise<boolean> {
     return await new Promise((resolve) => {
       clearInterval(this.interval)
+      this.sourceTv.cancel()
       clearInterval(this.gcTick)
       this.resetReconnectBackoff()
       this.dota2.exit()

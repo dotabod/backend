@@ -4,9 +4,7 @@ import { logger, supabase } from '@dotabod/shared-utils'
 import type { Database } from '@dotabod/shared-utils'
 
 import { initUserSubscriptions } from './init-user-subscriptions'
-import { getBotInstance } from './twitch/lib/bot-api-singleton'
 
-const botApi = getBotInstance()
 type UserUpdate = Database['public']['Tables']['users']['Update']
 
 const REPLICA_LAG_RETRY_MS = 1000
@@ -79,6 +77,8 @@ const isBannedUser = async function isBannedUser(
 const fetchUserUpdate = async function fetchUserUpdate(
   providerAccountId: string
 ): Promise<UserUpdate> {
+  const { getBotInstance } = await import('./twitch/lib/bot-api-singleton.js')
+  const botApi = getBotInstance()
   const stream = await botApi.streams.getStreamByUserId(providerAccountId)
   const streamer = await botApi.users.getUserById(providerAccountId)
   const userUpdate: UserUpdate = {}

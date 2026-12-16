@@ -15,6 +15,10 @@ RUN apt-get update && \
   python3-dev \
   && rm -rf /var/lib/apt/lists/*
 
+# The OCR inputs are tiny single-line crops. Avoid a team of OpenMP workers
+# in each Tesseract process when several clips are in flight.
+ENV OMP_THREAD_LIMIT=1
+
 # Set working directory
 WORKDIR /app
 

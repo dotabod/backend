@@ -31,6 +31,7 @@ overrides:
 
 patchedDependencies:
   steam-crypto@0.0.1: f660d1a533f85081dab059801eb0cf52da18049fd953454670e28364c0d69d68
+  steam-resources: 6f7e286a1ab9ee99348f9cdcf03a9786e0345119f37f95349905a5701cd80b11
 
 importers:
 
@@ -5378,7 +5379,7 @@ snapshots:
       long: 4.0.0
       merge: 2.1.1
       steam: https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb
-      steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5
+      steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5(patch_hash=6f7e286a1ab9ee99348f9cdcf03a9786e0345119f37f95349905a5701cd80b11)
       winston: 3.19.0
 
   dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee: {}
@@ -6749,7 +6750,7 @@ snapshots:
 
   steam-errors@1.0.0: {}
 
-  steam-resources@https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5:
+  steam-resources@https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5(patch_hash=6f7e286a1ab9ee99348f9cdcf03a9786e0345119f37f95349905a5701cd80b11):
     dependencies:
       bytebuffer: 5.0.1
       csv-parse: 7.0.3
@@ -6807,7 +6808,7 @@ snapshots:
       buffer-crc32: 0.2.13
       bytebuffer: 5.0.1
       steam-crypto: 0.0.1(patch_hash=f660d1a533f85081dab059801eb0cf52da18049fd953454670e28364c0d69d68)
-      steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5
+      steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5(patch_hash=6f7e286a1ab9ee99348f9cdcf03a9786e0345119f37f95349905a5701cd80b11)
 
   steamid@1.1.3:
     dependencies:

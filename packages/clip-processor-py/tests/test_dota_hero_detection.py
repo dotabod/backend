@@ -321,7 +321,7 @@ def test_read_top_bar_ranks_falls_back_to_ocr(monkeypatch):
     either alone — that is the whole reason the OCR path is kept.
     """
     monkeypatch.setattr(dhd, "_read_rank_font_exact", lambda *a, **k: None)
-    monkeypatch.setattr(dhd, "_ocr_text_from_region", lambda *a, **k: ("Rank 123", 90.0))
+    monkeypatch.setattr(dhd, "_ocr_regions", lambda regions, *a, **k: {i: ("Rank 123", 90.0) for i in regions})
     ranks = dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8))
     assert ranks == [123] * 10
 
@@ -333,18 +333,18 @@ def test_read_top_bar_ranks_prefers_font_exact(monkeypatch):
     def _boom(*a, **k):  # pragma: no cover - must not run
         raise AssertionError("OCR should not be called when font matching succeeds")
 
-    monkeypatch.setattr(dhd, "_ocr_text_from_region", _boom)
+    monkeypatch.setattr(dhd, "_ocr_regions", _boom)
     assert dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8)) == [2726] * 10
 
 
 def test_read_top_bar_ranks_uses_whitelist_config_and_upscale(monkeypatch):
     calls = []
 
-    def fake_ocr(region, lang=None, debug_name=None, config=None, upscale=1):
-        calls.append((config, upscale, region.shape))
-        return ("Rank 344", 96.0) if len(calls) == 6 else (None, 0.0)
+    def fake_ocr(regions, prefix, config=None, upscale=1):
+        calls.extend((config, upscale, region.shape) for region in regions.values())
+        return {5: ("Rank 344", 96.0)}
 
-    monkeypatch.setattr(dhd, "_ocr_text_from_region", fake_ocr)
+    monkeypatch.setattr(dhd, "_ocr_regions", fake_ocr)
     ranks = dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8))
     assert ranks == [None, None, None, None, None, 344, None, None, None, None]
     assert all(c[0] == dhd._TOPBAR_RANK_CONFIG and c[1] == 4 for c in calls)
@@ -1021,15 +1021,75 @@ def test_detect_color_bars_matches_when_colors_present():
 # --------------------------------------------------------------------------- #
 # isFrameDraft / processDraft
 # --------------------------------------------------------------------------- #
+def test_ocr_band_uses_one_process_and_preserves_slot_and_polarity(monkeypatch):
+    from pathlib import Path
+
+    paths = []
+
+    def read(manifest, **kwargs):
+        paths.extend(Path(manifest).read_text().splitlines())
+        assert kwargs["lang"] == "eng+rus"
+        assert kwargs["config"] == "--oem 3 --psm 7"
+        assert len(paths) == 6
+        a, b = [cv2.imread(path, 0) for path in paths[:2]]
+        assert np.all(a + b == 255)
+        return {
+            "page_num": [1, 1, 2, 2, 3, 4, 5, 5, 6, 6],
+            "level": [1, 5, 1, 5, 1, 1, 1, 5, 1, 5],
+            "text": ["", "noise", "", "Иван", "", "", "", "Long.er!", "", "alt"],
+            "conf": [-1, 34, -1, 80, -1, -1, -1, 72, -1, 72],
+        }
+
+    monkeypatch.setattr(dhd.pytesseract, "image_to_data", read)
+    boxes = [(0, 0, 20, 18), (-10, 0, -1, 20), (20, 0, 40, 18), (40, 0, 60, 18)]
+    assert dhd._ocr_name_boxes(np.zeros((18, 60, 3), np.uint8), boxes) == [
+        "Иван", None, None, "Long.er"
+    ]
+    assert all(not Path(path).exists() for path in paths)
+
+
+@pytest.mark.parametrize("pages", [[1, 2], [1, 2, 4, 3]])
+def test_incomplete_or_disordered_ocr_retries_individual_images(monkeypatch, pages):
+    calls = []
+
+    def read(image, **kwargs):
+        if isinstance(image, str):
+            return {"page_num": pages, "level": [1] * len(pages),
+                    "text": ["wrong"] * len(pages), "conf": [99] * len(pages)}
+        calls.append(image.shape)
+        return {"text": [f"name{len(calls)}"], "conf": [len(calls)]}
+
+    monkeypatch.setattr(dhd.pytesseract, "image_to_data", read)
+    crop = np.zeros((10, 20, 3), np.uint8)
+    assert dhd._ocr_regions({2: crop, 8: crop}, "namebox") == {
+        2: ("name2", 2.0), 8: ("name4", 4.0)
+    }
+    assert len(calls) == 4
+
+
+def test_read_top_bar_ranks_batches_only_missing_slots(monkeypatch):
+    ranks = iter([321, None, 43, None, 63, 7, 500, 1, 3991, 2026])
+    monkeypatch.setattr(dhd, "_read_rank_font_exact", lambda *args: next(ranks))
+
+    def read(regions, prefix, **kwargs):
+        assert list(regions) == [1, 3]
+        return {1: ("Rank 199", 94.0), 3: (None, 0.0)}
+
+    monkeypatch.setattr(dhd, "_ocr_regions", read)
+    assert dhd._read_top_bar_ranks(np.zeros((1080, 1920, 3), np.uint8)) == [
+        321, 199, 43, None, 63, 7, 500, 1, 3991, 2026
+    ]
+
+
 def test_is_frame_draft_true_when_names_detected():
     frame = np.zeros((1080, 1920, 3), np.uint8)
-    with patch.object(dhd, "_ocr_text_from_region", return_value=("PlayerName", 90.0)):
+    with patch.object(dhd, "_ocr_regions", side_effect=lambda regions, prefix: {i: ("PlayerName", 90.0) for i in regions}):
         assert dhd.isFrameDraft(frame) is True
 
 
 def test_is_frame_draft_false_when_no_names():
     frame = np.zeros((1080, 1920, 3), np.uint8)
-    with patch.object(dhd, "_ocr_text_from_region", return_value=(None, 0.0)):
+    with patch.object(dhd, "_ocr_regions", return_value={}):
         assert dhd.isFrameDraft(frame) is False
 
 

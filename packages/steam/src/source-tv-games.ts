@@ -1,14 +1,132 @@
-import type { SteamMatchDetails } from './types/steam-match-details'
+import { Long } from 'mongodb'
 
-export interface SourceTvGamesResponse {
+import type { SteamMatchDetails } from './types/steam-match-details.js'
+import { logger } from './utils/logger.js'
+
+interface SourceTvGamesResponse {
   game_list: SteamMatchDetails[]
   league_id: number
   specific_games: boolean
   start_game: number
 }
 
-export const isBadSourceTvGamesResponse = function isBadSourceTvGamesResponse(
-  response: SourceTvGamesResponse | null
-): response is null {
-  return response === null
+export type SourceTvListener = (data: SourceTvGamesResponse | null) => void
+
+interface SourceTvClient {
+  on: (event: 'sourceTVGamesData', listener: SourceTvListener) => void
+  removeListener: (event: 'sourceTVGamesData', listener: SourceTvListener) => void
+  requestSourceTVGames: (options: { start_game: number }) => void
+}
+
+export const hasSourceTvClient = function hasSourceTvClient(
+  value: unknown
+): value is SourceTvClient {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  if (!('on' in value) || typeof value.on !== 'function') {
+    return false
+  }
+  if (!('removeListener' in value) || typeof value.removeListener !== 'function') {
+    return false
+  }
+  return 'requestSourceTVGames' in value && typeof value.requestSourceTVGames === 'function'
+}
+
+const LAST_PAGE = 90
+
+// Responses have no request ID. A second GC ready event must not start a
+// competing collector or repeat the first collector's Mongo write.
+export class SourceTvPoll {
+  private stop: (() => void) | null = null
+
+  cancel(): void {
+    this.stop?.()
+  }
+
+  async fetch(client: SourceTvClient): Promise<SteamMatchDetails[]> {
+    if (this.stop !== null) {
+      return []
+    }
+    const { promise, resolve } = Promise.withResolvers<SteamMatchDetails[]>()
+    const games: SteamMatchDetails[] = []
+    const onPage: SourceTvListener = (page) => {
+      if (page === null) {
+        return
+      }
+      games.push(...page.game_list)
+      if (page.league_id === 0 && page.start_game === LAST_PAGE) {
+        resolve(games)
+      }
+    }
+
+    // Drop partial results if the final page never arrives.
+    this.stop = () => {
+      resolve([])
+    }
+    const timers = [setTimeout(this.stop, 30_000)]
+    try {
+      client.on('sourceTVGamesData', onPage)
+      for (let start = 0; start <= LAST_PAGE; start += 10) {
+        timers.push(
+          setTimeout(() => {
+            try {
+              client.requestSourceTVGames({ start_game: start })
+            } catch (error) {
+              logger.error('Error in Dota2Client.requestSourceTVGames:', error)
+            }
+          }, 50 * start)
+        )
+      }
+      return await promise
+    } finally {
+      this.stop = null
+      for (const timer of timers) {
+        clearTimeout(timer)
+      }
+      client.removeListener('sourceTVGamesData', onPage)
+    }
+  }
+}
+
+type SourceTvGame = Pick<
+  SteamMatchDetails,
+  'average_mmr' | 'game_mode' | 'lobby_type' | 'spectators'
+> & {
+  match_id: string
+  players: { accountid: number; heroid: number }[]
+  server_steam_id: string
+}
+
+export const uniqueSourceTvGames = function uniqueSourceTvGames(
+  games: readonly SteamMatchDetails[]
+): SourceTvGame[] {
+  const lobbies = new Set<string>()
+  const matches = new Set<string>()
+  const result: SourceTvGame[] = []
+  for (const game of games) {
+    const lobby = `${game.lobby_id.high}:${game.lobby_id.low}`
+    if (game.players.length === 0 || lobbies.has(lobby)) {
+      continue
+    }
+    // Preserve first lobby, then first match, even if this match is already known.
+    lobbies.add(lobby)
+    const matchId = new Long(game.match_id.low, game.match_id.high).toString()
+    if (!matches.has(matchId)) {
+      matches.add(matchId)
+      result.push({
+        average_mmr: game.average_mmr,
+        game_mode: game.game_mode,
+        lobby_type: game.lobby_type,
+        match_id: matchId,
+        players: game.players.map((player) => ({
+          accountid: player.account_id,
+          heroid: player.hero_id,
+        })),
+        server_steam_id: new Long(game.server_steam_id.low, game.server_steam_id.high).toString(),
+        spectators: game.spectators,
+      })
+    }
+  }
+  return result
 }
