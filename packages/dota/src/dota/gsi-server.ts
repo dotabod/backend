@@ -304,12 +304,13 @@ const authenticateSocket = async function authenticateSocket(
       }, 100)
       return
     }
-
-    next(new Error('Invalid token'))
   } catch (error) {
     logger.info('[GSI] Error checking auth', { error, token, twitchId })
     next(new Error('Authentication error'))
+    return
   }
+
+  next(new Error('Invalid token'))
 }
 
 const handleSocketAuth = function handleSocketAuth(socket: GsiSocket, next: (err?: Error) => void) {
