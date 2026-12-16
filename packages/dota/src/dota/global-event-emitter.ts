@@ -3,6 +3,8 @@ import type { NextFunction } from 'express'
 
 import type { DotaEvent } from '../types'
 import type { GSIHandlerType } from './gsi-handler-types.js'
+import { replyGsi } from './gsi-response.js'
+import type { GsiResponse } from './gsi-response.js'
 import { gsiHandlers } from './lib/consts'
 import { isPlayingMatch } from './lib/is-playing-match'
 import type { AuthenticatedGsiPacket } from './validate-token'
@@ -72,11 +74,6 @@ type GsiChangeSection = 'added' | 'previously'
 
 export interface GsiEventRequest {
   body: AuthenticatedGsiPacket
-}
-
-export interface GsiEventResponse {
-  json: (body: { status: string }) => GsiEventResponse
-  status: (code: number) => GsiEventResponse
 }
 
 // Snapshot of registered event names + every dotted prefix. Built lazily on
@@ -242,7 +239,7 @@ const recursiveEmit = function recursiveEmit(
 }
 
 export const processChanges = function processChanges(section: GsiChangeSection) {
-  return function handle(req: GsiEventRequest, _res: GsiEventResponse, next: NextFunction) {
+  return function handle(req: GsiEventRequest, _res: GsiResponse, next: NextFunction) {
     const changed = asJsonObject(req.body[section])
     const body = asJsonObject(req.body)
     const token = req.body.auth?.token
@@ -386,7 +383,7 @@ export const rebuildChanges = function rebuildChanges(
 // Rebuild those sections from the last packet this handler processed.
 export const fillMissingChanges = function fillMissingChanges(
   req: GsiEventRequest,
-  _res: GsiEventResponse,
+  _res: GsiResponse,
   next: NextFunction
 ): void {
   const token = req.body.auth?.token
@@ -410,38 +407,47 @@ export const fillMissingChanges = function fillMissingChanges(
   next()
 }
 
-const getKillListDeltaKeys = function getKillListDeltaKeys(body: AuthenticatedGsiPacket) {
-  const keys = new Set<string>()
-  const current = body.player?.kill_list
+const hasKillMarker = function hasKillMarker(
+  section: AuthenticatedGsiPacket['added'] | AuthenticatedGsiPacket['previously'],
+  key: string
+): boolean {
+  const player = asJsonObject(asJsonObject(section)?.player)
+  const marker = player?.kill_list
+  return marker === true || (isJsonObject(marker) && Object.hasOwn(marker, key))
+}
 
-  for (const section of ['previously', 'added'] as const) {
-    const sectionValue = asJsonObject(body[section])
-    const changedPlayer = asJsonObject(sectionValue?.player)
-    const changed = changedPlayer?.kill_list
-    if (changed === true && current !== undefined) {
-      for (const key of Object.keys(current)) {
-        if (key === '__proto__') {
-          continue
-        }
-        keys.add(key)
-      }
-    } else {
-      const changedObject = asJsonObject(changed)
-      for (const key of Object.keys(changedObject ?? {})) {
-        if (key === '__proto__') {
-          continue
-        }
-        keys.add(key)
-      }
+const snapshotKills = function snapshotKills(
+  handler: GSIHandlerType,
+  body: AuthenticatedGsiPacket,
+  current: Record<string, number>
+): Record<string, number> | undefined {
+  const matchId = body.map?.matchid ?? ''
+  const previous = killListSnapshots.get(handler)
+  // Only inspect the change markers when a count actually increases. Snapshot
+  // numeric leaves so later mutations cannot change the next tick's baseline.
+  const baseline = previous?.matchId === matchId ? previous.values : undefined
+  const values: Record<string, number> = {}
+  let unmarkedIncreases: Record<string, number> | undefined
+  for (const key of Object.keys(current)) {
+    const count = current[key]
+    if (key === '__proto__' || !Number.isFinite(count)) {
+      continue
+    }
+    values[key] = count
+    const increased = baseline !== undefined && count > (baseline[key] ?? 0)
+    if (increased && !hasKillMarker(body.previously, key) && !hasKillMarker(body.added, key)) {
+      unmarkedIncreases ??= {}
+      unmarkedIncreases[key] = count
     }
   }
+  killListSnapshots.set(handler, { matchId, values })
 
-  return keys
+  return unmarkedIncreases
 }
 
 export const processUnmarkedKillListChanges = function processUnmarkedKillListChanges(
   req: GsiEventRequest,
-  _res: GsiEventResponse,
+  _res: GsiResponse,
   next: NextFunction
 ): void {
   const token = req.body.auth?.token
@@ -457,29 +463,8 @@ export const processUnmarkedKillListChanges = function processUnmarkedKillListCh
     return
   }
 
-  const matchId = req.body.map?.matchid ?? ''
-  const previous = killListSnapshots.get(handler)
-  const currentValues = Object.fromEntries(
-    Object.entries(current).filter(
-      (entry): entry is [string, number] => typeof entry[1] === 'number'
-    )
-  )
-
-  killListSnapshots.set(handler, { matchId, values: currentValues })
-
-  if (!previous || previous.matchId !== matchId) {
-    next()
-    return
-  }
-
-  const markedKeys = getKillListDeltaKeys(req.body)
-  const unmarkedIncreases = Object.fromEntries(
-    Object.entries(currentValues).filter(
-      ([key, value]) => !markedKeys.has(key) && value > (previous.values[key] ?? 0)
-    )
-  )
-
-  if (Object.keys(unmarkedIncreases).length > 0) {
+  const unmarkedIncreases = snapshotKills(handler, req.body, current)
+  if (unmarkedIncreases !== undefined) {
     events.emit('player:kill_list', unmarkedIncreases, token)
   }
 
@@ -488,7 +473,7 @@ export const processUnmarkedKillListChanges = function processUnmarkedKillListCh
 
 export const recoverMultiAccount = async function recoverMultiAccount(
   req: GsiEventRequest,
-  _res: GsiEventResponse,
+  _res: GsiResponse,
   next: NextFunction
 ): Promise<void> {
   const token = req.body.auth?.token
@@ -514,10 +499,10 @@ export const consumeMultiAccountRecovery = function consumeMultiAccountRecovery(
   return recovered
 }
 
-export const newData = function newData(req: GsiEventRequest, res: GsiEventResponse) {
+export const newData = function newData(req: GsiEventRequest, res: GsiResponse) {
   const token = req.body.auth?.token
   if (token !== undefined && token.length > 0) {
     events.emit('newdata', req.body, token)
   }
-  res.status(200).json({ status: 'ok' })
+  replyGsi(res, 'ok')
 }

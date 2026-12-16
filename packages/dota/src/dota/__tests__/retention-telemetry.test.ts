@@ -55,8 +55,11 @@ describe('Dota retention telemetry', () => {
       ],
       draftStartMatches: 4,
       gameInProgressClipMatches: 5,
+      gsiPosts: 555,
       memoryUsage,
+      newSpaceBytes: 11,
       now,
+      processCpuMicros: 1234,
       registries,
       uptimeSeconds: 123.5,
     })
@@ -72,6 +75,7 @@ describe('Dota retention telemetry', () => {
         staleHandlers: 1,
         total: 4,
       },
+      gsiPosts: 555,
       matchMaps: {
         draftStart: 4,
         gameInProgressClip: 5,
@@ -81,8 +85,10 @@ describe('Dota retention telemetry', () => {
         externalBytes: 5,
         heapTotalBytes: 3,
         heapUsedBytes: 4,
+        newSpaceBytes: 11,
         rssBytes: 2,
       },
+      processCpuMicros: 1234,
       registries,
       uptimeSeconds: 123.5,
     })
@@ -102,8 +108,11 @@ describe('Dota retention telemetry', () => {
       ],
       draftStartMatches: 1,
       gameInProgressClipMatches: 1,
+      gsiPosts: 555,
       memoryUsage,
+      newSpaceBytes: 11,
       now,
+      processCpuMicros: 1234,
       registries,
       uptimeSeconds: 123.5,
     })
@@ -119,6 +128,7 @@ describe('Dota retention telemetry', () => {
         staleHandlers: 0,
         total: 1,
       },
+      gsiPosts: 555,
       matchMaps: {
         draftStart: 1,
         gameInProgressClip: 1,
@@ -128,8 +138,10 @@ describe('Dota retention telemetry', () => {
         externalBytes: 5,
         heapTotalBytes: 3,
         heapUsedBytes: 4,
+        newSpaceBytes: 11,
         rssBytes: 2,
       },
+      processCpuMicros: 1234,
       registries,
       uptimeSeconds: 123.5,
     }

@@ -819,7 +819,7 @@ class GSIHandler implements GSIHandlerType {
   // 2 Next, check if the prediction is still open
   // 3 If it is, steam dota2 api result of match
   // 4 Then, tell twitch to close bets based on win result
-  async openBets(client: SocketClient) {
+  async openBets(client: SocketClient, matchLookup?: Promise<string | null>) {
     // Snapshot validated matchid + hero name now; openTheBet runs after the
     // stream delay and `client.gsi` can be cleared by then (e.g. draft abandon
     // + requeue triggers resetClientState). Without the snapshot, openTheBet
@@ -836,7 +836,8 @@ class GSIHandler implements GSIHandlerType {
       myTeam: validatedMyTeam,
     } = context
 
-    const matchId = (await redisClient.client.get(`${client.token}:matchId`)) ?? undefined
+    const matchId =
+      (await (matchLookup ?? redisClient.client.get(`${client.token}:matchId`))) ?? undefined
 
     if (matchId !== undefined && matchId.length > 0 && matchId !== validatedMatchId) {
       await this.expirePendingManualResolution(client, matchId, validatedMatchId)

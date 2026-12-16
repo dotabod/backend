@@ -12,7 +12,7 @@ export interface GSIHandlerType {
     team: 'radiant' | 'dire' | null,
     gcData?: MatchClosingDetailsResponse
   ) => Promise<void>
-  openBets: (client: SocketClient) => Promise<void>
+  openBets: (client: SocketClient, matchLookup?: Promise<string | null>) => Promise<void>
   openTheBet: (matchId: string, heroName: string, myTeam?: string) => Promise<void>
   emitNotablePlayers: () => Promise<void>
   emitStreamersInMatch: () => Promise<void>

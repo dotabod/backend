@@ -1957,26 +1957,6 @@
         "severity": "error"
       }
     },
-    "0d9d8628693a937491561a224a75de4bc2c3ea7a588ee5c1f4a86f2d6e614a76": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-parameters)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "client.steam32Id,",
-              "(err: unknown, cards: string) => {",
-              "clearTimeout(timeoutId)"
-            ],
-            "message": "",
-            "span": "unknown"
-          }
-        ],
-        "message": "Parameter `err` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
     "0da3153d1aa44e47282d0506f9d3debc524488a3886504514a7e6f29a7579536": {
       "count": 1,
       "diagnostic": {
@@ -4406,26 +4386,6 @@
         "severity": "error"
       }
     },
-    "2091d157eb846820593bcc2e0b9c8ccaadc826d1cafa45b73830287fe0c15875": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-redundant-jump)",
-        "file": "packages/dota/src/dota/lib/check-tread-toggle.ts",
-        "labels": [
-          {
-            "context": [
-              "await redisClient.client.json.set(`${dotaClient.getToken()}:treadtoggle`, '$', { treadsData })",
-              "return",
-              "}"
-            ],
-            "message": "",
-            "span": "return"
-          }
-        ],
-        "message": "Remove this redundant jump.",
-        "severity": "error"
-      }
-    },
     "20bb27ebbc53cc3d06bf9940aba5ac110698b3d6f2208551b71c9ef5887bb699": {
       "count": 1,
       "diagnostic": {
@@ -4615,26 +4575,6 @@
           }
         ],
         "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
-        "severity": "error"
-      }
-    },
-    "21e33c2ef93a8c8c5be98582c78d622cea9569a576c55e1d65e260cc4a071044": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "// Runs every gametick",
-              "const saveMatchData = async function saveMatchData(client: SocketClient) {",
-              "// This now waits for the bet to complete before checking match data"
-            ],
-            "message": "",
-            "span": "async function saveMatchData(client: SocketClient) {\n  // This now waits for the bet to complete before checking match data\n  // Since match data is delayed it will run far fewer than before, when checking actual match id of an ingame match\n  // the matchid is saved when the hero is selected\n  const matchId = await redisClient.client.get(`${client.token}:matchId`)\n  if (\n    matchId === null ||\n    matchId.length === 0 ||\n    Number(matchId) === 0 ||\n    Number.isNaN(Number(matchId))\n  ) {\n    return\n  }\n\n  if (client.steam32Id === null || client.steam32Id === 0) {\n    return\n  }\n\n  // Check for account sharing before proceeding with match data processing\n  const accountSharingDetected = await checkAccountSharing(client, matchId)\n  if (accountSharingDetected) {\n    // If account sharing is detected, stop processing for this client\n    return\n  }\n\n  const cacheKey = `${matchId}:${client.token}`\n\n  // Check in-memory cache first\n  const cachedData = matchDataCache.get(cacheKey)\n  if (cachedData) {\n    // If cache is still valid, use cached data and return\n    if (Date.now() - cachedData.timestamp < CACHE_EXPIRATION) {\n      if (\n        cachedData.steamServerId !== null &&\n        cachedData.steamServerId.length > 0 &&\n        cachedData.lobbyType !== null\n      ) {\n        return\n      }\n    } else {\n      // If cache expired, remove it\n      matchDataCache.delete(cacheKey)\n    }\n  }\n\n  // Implement debounce logic\n  const debounceKey = client.token\n  const now = Date.now()\n  const debounceData = saveMatchDataDebounceMap.get(debounceKey)\n\n  // If this client's function is already in progress or ran recently, skip this execution\n  if (debounceData) {\n    if (debounceData.inProgress || now - debounceData.lastExecuted < DEBOUNCE_INTERVAL) {\n      return\n    }\n  }\n\n  // Mark this execution as in progress\n  saveMatchDataDebounceMap.set(debounceKey, { inProgress: true, lastExecuted: now })\n\n  try {\n    // did we already come here before?\n    const res = await redisClient.client\n      .multi()\n      .get(`${matchId}:${client.token}:steamServerId`)\n      .get(`${matchId}:${client.token}:lobbyType`)\n      .exec()\n\n    const [steamServerId] = res\n    const [, lobbyType] = res\n\n    // Update cache with Redis data\n    matchDataCache.set(cacheKey, {\n      lobbyType: lobbyType === null || lobbyType === '' ? null : String(lobbyType),\n      steamServerId: steamServerId === null || steamServerId === '' ? null : String(steamServerId),\n      timestamp: now,\n    })\n\n    if (steamServerId !== null && steamServerId !== '' && lobbyType !== null) {\n      return\n    }\n\n    // PRESERVED \u2014 gated, not dead. This block is the sole writer of the redis steamServerId key\n    // that the ordinary-pub `!items`/`!stats`/`!winprobability` fallback later reads. SourceTV\n    // commands instead use the server_steam_id already present in delayedGames. This lookup stays\n    // gated pending bot-friend management at scale; see memory `keep-spectate-friend-path`.\n    if (\n      (steamServerId === null || steamServerId === '') &&\n      lobbyType === null &&\n      !is8500Plus(client) &&\n      ENABLE_SPECTATE_FRIEND_GAME\n    ) {\n      // Fix: Check if we're already looking up this match to prevent race conditions\n      if (steamServerLookupMap.has(matchId)) {\n        return\n      }\n\n      // Add to lookup map before starting the async operation\n      steamServerLookupMap.add(matchId)\n\n      try {\n        const getDelayedDataPromise = new Promise<string>((resolve, reject) => {\n          const timeoutId = setTimeout(() => {\n            reject(new CustomError(t('matchData8500', { emote: 'PoroSad', lng: client.locale })))\n            // 10 second timeout\n          }, 10_000)\n\n          steamSocket.emit(\n            'getUserSteamServer',\n            client.steam32Id,\n            (err: unknown, cards: string) => {\n              clearTimeout(timeoutId)\n              if (err !== null && err !== undefined) {\n                reject(err)\n              } else {\n                resolve(cards)\n              }\n            }\n          )\n        })\n\n        const steamServerId = await getDelayedDataPromise\n\n        if (steamServerId.length > 0) {\n          await redisClient.client.set(\n            `${matchId}:${client.token}:steamServerId`,\n            steamServerId.toString()\n          )\n\n          // Update cache\n          matchDataCache.set(cacheKey, {\n            lobbyType: null,\n            steamServerId: steamServerId.toString(),\n            timestamp: Date.now(),\n          })\n        }\n      } catch {\n        // Do nothing, we don't want to log this error\n        // logger.error('Error getting steam server data', { error, matchId })\n      } finally {\n        // Always remove from the map, even if there was an error\n        steamServerLookupMap.delete(matchId)\n      }\n    }\n\n    // Re-check steamServerId from cache first, then Redis if needed\n    let currentSteamServerId = matchDataCache.get(cacheKey)?.steamServerId ?? null\n    if (currentSteamServerId === null || currentSteamServerId.length === 0) {\n      currentSteamServerId = await redisClient.client.get(\n        `${matchId}:${client.token}:steamServerId`\n      )\n\n      // Update cache if we found it in Redis\n      if (currentSteamServerId !== null && currentSteamServerId.length > 0) {\n        const currentCache = matchDataCache.get(cacheKey) ?? {\n          lobbyType: null,\n          steamServerId: null,\n          timestamp: now,\n        }\n        matchDataCache.set(cacheKey, {\n          ...currentCache,\n          steamServerId: currentSteamServerId,\n          timestamp: now,\n        })\n      }\n    }\n\n    if (\n      currentSteamServerId !== null &&\n      currentSteamServerId.length > 0 &&\n      lobbyType === null &&\n      !is8500Plus(client)\n    ) {\n      // Fix: Check if we're already looking up this match to prevent race conditions\n      if (steamDelayDataLookupMap.has(matchId)) {\n        return\n      }\n\n      steamDelayDataLookupMap.add(matchId)\n\n      try {\n        const getDelayedDataPromise = new Promise<DelayedGames>((resolve, reject) => {\n          const timeoutId = setTimeout(() => {\n            reject(new CustomError(t('matchData8500', { emote: 'PoroSad', lng: client.locale })))\n            // 10 second timeout\n          }, 10_000)\n\n          steamSocket.emit(\n            'getRealTimeStats',\n            {\n              match_id: matchId,\n              refetchCards: true,\n              steam_server_id: currentSteamServerId,\n              token: client.token,\n            },\n            (err: unknown, data: DelayedGames) => {\n              clearTimeout(timeoutId)\n              if (err !== null && err !== undefined) {\n                reject(err)\n              } else {\n                resolve(data)\n              }\n            }\n          )\n        })\n\n        const delayedData = await getDelayedDataPromise\n\n        if (delayedData.match.lobby_type !== undefined) {\n          await Promise.all([\n            redisClient.client.set(\n              `${matchId}:${client.token}:lobbyType`,\n              delayedData.match.lobby_type\n            ),\n            redisClient.client.set(\n              `${matchId}:${client.token}:gameMode`,\n              delayedData.match.game_mode\n            ),\n          ])\n\n          // Update cache with complete data\n          matchDataCache.set(cacheKey, {\n            lobbyType: String(delayedData.match.lobby_type),\n            steamServerId: currentSteamServerId,\n            timestamp: Date.now(),\n          })\n        }\n      } catch (error) {\n        if (!(error instanceof CustomError)) {\n          logger.error('Error getting delayed match data', { error, matchId })\n        }\n      } finally {\n        // Always remove from the map, even if there was an error\n        steamDelayDataLookupMap.delete(matchId)\n      }\n    }\n  } finally {\n    // Update the debounce map to mark execution as complete\n    const currentDebounce = saveMatchDataDebounceMap.get(debounceKey)\n    if (currentDebounce) {\n      saveMatchDataDebounceMap.set(debounceKey, { ...currentDebounce, inProgress: false })\n\n      // Set up an automatic cleanup for the debounce map entry after 5 minutes of inactivity\n      setTimeout(() => {\n        const entry = saveMatchDataDebounceMap.get(debounceKey)\n        if (entry && Date.now() - entry.lastExecuted > 300_000) {\n          // 5 minutes\n          saveMatchDataDebounceMap.delete(debounceKey)\n        }\n        // 5 minutes\n      }, 300_000)\n    }\n  }\n}"
-          }
-        ],
-        "message": "async function `saveMatchData` has a complexity of 47. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -5136,26 +5076,6 @@
         "severity": "error"
       }
     },
-    "26e292c0c451cbaad36a9cc8b5f2517340e3e9aad92dcf21cef4937b43dc8e80": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "const getDelayedDataPromise = new Promise<string>((resolve, reject) => {",
-              "const timeoutId = setTimeout(() => {"
-            ],
-            "message": "",
-            "span": "new Promise<string>((resolve, reject) => {\n          const timeoutId = setTimeout(() => {\n            reject(new CustomError(t('matchData8500', { emote: 'PoroSad', lng: client.locale })))\n            // 10 second timeout\n          }, 10_000)\n\n          steamSocket.emit(\n            'getUserSteamServer',\n            client.steam32Id,\n            (err: unknown, cards: string) => {\n              clearTimeout(timeoutId)\n              if (err !== null && err !== undefined) {\n                reject(err)\n              } else {\n                resolve(cards)\n              }\n            }\n          )\n        })"
-          }
-        ],
-        "message": "Avoid creating new promises",
-        "severity": "error"
-      }
-    },
     "26e5845d6a239a1454eea8936611528022a4cc24b6cd0ca7c0c3f6f1e02eb42a": {
       "count": 1,
       "diagnostic": {
@@ -5173,26 +5093,6 @@
           }
         ],
         "message": "Unsafe call of a(n) `error` type typed value.",
-        "severity": "error"
-      }
-    },
-    "26e939d067d97f27ce48b2b6c07e6740cf48f2745d9742b32ba823af6c0a81eb": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(prefer-math-min-max)",
-        "file": "packages/dota/src/dota/lib/check-tread-toggle.ts",
-        "labels": [
-          {
-            "context": [
-              "const diff = treadsData.manaAtLastToggle - data.hero.mana - 120",
-              "const mana = diff > 0 ? diff : 0",
-              "if (mana > 0) {"
-            ],
-            "message": "",
-            "span": "diff > 0 ? diff : 0"
-          }
-        ],
-        "message": "Prefer `Math.min()` and `Math.max()` over ternaries for simple comparisons.",
         "severity": "error"
       }
     },
@@ -5338,35 +5238,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "287258a0efdaa2aebf5afa21772fbd9c78e5a3d5b8626e1b9b60d18f6204fd90": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unnecessary-type-conversion)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "`${matchId}:${client.token}:steamServerId`,",
-              "steamServerId.toString()",
-              ")"
-            ],
-            "message": "",
-            "span": "steamServerId"
-          },
-          {
-            "context": [
-              "`${matchId}:${client.token}:steamServerId`,",
-              "steamServerId.toString()",
-              ")"
-            ],
-            "message": "",
-            "span": "toString()"
-          }
-        ],
-        "message": "This type conversion does not change the type or value of the expression.",
         "severity": "error"
       }
     },
@@ -5833,26 +5704,6 @@
           }
         ],
         "message": "'heroName' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
-    "2b67202370aeb6f166eef5ae8ef932809adc6a358a51ffd536024e20012c83c2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-useless-return)",
-        "file": "packages/dota/src/dota/lib/check-tread-toggle.ts",
-        "labels": [
-          {
-            "context": [
-              "await redisClient.client.json.set(`${dotaClient.getToken()}:treadtoggle`, '$', { treadsData })",
-              "return",
-              "}"
-            ],
-            "message": "",
-            "span": "return"
-          }
-        ],
-        "message": "Unnecessary return statement.",
         "severity": "error"
       }
     },
@@ -7128,7 +6979,7 @@
       }
     },
     "34ae931bc8b454c094ff15cb286863fb3a9d1fcbd76834e7cda8675dc5d39107": {
-      "count": 2,
+      "count": 1,
       "diagnostic": {
         "code": "typescript(prefer-promise-reject-errors)",
         "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
@@ -8700,26 +8551,6 @@
           }
         ],
         "message": "Unsafe member access .on on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "3f91233bd961d9566bc574d99601aac5df107cc66d9970ca8ea1b1dec6a8548b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(use-unknown-in-catch-callback-variable)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "dotaClient.client.steam32Id !== null && dotaClient.client.steam32Id !== 0",
-              "? chatterMatchFound(dotaClient.client).catch((error) => {",
-              "logger.error('[AUTO_COMMANDS] Error triggering chatterMatchFound', { error })"
-            ],
-            "message": "",
-            "span": "error"
-          }
-        ],
-        "message": "Prefer the safe `: unknown` for a `catch` callback variable.",
         "severity": "error"
       }
     },
@@ -11378,26 +11209,6 @@
         "severity": "error"
       }
     },
-    "53197d64e19a78cf04d3530a0fe1ecf57ac1eda27999d6545c4e27800f3a5c6e": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-confusing-void-expression)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "const saveMatchDataPromise = saveMatchData(dotaClient.client)",
-              "const handleNewEventsPromise = handleNewEvents(data, dotaClient)",
-              "const openBetsPromise = dotaClient.openBets(dotaClient.client)"
-            ],
-            "message": "",
-            "span": "handleNewEvents(data, dotaClient)"
-          }
-        ],
-        "message": "Placing a void expression inside another expression is forbidden.",
-        "severity": "error"
-      }
-    },
     "53210d30928e79f63e80f28affe18cd65f7c62d349c978dd549b2547ef785774": {
       "count": 1,
       "diagnostic": {
@@ -11670,35 +11481,6 @@
         "severity": "error"
       }
     },
-    "54d0cf6b507603b6642b748b690093f01c7f26e8533cc0ffb895ee0a6ba3336e": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "const saveMatchDataPromise = saveMatchData(dotaClient.client)",
-              "const handleNewEventsPromise = handleNewEvents(data, dotaClient)",
-              "const openBetsPromise = dotaClient.openBets(dotaClient.client)"
-            ],
-            "message": "",
-            "span": "handleNewEvents"
-          },
-          {
-            "context": [
-              "",
-              "const handleNewEvents = function handleNewEvents(data: Packet, dotaClient: GSIHandlerType) {",
-              "// Deduped against already-seen events by `${game_time}-${event_type}`."
-            ],
-            "message": "",
-            "span": "handleNewEvents"
-          }
-        ],
-        "message": "'handleNewEvents' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "54e9fc679ff6ed15f535fb0eea5f16a97208fef29c0ea81e0cec616420b90d5a": {
       "count": 1,
       "diagnostic": {
@@ -11897,26 +11679,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "5590665172a36792998f8dd3f20a9326ec509b15a651ee727e6325f42acc228d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(recordGsiActivityMock).toHaveBeenCalledWith('token-1')",
-              "expect(next).toHaveBeenCalledOnce()",
-              "expect(jsonCalls).toStrictEqual([])"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
         "severity": "error"
       }
     },
@@ -12936,26 +12698,6 @@
           }
         ],
         "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
-        "severity": "error"
-      }
-    },
-    "5e0fcbb45b3634b53223a5309b62c5cd210a0bb79207374098ae22a981faf88f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-use-of-empty-return-value)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "const saveMatchDataPromise = saveMatchData(dotaClient.client)",
-              "const handleNewEventsPromise = handleNewEvents(data, dotaClient)",
-              "const openBetsPromise = dotaClient.openBets(dotaClient.client)"
-            ],
-            "message": "",
-            "span": "handleNewEvents"
-          }
-        ],
-        "message": "Remove this use of the output from \"handleNewEvents\"; \"handleNewEvents\" doesn't return anything.",
         "severity": "error"
       }
     },
@@ -14435,26 +14177,6 @@
         "severity": "error"
       }
     },
-    "69b3e6813c68ce22838d8c9bd6ca9a29fb3abae6776be2d1f3ce907abca234c4": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(client.gsi).toBeUndefined()",
-              "expect(client.gsiUpdatedAt).toBeUndefined()",
-              "expect(next).not.toHaveBeenCalled()"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
-        "severity": "error"
-      }
-    },
     "6a0f5732df4580f9a286e46076bc626244bbe538d6fc12c73600e9971c33a344": {
       "count": 1,
       "diagnostic": {
@@ -15094,35 +14816,6 @@
           }
         ],
         "message": "Unsafe member access .schema on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "702d0e57bb02ff1c08b27fd8d9c1f539e77b4795243cd58744313ad687715c11": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unnecessary-type-conversion)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "lobbyType: null,",
-              "steamServerId: steamServerId.toString(),",
-              "timestamp: Date.now(),"
-            ],
-            "message": "",
-            "span": "steamServerId"
-          },
-          {
-            "context": [
-              "lobbyType: null,",
-              "steamServerId: steamServerId.toString(),",
-              "timestamp: Date.now(),"
-            ],
-            "message": "",
-            "span": "toString()"
-          }
-        ],
-        "message": "This type conversion does not change the type or value of the expression.",
         "severity": "error"
       }
     },
@@ -22358,26 +22051,6 @@
         "severity": "error"
       }
     },
-    "a7474d9f21d844f0ba6129754545c61025083d44a62b9c9cc1e01f114f8321a1": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(cognitive-complexity)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "// Runs every gametick",
-              "const saveMatchData = async function saveMatchData(client: SocketClient) {",
-              "// This now waits for the bet to complete before checking match data"
-            ],
-            "message": "",
-            "span": "function"
-          }
-        ],
-        "message": "Refactor this function to reduce its Cognitive Complexity from 42 to the 20 allowed.",
-        "severity": "error"
-      }
-    },
     "a75dfab4c4353d97897a9ec797786d33487c7a317a6d9d3234fa7f2d0fa9a301": {
       "count": 1,
       "diagnostic": {
@@ -26175,26 +25848,6 @@
         "severity": "error"
       }
     },
-    "c67ebc08780211edfca6189ada2dd0b848206b8ae51c64350f139f4c2ad6ad05": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "allowMultiAccount: true,",
-              "handler: async (dotaClient, data: Packet) => {",
-              "const recoveryAttemptedBeforeDispatch = consumeMultiAccountRecovery(data)"
-            ],
-            "message": "",
-            "span": "async (dotaClient, data: Packet) => {\n    const recoveryAttemptedBeforeDispatch = consumeMultiAccountRecovery(data)\n    const wasMultiAccountBlocked =\n      dotaClient.client.multiAccount !== undefined && dotaClient.client.multiAccount !== 0\n    if (wasMultiAccountBlocked && !recoveryAttemptedBeforeDispatch) {\n      await dotaClient.updateSteam32Id()\n    }\n    if (dotaClient.client.multiAccount !== undefined && dotaClient.client.multiAccount !== 0) {\n      return\n    }\n\n    // New users who don't have a steam account saved yet\n    // This needs to run first so we have client.steamid on multiple acts\n    const updateSteam32IdPromise =\n      wasMultiAccountBlocked || recoveryAttemptedBeforeDispatch\n        ? Promise.resolve()\n        : dotaClient.updateSteam32Id()\n\n    // In case they connect to a game in progress and we missed the start event\n    const setupOBSBlockersPromise = dotaClient.setupOBSBlockers(data.map?.game_state ?? '')\n\n    // Workaround: Add draft start map check, since its not handled in previously/added\n    // Its the first time gsi sends map data for a match, so we need to handle it here in newdata\n    const currentMatchId = dotaClient.client.gsi?.map?.matchid ?? ''\n    if (\n      isPlayingMatch(dotaClient.client.gsi, false) &&\n      data.map?.game_state === 'DOTA_GAMERULES_STATE_PLAYER_DRAFT' &&\n      currentMatchId.length > 0 &&\n      draftStartByMatchId.get(currentMatchId) !== true\n    ) {\n      draftStartByMatchId.set(currentMatchId, true)\n      events.emit('map:game_state', 'DOTA_GAMERULES_STATE_PLAYER_DRAFT', dotaClient.client.token)\n    }\n\n    if (!isPlayingMatch(dotaClient.client.gsi)) {\n      await Promise.all([updateSteam32IdPromise, setupOBSBlockersPromise])\n      return\n    }\n\n    // Everything below here requires an ongoing match, not a finished match\n    const winTeam = dotaClient.client.gsi?.map?.win_team\n    const hasWon = winTeam !== undefined && winTeam.length > 0 && winTeam !== 'none'\n    if (hasWon) {\n      return\n    }\n\n    // minimap overlay is unused in prod \u2014 disabled to skip per-tick parse; revive by uncommenting\n    // only if they're in a match ^ and they're a beta tester\n    // if (dotaClient.client.beta_tester && dotaClient.client.stream_online) {\n    //   const enabled = getValueOrDefault(\n    //     DBSettings['minimap-blocker'],\n    //     dotaClient.client.settings,\n    //     dotaClient.client.subscription,\n    //   )\n    //   if (enabled) minimapParser.init(data, dotaClient.mapBlocker)\n    // }\n    // Can't just !dotaClient.heroSlot because it can be 0\n    const purchaser = dotaClient.client.gsi?.items?.teleport0?.purchaser\n\n    // Use in-memory cache first to avoid Redis call on every tick\n    let playingHeroSlot = playingHeroSlotCache.get(dotaClient.client.token)\n    if (playingHeroSlot === undefined) {\n      // Not in cache, check Redis\n      playingHeroSlot = await getRedisNumberValue(`${dotaClient.client.token}:playingHeroSlot`)\n      // Cache the result (including null)\n      playingHeroSlotCache.set(dotaClient.client.token, playingHeroSlot)\n    }\n\n    if (playingHeroSlot === null && typeof purchaser === 'number') {\n      // Update both Redis and cache\n      await Promise.all([\n        redisClient.client.set(`${dotaClient.client.token}:playingHeroSlot`, purchaser),\n        saveMatchData(dotaClient.client),\n        // Items only exist once the streamer has loaded into the match with picks locked\n        // in, so this is a per-match, MMR-agnostic \"match found\" signal \u2014 unlike the\n        // steamServerId/lobbyType chain above, it doesn't depend on the (permanently\n        // disabled) ENABLE_SPECTATE_FRIEND_GAME flow. The .catch keeps a failure here from\n        // rejecting this Promise.all and blocking the cache update below.\n        dotaClient.client.steam32Id !== null && dotaClient.client.steam32Id !== 0\n          ? chatterMatchFound(dotaClient.client).catch((error) => {\n              logger.error('[AUTO_COMMANDS] Error triggering chatterMatchFound', { error })\n            })\n          : Promise.resolve(),\n      ])\n      // Update cache with the new value\n      playingHeroSlotCache.set(dotaClient.client.token, purchaser)\n\n      // This is the first time we've seen the hero slot, so we can't check anything else yet\n      return\n    }\n\n    const {\n      powerTreads: { enabled: treadsChatterEnabled },\n    } = getValueOrDefault(\n      DBSettings.chatters,\n      dotaClient.client.settings,\n      dotaClient.client.subscription,\n      'powerTreads'\n    )\n    let calculateManaSavedPromise: Promise<void> | null = null\n    if (treadsChatterEnabled) {\n      try {\n        calculateManaSavedPromise = calculateManaSaved(dotaClient)\n      } catch (error) {\n        logger.error('err calculateManaSaved', { error })\n      }\n    }\n\n    // saveMatchData checks and returns early if steam is found\n    const saveMatchDataPromise = saveMatchData(dotaClient.client)\n    const handleNewEventsPromise = handleNewEvents(data, dotaClient)\n    const openBetsPromise = dotaClient.openBets(dotaClient.client)\n    const checkPassiveMidasPromise = checkPassiveMidas(dotaClient.client)\n    const checkPassiveTpPromise = checkPassiveTp(dotaClient.client)\n    const checkNeutralItemsPromise = dotaClient.neutralItemTimer.checkNeutralItems()\n\n    // Create an array of promises, filtering out any that are undefined or null\n    const promisesToExecute = [\n      updateSteam32IdPromise,\n      setupOBSBlockersPromise,\n      saveMatchDataPromise,\n      handleNewEventsPromise,\n      openBetsPromise,\n      calculateManaSavedPromise,\n      checkPassiveMidasPromise,\n      checkPassiveTpPromise,\n      checkNeutralItemsPromise,\n    ].filter((promise) => promise !== undefined && promise !== null)\n\n    // Use Promise.allSettled so one failure doesn't stop the others. Each\n    // sub-promise has its own try/catch + logger inside; logging again here\n    // turned a single broken sub-promise into one error log per GSI frame.\n    await Promise.allSettled(promisesToExecute)\n  }"
-          }
-        ],
-        "message": "async function `handler` has a complexity of 34. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "c6a8bfdb918a499f14411d6c08b926b4ea1818327ee829f647734577b4505aec": {
       "count": 1,
       "diagnostic": {
@@ -26340,47 +25993,6 @@
           }
         ],
         "message": "Placing a void expression inside another expression is forbidden.",
-        "severity": "error"
-      }
-    },
-    "c7db123f47d0fede44d85a56b8f12ecdcb556af6826a8c33f478053678556cb5": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "? chatterMatchFound(dotaClient.client).catch((error) => {",
-              "logger.error('[AUTO_COMMANDS] Error triggering chatterMatchFound', { error })",
-              "})"
-            ],
-            "message": "",
-            "span": "error"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
-    "c81965d026c516347c44d75b95270b19197ef5a49568c75e2d9e6664b8c1ee09": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-shadow)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": ["", "const steamServerId = await getDelayedDataPromise", ""],
-            "message": "",
-            "span": "steamServerId"
-          },
-          {
-            "context": ["", "const [steamServerId] = res", "const [, lobbyType] = res"],
-            "message": "",
-            "span": "steamServerId"
-          }
-        ],
-        "message": "'steamServerId' is already declared in the upper scope.",
         "severity": "error"
       }
     },
@@ -27715,26 +27327,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "d06d0a201c32b80d34a89ebb55e334ddd1a2019c695bc04d388d7acfe4b45ae1": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(prefer-await-to-callbacks)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "client.steam32Id,",
-              "(err: unknown, cards: string) => {",
-              "clearTimeout(timeoutId)"
-            ],
-            "message": "",
-            "span": "(err: unknown, cards: string) => {\n              clearTimeout(timeoutId)\n              if (err !== null && err !== undefined) {\n                reject(err)\n              } else {\n                resolve(cards)\n              }\n            }"
-          }
-        ],
-        "message": "Prefer `async`/`await` to the callback pattern",
         "severity": "error"
       }
     },
@@ -29353,26 +28945,6 @@
         "severity": "error"
       }
     },
-    "dbcefc4da3334835a613d3aea31daeaa83c692dcf8ffc524d389e729b9a526ff": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(expression-complexity)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "if (",
-              "(steamServerId === null || steamServerId === '') &&",
-              "lobbyType === null &&"
-            ],
-            "message": "",
-            "span": "(steamServerId === null || steamServerId === '') &&\n      lobbyType === null &&\n      !is8500Plus(client) &&\n      ENABLE_SPECTATE_FRIEND_GAME"
-          }
-        ],
-        "message": "Reduce the number of conditional operators (4) used in the expression (maximum allowed 3).",
-        "severity": "error"
-      }
-    },
     "dbcf798b24220c90db775bc23aa8902572a981378f7ad94df7b1f7058c656410": {
       "count": 1,
       "diagnostic": {
@@ -30312,26 +29884,6 @@
           }
         ],
         "message": "Expected method `logSteamError` to have this.",
-        "severity": "error"
-      }
-    },
-    "e3255aee8dcc57d8292b3f55c585eb325ab3b587079be2c384c7cff2290f98d5": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(max-expects)",
-        "file": "packages/dota/src/dota/__tests__/validate-token.test.ts",
-        "labels": [
-          {
-            "context": [
-              "expect(next).toHaveBeenCalledOnce()",
-              "expect(jsonCalls).toStrictEqual([])",
-              "expect(pendingCheckAuth.has('token-1')).toBeFalsy()"
-            ],
-            "message": "",
-            "span": "expect"
-          }
-        ],
-        "message": "Enforces a maximum number assertion calls in a test body.",
         "severity": "error"
       }
     },

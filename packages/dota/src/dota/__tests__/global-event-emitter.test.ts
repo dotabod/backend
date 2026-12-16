@@ -16,7 +16,8 @@ import {
   processUnmarkedKillListChanges,
   rebuildChanges,
 } from '../global-event-emitter'
-import type { GsiEventData, GsiEventRequest, GsiEventResponse } from '../global-event-emitter'
+import type { GsiEventData, GsiEventRequest } from '../global-event-emitter'
+import type { GsiResponse } from '../gsi-response.js'
 import { gsiHandlers } from '../lib/consts'
 
 // The 19 listener names registered by dota/events/gsiEventLoader.ts in
@@ -58,9 +59,10 @@ type TestPacketInput = JsonObject | Parameters<typeof createPacketStub>[0]
 
 const next = function next(): void {}
 
-const response: GsiEventResponse = {
-  json: () => response,
-  status: () => response,
+const response: GsiResponse = {
+  end: vi.fn<GsiResponse['end']>(),
+  setHeader: vi.fn<GsiResponse['setHeader']>(),
+  status: vi.fn<GsiResponse['status']>(),
 }
 
 const installHandlerSnapshot = function installHandlerSnapshot() {
@@ -156,7 +158,36 @@ describe('global event emitter', () => {
     }
   })
 
+  it('acknowledges the live packet with a JSON success response', () => {
+    runPost(inProgressPacket)
+    expect(response.status).toHaveBeenLastCalledWith(200)
+    expect(response.setHeader).toHaveBeenLastCalledWith(
+      'Content-Type',
+      'application/json; charset=utf-8'
+    )
+    expect(response.end).toHaveBeenLastCalledWith('{"status":"ok"}')
+  })
+
   describe('unmarked kill-list fallback', () => {
+    it('snapshots counts and dispatches only missing victims alongside both marker types', () => {
+      installHandlerSnapshot()
+      const counts = { victimid_2: 1, victimid_7: 1 }
+      const player = { ...inProgressPacket.player, kill_list: counts }
+      runPost({ map: inProgressPacket.map, player })
+      counts.victimid_7 = 2
+      runPost({
+        added: { player: { kill_list: { victimid_8: true } } },
+        map: inProgressPacket.map,
+        player: { ...player, kill_list: { ...counts, victimid_2: 2, victimid_8: 1 } },
+        previously: { player: { kill_list: { victimid_2: 1 } } },
+      })
+      expect(spies.get('player:kill_list')).toStrictEqual([
+        { args: [{ victimid_2: 2 }, 'tkn'] },
+        { args: [{ victimid_8: 1 }, 'tkn'] },
+        { args: [{ victimid_7: 2 }, 'tkn'] },
+      ])
+    })
+
     it('emits a positive increase when the one-shot kill-list marker packet was skipped', () => {
       installHandlerSnapshot()
       runPost({

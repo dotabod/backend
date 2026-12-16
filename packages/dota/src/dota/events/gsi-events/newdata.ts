@@ -1,9 +1,11 @@
 import { commandDisable, logger } from '@dotabod/shared-utils'
 import { t } from 'i18next'
+import { z } from 'zod'
 
 import { redisClient } from '../../../db/redis-instance'
 import { DBSettings, ENABLE_SPECTATE_FRIEND_GAME, getValueOrDefault } from '../../../settings'
 import MongoDBSingleton from '../../../steam/mongo-db-singleton'
+import { requestSteam } from '../../../steam/request.js'
 import { steamSocket } from '../../../steam/ws'
 // Import commandHandler here
 import commandHandler from '../../../twitch/lib/command-handler'
@@ -45,25 +47,25 @@ const chatterMatchFound = async function chatterMatchFound(client: SocketClient)
     return
   }
 
-  const commands = DelayedCommands.filter((cmd) =>
-    getValueOrDefault(cmd.key, client.settings, client.subscription)
-  )
-
-  if (commands.length > 0) {
-    say(
-      client,
-      t('matchFound', {
-        commandList: commands.map((c) => c.command).join(' · '),
-        lng: client.locale,
-      }),
-      {
-        chattersKey: 'commandsReady',
-        delay: false,
-      }
-    )
-  }
-
   try {
+    const commands = DelayedCommands.filter((cmd) =>
+      getValueOrDefault(cmd.key, client.settings, client.subscription)
+    )
+
+    if (commands.length > 0) {
+      say(
+        client,
+        t('matchFound', {
+          commandList: commands.map((c) => c.command).join(' · '),
+          lng: client.locale,
+        }),
+        {
+          chattersKey: 'commandsReady',
+          delay: false,
+        }
+      )
+    }
+
     // Send auto commands if enabled
     const autoCommands = getValueOrDefault(
       DBSettings.autoCommandsOnMatchStart,
@@ -159,12 +161,158 @@ const chatMessageTypesSet = new Set<string>(Object.values(ChatMessageType))
 // 1 minute
 const CACHE_EXPIRATION = 60_000
 
+const hasCachedMatchData = function hasCachedMatchData(cacheKey: string): boolean {
+  const cached = matchDataCache.get(cacheKey)
+  if (!cached) {
+    return false
+  }
+  if (Date.now() - cached.timestamp >= CACHE_EXPIRATION) {
+    matchDataCache.delete(cacheKey)
+    return false
+  }
+  return (
+    cached.steamServerId !== null && cached.steamServerId.length > 0 && cached.lobbyType !== null
+  )
+}
+
+const lookupSteamServer = async function lookupSteamServer(
+  client: SocketClient,
+  matchId: string,
+  cacheKey: string
+): Promise<void> {
+  steamServerLookupMap.add(matchId)
+
+  try {
+    const steamServerId = await requestSteam(
+      'getUserSteamServer',
+      [client.steam32Id],
+      z.string().min(1),
+      10_000
+    )
+    await redisClient.client.set(`${matchId}:${client.token}:steamServerId`, steamServerId)
+    matchDataCache.set(cacheKey, { lobbyType: null, steamServerId, timestamp: Date.now() })
+  } catch {
+    // Spectating is best effort. A later tick may retry.
+  } finally {
+    // Always remove from the map, even if there was an error
+    steamServerLookupMap.delete(matchId)
+  }
+}
+
+const lookupLobbyType = async function lookupLobbyType(
+  client: SocketClient,
+  matchId: string,
+  cacheKey: string,
+  currentSteamServerId: string
+): Promise<void> {
+  // Fix: Check if we're already looking up this match to prevent race conditions
+  if (steamDelayDataLookupMap.has(matchId)) {
+    return
+  }
+
+  steamDelayDataLookupMap.add(matchId)
+
+  try {
+    const getDelayedDataPromise = new Promise<DelayedGames>((resolve, reject) => {
+      const timeoutId = setTimeout(() => {
+        reject(new CustomError(t('matchData8500', { emote: 'PoroSad', lng: client.locale })))
+        // 10 second timeout
+      }, 10_000)
+
+      steamSocket.emit(
+        'getRealTimeStats',
+        {
+          match_id: matchId,
+          refetchCards: true,
+          steam_server_id: currentSteamServerId,
+          token: client.token,
+        },
+        (err: unknown, data: DelayedGames) => {
+          clearTimeout(timeoutId)
+          if (err !== null && err !== undefined) {
+            reject(err)
+          } else {
+            resolve(data)
+          }
+        }
+      )
+    })
+
+    const delayedData = await getDelayedDataPromise
+
+    if (delayedData.match.lobby_type !== undefined) {
+      await Promise.all([
+        redisClient.client.set(
+          `${matchId}:${client.token}:lobbyType`,
+          delayedData.match.lobby_type
+        ),
+        redisClient.client.set(`${matchId}:${client.token}:gameMode`, delayedData.match.game_mode),
+      ])
+
+      // Update cache with complete data
+      matchDataCache.set(cacheKey, {
+        lobbyType: String(delayedData.match.lobby_type),
+        steamServerId: currentSteamServerId,
+        timestamp: Date.now(),
+      })
+    }
+  } catch (error) {
+    if (!(error instanceof CustomError)) {
+      logger.error('Error getting delayed match data', { error, matchId })
+    }
+  } finally {
+    // Always remove from the map, even if there was an error
+    steamDelayDataLookupMap.delete(matchId)
+  }
+}
+
+const refreshMatchData = async function refreshMatchData(
+  client: SocketClient,
+  matchId: string,
+  cacheKey: string,
+  now: number
+): Promise<void> {
+  const res = await redisClient.client
+    .multi()
+    .get(`${matchId}:${client.token}:steamServerId`)
+    .get(`${matchId}:${client.token}:lobbyType`)
+    .exec()
+
+  const [steamServerId, lobbyType] = res
+
+  const serverId = steamServerId === null || steamServerId === '' ? null : String(steamServerId)
+  matchDataCache.set(cacheKey, {
+    lobbyType: lobbyType === null || lobbyType === '' ? null : String(lobbyType),
+    steamServerId: serverId,
+    timestamp: now,
+  })
+  if (lobbyType !== null) {
+    return
+  }
+
+  // The gated friend lookup is the only writer of the ordinary-pub steamServerId.
+  // With it off, a second GET cannot add anything to the transaction above.
+  // SourceTV commands use the server ID from delayedGames independently.
+  if (serverId === null) {
+    if (!ENABLE_SPECTATE_FRIEND_GAME || steamServerLookupMap.has(matchId) || is8500Plus(client)) {
+      return
+    }
+    await lookupSteamServer(client, matchId, cacheKey)
+  }
+
+  const currentServer = serverId ?? matchDataCache.get(cacheKey)?.steamServerId
+  if (currentServer !== undefined && currentServer !== null && !is8500Plus(client)) {
+    await lookupLobbyType(client, matchId, cacheKey, currentServer)
+  }
+}
+
 // Runs every gametick
-const saveMatchData = async function saveMatchData(client: SocketClient) {
-  // This now waits for the bet to complete before checking match data
-  // Since match data is delayed it will run far fewer than before, when checking actual match id of an ingame match
-  // the matchid is saved when the hero is selected
-  const matchId = await redisClient.client.get(`${client.token}:matchId`)
+const saveMatchData = async function saveMatchData(
+  client: SocketClient,
+  matchLookup: Promise<string | null> = redisClient.client.get(`${client.token}:matchId`)
+) {
+  // The match ID is stored when the hero is selected.
+  const matchId = await matchLookup
   if (
     matchId === null ||
     matchId.length === 0 ||
@@ -187,22 +335,8 @@ const saveMatchData = async function saveMatchData(client: SocketClient) {
 
   const cacheKey = `${matchId}:${client.token}`
 
-  // Check in-memory cache first
-  const cachedData = matchDataCache.get(cacheKey)
-  if (cachedData) {
-    // If cache is still valid, use cached data and return
-    if (Date.now() - cachedData.timestamp < CACHE_EXPIRATION) {
-      if (
-        cachedData.steamServerId !== null &&
-        cachedData.steamServerId.length > 0 &&
-        cachedData.lobbyType !== null
-      ) {
-        return
-      }
-    } else {
-      // If cache expired, remove it
-      matchDataCache.delete(cacheKey)
-    }
+  if (hasCachedMatchData(cacheKey)) {
+    return
   }
 
   // Implement debounce logic
@@ -221,181 +355,7 @@ const saveMatchData = async function saveMatchData(client: SocketClient) {
   saveMatchDataDebounceMap.set(debounceKey, { inProgress: true, lastExecuted: now })
 
   try {
-    // did we already come here before?
-    const res = await redisClient.client
-      .multi()
-      .get(`${matchId}:${client.token}:steamServerId`)
-      .get(`${matchId}:${client.token}:lobbyType`)
-      .exec()
-
-    const [steamServerId] = res
-    const [, lobbyType] = res
-
-    // Update cache with Redis data
-    matchDataCache.set(cacheKey, {
-      lobbyType: lobbyType === null || lobbyType === '' ? null : String(lobbyType),
-      steamServerId: steamServerId === null || steamServerId === '' ? null : String(steamServerId),
-      timestamp: now,
-    })
-
-    if (steamServerId !== null && steamServerId !== '' && lobbyType !== null) {
-      return
-    }
-
-    // PRESERVED — gated, not dead. This block is the sole writer of the redis steamServerId key
-    // that the ordinary-pub `!items`/`!stats`/`!winprobability` fallback later reads. SourceTV
-    // commands instead use the server_steam_id already present in delayedGames. This lookup stays
-    // gated pending bot-friend management at scale; see memory `keep-spectate-friend-path`.
-    if (
-      (steamServerId === null || steamServerId === '') &&
-      lobbyType === null &&
-      !is8500Plus(client) &&
-      ENABLE_SPECTATE_FRIEND_GAME
-    ) {
-      // Fix: Check if we're already looking up this match to prevent race conditions
-      if (steamServerLookupMap.has(matchId)) {
-        return
-      }
-
-      // Add to lookup map before starting the async operation
-      steamServerLookupMap.add(matchId)
-
-      try {
-        const getDelayedDataPromise = new Promise<string>((resolve, reject) => {
-          const timeoutId = setTimeout(() => {
-            reject(new CustomError(t('matchData8500', { emote: 'PoroSad', lng: client.locale })))
-            // 10 second timeout
-          }, 10_000)
-
-          steamSocket.emit(
-            'getUserSteamServer',
-            client.steam32Id,
-            (err: unknown, cards: string) => {
-              clearTimeout(timeoutId)
-              if (err !== null && err !== undefined) {
-                reject(err)
-              } else {
-                resolve(cards)
-              }
-            }
-          )
-        })
-
-        const steamServerId = await getDelayedDataPromise
-
-        if (steamServerId.length > 0) {
-          await redisClient.client.set(
-            `${matchId}:${client.token}:steamServerId`,
-            steamServerId.toString()
-          )
-
-          // Update cache
-          matchDataCache.set(cacheKey, {
-            lobbyType: null,
-            steamServerId: steamServerId.toString(),
-            timestamp: Date.now(),
-          })
-        }
-      } catch {
-        // Do nothing, we don't want to log this error
-        // logger.error('Error getting steam server data', { error, matchId })
-      } finally {
-        // Always remove from the map, even if there was an error
-        steamServerLookupMap.delete(matchId)
-      }
-    }
-
-    // Re-check steamServerId from cache first, then Redis if needed
-    let currentSteamServerId = matchDataCache.get(cacheKey)?.steamServerId ?? null
-    if (currentSteamServerId === null || currentSteamServerId.length === 0) {
-      currentSteamServerId = await redisClient.client.get(
-        `${matchId}:${client.token}:steamServerId`
-      )
-
-      // Update cache if we found it in Redis
-      if (currentSteamServerId !== null && currentSteamServerId.length > 0) {
-        const currentCache = matchDataCache.get(cacheKey) ?? {
-          lobbyType: null,
-          steamServerId: null,
-          timestamp: now,
-        }
-        matchDataCache.set(cacheKey, {
-          ...currentCache,
-          steamServerId: currentSteamServerId,
-          timestamp: now,
-        })
-      }
-    }
-
-    if (
-      currentSteamServerId !== null &&
-      currentSteamServerId.length > 0 &&
-      lobbyType === null &&
-      !is8500Plus(client)
-    ) {
-      // Fix: Check if we're already looking up this match to prevent race conditions
-      if (steamDelayDataLookupMap.has(matchId)) {
-        return
-      }
-
-      steamDelayDataLookupMap.add(matchId)
-
-      try {
-        const getDelayedDataPromise = new Promise<DelayedGames>((resolve, reject) => {
-          const timeoutId = setTimeout(() => {
-            reject(new CustomError(t('matchData8500', { emote: 'PoroSad', lng: client.locale })))
-            // 10 second timeout
-          }, 10_000)
-
-          steamSocket.emit(
-            'getRealTimeStats',
-            {
-              match_id: matchId,
-              refetchCards: true,
-              steam_server_id: currentSteamServerId,
-              token: client.token,
-            },
-            (err: unknown, data: DelayedGames) => {
-              clearTimeout(timeoutId)
-              if (err !== null && err !== undefined) {
-                reject(err)
-              } else {
-                resolve(data)
-              }
-            }
-          )
-        })
-
-        const delayedData = await getDelayedDataPromise
-
-        if (delayedData.match.lobby_type !== undefined) {
-          await Promise.all([
-            redisClient.client.set(
-              `${matchId}:${client.token}:lobbyType`,
-              delayedData.match.lobby_type
-            ),
-            redisClient.client.set(
-              `${matchId}:${client.token}:gameMode`,
-              delayedData.match.game_mode
-            ),
-          ])
-
-          // Update cache with complete data
-          matchDataCache.set(cacheKey, {
-            lobbyType: String(delayedData.match.lobby_type),
-            steamServerId: currentSteamServerId,
-            timestamp: Date.now(),
-          })
-        }
-      } catch (error) {
-        if (!(error instanceof CustomError)) {
-          logger.error('Error getting delayed match data', { error, matchId })
-        }
-      } finally {
-        // Always remove from the map, even if there was an error
-        steamDelayDataLookupMap.delete(matchId)
-      }
-    }
+    await refreshMatchData(client, matchId, cacheKey, now)
   } finally {
     // Update the debounce map to mark execution as complete
     const currentDebounce = saveMatchDataDebounceMap.get(debounceKey)
@@ -695,144 +655,38 @@ const _maybeSendTooltipData = async (dotaClient: GSIHandlerType) => {
   await sendExtensionPubSubBroadcastMessageIfChanged(dotaClient, messageToSend)
 }
 
-// Catch all
-eventHandler.registerEvent('newdata', {
-  allowMultiAccount: true,
-  handler: async (dotaClient, data: Packet) => {
-    const recoveryAttemptedBeforeDispatch = consumeMultiAccountRecovery(data)
-    const wasMultiAccountBlocked =
-      dotaClient.client.multiAccount !== undefined && dotaClient.client.multiAccount !== 0
-    if (wasMultiAccountBlocked && !recoveryAttemptedBeforeDispatch) {
-      await dotaClient.updateSteam32Id()
-    }
-    if (dotaClient.client.multiAccount !== undefined && dotaClient.client.multiAccount !== 0) {
-      return
-    }
+const recordPlayingHeroSlot = async function recordPlayingHeroSlot(
+  client: SocketClient,
+  purchaser: number
+): Promise<void> {
+  // Update both Redis and cache
+  await Promise.all([
+    redisClient.client.set(`${client.token}:playingHeroSlot`, purchaser),
+    saveMatchData(client),
+    // The first inventory is a per-match signal, independent of MMR or spectating.
+    // chatterMatchFound handles its own errors so chat cannot block the cache update.
+    client.steam32Id !== null && client.steam32Id !== 0
+      ? chatterMatchFound(client)
+      : Promise.resolve(),
+  ])
+  // Update cache with the new value
+  playingHeroSlotCache.set(client.token, purchaser)
+}
 
-    // New users who don't have a steam account saved yet
-    // This needs to run first so we have client.steamid on multiple acts
-    const updateSteam32IdPromise =
-      wasMultiAccountBlocked || recoveryAttemptedBeforeDispatch
-        ? Promise.resolve()
-        : dotaClient.updateSteam32Id()
-
-    // In case they connect to a game in progress and we missed the start event
-    const setupOBSBlockersPromise = dotaClient.setupOBSBlockers(data.map?.game_state ?? '')
-
-    // Workaround: Add draft start map check, since its not handled in previously/added
-    // Its the first time gsi sends map data for a match, so we need to handle it here in newdata
-    const currentMatchId = dotaClient.client.gsi?.map?.matchid ?? ''
-    if (
-      isPlayingMatch(dotaClient.client.gsi, false) &&
-      data.map?.game_state === 'DOTA_GAMERULES_STATE_PLAYER_DRAFT' &&
-      currentMatchId.length > 0 &&
-      !draftStartByMatchId.has(currentMatchId)
-    ) {
-      draftStartByMatchId.add(currentMatchId)
-      events.emit('map:game_state', 'DOTA_GAMERULES_STATE_PLAYER_DRAFT', dotaClient.client.token)
-    }
-
-    if (!isPlayingMatch(dotaClient.client.gsi)) {
-      await Promise.all([updateSteam32IdPromise, setupOBSBlockersPromise])
-      return
-    }
-
-    // Everything below here requires an ongoing match, not a finished match
-    const winTeam = dotaClient.client.gsi?.map?.win_team
-    const hasWon = winTeam !== undefined && winTeam.length > 0 && winTeam !== 'none'
-    if (hasWon) {
-      return
-    }
-
-    // minimap overlay is unused in prod — disabled to skip per-tick parse; revive by uncommenting
-    // only if they're in a match ^ and they're a beta tester
-    // if (dotaClient.client.beta_tester && dotaClient.client.stream_online) {
-    //   const enabled = getValueOrDefault(
-    //     DBSettings['minimap-blocker'],
-    //     dotaClient.client.settings,
-    //     dotaClient.client.subscription,
-    //   )
-    //   if (enabled) minimapParser.init(data, dotaClient.mapBlocker)
-    // }
-    // Can't just !dotaClient.heroSlot because it can be 0
-    const purchaser = dotaClient.client.gsi?.items?.teleport0?.purchaser
-
-    // Use in-memory cache first to avoid Redis call on every tick
-    let playingHeroSlot = playingHeroSlotCache.get(dotaClient.client.token)
-    if (playingHeroSlot === undefined) {
-      // Not in cache, check Redis
-      playingHeroSlot = await getRedisNumberValue(`${dotaClient.client.token}:playingHeroSlot`)
-      // Cache the result (including null)
-      playingHeroSlotCache.set(dotaClient.client.token, playingHeroSlot)
-    }
-
-    if (playingHeroSlot === null && typeof purchaser === 'number') {
-      // Update both Redis and cache
-      await Promise.all([
-        redisClient.client.set(`${dotaClient.client.token}:playingHeroSlot`, purchaser),
-        saveMatchData(dotaClient.client),
-        // Items only exist once the streamer has loaded into the match with picks locked
-        // in, so this is a per-match, MMR-agnostic "match found" signal — unlike the
-        // steamServerId/lobbyType chain above, it doesn't depend on the (permanently
-        // disabled) ENABLE_SPECTATE_FRIEND_GAME flow. The .catch keeps a failure here from
-        // rejecting this Promise.all and blocking the cache update below.
-        dotaClient.client.steam32Id !== null && dotaClient.client.steam32Id !== 0
-          ? chatterMatchFound(dotaClient.client).catch((error) => {
-              logger.error('[AUTO_COMMANDS] Error triggering chatterMatchFound', { error })
-            })
-          : Promise.resolve(),
-      ])
-      // Update cache with the new value
-      playingHeroSlotCache.set(dotaClient.client.token, purchaser)
-
-      // This is the first time we've seen the hero slot, so we can't check anything else yet
-      return
-    }
-
-    const {
-      powerTreads: { enabled: treadsChatterEnabled },
-    } = getValueOrDefault(
-      DBSettings.chatters,
-      dotaClient.client.settings,
-      dotaClient.client.subscription,
-      'powerTreads'
-    )
-    let calculateManaSavedPromise: Promise<void> | null = null
-    if (treadsChatterEnabled) {
-      try {
-        calculateManaSavedPromise = calculateManaSaved(dotaClient)
-      } catch (error) {
-        logger.error('err calculateManaSaved', { error })
-      }
-    }
-
-    // saveMatchData checks and returns early if steam is found
-    const saveMatchDataPromise = saveMatchData(dotaClient.client)
-    const handleNewEventsPromise = handleNewEvents(data, dotaClient)
-    const openBetsPromise = dotaClient.openBets(dotaClient.client)
-    const checkPassiveMidasPromise = checkPassiveMidas(dotaClient.client)
-    const checkPassiveTpPromise = checkPassiveTp(dotaClient.client, redisClient, say)
-    const checkNeutralItemsPromise = dotaClient.neutralItemTimer.checkNeutralItems()
-
-    // Create an array of promises, filtering out any that are undefined or null
-    const promisesToExecute = [
-      updateSteam32IdPromise,
-      setupOBSBlockersPromise,
-      saveMatchDataPromise,
-      handleNewEventsPromise,
-      openBetsPromise,
-      calculateManaSavedPromise,
-      checkPassiveMidasPromise,
-      checkPassiveTpPromise,
-      checkNeutralItemsPromise,
-    ].filter((promise) => promise !== undefined && promise !== null)
-
-    // Use Promise.allSettled so one failure doesn't stop the others. Each
-    // sub-promise has its own try/catch + logger inside; logging again here
-    // turned a single broken sub-promise into one error log per GSI frame.
-    await Promise.allSettled(promisesToExecute)
-  },
-})
+const recoverDraftStart = function recoverDraftStart(client: SocketClient, data: Packet): void {
+  // Workaround: Add draft start map check, since its not handled in previously/added
+  // Its the first time gsi sends map data for a match, so we need to handle it here in newdata
+  const currentMatchId = client.gsi?.map?.matchid ?? ''
+  if (
+    isPlayingMatch(client.gsi, false) &&
+    data.map?.game_state === 'DOTA_GAMERULES_STATE_PLAYER_DRAFT' &&
+    currentMatchId.length > 0 &&
+    !draftStartByMatchId.has(currentMatchId)
+  ) {
+    draftStartByMatchId.add(currentMatchId)
+    events.emit('map:game_state', 'DOTA_GAMERULES_STATE_PLAYER_DRAFT', client.token)
+  }
+}
 
 const handleNewEvents = function handleNewEvents(data: Packet, dotaClient: GSIHandlerType) {
   // Deduped against already-seen events by `${game_time}-${event_type}`.
@@ -879,3 +733,97 @@ const handleNewEvents = function handleNewEvents(data: Packet, dotaClient: GSIHa
     })
   }
 }
+
+const hasWinner = function hasWinner(packet: Packet | undefined): boolean {
+  const team = packet?.map?.win_team
+  return team !== undefined && team.length > 0 && team !== 'none'
+}
+
+// Catch all
+eventHandler.registerEvent('newdata', {
+  allowMultiAccount: true,
+  handler: async (dotaClient, data: Packet) => {
+    const recoveryAttemptedBeforeDispatch = consumeMultiAccountRecovery(data)
+    const wasMultiAccountBlocked =
+      dotaClient.client.multiAccount !== undefined && dotaClient.client.multiAccount !== 0
+    if (wasMultiAccountBlocked && !recoveryAttemptedBeforeDispatch) {
+      await dotaClient.updateSteam32Id()
+    }
+    if (dotaClient.client.multiAccount !== undefined && dotaClient.client.multiAccount !== 0) {
+      return
+    }
+
+    // New users who don't have a steam account saved yet
+    // This needs to run first so we have client.steamid on multiple acts
+    const updateSteam32IdPromise =
+      wasMultiAccountBlocked || recoveryAttemptedBeforeDispatch
+        ? Promise.resolve()
+        : dotaClient.updateSteam32Id()
+
+    // In case they connect to a game in progress and we missed the start event
+    const setupOBSBlockersPromise = dotaClient.setupOBSBlockers(data.map?.game_state ?? '')
+
+    recoverDraftStart(dotaClient.client, data)
+
+    if (!isPlayingMatch(dotaClient.client.gsi)) {
+      await Promise.all([updateSteam32IdPromise, setupOBSBlockersPromise])
+      return
+    }
+
+    // Everything below here requires an ongoing match, not a finished match
+    if (hasWinner(dotaClient.client.gsi)) {
+      return
+    }
+
+    // minimap overlay is unused in prod — disabled to skip per-tick parse; revive by uncommenting
+    // only if they're in a match ^ and they're a beta tester
+    // if (dotaClient.client.beta_tester && dotaClient.client.stream_online) {
+    //   const enabled = getValueOrDefault(
+    //     DBSettings['minimap-blocker'],
+    //     dotaClient.client.settings,
+    //     dotaClient.client.subscription,
+    //   )
+    //   if (enabled) minimapParser.init(data, dotaClient.mapBlocker)
+    // }
+    // Can't just !dotaClient.heroSlot because it can be 0
+    const purchaser = dotaClient.client.gsi?.items?.teleport0?.purchaser
+
+    // Use in-memory cache first to avoid Redis call on every tick
+    let playingHeroSlot = playingHeroSlotCache.get(dotaClient.client.token)
+    if (playingHeroSlot === undefined) {
+      // Not in cache, check Redis
+      playingHeroSlot = await getRedisNumberValue(`${dotaClient.client.token}:playingHeroSlot`)
+      // Cache the result (including null)
+      playingHeroSlotCache.set(dotaClient.client.token, playingHeroSlot)
+    }
+
+    if (playingHeroSlot === null && typeof purchaser === 'number') {
+      await recordPlayingHeroSlot(dotaClient.client, purchaser)
+      return
+    }
+
+    const calculateManaSavedPromise = calculateManaSaved(dotaClient, redisClient)
+
+    // Both consumers need the same Redis snapshot. Never reuse it across ticks:
+    // a bet can open or be reset between any two packets.
+    const matchLookup = redisClient.client.get(`${dotaClient.client.token}:matchId`)
+    const saveMatchDataPromise = saveMatchData(dotaClient.client, matchLookup)
+    handleNewEvents(data, dotaClient)
+    const openBetsPromise = dotaClient.openBets(dotaClient.client, matchLookup)
+    const checkPassiveMidasPromise = checkPassiveMidas(dotaClient.client)
+    const checkPassiveTpPromise = checkPassiveTp(dotaClient.client, redisClient, say)
+    const checkNeutralItemsPromise = dotaClient.neutralItemTimer.checkNeutralItems()
+
+    // Isolate failures without allocating a second filtered array on every tick.
+    await Promise.allSettled([
+      updateSteam32IdPromise,
+      setupOBSBlockersPromise,
+      saveMatchDataPromise,
+      openBetsPromise,
+      calculateManaSavedPromise,
+      checkPassiveMidasPromise,
+      checkPassiveTpPromise,
+      checkNeutralItemsPromise,
+    ])
+  },
+})

@@ -663,6 +663,16 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     })
   })
 
+  it('uses the match lookup shared by this packet without opening a duplicate bet', async () => {
+    const handler = makeHandler(makeClient({ gsi: liveGsi() }))
+    await handler.openBets(handler.client, Promise.resolve('8825999999'))
+
+    expect(heldTasks).toHaveLength(0)
+    expect(supabaseInserts).toHaveLength(0)
+    expect(openBetCalls).toHaveLength(0)
+    expect(handler.openingBets).toBeFalsy()
+  })
+
   it('keeps match history when openTwitchBet throws without announcing a prediction', async () => {
     // Match history is useful independently of Twitch predictions. A revoked
     // scope or transient Twitch 5xx must not erase a real streamed match, but
