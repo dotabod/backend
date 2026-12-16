@@ -15,6 +15,7 @@ allowBuilds:
 blockExoticSubdeps: false
 
 patchedDependencies:
+  steam-resources: patches/steam-resources.patch
   steam-crypto@0.0.1: patches/steam-crypto@0.0.1.patch
 
 # Security overrides: force vulnerable transitive dependencies up to patched

@@ -563,26 +563,6 @@
         "severity": "error"
       }
     },
-    "04a2174b3e8a595657f1c566d38f31d280ef16c990dd783b53d58c7d270a1600": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "listenerRemoved = true",
-              "this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)",
-              "}"
-            ],
-            "message": "",
-            "span": "removeListener"
-          }
-        ],
-        "message": "Unsafe member access .removeListener on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "04a25289838a0ead6f7c1c155fabcdc30ac8d64da955027ae8947e47827df638": {
       "count": 1,
       "diagnostic": {
@@ -4199,26 +4179,6 @@
         "severity": "error"
       }
     },
-    "1e72fde56c85315afca1039a48d8a9c270fac800c35bfbafa9295801354ecf5d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "this.dota2.requestSourceTVGames({ start_game: start })",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "this.dota2.requestSourceTVGames"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
-        "severity": "error"
-      }
-    },
     "1ed567d81d0abf74748ca168e7a8de1a326de2fd4e1b1f7c200e2b7666904688": {
       "count": 1,
       "diagnostic": {
@@ -5902,26 +5862,6 @@
           }
         ],
         "message": "'heroName' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
-    "2b3793babc5b421fd159589d90e38d111bc04aa8dd241d9eb7a3b4052d744a0f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "listenerRemoved = true",
-              "this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)",
-              "}"
-            ],
-            "message": "",
-            "span": "this.dota2.removeListener"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -13678,26 +13618,6 @@
         "severity": "error"
       }
     },
-    "624c54d7ee4ed0090648fd54695d0959a2409cd0771eb8d3ed04f54511ce4ef2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "this.dota2.requestSourceTVGames({ start_game: start })",
-              "} catch (error) {"
-            ],
-            "message": "",
-            "span": "requestSourceTVGames"
-          }
-        ],
-        "message": "Unsafe member access .requestSourceTVGames on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "626e34b5b778f004b99a4f2f11b6c163c4e4c56f0fadd09e6c35ca8e887b50fc": {
       "count": 1,
       "diagnostic": {
@@ -15103,26 +15023,6 @@
           }
         ],
         "message": "Value returned in a context where a void return is expected.",
-        "severity": "error"
-      }
-    },
-    "6f3e29aeeb69d5b458ec77faa549687067084d03526fff9dba8a84747e1e7bd8": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-unused-vars)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "private async fetchGames(): Promise<SteamMatchDetails[]> {",
-              "return await new Promise((resolve, _reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "_reject"
-          }
-        ],
-        "message": "Parameter '_reject' is declared but never used.",
         "severity": "error"
       }
     },
@@ -16659,22 +16559,6 @@
           }
         ],
         "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
-    "7cf4d4718f418406cb719bfdbe392305d194c71ac5a80bffb78912c27beb228d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-call)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["", "this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)", ""],
-            "message": "",
-            "span": "this.dota2.on"
-          }
-        ],
-        "message": "Unsafe call of a(n) `error` type typed value.",
         "severity": "error"
       }
     },
@@ -25098,22 +24982,6 @@
         "severity": "error"
       }
     },
-    "bbfa719efc9379e940ef657ac8058a960b7123fda3f7d6449810f939d06f887d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": ["", "this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)", ""],
-            "message": "",
-            "span": "on"
-          }
-        ],
-        "message": "Unsafe member access .on on an `error` typed value.",
-        "severity": "error"
-      }
-    },
     "bc8dd4abdb1c985f677a0170f34e4526b7c76209b313d10aae2720b3d512d84e": {
       "count": 1,
       "diagnostic": {
@@ -28454,26 +28322,6 @@
           }
         ],
         "message": "Unsafe assignment of an error typed value.",
-        "severity": "error"
-      }
-    },
-    "d3cf22af7cfbeff7bb8a5d67d31c34281c178c6a7dfed5d64f09224d360ec79b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(class-methods-use-this)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "// Get unique games and map them to the required structure",
-              "private getUniqueGames(games: SteamMatchDetails[], time: Date) {",
-              "return games"
-            ],
-            "message": "",
-            "span": "getUniqueGames"
-          }
-        ],
-        "message": "Expected method `getUniqueGames` to have this.",
         "severity": "error"
       }
     },
@@ -32106,26 +31954,6 @@
         "severity": "error"
       }
     },
-    "ece0cd402042a25c1214ce294bea6f93f6e16186f15aca6af938ba81a346a33c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "private async fetchGames(): Promise<SteamMatchDetails[]> {",
-              "return await new Promise((resolve, _reject) => {",
-              "if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {"
-            ],
-            "message": "",
-            "span": "new Promise((resolve, _reject) => {\n      if (!this.isDota2Ready() || !this.isSteamClientLoggedOn()) {\n        return\n      }\n\n      let games: SteamMatchDetails[] = []\n      const startGame = 90\n      let listenerRemoved = false\n\n      // get a count of the match ids that are unique\n\n      const removeListener = () => {\n        if (!listenerRemoved) {\n          listenerRemoved = true\n          this.dota2.removeListener('sourceTVGamesData', callbackNotSpecificGames)\n        }\n      }\n\n      const callbackNotSpecificGames = (data: {\n        specific_games: boolean\n        game_list: SteamMatchDetails[]\n        league_id: number\n        start_game: number\n      }) => {\n        games = games.concat(data?.game_list?.filter((game) => game.players?.length > 0))\n        // add match ids to unique set\n        if (data?.league_id === 0 && startGame === data?.start_game) {\n          removeListener()\n          resolve(this.filterUniqueGames(games))\n        }\n      }\n\n      this.dota2.on('sourceTVGamesData', callbackNotSpecificGames)\n\n      // Timeout to clean up the listener if the promise never resolves\n      setTimeout(() => {\n        removeListener()\n      }, 30_000)\n\n      for (let start = 0; start < 100; start += 10) {\n        setTimeout(() => {\n          try {\n            this.dota2.requestSourceTVGames({ start_game: start })\n          } catch (error) {\n            logger.error('Error in Dota2Client.requestSourceTVGames:', error)\n          }\n        }, 50 * start)\n      }\n    })"
-          }
-        ],
-        "message": "Avoid creating new promises",
-        "severity": "error"
-      }
-    },
     "ecee9815a07b57576867185606ecafee1a5745316a33c6937e7f592eec49fba3": {
       "count": 1,
       "diagnostic": {
@@ -33270,26 +33098,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "f5f798ea1ed06126b8d08f937df2428d1967d9fa484da650ad8779bdd16975cb": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(class-methods-use-this)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "// Filter unique games based on lobby_id",
-              "private filterUniqueGames(games: SteamMatchDetails[]): SteamMatchDetails[] {",
-              "return games.filter("
-            ],
-            "message": "",
-            "span": "filterUniqueGames"
-          }
-        ],
-        "message": "Expected method `filterUniqueGames` to have this.",
         "severity": "error"
       }
     },

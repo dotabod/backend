@@ -1,0 +1,22 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -35,5 +35,17 @@ for (var namespace in namespaces) {
+     obj = obj[last];
+     return next;
+   });
+-  obj[prop] = loadProtoFiles(namespaces[namespace]);
++  // Defer unrelated games until a consumer actually reads their schema.
++  if (/^SteamKit2\.GC\.(Artifact|CSGO|TF2)\./.test(namespace)) {
++    const paths = namespaces[namespace], key = prop;
++    Object.defineProperty(obj, prop, {
++      enumerable: true,
++      configurable: true,
++      get() {
++        const value = loadProtoFiles(paths);
++        Object.defineProperty(this, key, { value, enumerable: true, writable: true, configurable: true });
++        return value;
++      }
++    });
++  } else obj[prop] = loadProtoFiles(namespaces[namespace]);
+ }
