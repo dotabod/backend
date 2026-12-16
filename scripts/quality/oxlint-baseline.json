@@ -3337,35 +3337,6 @@
         "severity": "error"
       }
     },
-    "17b307cfc2a1d29b065771076be6f8d2dfedd257690ed8b9477319bbed5ced7a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "if (passiveTpData.firstNoticedPassive !== 0 && passiveTpData.told === 0) {",
-              "await resetPassiveTime(client.token)",
-              "return"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          },
-          {
-            "context": [
-              "",
-              "const resetPassiveTime = async function resetPassiveTime(token: string) {",
-              "// Reset the passive tp data in Redis"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          }
-        ],
-        "message": "'resetPassiveTime' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "1816646a2281bad2f4ce9abad42d5637551a1ece9279919957c5e812619b5c74": {
       "count": 1,
       "diagnostic": {
@@ -23619,26 +23590,6 @@
         "severity": "error"
       }
     },
-    "b0993001e6ef9d2b7c27661181444554b95496ea482886fe158ecea29fd9bc34": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "// todo: make sure streamer has gold to buy tp?",
-              "export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {",
-              "if (!isPlayingMatch(client.gsi)) {"
-            ],
-            "message": "",
-            "span": "async function checkPassiveTp(client: SocketClient) {\n  if (!isPlayingMatch(client.gsi)) {\n    return\n  }\n  if (!client.stream_online) {\n    return\n  }\n  if (Number(client.gsi?.map?.clock_time) <= 30) {\n    return\n  }\n\n  const passiveTpData = (await redisClient.getJson<PassiveTpData>(`${client.token}:passiveTp`)) ?? {\n    firstNoticedPassive: 0,\n    told: 0,\n  }\n\n  const tp = client.gsi?.items?.teleport0\n  const hasTp = tp !== undefined && tp.name !== 'empty'\n  const deadge = client.gsi?.hero?.alive === false\n  if (hasTp) {\n    // they got a tp within 30s so no scolding\n    if (passiveTpData.firstNoticedPassive !== 0 && passiveTpData.told === 0) {\n      await resetPassiveTime(client.token)\n      return\n    }\n\n    // they got a tp after 30s so tell how long its been\n    if (passiveTpData.told !== 0) {\n      const seconds = Math.round(\n        (Date.now() - passiveTpData.told + PASSIVE_THRESHOLD_SECONDS) / 1000\n      )\n\n      if (deadge) {\n        say(\n          client,\n          t('chatters.tpFromDeath', {\n            channel: `@${client.name}`,\n            emote: 'Okayeg \ud83d\udc4d',\n            lng: client.locale,\n            seconds,\n          }),\n          { chattersKey: 'noTp' }\n        )\n        await resetPassiveTime(client.token)\n        return\n      }\n\n      say(\n        client,\n        t('chatters.tpFound', {\n          channel: `@${client.name}`,\n          emote: 'Okayeg \ud83d\udc4d',\n          lng: client.locale,\n          seconds,\n        }),\n        { chattersKey: 'noTp' }\n      )\n\n      await resetPassiveTime(client.token)\n      return\n    }\n  }\n\n  const currentTime = Date.now()\n  if (!hasTp && passiveTpData.told === 0 && passiveTpData.firstNoticedPassive === 0) {\n    // Set the time when passive midas was first noticed\n    await redisClient.setJson(`${client.token}:passiveTp`, {\n      ...passiveTpData,\n      firstNoticedPassive: currentTime,\n    })\n    return false\n  }\n  if (\n    !hasTp &&\n    currentTime - passiveTpData.firstNoticedPassive > PASSIVE_THRESHOLD_SECONDS &&\n    passiveTpData.told === 0\n  ) {\n    await redisClient.setJson(`${client.token}:passiveTp`, {\n      ...passiveTpData,\n      told: Date.now(),\n    })\n    say(\n      client,\n      t('chatters.noTp', {\n        channel: `@${client.name}`,\n        emote: 'HECANT',\n        lng: client.locale,\n      }),\n      { chattersKey: 'noTp' }\n    )\n    return true\n  }\n}"
-          }
-        ],
-        "message": "async function `checkPassiveTp` has a complexity of 23. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "b0a8924033a90006f7826370ff0a9e94f4ad1739e6c3ac725d5130fa4097e694": {
       "count": 1,
       "diagnostic": {
@@ -24371,31 +24322,6 @@
         "severity": "error"
       }
     },
-    "b732d12fd7ccf2767db1ee932366200e838df1e240211ead9795ed762857f4bf": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [")", "await resetPassiveTime(client.token)", "return"],
-            "message": "",
-            "span": "resetPassiveTime"
-          },
-          {
-            "context": [
-              "",
-              "const resetPassiveTime = async function resetPassiveTime(token: string) {",
-              "// Reset the passive tp data in Redis"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          }
-        ],
-        "message": "'resetPassiveTime' was used before it was defined.",
-        "severity": "error"
-      }
-    },
     "b7459a85025227a283cad476a50486623acc5d2ed2ab4ac6dce1053bae51784a": {
       "count": 1,
       "diagnostic": {
@@ -24826,31 +24752,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "bad6db85d463da2e1a78d0cc0b38c3d2dc1eb296ee13c81f8aa9a3a585d815ae": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": ["", "await resetPassiveTime(client.token)", "return"],
-            "message": "",
-            "span": "resetPassiveTime"
-          },
-          {
-            "context": [
-              "",
-              "const resetPassiveTime = async function resetPassiveTime(token: string) {",
-              "// Reset the passive tp data in Redis"
-            ],
-            "message": "",
-            "span": "resetPassiveTime"
-          }
-        ],
-        "message": "'resetPassiveTime' was used before it was defined.",
         "severity": "error"
       }
     },
@@ -27645,26 +27546,6 @@
         "severity": "error"
       }
     },
-    "cee0f1e26daac1d75a27fa95371c7a594bbcbc3b89124c1a4127ad4a5f47ae08": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-warning-comments)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "// todo: make sure streamer has gold to buy tp?",
-              "export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {"
-            ],
-            "message": "",
-            "span": "// todo: make sure streamer has gold to buy tp?"
-          }
-        ],
-        "message": "Unexpected 'todo' comment: todo: make sure streamer has gold to buy...",
-        "severity": "error"
-      }
-    },
     "cf21b4d365d42fb52b3cea7b5d1269043ed681a17edde500b994cc19074a74f4": {
       "count": 1,
       "diagnostic": {
@@ -28233,22 +28114,6 @@
         "severity": "error"
       }
     },
-    "d33a3429d7d3bc96142914ee435cc110d843659d3fa07b77585f3ca4fa61c21a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(consistent-return)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [")", "return true", "}"],
-            "message": "",
-            "span": "return true"
-          }
-        ],
-        "message": "Async function 'checkPassiveTp' expected no return value.",
-        "severity": "error"
-      }
-    },
     "d370e0dc0b785510c80861ee3849c057213fa86f5804859b1151731898b7c7c8": {
       "count": 1,
       "diagnostic": {
@@ -28654,26 +28519,6 @@
           }
         ],
         "message": "Refactor this union type to have less than 3 elements.",
-        "severity": "error"
-      }
-    },
-    "d5e97b656cfaf5f9be825329463e25a32b52b7846b2084dd0a2f4b4e86115dd9": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(todo-tag)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "// todo: make sure streamer has gold to buy tp?",
-              "export const checkPassiveTp = async function checkPassiveTp(client: SocketClient) {"
-            ],
-            "message": "",
-            "span": "todo"
-          }
-        ],
-        "message": "Complete the task associated to this \"TODO\" comment.",
         "severity": "error"
       }
     },
@@ -31951,22 +31796,6 @@
           }
         ],
         "message": "Prefer `async`/`await` to the callback pattern",
-        "severity": "error"
-      }
-    },
-    "ecee9815a07b57576867185606ecafee1a5745316a33c6937e7f592eec49fba3": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(consistent-return)",
-        "file": "packages/dota/src/dota/lib/check-passive-tp.ts",
-        "labels": [
-          {
-            "context": ["})", "return false", "}"],
-            "message": "",
-            "span": "return false"
-          }
-        ],
-        "message": "Async function 'checkPassiveTp' expected no return value.",
         "severity": "error"
       }
     },

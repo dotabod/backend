@@ -1,16 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPacketStub, createSocketClientStub } from '../../../__tests__/shared-mocks.js'
-import { checkPassiveTp } from '../check-passive-tp.js'
+import { checkPassiveTp as checkScroll } from '../check-passive-tp.js'
 
-const { getJson, say, setJson } = vi.hoisted(() => ({
-  getJson: vi.fn<() => Promise<{ firstNoticedPassive: number; told: number } | null>>(),
-  say: vi.fn<() => void>(),
-  setJson: vi.fn<(key: string, data: unknown) => Promise<string>>(),
-}))
-
-vi.mock('../../../db/redis-instance.js', () => ({ redisClient: { getJson, setJson } }))
-vi.mock('../../say.js', () => ({ say }))
+type Store = Parameters<typeof checkScroll>[1]
+const getJson = vi.fn<Store['getJson']>()
+const setJson = vi.fn<Store['setJson']>()
+const say = vi.fn<Parameters<typeof checkScroll>[2]>()
+const store = { getJson, setJson }
 
 const packet = (matchid: string, name = 'item_tpscroll') =>
   createPacketStub({
@@ -20,7 +17,11 @@ const packet = (matchid: string, name = 'item_tpscroll') =>
   })
 const activeClient = () => createSocketClientStub({ gsi: packet('123'), stream_online: true })
 
-describe(checkPassiveTp, () => {
+const checkPassiveTp = async (client: ReturnType<typeof activeClient>) => {
+  await checkScroll(client, store, say)
+}
+
+describe(checkScroll, () => {
   beforeEach(() => {
     getJson.mockReset().mockResolvedValue(null)
     setJson.mockReset().mockResolvedValue('OK')
@@ -32,7 +33,7 @@ describe(checkPassiveTp, () => {
     await checkPassiveTp(client)
     client.gsi = packet('123')
     await checkPassiveTp(client)
-    expect(getJson).toHaveBeenCalledTimes(1)
+    expect(getJson).toHaveBeenCalledOnce()
     client.gsi = packet('456')
     await checkPassiveTp(client)
     client.gsi = packet('456', 'empty')
@@ -53,6 +54,25 @@ describe(checkPassiveTp, () => {
     })
     await checkPassiveTp(restored)
     expect(getJson).toHaveBeenCalledTimes(3)
+  })
+
+  it('warns once on a long absence and silently resets a short one', async () => {
+    const client = activeClient()
+    client.gsi = packet('123', 'empty')
+    const firstNoticedPassive = Date.now() - 31_000
+    getJson.mockResolvedValueOnce({ firstNoticedPassive, told: 0 })
+    await checkPassiveTp(client)
+    getJson.mockResolvedValueOnce({ firstNoticedPassive, told: Date.now() })
+    await checkPassiveTp(client)
+    expect(say).toHaveBeenCalledOnce()
+    client.gsi = packet('123')
+    getJson.mockResolvedValueOnce({ firstNoticedPassive: Date.now(), told: 0 })
+    await checkPassiveTp(client)
+    expect(setJson).toHaveBeenLastCalledWith('test-token:passiveTp', {
+      firstNoticedPassive: 0,
+      told: 0,
+    })
+    expect(say).toHaveBeenCalledOnce()
   })
 
   it('does not treat a failed or superseded read as a confirmed idle state', async () => {

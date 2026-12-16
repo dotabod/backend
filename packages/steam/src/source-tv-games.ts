@@ -21,16 +21,16 @@ interface SourceTvClient {
 export const hasSourceTvClient = function hasSourceTvClient(
   value: unknown
 ): value is SourceTvClient {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'on' in value &&
-    typeof value.on === 'function' &&
-    'removeListener' in value &&
-    typeof value.removeListener === 'function' &&
-    'requestSourceTVGames' in value &&
-    typeof value.requestSourceTVGames === 'function'
-  )
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  if (!('on' in value) || typeof value.on !== 'function') {
+    return false
+  }
+  if (!('removeListener' in value) || typeof value.removeListener !== 'function') {
+    return false
+  }
+  return 'requestSourceTVGames' in value && typeof value.requestSourceTVGames === 'function'
 }
 
 const LAST_PAGE = 90
