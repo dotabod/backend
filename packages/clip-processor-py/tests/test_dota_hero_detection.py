@@ -60,6 +60,19 @@ def test_performance_timer_start_stop_summary():
     assert summary["a"]["total"] == pytest.approx(first)
 
 
+def test_timer_keeps_constant_space_and_exact_aggregates():
+    timer = dhd.PerformanceTimer()
+    with patch.object(dhd.time, "time", side_effect=[1, 3, 4, 9, 10, 11]):
+        for duration in (2, 5, 1):
+            timer.start("frame")
+            assert timer.stop("frame") == duration
+            assert timer.stop("frame") == duration
+    assert timer.get_summary()["frame"] == {
+        "count": 3, "total": 8, "avg": 8 / 3, "max": 5, "min": 1,
+    }
+    assert all(isinstance(value, (int, float)) for value in timer.timings["frame"].values())
+
+
 def test_performance_timer_stop_unknown_label_returns_zero():
     assert dhd.PerformanceTimer().stop("never-started") == 0
 
@@ -342,7 +355,7 @@ def test_process_frame_for_heroes_prefers_font_exact_ranks(monkeypatch):
     """
     monkeypatch.setenv("EXTRACT_RANK_BANNERS", "1")
     monkeypatch.setattr(dhd, "load_image", lambda *a, **k: np.zeros((1080, 1920, 3), np.uint8))
-    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: {"1": {}})
+    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: [{"id": 1}])
     monkeypatch.setattr(dhd, "extract_hero_bar",
                         lambda *a, **k: (True, np.zeros((118, 1920, 3), np.uint8), 960))
     monkeypatch.setattr(dhd, "extract_hero_icons",
@@ -371,7 +384,7 @@ def test_process_frame_for_heroes_falls_back_to_ocr_ranks(monkeypatch):
     """A slot the matcher declines still gets its Tesseract attempt on this path."""
     monkeypatch.setenv("EXTRACT_RANK_BANNERS", "1")
     monkeypatch.setattr(dhd, "load_image", lambda *a, **k: np.zeros((1080, 1920, 3), np.uint8))
-    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: {"1": {}})
+    monkeypatch.setattr(dhd, "load_heroes_data", lambda *a, **k: [{"id": 1}])
     monkeypatch.setattr(dhd, "extract_hero_bar",
                         lambda *a, **k: (True, np.zeros((118, 1920, 3), np.uint8), 960))
     monkeypatch.setattr(dhd, "extract_hero_icons",
@@ -663,11 +676,12 @@ def test_process_media_clip_happy_path():
     heroes, info = _heroes_and_info()
     with patch.object(dhd, "get_clip_details", return_value={"id": "c1", "duration": 30}), \
          patch.object(dhd, "download_single_frame", return_value="frame0.jpg"), \
-         patch.object(dhd, "load_image", return_value=np.zeros((120, 1920, 3), np.uint8)), \
+         patch.object(dhd, "load_image") as load_image, \
          patch.object(dhd, "process_frames_for_heroes", return_value=(heroes, info)), \
          patch.object(dhd, "is_valid_hud", return_value=True), \
          patch.object(dhd, "extract_team_captains_from_frame", return_value={}):
         result = dhd.process_media("http://clip", source_type="clip")
+    load_image.assert_not_called()
     assert result is not None
     assert len(result["players"]) == 8
     assert result["source_type"] == "clip"
@@ -828,6 +842,43 @@ def test_extract_hero_icons_returns_ten_icons():
 # --------------------------------------------------------------------------- #
 def test_get_top_hero_matches_empty_data_returns_empty():
     assert dhd.get_top_hero_matches(np.zeros((66, 108, 3), np.uint8), []) == []
+
+
+def test_frame_prepares_portraits_once_and_matches_every_slot_in_order(monkeypatch):
+    monkeypatch.setenv("ADD_BORDER", "1")
+    monkeypatch.setenv("APPLY_BLUR", "1")
+    monkeypatch.setenv("EXTRACT_RANK_BANNERS", "0")
+    monkeypatch.setattr(dhd, "TESSERACT_AVAILABLE", False)
+    rng = np.random.default_rng(42)
+    icon = rng.integers(0, 256, (66, 108, 3), dtype=np.uint8)
+    template = cv2.resize(dhd.crop_hero_portrait(icon), (128, 72))
+    heroes = [
+        {"id": i, "localized_name": str(i), "variants": [
+            {"variant": "base", "cached_template": template},
+            {"variant": "missing", "cached_template": None},
+        ]} for i in range(11)
+    ]
+    # Equal scores across a batch boundary must preserve original hero order.
+    expected = dhd.get_top_hero_matches(icon, heroes)
+    assert [m["hero_id"] for m in expected] == list(range(5))
+    slots = [(team, i, icon) for team in ("Radiant", "Dire") for i in range(5)]
+    with (
+        patch.object(dhd, "load_image", return_value=np.zeros((1080, 1920, 3), np.uint8)),
+        patch.object(dhd, "load_heroes_data", return_value=heroes),
+        patch.object(dhd, "extract_hero_icons", return_value=slots),
+        patch.object(dhd.cv2, "copyMakeBorder", wraps=cv2.copyMakeBorder) as border,
+        patch.object(dhd.cv2, "GaussianBlur", wraps=cv2.GaussianBlur) as blur,
+        patch.object(dhd, "ThreadPoolExecutor", wraps=dhd.ThreadPoolExecutor) as pool,
+        patch.object(dhd, "resolve_hero_duplicates", return_value=[]) as resolve,
+    ):
+        dhd.process_frame_for_heroes("frame.jpg")
+    assert pool.call_count == 1
+    assert border.call_count == len(heroes)
+    assert blur.call_count == len(heroes) + len(slots)
+    assert resolve.call_args.args[0] == [
+        [dict(match, team=team, position=position) for match in expected]
+        for team, position, _ in slots
+    ]
 
 
 def test_get_top_hero_matches_ranks_matching_template_first(monkeypatch):

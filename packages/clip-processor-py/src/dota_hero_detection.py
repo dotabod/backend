@@ -100,42 +100,41 @@ class PerformanceTimer:
         self.timings = {}
 
     def start(self, label):
+        # The worker lives across clips. Keep only the aggregates and the
+        # current measurement rather than every timestamp since startup.
         if label not in self.timings:
-            self.timings[label] = {'starts': [], 'stops': [], 'totals': [], 'stopped': False}
-        else:
-            # Reset the stopped flag when starting a new timer
-            self.timings[label]['stopped'] = False
-        self.timings[label]['starts'].append(time.time())
+            self.timings[label] = {'count': 0, 'total': 0.0}
+        data = self.timings[label]
+        data['stopped'] = False
+        data['start'] = time.time()
 
     def stop(self, label):
-        if label in self.timings and len(self.timings[label]['starts']) > len(self.timings[label]['stops']) and not self.timings[label]['stopped']:
-            start_time = self.timings[label]['starts'][-1]
-            stop_time = time.time()
-            duration = stop_time - start_time
-            self.timings[label]['stops'].append(stop_time)
-            self.timings[label]['totals'].append(duration)
-            self.timings[label]['stopped'] = True
-            return duration
-        elif label in self.timings and self.timings[label]['stopped'] and len(self.timings[label]['totals']) > 0:
-            # If already stopped, just return the last duration
-            return self.timings[label]['totals'][-1]
-        return 0
+        data = self.timings.get(label)
+        if data is None:
+            return 0
+        if data['stopped']:
+            return data['last']
+
+        duration = time.time() - data['start']
+        data['count'] += 1
+        data['total'] += duration
+        data['last'] = duration
+        data['max'] = max(data.get('max', duration), duration)
+        data['min'] = min(data.get('min', duration), duration)
+        data['stopped'] = True
+        return duration
 
     def get_summary(self):
-        summary = {}
-        for label, data in self.timings.items():
-            counts = len(data['totals'])
-            if counts > 0:
-                total_time = sum(data['totals'])
-                avg_time = total_time / counts
-                summary[label] = {
-                    'count': counts,
-                    'total': total_time,
-                    'avg': avg_time,
-                    'max': max(data['totals']) if data['totals'] else 0,
-                    'min': min(data['totals']) if data['totals'] else 0
-                }
-        return summary
+        return {
+            label: {
+                'count': data['count'],
+                'total': data['total'],
+                'avg': data['total'] / data['count'],
+                'max': data['max'],
+                'min': data['min'],
+            }
+            for label, data in self.timings.items() if data['count']
+        }
 
 # Create global timer
 performance_timer = PerformanceTimer()
@@ -889,7 +888,40 @@ def crop_rank_banner(top_bar, center_x, team, position, debug=False):
         logger.error(f"Error cropping rank banner for {team} position {position+1}: {e}")
         return None
 
-def get_top_hero_matches(hero_icon, heroes_data, top_n=5, min_score=0.4, debug=False):
+def _prepare_match_templates(heroes_data):
+    """Prepare the read-only variants shared by all ten slots of one frame."""
+    blur = os.environ.get("APPLY_BLUR", "").lower() in ("1", "true", "yes")
+    border = 20 if os.environ.get("ADD_BORDER", "").lower() in ("1", "true", "yes") else 0
+    templates = []
+    for hero in heroes_data:
+        for variant in hero.get('variants', []):
+            template = variant.get('cached_template')
+            if template is None:
+                continue
+            if blur:
+                template = cv2.GaussianBlur(template, (5, 5), 0)
+            if border:
+                template = cv2.copyMakeBorder(
+                    template, border, border, border, border,
+                    cv2.BORDER_CONSTANT, value=[0, 0, 0],
+                )
+            templates.append((template, hero, variant.get('variant'), hero.get('id'),
+                              hero.get('name'), hero.get('localized_name'), border))
+    return templates
+
+
+def _match_portraits(icon, templates, executor):
+    # Amortize scheduling over several matches. map preserves variant order
+    # (including ties) and each candidate still gets its own OpenCV score.
+    def score_batch(start):
+        return [match_template((icon, *item)) for item in templates[start:start + 8]]
+
+    batches = executor.map(score_batch, range(0, len(templates), 8))
+    return [match for batch in batches for match in batch]
+
+
+def get_top_hero_matches(hero_icon, heroes_data, top_n=5, min_score=0.4, debug=False,
+                         *, prepared_templates=None, executor=None):
     """
     Get top N hero matches for a hero icon instead of just the best match.
 
@@ -936,54 +968,13 @@ def get_top_hero_matches(hero_icon, heroes_data, top_n=5, min_score=0.4, debug=F
         # Setup for parallel processing
         performance_timer.start('template_matching_total')
 
-        # Check if we should add borders to templates
-        add_border = os.environ.get("ADD_BORDER", "").lower() in ("1", "true", "yes")
-        border_size = 20 if add_border else 0  # pixels on each side
-
-        # Prepare tasks for parallel execution
-        tasks = []
-        for hero in heroes_data:
-            hero_id = hero.get('id')
-            hero_name = hero.get('name')
-            hero_localized_name = hero.get('localized_name')
-
-            for variant in hero.get('variants', []):
-                variant_name = variant.get('variant')
-                template = variant.get('cached_template')
-
-                # Only add to task list if template exists
-                if template is not None:
-                    # Apply the same blur to the template if enabled
-                    if os.environ.get("APPLY_BLUR", "").lower() in ("1", "true", "yes"):
-                        template = cv2.GaussianBlur(template, (5, 5), 0)
-
-                    # Create a version of the template to use based on options
-                    template_to_use = template
-
-                    # Add a border around the template to allow for "sliding window" matching if enabled
-                    if add_border:
-                        template_to_use = cv2.copyMakeBorder(
-                            template,
-                            border_size, border_size, border_size, border_size,
-                            cv2.BORDER_CONSTANT,
-                            value=[0, 0, 0]  # Black border
-                        )
-
-                    tasks.append((
-                        hero_icon_resized,
-                        template_to_use,  # Use appropriate template (with or without border)
-                        hero,
-                        variant_name,
-                        hero_id,
-                        hero_name,
-                        hero_localized_name,
-                        border_size  # Pass border size for match_template function
-                    ))
-
-        # Use ThreadPoolExecutor to parallelize template matching
-        max_workers = min(os.cpu_count() or 4, 4)
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            matches = list(executor.map(match_template, tasks))
+        if prepared_templates is None:
+            prepared_templates = _prepare_match_templates(heroes_data)
+        if executor is None:
+            with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 4)) as pool:
+                matches = _match_portraits(hero_icon_resized, prepared_templates, pool)
+        else:
+            matches = _match_portraits(hero_icon_resized, prepared_templates, executor)
 
         performance_timer.stop('template_matching_total')
 
@@ -1543,59 +1534,66 @@ def process_frame_for_heroes(frame_path, debug=False):
                 font_ranks[idx] = _read_rank_font_exact(frame, *box)
             performance_timer.stop('rank_font_exact')
 
-        for team, position, hero_icon in hero_icons:
-            # Only extract rank banner once during debugging, not twice
-            if debug and os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
-                performance_timer.start('crop_rank_banner')
-                rank_banner = crop_rank_banner(top_bar, center_x, team, position, debug=debug)
-                performance_timer.stop('crop_rank_banner')
+        templates = _prepare_match_templates(heroes_data)
+        with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 4)) as pool:
+            for team, position, hero_icon in hero_icons:
+                # Only extract rank banner once during debugging, not twice
+                if debug and os.environ.get("EXTRACT_RANK_BANNERS", "").lower() in ("1", "true", "yes"):
+                    performance_timer.start('crop_rank_banner')
+                    rank_banner = crop_rank_banner(top_bar, center_x, team, position, debug=debug)
+                    performance_timer.stop('crop_rank_banner')
 
-                if rank_banner is not None:
-                    logger.debug(f"Rank banner extracted for {team} position {position+1}, size: {rank_banner.shape[:2]}")
+                    if rank_banner is not None:
+                        logger.debug(f"Rank banner extracted for {team} position {position+1}, size: {rank_banner.shape[:2]}")
 
-                    # Store the data for later use to avoid duplicate calls
-                    position_key = f"{team}_{position}"
-                    rank_data[position_key] = {
-                        'banner': rank_banner,
-                        'shape': rank_banner.shape[:2],
-                        'rank_number': None,
-                        'rank_text': None
-                    }
+                        # Store the data for later use to avoid duplicate calls
+                        position_key = f"{team}_{position}"
+                        rank_data[position_key] = {
+                            'banner': rank_banner,
+                            'shape': rank_banner.shape[:2],
+                            'rank_number': None,
+                            'rank_text': None
+                        }
 
-                    # Prefer the glyph-matched read; fall back to OCR per slot.
-                    slot = position if team == "Radiant" else 5 + position
-                    rank_number = font_ranks[slot]
-                    rank_text = f"Rank {rank_number}" if rank_number is not None else None
-                    if rank_number is None and TESSERACT_AVAILABLE:
-                        performance_timer.start('extract_rank_text')
-                        rank_number, rank_text = extract_rank_text(rank_banner, debug=debug)
-                        performance_timer.stop('extract_rank_text')
+                        # Prefer the glyph-matched read; fall back to OCR per slot.
+                        slot = position if team == "Radiant" else 5 + position
+                        rank_number = font_ranks[slot]
+                        rank_text = f"Rank {rank_number}" if rank_number is not None else None
+                        if rank_number is None and TESSERACT_AVAILABLE:
+                            performance_timer.start('extract_rank_text')
+                            rank_number, rank_text = extract_rank_text(rank_banner, debug=debug)
+                            performance_timer.stop('extract_rank_text')
 
-                    if rank_number:
-                        logger.debug(f"Rank detected for {team} position {position+1}: {rank_number}")
-                        rank_data[position_key]['rank_number'] = rank_number
-                        rank_data[position_key]['rank_text'] = rank_text
+                        if rank_number:
+                            logger.debug(f"Rank detected for {team} position {position+1}: {rank_number}")
+                            rank_data[position_key]['rank_number'] = rank_number
+                            rank_data[position_key]['rank_text'] = rank_text
 
-            # Get top matches for this hero position, not just the best match
-            performance_timer.start('get_top_hero_matches')
-            hero_matches = get_top_hero_matches(hero_icon, heroes_data, debug=debug)
-            performance_timer.stop('get_top_hero_matches')
+                # Get top matches for this hero position, not just the best match
+                performance_timer.start('get_top_hero_matches')
+                hero_matches = get_top_hero_matches(
+                    hero_icon, heroes_data, debug=debug, prepared_templates=templates, executor=pool,
+                )
+                performance_timer.stop('get_top_hero_matches')
 
-            if hero_matches:
-                # Add team and position information to all candidates
-                for match in hero_matches:
-                    match['team'] = team
-                    match['position'] = position
+                if hero_matches:
+                    # Add team and position information to all candidates
+                    for match in hero_matches:
+                        match['team'] = team
+                        match['position'] = position
 
-                # Store candidate matches for this position
-                hero_candidates.append(hero_matches)
-                logger.debug(f"Found {len(hero_matches)} potential matches for {team} hero at position {position+1}")
-                logger.debug(f"Top match: {hero_matches[0]['hero_localized_name']} ({hero_matches[0]['variant']}) "
-                           f"(confidence: {hero_matches[0]['match_score']:.3f})")
-            else:
-                logger.debug(f"Could not identify {team} hero at position {position+1}")
-                # Add empty list as placeholder
-                hero_candidates.append([])
+                    # Store candidate matches for this position
+                    hero_candidates.append(hero_matches)
+                    logger.debug(f"Found {len(hero_matches)} potential matches for {team} hero at position {position+1}")
+                    logger.debug(f"Top match: {hero_matches[0]['hero_localized_name']} ({hero_matches[0]['variant']}) "
+                               f"(confidence: {hero_matches[0]['match_score']:.3f})")
+                else:
+                    logger.debug(f"Could not identify {team} hero at position {position+1}")
+                    # Add empty list as placeholder
+                    hero_candidates.append([])
+
+        # Release the bordered images before running OCR.
+        del templates
 
         # Resolve duplicates to ensure each hero appears only once
         identified_heroes = resolve_hero_duplicates(hero_candidates, debug=debug)
@@ -3154,10 +3152,13 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
 
             logger.info(f"Captured {len(frame_paths)} frames from stream")
 
-        frame = load_image(frame_paths[0])
-        if frame is None:
-            logger.error(f"Could not load frame: {frame_paths[0]}")
-            return None
+        # Strategy scans decode their own candidates. Do not hold a redundant
+        # full-resolution frame throughout sampling, recognition and OCR.
+        if only_draft or in_game:
+            frame = load_image(frame_paths[0])
+            if frame is None:
+                logger.error(f"Could not load frame: {frame_paths[0]}")
+                return None
 
         # If explicitly handling draft-only endpoint, run draft detection here
         if only_draft:
