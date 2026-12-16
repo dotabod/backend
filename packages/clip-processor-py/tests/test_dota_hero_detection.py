@@ -352,6 +352,88 @@ def test_read_top_bar_ranks_uses_whitelist_config_and_upscale(monkeypatch):
     assert all(c[2] == (22, 80, 3) for c in calls)
 
 
+def test_strategy_names_batch_by_confidence_and_keep_slot_order(monkeypatch):
+    slots = [(side, i) for side in ("Radiant", "Dire") for i in range(5)]
+    frame = np.zeros((131, 1920, 3), np.uint8)
+    calls = []
+
+    def recognize(images, config, *, lang):
+        calls.append((lang, len(images)))
+        if lang == "eng":
+            return [[("hold", 60)], [("low", 59)], [], [("winner", 30)]] + [
+                [(f"name{i}", 90)] for i in range(6)
+            ]
+        return [[("лучше", 65)], [], [("tie", 30)]]
+
+    monkeypatch.setattr(dhd, "_ocr_pages", recognize)
+    monkeypatch.setattr(dhd.pytesseract, "image_to_string", lambda *a, **k: "fallback!")
+    names = dhd._player_names(frame, 960, slots, False)
+    assert calls == [("eng", 10), ("rus", 3)]
+    assert [names[slot] for slot in slots[:4]] == ["hold", "лучше", "fallback", "winner"]
+    assert names[("Dire", 4)] == "name5"
+
+
+def test_strategy_names_recover_from_missing_pages():
+    slots = [("Radiant", 0), ("Dire", 4)]
+    frame = np.zeros((131, 1920, 3), np.uint8)
+    with patch.object(dhd, "_ocr_pages", side_effect=[
+        ValueError("Missing OCR pages"), [[("first", 90)]], [[("last", 95)]],
+    ]) as read:
+        assert dhd._player_names(frame, 960, slots, False) == dict(zip(slots, ["first", "last"]))
+    assert [len(call.args[0]) for call in read.call_args_list] == [2, 1, 1]
+
+
+def test_rescan_skips_unrelated_matches_when_weak_slot_cannot_improve():
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    icons = [("Radiant", i, frame[:72, i:i+128]) for i in range(5)]
+    with (
+        patch.object(dhd, "load_image", return_value=frame),
+        patch.object(dhd, "load_heroes_data", return_value=[{"id": 1}]),
+        patch.object(dhd, "extract_hero_icons", return_value=icons),
+        patch.object(dhd, "get_top_hero_matches", return_value=[{"match_score": 0.6}]) as match,
+        patch.object(dhd, "resolve_hero_duplicates") as resolve,
+        patch.object(dhd, "_player_names") as names,
+    ):
+        assert dhd.process_frame_for_heroes("extra.jpg", improve_over={("Radiant", 3): 0.6}) == []
+    assert match.call_count == 1
+    assert match.call_args.args[0] is icons[3][2]
+    resolve.assert_not_called()
+    names.assert_not_called()
+
+
+def test_rescan_resolves_all_portraits_but_only_reads_improved_slots(monkeypatch):
+    monkeypatch.setenv("EXTRACT_RANK_BANNERS", "1")
+    slots = [("Radiant", 0), ("Dire", 1), ("Dire", 2)]
+    candidates = [dict(team=side, position=i, match_score=0.65, hero_id=index + 1,
+                       hero_localized_name="synthetic", variant="base")
+                  for index, (side, i) in enumerate(slots)]
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    with (
+        patch.object(dhd, "load_image", return_value=frame),
+        patch.object(dhd, "load_heroes_data", return_value=[{"id": 1}]),
+        patch.object(dhd, "extract_hero_icons", return_value=[(*slot, frame) for slot in slots]),
+        patch.object(dhd, "get_top_hero_matches", side_effect=[
+            [candidates[1]], [candidates[0]], [candidates[2]],
+        ]) as match,
+        patch.object(dhd, "resolve_hero_duplicates", wraps=dhd.resolve_hero_duplicates) as resolve,
+        patch.object(dhd, "_player_names", return_value={slots[1]: "name"}) as names,
+        patch.object(dhd, "crop_rank_banner", return_value=frame[:10, :20]),
+        patch.object(dhd, "_read_rank_font_exact", return_value=123) as rank,
+    ):
+        heroes = dhd.process_frame_for_heroes(
+            "extra.jpg", improve_over={slots[1]: 0.5},
+        )
+    assert match.call_count == 3
+    assert [group[0]["hero_id"] for group in resolve.call_args.args[0]] == [1, 2, 3]
+    assert names.call_args.args[2] == [slots[1]]
+    assert rank.call_count == 1
+    strip, *box = rank.call_args.args
+    assert not np.shares_memory(strip, frame)
+    assert strip.shape == (dhd.HERO_TOTAL_HEIGHT, 1920, 3)
+    assert tuple(box) == dhd._compute_top_bar_rank_boxes(1920, 1080)[6]
+    assert [(h["position"], h["player_name"], h["rank"]) for h in heroes] == [(1, "name", 123)]
+
+
 def test_process_frame_for_heroes_prefers_font_exact_ranks(monkeypatch):
     """The strategy-panel path reads ranks with glyph matching before OCR.
 
@@ -373,7 +455,7 @@ def test_process_frame_for_heroes_prefers_font_exact_ranks(monkeypatch):
     monkeypatch.setattr(dhd, "resolve_hero_duplicates", lambda cands, **k: [
         dict(cands[0][0], team="Radiant", position=0)
     ])
-    monkeypatch.setattr(dhd, "extract_player_name", lambda *a, **k: "Ame")
+    monkeypatch.setattr(dhd, "_player_names", lambda bar, center, slots, debug: dict.fromkeys(slots, "Ame"))
     monkeypatch.setattr(dhd, "crop_rank_banner",
                         lambda *a, **k: np.zeros((15, 73, 3), np.uint8))
     monkeypatch.setattr(dhd, "_read_rank_font_exact", lambda *a, **k: 3761)
@@ -402,7 +484,7 @@ def test_process_frame_for_heroes_falls_back_to_ocr_ranks(monkeypatch):
     monkeypatch.setattr(dhd, "resolve_hero_duplicates", lambda cands, **k: [
         dict(cands[0][0], team="Dire", position=2)
     ])
-    monkeypatch.setattr(dhd, "extract_player_name", lambda *a, **k: "Ame")
+    monkeypatch.setattr(dhd, "_player_names", lambda bar, center, slots, debug: dict.fromkeys(slots, "Ame"))
     monkeypatch.setattr(dhd, "crop_rank_banner",
                         lambda *a, **k: np.zeros((15, 73, 3), np.uint8))
     monkeypatch.setattr(dhd, "_read_rank_font_exact", lambda *a, **k: None)

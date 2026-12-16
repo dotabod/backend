@@ -1,7 +1,7 @@
 import { Long } from 'mongodb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { SourceTvPoll, uniqueSourceTvGames } from '../source-tv-games.js'
+import { SourceTvPoll } from '../source-tv-games.js'
 import type { SourceTvListener as Listener } from '../source-tv-games.js'
 import type { SteamMatchDetails } from '../types/steam-match-details.js'
 
@@ -33,25 +33,6 @@ const game = function game(lobby: number, match: number): SteamMatchDetails {
   }
 }
 
-describe(uniqueSourceTvGames, () => {
-  it('keeps the first populated lobby and then the first match without losing ID bits', () => {
-    const games = [
-      { ...game(1, 1), players: [] },
-      game(1, 2),
-      game(1, 3),
-      game(2, 2),
-      game(2, 4),
-      game(3, 5),
-    ]
-    const output = uniqueSourceTvGames(games)
-    expect(output.map((row) => row.match_id)).toStrictEqual(['8589934594', '8589934597'])
-    expect(output[0]).toMatchObject({
-      players: [{ accountid: 17, heroid: 44 }],
-      server_steam_id: '90071996842377217',
-    })
-  })
-})
-
 const fakeClient = function fakeClient() {
   const listeners = new Set<Listener>()
   return {
@@ -79,6 +60,34 @@ describe(SourceTvPoll, () => {
     vi.useRealTimers()
   })
 
+  it('projects each page and deduplicates full-width lobby and match IDs across pages', async () => {
+    const client = fakeClient()
+    const pending = new SourceTvPoll().fetch(client)
+    const first = game(1, 2)
+    client.emit({
+      game_list: [{ ...game(1, 1), players: [] }, first],
+      league_id: 0,
+      specific_games: false,
+      start_game: 0,
+    })
+    // The GC can reuse its objects after the callback returns.
+    first.players[0].hero_id = 99
+    first.spectators = 999
+    client.emit({
+      game_list: [game(1, 3), game(2, 2), game(2, 4), game(3, 5)],
+      league_id: 0,
+      specific_games: false,
+      start_game: 90,
+    })
+    const output = await pending
+    expect(output.map((row) => row.match_id)).toStrictEqual(['8589934594', '8589934597'])
+    expect(output[0]).toMatchObject({
+      players: [{ accountid: 17, heroid: 44 }],
+      server_steam_id: '90071996842377217',
+      spectators: 5,
+    })
+  })
+
   it('preserves the stagger, ignores malformed replies and clears every timer on success', async () => {
     const poll = new SourceTvPoll()
     const client = fakeClient()
@@ -92,7 +101,18 @@ describe(SourceTvPoll, () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(client.requestSourceTVGames).toHaveBeenLastCalledWith({ start_game: 90 })
     client.emit({ game_list: [], league_id: 0, specific_games: false, start_game: 90 })
-    await expect(pending).resolves.toStrictEqual([row])
+    await expect(pending).resolves.toMatchObject([{ match_id: '8589934597' }])
+    expect(client.listeners.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('rejects malformed rows through the poll and cleans up the listener', async () => {
+    const client = fakeClient()
+    const pending = new SourceTvPoll().fetch(client)
+    const malformed = game(1, 1)
+    Reflect.deleteProperty(malformed, 'players')
+    client.emit({ game_list: [malformed], league_id: 0, specific_games: false, start_game: 0 })
+    await expect(pending).rejects.toThrow(TypeError)
     expect(client.listeners.size).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
   })

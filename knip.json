@@ -23,9 +23,7 @@
       "entry": ["src/example-client.ts", "tests/**/*.ts"]
     },
     "packages/shared-utils": {},
-    "packages/steam": {
-      "entry": ["healthcheck.mjs"]
-    },
+    "packages/steam": {},
     "packages/twitch-chat": {
       "entry": ["src/**/__tests__/**/*.ts"]
     },

@@ -2,7 +2,7 @@
 // so bun's runner ignores it.
 //
 // Why this exists: bun's `vi.doMock()` is process-wide. Any test file that
-// needs `@dotabod/shared-utils`, `i18next`, or the sibling modules below mocked
+// needs `@dotabod/shared-utils` or the sibling modules below mocked
 // must route through this single harness so competing factories for the same
 // module spec don't collide when the whole suite runs together. Import the SUT
 // from here, not from its real path. (The pure transform tests don't touch
@@ -156,10 +156,6 @@ vi.doMock('@dotabod/shared-utils', () => ({
     warn: (message: string, meta?: LogMeta) => state.logWarn.push({ message, meta: meta ?? {} }),
   },
   supabase: supabaseMock,
-}))
-
-vi.doMock('i18next', () => ({
-  t: (key: string) => `t:${key}`,
 }))
 
 vi.doMock(import('../utils/socket-manager'), () => ({

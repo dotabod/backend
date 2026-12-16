@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createPacketStub } from '../../__tests__/shared-mocks'
+import {
+  createGsiHandlerStub,
+  createPacketStub,
+  createSocketClientStub,
+} from '../../__tests__/shared-mocks'
 import type { Packet } from '../../types'
 import type { GsiResponse } from '../gsi-response.js'
 import type { ValidateTokenRequest } from '../validate-token'
@@ -20,7 +24,8 @@ vi.doMock(import('../setup-signals'), () => ({
   recordGsiActivity: recordGsiActivityMock,
 }))
 
-const { invalidTokens, lookingupToken, pendingCheckAuth } = await import('../lib/consts')
+const { gsiHandlers, invalidTokens, lookingupToken, pendingCheckAuth } =
+  await import('../lib/consts')
 const { DISCARDED_REPLY_DELAY_MS, validateTokenRequest: validateToken } =
   await import('../validate-token')
 
@@ -75,9 +80,79 @@ describe('validateToken cleanup', () => {
   beforeEach(() => {
     getDBUserMock.mockReset()
     recordGsiActivityMock.mockReset()
+    gsiHandlers.clear()
     invalidTokens.clear()
     lookingupToken.clear()
     pendingCheckAuth.clear()
+  })
+
+  it('uses the cached client for both offline and live packets without a lookup', async () => {
+    vi.useFakeTimers()
+    try {
+      const client = createSocketClientStub({ token: 'token-1' })
+      gsiHandlers.set(client.token, createGsiHandlerStub(client))
+      const offline = makeRequest()
+      const first = makeResponse()
+      expect(await validateToken(offline, first.response)).toBeFalsy()
+      expect(client.pendingGsi).toBe(offline.body)
+      expect(client.pendingGsiUpdatedAt).toBe(Date.now())
+      vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS - 1)
+      expect(first.bodies).toStrictEqual([])
+
+      client.stream_online = true
+      const live = makeRequest()
+      const second = makeResponse()
+      expect(await validateToken(live, second.response)).toBeTruthy()
+      expect(client.gsi).toBe(live.body)
+      expect(client.gsiUpdatedAt).toBe(Date.now())
+      expect(client.pendingGsi).toBeUndefined()
+      expect(client.pendingGsiUpdatedAt).toBeUndefined()
+      expect(second.bodies).toStrictEqual([])
+      vi.advanceTimersByTime(1)
+      expect(first.bodies).toStrictEqual(['{"error":"Stream offline"}'])
+      expect(recordGsiActivityMock).toHaveBeenCalledTimes(2)
+      expect(getDBUserMock).not.toHaveBeenCalled()
+      expect(pendingCheckAuth.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('handles a failed setup signal on the cached path like a failed lookup', async () => {
+    vi.useFakeTimers()
+    try {
+      const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
+      gsiHandlers.set(client.token, createGsiHandlerStub(client))
+      recordGsiActivityMock.mockImplementationOnce(() => {
+        throw new Error('signal failed')
+      })
+      const { response, bodies } = makeResponse()
+      expect(await validateToken(makeRequest(), response)).toBeFalsy()
+      expect(bodies).toStrictEqual([])
+      vi.advanceTimersByTime(DISCARDED_REPLY_DELAY_MS)
+      expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
+      expect(pendingCheckAuth.has(client.token)).toBeFalsy()
+      expect(getDBUserMock).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('honors both pending guards even when a handler already exists', async () => {
+    const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
+    gsiHandlers.set(client.token, createGsiHandlerStub(client))
+    for (const pending of [lookingupToken, pendingCheckAuth]) {
+      pending.set(client.token, true)
+      const { response, bodies } = makeResponse()
+      expect(await validateToken(makeRequest(), response)).toBeFalsy()
+      expect(bodies).toStrictEqual([
+        '{"error":"Still validating token, skipping requests until auth"}',
+      ])
+      expect(pending.has(client.token)).toBeTruthy()
+      pending.clear()
+    }
+    expect(recordGsiActivityMock).not.toHaveBeenCalled()
+    expect(getDBUserMock).not.toHaveBeenCalled()
   })
 
   it('preserves the delayed invalid response for a missing token', async () => {
@@ -186,6 +261,8 @@ describe('validateToken cleanup', () => {
 
   it('holds the reply to a discarded packet so the GSI client waits before sending again', async () => {
     vi.useFakeTimers()
+    const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
+    gsiHandlers.set(client.token, createGsiHandlerStub(client))
     invalidTokens.add('token-1')
     const { response, bodies } = makeResponse()
 

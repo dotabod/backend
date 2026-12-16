@@ -116,8 +116,16 @@ describe(initUserSubscriptions, () => {
 
   it('does nothing when all required subscriptions already exist', async () => {
     seedSubscriptions('111', REQUIRED)
-    await initUserSubscriptions('111')
-    expect(state.subscribeCalls).toHaveLength(0)
+    const ok = await initUserSubscriptions('111')
+    expect({
+      checks: state.botStatusChecks,
+      ok,
+      subscriptions: state.subscribeCalls,
+    }).toStrictEqual({
+      checks: 0,
+      ok: true,
+      subscriptions: [],
+    })
   })
 
   it('only subscribes the missing types for a partially-subscribed user', async () => {

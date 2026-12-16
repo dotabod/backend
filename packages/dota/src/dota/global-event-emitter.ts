@@ -11,21 +11,26 @@ import type { AuthenticatedGsiPacket } from './validate-token'
 export type GsiEventData = AuthenticatedGsiPacket | DotaEvent | Json
 type GsiEventListener = (data: GsiEventData, token: string) => void
 type TargetListener = (event: Event) => void
-interface GsiEventDetail {
-  data: GsiEventData
-  token: string
-}
 
-const eventDetails = new WeakMap<Event, GsiEventDetail>()
+class GsiEvent extends Event {
+  constructor(
+    name: string,
+    readonly data: GsiEventData,
+    readonly token: string
+  ) {
+    super(name)
+  }
+}
 
 export class GsiEventBus {
   private readonly target = new EventTarget()
   private readonly listeners = new Map<string, Map<GsiEventListener, TargetListener>>()
 
   emit(name: string, data: GsiEventData, token: string): boolean {
-    const event = new Event(name)
-    eventDetails.set(event, { data, token })
-    return this.target.dispatchEvent(event)
+    if (!this.listeners.has(name)) {
+      return true
+    }
+    return this.target.dispatchEvent(new GsiEvent(name, data, token))
   }
 
   eventNames(): string[] {
@@ -39,9 +44,8 @@ export class GsiEventBus {
   on(name: string, listener: GsiEventListener): this {
     const registered = this.listeners.get(name) ?? new Map<GsiEventListener, TargetListener>()
     const eventListener = (event: Event) => {
-      const detail = eventDetails.get(event)
-      if (detail !== undefined) {
-        listener(detail.data, detail.token)
+      if (event instanceof GsiEvent) {
+        listener(event.data, event.token)
       }
     }
     registered.set(listener, eventListener)

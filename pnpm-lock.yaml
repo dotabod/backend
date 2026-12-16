@@ -280,12 +280,6 @@ importers:
       '@dotabod/shared-utils':
         specifier: workspace:*
         version: file:packages/shared-utils
-      i18next:
-        specifier: ^26.4.2
-        version: 26.4.2(typescript@7.0.2)
-      i18next-fs-backend:
-        specifier: ^2.6.0
-        version: 2.6.6
       socket.io:
         specifier: ^4.8.1
         version: 4.8.3

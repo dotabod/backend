@@ -1,7 +1,7 @@
 import { getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
-import { eventSubMap } from './chat-sub-ids'
+import { recordSubscription } from './chat-sub-ids'
 import { EVENT_SUB_STATUSES } from './interfaces'
 import type { EventSubStatus } from './interfaces'
 import { TWITCH_EVENT_TYPE_NAMES } from './twitch-event-types'
@@ -101,12 +101,7 @@ const storeSubscription = function storeSubscription(subscription: Subscription)
 
   uniqueBroadcasters.add(broadcasterId)
   statusCounts.set(subscription.status, (statusCounts.get(subscription.status) ?? 0) + 1)
-  const subscriptions = eventSubMap.get(broadcasterId) ?? {}
-  subscriptions[subscription.type] = {
-    id: subscription.id,
-    status: subscription.status,
-  }
-  eventSubMap.set(broadcasterId, subscriptions)
+  recordSubscription(broadcasterId, subscription.type, subscription.id)
   fetchedCount += 1
 }
 

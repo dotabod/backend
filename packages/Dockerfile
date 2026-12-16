@@ -47,6 +47,8 @@ FROM shared AS builder
 
 ARG BUILD_CONTEXT
 COPY $BUILD_CONTEXT/src $BUILD_CONTEXT/src/
+# Chat only uses the English offline reply. Bundle it directly.
+COPY packages/twitch-chat/locales/en/translation.json packages/twitch-chat/locales/en/translation.json
 RUN pnpm --filter ./$BUILD_CONTEXT run build
 
 #------------------------ prod
@@ -71,8 +73,8 @@ COPY --link $BUILD_CONTEXT/locales/ ./locales/
 
 # GC liveness probe (steam only; no-ops for other services via SERVICE_CONTEXT).
 # The build context is the repo root, so this path exists for every service
-# build even though only steam is probed. See packages/steam/healthcheck.mjs.
-COPY --link packages/steam/healthcheck.mjs ./healthcheck.mjs
+# build even though only steam is probed. See packages/steam/healthcheck.sh.
+COPY --link packages/steam/healthcheck.sh ./healthcheck.sh
 
 ENV DOTABOD_ENV=$DOTABOD_ENV
 ENV COMMIT_HASH=$COMMIT_HASH
@@ -82,7 +84,7 @@ ENV SERVICE_CONTEXT=$BUILD_CONTEXT
 # the app self-restarts via process.exit once the GC is unrecoverable). Other
 # services exit successfully without starting a Node process for every probe.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=5s --retries=3 \
-  CMD case "$SERVICE_CONTEXT" in *steam) exec node healthcheck.mjs ;; esac
+  CMD case "$SERVICE_CONTEXT" in *steam) . ./healthcheck.sh ;; esac
 # Dota turns over full GSI packets on every POST. Bound V8's young generation
 # for that workload only. Leave old space and the other services at their defaults.
 CMD ["sh", "-c", "if [ \"$SERVICE_CONTEXT\" = packages/dota ]; then set -- --max-semi-space-size=32; fi; exec node \"$@\" ${CPU_PROF:+--cpu-prof --cpu-prof-dir=/tmp/profiles} dist/index.js"]

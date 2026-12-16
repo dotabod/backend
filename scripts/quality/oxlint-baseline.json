@@ -12681,22 +12681,6 @@
         "severity": "error"
       }
     },
-    "6071cd2e3540ede7cd3d50448894a55259c241c3dfe0bf3b755fd7484afb2cfd": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "packages/twitch-chat/src/__tests__/shared-mocks.ts",
-        "labels": [
-          {
-            "context": ["", "vi.doMock('i18next', () => ({", "t: (key: string) => `t:${key}`,"],
-            "message": "",
-            "span": "vi.doMock('i18next', () => ({\n  t: (key: string) => `t:${key}`,\n}))"
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
     "60a7dcc39340f782cc6e9dd0dfa802979241c3e8be47acaef4faa96a49c5fd6f": {
       "count": 1,
       "diagnostic": {
@@ -15934,22 +15918,6 @@
         "severity": "error"
       }
     },
-    "7d87d9b472837469142dc9cb3bd7e03c860a0e9cb5fe4da8e2a44b8dd3163b52": {
-      "count": 1,
-      "diagnostic": {
-        "code": "vitest(prefer-import-in-mock)",
-        "file": "packages/twitch-chat/src/__tests__/shared-mocks.ts",
-        "labels": [
-          {
-            "context": ["", "vi.doMock('i18next', () => ({", "t: (key: string) => `t:${key}`,"],
-            "message": "",
-            "span": "'i18next', () => ({\n  t: (key: string) => `t:${key}`,\n})"
-          }
-        ],
-        "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
     "7dc3f474fca5825317616f86308b84cbf4d43b04ae40b6985bb09f32ff4e08b4": {
       "count": 1,
       "diagnostic": {
@@ -17064,26 +17032,6 @@
           }
         ],
         "message": "Unsafe member access [playerN] on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "873ad2a1bf8876fbe2ff724be6c2b7c4340cf92b7f687325ca797c11992b5f23": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/healthcheck.mjs",
-        "labels": [
-          {
-            "context": [
-              "const snap = JSON.parse(readFileSync(HEALTH_PATH, 'utf-8'))",
-              "const age = Date.now() - (snap.updatedAt ?? 0)",
-              "if (age > STALE_MS) {"
-            ],
-            "message": "",
-            "span": "updatedAt"
-          }
-        ],
-        "message": "Unsafe member access .updatedAt on an `any` value.",
         "severity": "error"
       }
     },
@@ -19550,22 +19498,6 @@
         "severity": "error"
       }
     },
-    "9a365ef504a93d233e8deb16fcb4e636592e519506e08a237b71efc444b14da5": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/steam/healthcheck.mjs",
-        "labels": [
-          {
-            "context": ["}", "if (snap.gcReady !== true) {", "console.error('gc not ready')"],
-            "message": "",
-            "span": "gcReady"
-          }
-        ],
-        "message": "Unsafe member access .gcReady on an `any` value.",
-        "severity": "error"
-      }
-    },
     "9a42941ee8801051c3d05b9ef3fd24181dfed2d6df158cd9813fbab6c5607694": {
       "count": 1,
       "diagnostic": {
@@ -21206,26 +21138,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "a5da40e5edfec79cba98bbbed8d3224aae05e660f3ee4f385e79b31a58642fd1": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(import-style)",
-        "file": "packages/twitch-chat/src/index.ts",
-        "labels": [
-          {
-            "context": [
-              "import { lstatSync, readdirSync } from 'node:fs'",
-              "import { join } from 'node:path'",
-              ""
-            ],
-            "message": "",
-            "span": "import { join } from 'node:path'"
-          }
-        ],
-        "message": "Use default import for module `node:path`.",
         "severity": "error"
       }
     },
@@ -23655,26 +23567,6 @@
           }
         ],
         "message": "Make sure that using this pseudorandom number generator is safe here.",
-        "severity": "error"
-      }
-    },
-    "b9b791c324dc455d817e495016a5a516623d826385a83e784ce761db8ecb7f3c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/steam/healthcheck.mjs",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "const snap = JSON.parse(readFileSync(HEALTH_PATH, 'utf-8'))",
-              "const age = Date.now() - (snap.updatedAt ?? 0)"
-            ],
-            "message": "",
-            "span": "snap = JSON.parse(readFileSync(HEALTH_PATH, 'utf-8'))"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },

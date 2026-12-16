@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+import streamlink
 
 import stream_utils
 
@@ -59,7 +60,7 @@ def test_retries_and_releases_on_preparing_screen():
     cap = _capture([(True, "frame")] * 10)
     with patch.object(stream_utils, "get_stream_url", return_value="http://s"), \
          patch.object(stream_utils.cv2, "VideoCapture", return_value=cap), \
-         patch.object(stream_utils.cv2, "imwrite", return_value=True), \
+         patch.object(stream_utils.cv2, "imwrite", return_value=True) as write, \
          patch.object(stream_utils, "is_preparing_screen", return_value=True):
         result = stream_utils.capture_frame_from_stream(
             "streamer", max_retries=2, frames_to_skip=0
@@ -67,6 +68,7 @@ def test_retries_and_releases_on_preparing_screen():
     assert result is None
     # capture released once per retry
     assert cap.release.call_count == 2
+    write.assert_not_called()
 
 
 # --------------------------------------------------------------------------- #
@@ -79,33 +81,47 @@ def _streamlink_session(streams):
 
 
 def test_get_stream_url_returns_none_when_no_streams():
-    with patch.object(stream_utils.streamlink, "Streamlink",
+    with patch.object(streamlink, "Streamlink",
                       return_value=_streamlink_session({})):
         assert stream_utils.get_stream_url("alice") is None
 
 
 def test_get_stream_url_returns_requested_quality():
     stream = MagicMock(); stream.url = "http://hls/720"
-    with patch.object(stream_utils.streamlink, "Streamlink",
+    with patch.object(streamlink, "Streamlink",
                       return_value=_streamlink_session({"720p": stream})):
         assert stream_utils.get_stream_url("alice", quality="720p") == "http://hls/720"
 
 
 def test_get_stream_url_falls_back_to_best():
     best = MagicMock(); best.url = "http://hls/best"
-    with patch.object(stream_utils.streamlink, "Streamlink",
+    with patch.object(streamlink, "Streamlink",
                       return_value=_streamlink_session({"best": best})):
         assert stream_utils.get_stream_url("alice", quality="1440p") == "http://hls/best"
 
 
 def test_get_stream_url_returns_none_on_error():
-    with patch.object(stream_utils.streamlink, "Streamlink", side_effect=RuntimeError("boom")):
+    with patch.object(streamlink, "Streamlink", side_effect=RuntimeError("boom")):
         assert stream_utils.get_stream_url("alice") is None
 
 
 # --------------------------------------------------------------------------- #
 # is_preparing_screen (real numpy, cv2 color ops patched to real arrays)
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(("setting", "writes"), [("0", 0), ("true", 2)])
+def test_preparing_screen_only_writes_debug_images_when_requested(monkeypatch, setting, writes):
+    monkeypatch.setenv("DEBUG_IMAGES", setting)
+    frame = np.repeat(np.arange(256, dtype=np.uint8).reshape(16, 16, 1), 3, axis=2)
+    with (
+        patch.object(stream_utils, "TESSERACT_AVAILABLE", True),
+        patch.object(stream_utils.pytesseract, "image_to_string", return_value="preparing") as ocr,
+        patch.object(stream_utils.cv2, "imwrite", return_value=True) as write,
+    ):
+        assert stream_utils.is_preparing_screen(frame) is True
+    ocr.assert_called_once()
+    assert write.call_count == writes
+
+
 def test_is_preparing_screen_true_when_dark():
     frame = np.zeros((8, 8, 3), dtype=np.uint8)
     with patch.object(stream_utils.cv2, "cvtColor", return_value=np.zeros((8, 8), dtype=np.uint8)):

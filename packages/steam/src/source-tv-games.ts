@@ -33,6 +33,50 @@ export const hasSourceTvClient = function hasSourceTvClient(
   return 'requestSourceTVGames' in value && typeof value.requestSourceTVGames === 'function'
 }
 
+type SourceTvGame = Pick<
+  SteamMatchDetails,
+  'average_mmr' | 'game_mode' | 'lobby_type' | 'spectators'
+> & {
+  match_id: string
+  players: { accountid: number; heroid: number }[]
+  server_steam_id: string
+}
+
+// Project each page immediately so earlier protobuf graphs can be collected
+// while the remaining requests are in flight. Both keys span the whole poll.
+class SourceTvCollector {
+  private readonly lobbies = new Set<string>()
+  private readonly matches = new Set<string>()
+  readonly games: SourceTvGame[] = []
+
+  append(games: readonly SteamMatchDetails[]): void {
+    for (const game of games) {
+      const lobby = `${game.lobby_id.high}:${game.lobby_id.low}`
+      if (game.players.length === 0 || this.lobbies.has(lobby)) {
+        continue
+      }
+      // Preserve first lobby, then first match, even if this match is already known.
+      this.lobbies.add(lobby)
+      const matchId = new Long(game.match_id.low, game.match_id.high).toString()
+      if (!this.matches.has(matchId)) {
+        this.matches.add(matchId)
+        this.games.push({
+          average_mmr: game.average_mmr,
+          game_mode: game.game_mode,
+          lobby_type: game.lobby_type,
+          match_id: matchId,
+          players: game.players.map((player) => ({
+            accountid: player.account_id,
+            heroid: player.hero_id,
+          })),
+          server_steam_id: new Long(game.server_steam_id.low, game.server_steam_id.high).toString(),
+          spectators: game.spectators,
+        })
+      }
+    }
+  }
+}
+
 const LAST_PAGE = 90
 
 // Responses have no request ID. A second GC ready event must not start a
@@ -44,19 +88,25 @@ export class SourceTvPoll {
     this.stop?.()
   }
 
-  async fetch(client: SourceTvClient): Promise<SteamMatchDetails[]> {
+  async fetch(client: SourceTvClient): Promise<SourceTvGame[]> {
     if (this.stop !== null) {
       return []
     }
-    const { promise, resolve } = Promise.withResolvers<SteamMatchDetails[]>()
-    const games: SteamMatchDetails[] = []
+    const { promise, reject, resolve } = Promise.withResolvers<SourceTvGame[]>()
+    const collector = new SourceTvCollector()
     const onPage: SourceTvListener = (page) => {
       if (page === null) {
         return
       }
-      games.push(...page.game_list)
+      try {
+        collector.append(page.game_list)
+      } catch (error) {
+        // Propagate malformed rows to getGames, outside the GC event emitter.
+        reject(error)
+        return
+      }
       if (page.league_id === 0 && page.start_game === LAST_PAGE) {
-        resolve(games)
+        resolve(collector.games)
       }
     }
 
@@ -87,46 +137,4 @@ export class SourceTvPoll {
       client.removeListener('sourceTVGamesData', onPage)
     }
   }
-}
-
-type SourceTvGame = Pick<
-  SteamMatchDetails,
-  'average_mmr' | 'game_mode' | 'lobby_type' | 'spectators'
-> & {
-  match_id: string
-  players: { accountid: number; heroid: number }[]
-  server_steam_id: string
-}
-
-export const uniqueSourceTvGames = function uniqueSourceTvGames(
-  games: readonly SteamMatchDetails[]
-): SourceTvGame[] {
-  const lobbies = new Set<string>()
-  const matches = new Set<string>()
-  const result: SourceTvGame[] = []
-  for (const game of games) {
-    const lobby = `${game.lobby_id.high}:${game.lobby_id.low}`
-    if (game.players.length === 0 || lobbies.has(lobby)) {
-      continue
-    }
-    // Preserve first lobby, then first match, even if this match is already known.
-    lobbies.add(lobby)
-    const matchId = new Long(game.match_id.low, game.match_id.high).toString()
-    if (!matches.has(matchId)) {
-      matches.add(matchId)
-      result.push({
-        average_mmr: game.average_mmr,
-        game_mode: game.game_mode,
-        lobby_type: game.lobby_type,
-        match_id: matchId,
-        players: game.players.map((player) => ({
-          accountid: player.account_id,
-          heroid: player.hero_id,
-        })),
-        server_steam_id: new Long(game.server_steam_id.low, game.server_steam_id.high).toString(),
-        spectators: game.spectators,
-      })
-    }
-  }
-  return result
 }

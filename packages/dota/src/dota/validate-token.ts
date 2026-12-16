@@ -1,13 +1,12 @@
 import type { IncomingHttpHeaders } from 'node:http'
 
 import { logger } from '@dotabod/shared-utils'
-import { z } from 'zod'
 
 import getDBUser from '../db/get-db-user'
-import type { Packet } from '../types'
+import type { Packet, SocketClient } from '../types'
 import { replyGsi } from './gsi-response.js'
 import type { GsiResponse } from './gsi-response.js'
-import { invalidTokens, lookingupToken, pendingCheckAuth } from './lib/consts'
+import { gsiHandlers, invalidTokens, lookingupToken, pendingCheckAuth } from './lib/consts'
 import { recordGsiActivity } from './setup-signals'
 
 export interface AuthenticatedGsiPacket extends Packet {
@@ -24,8 +23,6 @@ export interface ValidateTokenRequest {
   }
 }
 
-const tokenSchema = z.string().min(1)
-
 // Dota's GSI client never has two POSTs in flight, and its throttle and heartbeat
 // timers start only once a 2xx arrives. Holding the reply to packets we discard
 // slows offline streamers and dead cfg files from ~1 packet/s to one every few
@@ -40,61 +37,68 @@ const replyDiscarded = function replyDiscarded(
   setTimeout(replyGsi, DISCARDED_REPLY_DELAY_MS, res, reply)
 }
 
+const admitPacket = function admitPacket(
+  client: SocketClient,
+  body: AuthenticatedGsiPacket,
+  res: GsiResponse
+): boolean {
+  // The setup wizard needs activity even while the stream is offline.
+  recordGsiActivity(client.token)
+  if (!client.stream_online) {
+    // Keep the latest complete packet for immediate recovery on stream start.
+    client.pendingGsi = body
+    client.pendingGsiUpdatedAt = Date.now()
+    replyDiscarded(res, 'offline')
+    return false
+  }
+
+  client.gsi = body
+  client.gsiUpdatedAt = Date.now()
+  client.pendingGsi = undefined
+  client.pendingGsiUpdatedAt = undefined
+  return true
+}
+
+const forwardedAddress = function forwardedAddress(req: ValidateTokenRequest): string | undefined {
+  const forwardedFor = req.headers['x-forwarded-for']
+  return Array.isArray(forwardedFor) ? forwardedFor[0] : (forwardedFor ?? req.socket.remoteAddress)
+}
+
 export const validateTokenRequest = async function validateTokenRequest(
   req: ValidateTokenRequest,
   res: GsiResponse
 ): Promise<boolean> {
-  const forwardedFor = req.headers['x-forwarded-for']
-  const forwardedIp = Array.isArray(forwardedFor)
-    ? forwardedFor[0]
-    : (forwardedFor ?? req.socket.remoteAddress)
-
   // The cache seeds missing/empty values too, so these still get the delayed reply.
-  const suppliedToken = req.body.auth?.token
-  if (invalidTokens.has(suppliedToken)) {
+  const token = req.body.auth?.token
+  if (invalidTokens.has(token)) {
     replyDiscarded(res, 'invalid')
     return false
   }
 
-  const parsedToken = tokenSchema.safeParse(suppliedToken)
-  if (!parsedToken.success) {
-    logger.info('[GSI], Dropping message, no valid auth token', { forwardedIp })
+  if (typeof token !== 'string' || token.length === 0) {
+    logger.info('[GSI], Dropping message, no valid auth token', {
+      forwardedIp: forwardedAddress(req),
+    })
     replyGsi(res, 'missing')
     return false
   }
-  const token = parsedToken.data
 
-  // lookingupToken comes from the gsi handler, which could be true at the same time
-  // so getDBUser was returning null, which means this was sending a new auth error and then
-  // no longer doing authentications. i think adding the `lookingupToken` check here fixes that
+  // A ban or an in-flight refresh takes precedence over any cached handler.
   if (pendingCheckAuth.has(token) || lookingupToken.has(token)) {
     replyGsi(res, 'pending')
     return false
   }
 
-  pendingCheckAuth.set(token, true)
+  const cached = gsiHandlers.get(token)?.client
+  const needsLookup = cached?.token !== token
   try {
-    const { result: client } = await getDBUser({ ip: forwardedIp, token })
+    if (!needsLookup) {
+      return admitPacket(cached, req.body, res)
+    }
+    pendingCheckAuth.set(token, true)
+    const { result: client } = await getDBUser({ ip: forwardedAddress(req), token })
     if (client?.token !== undefined && client.token.length > 0) {
-      // Record first-seen for the setup wizard's Step 2 verify-state, regardless of
-      // stream state. This is the signal that the cfg file is installed and Dota 2 is
-      // running. Cached + idempotent upsert under the hood.
-      recordGsiActivity(client.token)
-
-      if (!client.stream_online) {
-        // Buffer offline packets separately from live state. This lets the online transition
-        // recover immediately without exposing the previous match through chat or tooltips.
-        client.pendingGsi = req.body
-        client.pendingGsiUpdatedAt = Date.now()
-        replyDiscarded(res, 'offline')
-        return false
-      }
-
-      client.gsi = req.body
-      client.gsiUpdatedAt = Date.now()
-      client.pendingGsi = undefined
-      client.pendingGsiUpdatedAt = undefined
-      return true
+      return admitPacket(client, req.body, res)
     }
 
     invalidTokens.add(token)
@@ -108,6 +112,8 @@ export const validateTokenRequest = async function validateTokenRequest(
     replyDiscarded(res, 'invalid')
     return false
   } finally {
-    pendingCheckAuth.delete(token)
+    if (needsLookup) {
+      pendingCheckAuth.delete(token)
+    }
   }
 }
