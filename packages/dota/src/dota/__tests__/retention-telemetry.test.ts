@@ -15,6 +15,13 @@ const registries = {
   twitchNameToToken: 10,
 }
 
+const activeResources = ['TCPSocketWrap', 'Timeout', 'Timeout', 'Other']
+const heapSpaces = [
+  { space_name: 'old_space', space_size: 200, space_used_size: 120 },
+  { space_name: 'new_space', space_size: 11, space_used_size: 7 },
+  { space_name: 'large_object_space', space_size: 50, space_used_size: 40 },
+]
+
 const memoryUsage = {
   arrayBuffers: 6,
   external: 5,
@@ -35,6 +42,7 @@ describe('Dota retention telemetry', () => {
   it('counts handlers using the freshest retained live or pending packet', () => {
     const now = 1_000_000
     const telemetry = buildDotaRetentionTelemetry({
+      activeResources,
       clients: [
         createSocketClientStub({
           gsi: createPacketStub({ map: { matchid: 'fresh-match' } }),
@@ -56,15 +64,17 @@ describe('Dota retention telemetry', () => {
       draftStartMatches: 4,
       gameInProgressClipMatches: 5,
       gsiPosts: 555,
+      heapSpaces,
       memoryUsage,
-      newSpaceBytes: 11,
       now,
       processCpuMicros: 1234,
       registries,
+      seenEventKeys: 23,
       uptimeSeconds: 123.5,
     })
 
     expect(telemetry).toStrictEqual({
+      activeResources: { tcpSockets: 1, timeouts: 2 },
       gsiHandlers: {
         freshHandlers: 2,
         handlersWithoutPackets: 1,
@@ -72,6 +82,7 @@ describe('Dota retention telemetry', () => {
         offline: 3,
         online: 1,
         pendingPackets: 2,
+        seenEventKeys: 23,
         staleHandlers: 1,
         total: 4,
       },
@@ -82,10 +93,14 @@ describe('Dota retention telemetry', () => {
       },
       memory: {
         arrayBuffersBytes: 6,
+        codeSpaceUsedBytes: null,
         externalBytes: 5,
         heapTotalBytes: 3,
         heapUsedBytes: 4,
+        largeObjectSpaceUsedBytes: 40,
         newSpaceBytes: 11,
+        newSpaceUsedBytes: 7,
+        oldSpaceUsedBytes: 120,
         rssBytes: 2,
       },
       processCpuMicros: 1234,
@@ -99,6 +114,7 @@ describe('Dota retention telemetry', () => {
     const privatePacketValue = 'private-packet-value'
     const now = 1_000_000
     const telemetry = buildDotaRetentionTelemetry({
+      activeResources,
       clients: [
         createSocketClientStub({
           gsi: createPacketStub({ map: { matchid: privatePacketValue } }),
@@ -109,15 +125,17 @@ describe('Dota retention telemetry', () => {
       draftStartMatches: 1,
       gameInProgressClipMatches: 1,
       gsiPosts: 555,
+      heapSpaces,
       memoryUsage,
-      newSpaceBytes: 11,
       now,
       processCpuMicros: 1234,
       registries,
+      seenEventKeys: 23,
       uptimeSeconds: 123.5,
     })
     const log = vi.fn<(message: string, value: DotaRetentionTelemetry) => void>()
     const expectedTelemetry = {
+      activeResources: { tcpSockets: 1, timeouts: 2 },
       gsiHandlers: {
         freshHandlers: 1,
         handlersWithoutPackets: 0,
@@ -125,6 +143,7 @@ describe('Dota retention telemetry', () => {
         offline: 1,
         online: 0,
         pendingPackets: 0,
+        seenEventKeys: 23,
         staleHandlers: 0,
         total: 1,
       },
@@ -135,10 +154,14 @@ describe('Dota retention telemetry', () => {
       },
       memory: {
         arrayBuffersBytes: 6,
+        codeSpaceUsedBytes: null,
         externalBytes: 5,
         heapTotalBytes: 3,
         heapUsedBytes: 4,
+        largeObjectSpaceUsedBytes: 40,
         newSpaceBytes: 11,
+        newSpaceUsedBytes: 7,
+        oldSpaceUsedBytes: 120,
         rssBytes: 2,
       },
       processCpuMicros: 1234,

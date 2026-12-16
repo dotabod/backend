@@ -38,7 +38,7 @@ describe('in-game chat moderation', () => {
   })
 
   it('rejects flagged messages before counting or translating', async () => {
-    const moderate = vi.fn().mockResolvedValue('***')
+    const moderate = vi.fn<(text?: string) => Promise<string>>().mockResolvedValue('***')
     const client = createClient()
     client.settings = [{ key: 'autoTranslate', value: true }]
     await expect(prepareChatMessage(client, teammate, features, moderate)).resolves.toBeNull()
@@ -46,7 +46,7 @@ describe('in-game chat moderation', () => {
   })
 
   it('passes only the moderated text to a supported overlay translation', async () => {
-    const moderate = vi.fn().mockResolvedValue('filtered')
+    const moderate = vi.fn<(text?: string) => Promise<string>>().mockResolvedValue('filtered')
     const client = createClient()
     client.settings = [overlay, { key: 'translationLanguage', value: 'pt-BR' }]
     await expect(prepareChatMessage(client, teammate, features, moderate)).resolves.toStrictEqual({
@@ -57,7 +57,7 @@ describe('in-game chat moderation', () => {
   })
 
   it('counts only local moderated messages when chatting alerts are enabled', async () => {
-    const moderate = vi.fn().mockResolvedValue('filtered')
+    const moderate = vi.fn<(text?: string) => Promise<string>>().mockResolvedValue('filtered')
     const client = createClient()
     client.settings = [{ key: 'chatters', value: { chattingSpamEmote: { enabled: true } } }]
     const chatting = { chatting: true, translation: false }

@@ -15,6 +15,7 @@ import {
   PRO_SUB,
 } from '../../__tests__/shared-mocks'
 import type { Packet, SocketClient } from '../../types'
+import type { getRankDetail } from '../lib/ranks.js'
 import type { say } from '../say'
 
 type SharedUtilsMockOptions = Parameters<typeof buildSharedUtilsMock>[0]
@@ -315,7 +316,7 @@ vi.doMock('../../db/get-wl', async () => {
   }
 })
 
-const rankDetail = vi.fn<typeof import('../lib/ranks').getRankDetail>().mockResolvedValue(null)
+const rankDetail = vi.fn<typeof getRankDetail>().mockResolvedValue(null)
 
 vi.doMock(import('../lib/ranks'), async () => {
   const real = await vi.importActual<typeof import('../lib/ranks')>('../lib/ranks')
@@ -1179,7 +1180,7 @@ describe('packet-driven badge refreshes', () => {
     await handler.updateSteam32Id()
     vi.advanceTimersByTime(9999)
     await handler.updateSteam32Id()
-    expect(rankDetail).toHaveBeenCalledTimes(1)
+    expect(rankDetail).toHaveBeenCalledOnce()
     vi.advanceTimersByTime(1)
     await handler.updateSteam32Id()
     expect(rankDetail).toHaveBeenCalledTimes(2)
