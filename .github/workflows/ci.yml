@@ -66,7 +66,7 @@ jobs:
       - name: Test Vision queue results
         working-directory: packages/clip-processor-py
         run: python -m unittest discover -s tests -p 'test_queue_result.py' -v
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Test Vision portraits and frame detection
@@ -103,7 +103,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24.22.1
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Prepare the locked dependencies for each revision
