@@ -53,6 +53,18 @@ Each service must run as **exactly one replica**. They are stateful singletons a
 4. Benchmark on GitHub-hosted `ubuntu-24.04-arm` with the deployed Node version, heap flags and locked dependency versions. Use synthetic JSON and a separate process to send keep-alive requests over loopback. For GSI, mount Socket.IO on both servers. Warm each path with 1,100 requests, then alternate order across four rounds of 6,000 posts at concurrency 32. Take the median of server-side `process.cpuUsage(start)` user plus system microseconds per request. Check status, headers, body, event order, delayed replies and stream transitions. Force GC only in isolated experiments. Measure real traffic with aggregate counts and lengths. Keep tokens, packet bodies, profiles and credentials out of Git and CI logs.
 5. For release and verification use the [Coolify skill](.agents/skills/dotabod-coolify-deploy/SKILL.md). Recheck errors, GSI post counts, socket counts and health after deployment. Report the duration observed and separate microbenchmarks from production results.
 
+### Reproduce the Dota resource checks
+
+For each revision, save only the Winston `[DOTA] Retention telemetry` lines in log order from one unprofiled process. Keep them outside Git and CI. Include the first 15 minutes before a cutover removes the old logs. On an analysis machine, run the offline comparison from the repository root.
+
+```sh
+python3 .github/scripts/compare_resources.py dota-window "$BASE_LOG" "$CANDIDATE_LOG"
+```
+
+The report uses the nearest samples within 30 seconds of minutes 5 and 15. It rejects counter resets, missing endpoints, nonpositive deltas and inferred start times that differ by more than five seconds. A negative reduction means CPU per post increased. Use the reported UTC bounds for the container queries above. Verify revision, restart count and profiler state separately. The log fields alone cannot establish them.
+
+Dispatch `gh workflow run ci.yml --ref <review-branch>` for the hosted regressions in `.github/scripts/test_dota_resources.py`. The handshake test connects real loopback clients to the Dota middleware, including a client that closes during lookup. It checks transport, active socket and pending handshake counts after each close. The telemetry tests use synthetic logs. Add `-f compare_resources=true` for the separate [ARM workloads](ResourceComparison.md).
+
 ### GSI parsing and replies
 
 - Sample the actual POST mix before changing the parser. On an authorized Docker host with `nsenter` and `tshark`, this bounded example prints aggregate framing counts only. Use the request-line filter for Origin. The deployed tshark rejected `-e http.origin` and the downstream counter still printed zero. Check the pipeline exit status and nonzero volume before interpreting counts.

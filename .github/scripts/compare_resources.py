@@ -1,7 +1,10 @@
-"""Compare isolated service paths on the same machine, without production I/O."""
+"""Compare isolated service workloads or previously captured Dota telemetry."""
 
+import argparse
 import asyncio
+from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import resource
@@ -22,6 +25,74 @@ UNITS = {
     "twitch-events": "subscription ingested",
     "clip-processor-py": "10-name panel",
 }
+
+
+def dota_window(path):
+    """Read one process in log order. Never echo log lines or arbitrary metadata."""
+    marker = "] info: [DOTA] Retention telemetry "
+    samples = []
+    with path.open(encoding="utf-8") as lines:
+        for number, line_text in enumerate(lines, 1):
+            prefix, found, payload = line_text.partition(marker)
+            if not found:
+                continue
+            try:
+                # Winston emits UTC ISO timestamps, optionally after Docker's prefix.
+                timestamp = datetime.fromisoformat(prefix.rsplit("[", 1)[-1].replace("Z", "+00:00"))
+                data = json.loads(payload)
+                uptime = data["uptimeSeconds"]
+                counters = {
+                    "posts": data["gsiPosts"],
+                    "cpuMicros": data["processCpuMicros"],
+                    "freshHandlers": data["gsiHandlers"]["freshHandlers"],
+                    "rssBytes": data["memory"]["rssBytes"],
+                    "heapUsedBytes": data["memory"]["heapUsedBytes"],
+                }
+                if (timestamp.tzinfo is None or type(uptime) not in (int, float)
+                        or not math.isfinite(uptime) or uptime < 0
+                        or any(type(n) is not int or not 0 <= n < 2**53 for n in counters.values())):
+                    raise ValueError
+                sample = dict(utc=timestamp.astimezone(timezone.utc).isoformat(),
+                              uptime=uptime, **counters)
+            except (ValueError, KeyError, TypeError, OverflowError):
+                raise ValueError(f"invalid telemetry at line {number}") from None
+            if samples:
+                previous = samples[-1]
+                if (uptime <= previous["uptime"] or sample["posts"] < previous["posts"]
+                        or sample["cpuMicros"] < previous["cpuMicros"]
+                        or abs(timestamp.timestamp() - uptime - started) > 5):
+                    raise ValueError(f"restart or inconsistent counters at line {number}")
+            else:
+                started = timestamp.timestamp() - uptime
+            samples.append(sample)
+
+    def nearest(target):
+        row = min(samples, key=lambda s: abs(s["uptime"] - target), default=None)
+        if row is None or abs(row["uptime"] - target) > 30:
+            raise ValueError(f"missing telemetry within 30 seconds of uptime {target}")
+        return row
+
+    start, end = nearest(300), nearest(900)
+    posts = end["posts"] - start["posts"]
+    cpu = end["cpuMicros"] - start["cpuMicros"]
+    if posts <= 0 or cpu <= 0:
+        raise ValueError("expected positive post and CPU deltas")
+    elapsed = end["uptime"] - start["uptime"]
+    return dict(start=start, end=end, posts=posts, postsPerSecond=posts / elapsed,
+                cpuMicrosPerPost=cpu / posts)
+
+
+def compare_windows(base, candidate):
+    windows = {}
+    for name, path in (("base", base), ("candidate", candidate)):
+        try:
+            windows[name] = dota_window(path)
+        except (OSError, UnicodeError):
+            raise ValueError(f"{name}: cannot read telemetry file") from None
+        except ValueError as error:
+            raise ValueError(f"{name}: {error}") from None
+    ratio = windows["candidate"]["cpuMicrosPerPost"] / windows["base"]["cpuMicrosPerPost"]
+    return {**windows, "cpuPerPostReductionPercent": round(100 * (1 - ratio), 2)}
 
 
 # Keep tsx, the fixture and all service entry points out of this process.
@@ -336,4 +407,18 @@ async def compare(service):
 
 
 if __name__ == "__main__":
-    asyncio.run(compare(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workload", choices=[*UNITS, "dota-window"])
+    parser.add_argument("logs", nargs="*", type=Path, help="dota-window requires BASE and CANDIDATE logs")
+    args = parser.parse_args()
+    if args.workload == "dota-window":
+        if len(args.logs) != 2:
+            parser.error("provide one telemetry file per revision")
+        try:
+            print(json.dumps(compare_windows(*args.logs), indent=2))
+        except ValueError as problem:
+            parser.error(str(problem))
+    elif args.logs:
+        parser.error("only dota-window accepts telemetry files")
+    else:
+        asyncio.run(compare(args.workload))
