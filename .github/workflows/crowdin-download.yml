@@ -62,8 +62,14 @@ jobs:
       # a real change and open a PR even when no translation moved. Idempotent.
       - name: Normalize trailing newlines
         run: |
-          find packages/*/locales -name '*.json' -exec sh -c \
-            'for f do [ -n "$(tail -c 1 "$f")" ] && printf "\n" >> "$f"; done' sh {} +
+          find packages/*/locales -name '*.json' -exec sh -ec '
+            for f do
+              last=$(tail -c 1 "$f")
+              if [ -n "$last" ]; then
+                printf "\n" >> "$f"
+              fi
+            done
+          ' sh {} +
 
       - name: Count lines
         id: count
