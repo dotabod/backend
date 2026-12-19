@@ -128,6 +128,8 @@ Non-obvious constraints, all verified against production data — re-deriving th
 - Draft requests succeed with names in `draft_player_order`. Older workers marked successful drafts as failed, so check `clip_results` for historical rows.
 - `- GLOBAL_DELAY` at the `scheduleClip` sites intentionally cancels the `+ GLOBAL_DELAY` inside `getStreamDelay()` — that 7s is for chat, not clips.
 
+For queue failures, dispatch `gh workflow run ci.yml --ref <review-branch>`. The Vision queue result tests check which fields each phase requires. The queue worker step runs `tests/test_api_server.py` to verify that drafts with names complete, cached drafts are reused, and temporary Twitch 404s are retried until the retry budget runs out.
+
 Debugging tools live in `scripts/clip-debug/` (`query_match.sh` for a match's full clip history, `scan_clip.py` to see what a clip's frames actually contain plus the `STRATEGY TIME` countdown that tells you where it landed). The **`dota-vision-roster-debug` skill** has the full workflow, the DB/API recipes, and a list of plausible-sounding fixes that measurement has already disproved — read it before changing clip timing or alignment code.
 
 ## Quality tooling
