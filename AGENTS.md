@@ -4,7 +4,8 @@ This repository contains the Dotabod backend monorepo, including shared packages
 
 ## Commands
 
-- Lightweight formatting: `pnpm exec oxfmt --config oxfmt.config.ts <edited files>`
+- For targeted formatting use an existing `node_modules/.bin/oxfmt --config oxfmt.config.ts <edited files>`. In an unprepared worktree, `pnpm exec` can install the entire workspace and rewrite shared Git hooks. Leave formatting to CI if the binary is absent.
+- For HubSpot activity since a cutoff, use the [read-only activity check](.agents/skills/hubspot-discord-support/SKILL.md#check-for-new-tickets-or-customer-replies). The support sweep skips messages staff already answered.
 - GitHub CI workflow: `.github/workflows/ci.yml`
 - Manually dispatch CI for a pushed branch: `gh workflow run ci.yml --ref <branch>`
 - Watch the dispatched run: `gh run watch --exit-status`

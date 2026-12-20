@@ -5,6 +5,31 @@ description: Operate and extend the Dotabod support pipeline that posts HubSpot 
 
 # HubSpot ↔ Discord support pipeline
 
+## Check for new tickets or customer replies
+
+For “anything new since …?” on Oracle, read the local `hubspot-support` skill and its
+`local.md` first. From the backend root, substitute the last confirmed check time,
+including its timezone. Use whole seconds.
+
+```sh
+python3 -I .agents/skills/hubspot-discord-support/scripts/activity.py 2026-01-01T00:00:00Z
+```
+
+This read-only check uses the installed support helper. It counts tickets created
+across all stages and distinct non-archived threads with incoming messages since
+the cutoff, including answered and closed conversations. One ticket can appear
+in both counts. A nonzero exit leaves the check incomplete. Keep the last
+confirmed cutoff and retry after resolving the error.
+
+For “who needs a reply?”, use the local helper's `sweep` instead. An empty sweep
+can mean staff already answered or escalated every new message. Checking activity
+alone never authorizes a reply, note or stage change.
+
+Branch CI runs the offline cases in `.github/scripts/test_support_activity.py`
+with the other Python workflow tests. They use synthetic pages and require no account.
+
+## Discord integration
+
 Support tickets live in HubSpot; the team lives in Discord. This skill covers the
 bridge between them: what is built, where the live code actually runs, and the
 specific ways this integration lies to you when something is wrong.
