@@ -104,6 +104,9 @@ const scrubEvent = (event: ErrorEvent): ErrorEvent => {
 
 const createClient = ({ dsn, environment, release, service }: ErrorReporterOptions) =>
   new ServerRuntimeClient({
+    // For a line logged without an Error, the stack would only show winston and this file, and
+    // Sentry would title the issue after it. Real errors keep their own stack.
+    attachStacktrace: false,
     beforeSend: scrubEvent,
     dsn,
     environment,
