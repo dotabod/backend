@@ -11,6 +11,10 @@
       "import": "./dist/heartbeat.js",
       "types": "./dist/heartbeat.d.ts"
     },
+    "./logger": {
+      "import": "./dist/logger.js",
+      "types": "./dist/logger.d.ts"
+    },
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
@@ -18,15 +22,17 @@
   },
   "scripts": {
     "prebuild": "rm -rf dist",
-    "build": "tsdown --config ../../tsdown.config.ts src/index.ts src/heartbeat.ts -f esm -d dist --sourcemap",
+    "build": "tsdown --config ../../tsdown.config.ts src/index.ts src/heartbeat.ts src/logger.ts -f esm -d dist --sourcemap",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@sentry/core": "^11.29.0",
     "@supabase/supabase-js": "^2.21.0",
     "@twurple/api": "7.2.1",
     "@twurple/auth": "7.2.1",
     "winston": "^3.17.0",
+    "winston-transport": "^4.9.0",
     "zod": "^4.5.4"
   }
 }

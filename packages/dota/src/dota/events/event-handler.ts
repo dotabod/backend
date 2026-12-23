@@ -1,15 +1,32 @@
+import { logger } from '@dotabod/shared-utils'
+
 import { events } from '../global-event-emitter'
+import type { GsiEventData } from '../gsi-event'
 import type { GSIHandlerType } from '../gsi-handler-types'
 import { gsiHandlers } from '../lib/consts'
 
 interface EventOptions<T = unknown> {
-  handler: (dotaClient: GSIHandlerType, data: T) => Promise<void> | void
+  // oxlint-disable-next-line typescript/method-signature-style -- The bus is untyped. A method lets each registration declare its own payload.
+  handler(dotaClient: GSIHandlerType, data: T): Promise<void> | void
   allowMultiAccount?: boolean
+}
+
+const runHandler = async (
+  options: EventOptions,
+  client: GSIHandlerType,
+  data: GsiEventData,
+  eventName: string
+): Promise<void> => {
+  try {
+    await options.handler(client, data)
+  } catch (error) {
+    logger.error('Error handling event', { error, eventName, token: client.client.token })
+  }
 }
 
 class EventHandler {
   registerEvent = <T = unknown>(eventName: string, options: EventOptions<T>) => {
-    events.on(eventName, (data: unknown, token: string) => {
+    events.on(eventName, (data, token) => {
       if (!gsiHandlers.has(token)) {
         return
       }
@@ -39,11 +56,8 @@ class EventHandler {
         return
       }
 
-      // check if options.handler is a promise first
       // the global emitter is untyped; each registration declares the payload type
-      options.handler(client, data as T)?.catch((error) => {
-        console.error('Error handling event:', { error, eventName, token })
-      })
+      void runHandler(options, client, data, eventName)
     })
   }
 }

@@ -1,7 +1,8 @@
+import { logger } from '@dotabod/shared-utils/logger'
+
 import { SourceTvCollector } from './source-tv-collector.js'
 import type { SourceTvGame } from './source-tv-collector.js'
 import type { SteamMatchDetails } from './types/steam-match-details.js'
-import { logger } from './utils/logger.js'
 
 interface SourceTvGamesResponse {
   game_list: SteamMatchDetails[]

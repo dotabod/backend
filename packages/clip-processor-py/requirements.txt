@@ -12,4 +12,5 @@ streamlink==8.6.3
 psycopg2-binary==2.9.9
 waitress==3.0.1
 psutil==5.9.8
+sentry-sdk==3.1.0
 # Optional: add pytesseract for enhanced "preparing your stream" detection

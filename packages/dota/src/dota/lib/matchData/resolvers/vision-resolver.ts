@@ -1,3 +1,4 @@
+import { logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
 import type { Players } from '../../../../types'
@@ -41,11 +42,15 @@ const defaultVisionFetcher: VisionFetcher = async (matchId) => {
       headers: { 'X-API-Key': process.env.VISION_API_KEY ?? '' },
     })
     if (!res.ok) {
+      if (res.status >= 500) {
+        logger.error('Vision API request failed', { matchId, status: res.status })
+      }
       return null
     }
     const response: unknown = await res.json()
     return visionApiResponseSchema.parse(response)
-  } catch {
+  } catch (error) {
+    logger.error('Vision API lookup failed', { error, matchId })
     return null
   }
 }

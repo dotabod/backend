@@ -1,4 +1,10 @@
-import { checkBotStatus, checkSupabaseHealth, logger, startHeartbeat } from '@dotabod/shared-utils'
+import {
+  checkBotStatus,
+  checkSupabaseHealth,
+  exitOnCrash,
+  logger,
+  startHeartbeat,
+} from '@dotabod/shared-utils'
 
 import { fetchExistingSubscriptions, subsToCleanup } from './fetch-existing-subscriptions'
 import { subscribeToEvents } from './subscribe-to-events'
@@ -125,6 +131,8 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   process.exit(0)
 })
+
+exitOnCrash()
 
 const isBanned = await checkBotStatus()
 if (isBanned) {

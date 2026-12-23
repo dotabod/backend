@@ -23,6 +23,7 @@ import psycopg2
 from datetime import datetime, timedelta
 from functools import wraps
 import psutil
+from src.error_reporting import init_error_reporting
 from src.queue_result import queue_result_error
 
 # Configure logging
@@ -38,6 +39,7 @@ logging.basicConfig(
         logging.FileHandler(log_file, mode='a')
     ]
 )
+init_error_reporting()
 logger = logging.getLogger(__name__)
 
 logger.info("=== API Server logging initialized ===")

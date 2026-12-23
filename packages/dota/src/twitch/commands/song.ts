@@ -1,4 +1,5 @@
 import { moderateText } from '@dotabod/profanity-filter'
+import { logger } from '@dotabod/shared-utils'
 import { t } from 'i18next'
 import { z } from 'zod'
 
@@ -132,7 +133,7 @@ commandHandler.registerCommand('song', {
         message.user.messageId
       )
     } catch (error) {
-      console.error('Error fetching Last.fm data:', error)
+      logger.error('Error fetching Last.fm data', { error })
       chatClient.say(channel, t('songError', { lng: client.locale }), message.user.messageId)
     }
   },

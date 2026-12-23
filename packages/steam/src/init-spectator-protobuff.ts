@@ -1,8 +1,7 @@
+import { logger } from '@dotabod/shared-utils/logger'
 // @ts-expect-error no types
 import Dota2 from 'dota2'
 import type { Long } from 'mongodb'
-
-import { logger } from './utils/logger'
 
 interface SpectateFriendGameResponse {
   server_steamid: Long
