@@ -51,7 +51,7 @@ The system applies various text normalization techniques:
 
 ## API Fallback
 
-When an OpenAI API key is available, the system uses the OpenAI moderation API as a final check. This helps catch any profanity that might have been missed by the other layers.
+When `OPENAI_API_KEY` is set, the system uses the OpenAI moderation API as a final check. This helps catch any profanity that might have been missed by the other layers.
 
 ## Usage
 
