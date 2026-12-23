@@ -74,7 +74,7 @@ interface ChatFeatures {
   translation: boolean
 }
 
-interface PreparedMessage {
+export interface PreparedMessage {
   countChatting: boolean
   message: string
   translation: ReturnType<typeof getTranslationOptions>

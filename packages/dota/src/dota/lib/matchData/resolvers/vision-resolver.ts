@@ -5,21 +5,24 @@ import type { Players } from '../../../../types'
 import { RosterResolver } from './roster-resolver'
 import type { RawRoster, ResolverContext } from './roster-resolver'
 
+// On a pick screen Vision knows players but not heroes: hero_id is 0, both hero
+// names are null and there is no variant.
 const visionApiHeroSchema = z.object({
   hero_id: z.number(),
-  hero_localized_name: z.string(),
-  hero_name: z.string(),
+  hero_localized_name: z.string().nullable(),
+  hero_name: z.string().nullable(),
   match_score: z.number(),
   player_id: z.number().optional(),
   player_name: z.string().optional(),
   position: z.number(),
   rank: z.number().optional(),
   team: z.string(),
-  variant: z.string(),
+  variant: z.string().optional(),
 })
 const visionApiResponseSchema = z.object({
   draft_player_order: z.array(z.string().nullable()).optional(),
-  heroes: z.array(visionApiHeroSchema),
+  // Missing from draft results and while a clip is still being processed.
+  heroes: z.array(visionApiHeroSchema).default([]),
   heroes_status: z.enum(['waiting', 'failed']).optional(),
   match_id: z.string(),
 })
@@ -75,6 +78,10 @@ const correctSelfHeroWithGsi = function correctSelfHeroWithGsi(
   if (heroes.some((h) => h.hero_id === selfHeroId)) {
     return heroes
   }
+  // With several heroes still unknown, any of those slots could be the streamer's.
+  if (heroes.filter((h) => h.hero_id === 0).length > 1) {
+    return heroes
+  }
 
   let weakest = 0
   for (let i = 1; i < heroes.length; i += 1) {
@@ -109,14 +116,17 @@ export class VisionResolver extends RosterResolver {
 
     if (Array.isArray(data.heroes) && data.heroes.length > 0) {
       const heroes = correctSelfHeroWithGsi(data.heroes, gsi?.hero?.id)
-      const matchPlayers: Players = heroes.map((hero) => ({
-        accountid: hero.hero_id === gsi?.hero?.id ? Number(gsi?.player?.accountid) : 0,
-        heroid: hero.hero_id,
-        player_name: hero.hero_id === gsi?.hero?.id ? gsi?.player?.name : hero.player_name,
-        playerid:
-          hero.hero_id === gsi?.hero?.id ? Number(gsi?.player?.id) : (hero.player_id ?? null),
-        rank: hero.rank,
-      }))
+      const matchPlayers: Players = heroes.map((hero) => {
+        // An unknown hero has ID 0, which must not match a streamer without a hero.
+        const isSelf = hero.hero_id > 0 && hero.hero_id === gsi?.hero?.id
+        return {
+          accountid: isSelf ? Number(gsi?.player?.accountid) : 0,
+          heroid: hero.hero_id,
+          player_name: isSelf ? gsi?.player?.name : hero.player_name,
+          playerid: isSelf ? Number(gsi?.player?.id) : (hero.player_id ?? null),
+          rank: hero.rank,
+        }
+      })
       // Pass heroes_status through so a pick-screen roster (sentinel hero_ids, real names/ranks)
       // can render without a (?) suffix while hero identity is still unknown.
       const roster: RawRoster = { matchPlayers, source: 'vision-heroes' }

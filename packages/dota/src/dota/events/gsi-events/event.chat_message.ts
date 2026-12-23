@@ -1,21 +1,22 @@
 import { moderateText } from '@dotabod/profanity-filter'
 import { logger } from '@dotabod/shared-utils'
 import { DeepLClient } from 'deepl-node'
-import type { TargetLanguageCode } from 'deepl-node'
 
 import { chatClient, sayChatReplies } from '../../../twitch/chat-client'
 import { DotaEventTypes } from '../../../types'
 import type { ChatMessageEvent } from '../../../types'
 import { is8500Plus } from '../../../utils/index'
 import type { GSIHandlerType } from '../../gsi-handler-types'
-import { getHeroNameOrColor } from '../../lib/heroes'
+import { getHeroById, getHeroNameOrColor } from '../../lib/heroes'
 import { isPlayingMatch } from '../../lib/is-playing-match'
 import { MatchDataService } from '../../lib/matchData'
+import type { RosterPlayer } from '../../lib/matchData/types'
 import { server } from '../../server'
 import eventHandler from '../event-handler'
 import { prepareChatMessage } from './prepare-chat-message.js'
-import { translateChatMessage } from './translate-chat-message.js'
-import type { ChatTranslationRequest } from './translate-chat-message.js'
+import type { PreparedMessage } from './prepare-chat-message.js'
+import { mergeChatLines, translateChatMessage } from './translate-chat-message.js'
+import type { ChatLine } from './translate-chat-message.js'
 import {
   formatTranslatedInGameChatMessages,
   formatTranslatedSpeakerLabel,
@@ -50,33 +51,32 @@ const lastChattingMessage = new Map<string, number>()
 // 5 seconds
 const TRANSLATION_DEBOUNCE_TIME = 5000
 
-// Buffer for translation messages
-interface TranslationMessage extends ChatTranslationRequest {
-  speakerLabel: string
-}
-
-const translationBuffers = new Map<string, TranslationMessage[]>()
+// Lines waiting for translation
+const translationBuffers = new Map<string, ChatLine[]>()
 
 // Earlier chat tells DeepL what a short reply like "took it" refers to
-const RECENT_MESSAGE_LIMIT = 5
 // 60 seconds
 const RECENT_MESSAGE_WINDOW = 60_000
 // Weak keys drop a streamer's chat along with their handler
 const chatHistory = new WeakMap<GSIHandlerType, { text: string; timestamp: number }[]>()
 
-const takeRecentMessages = function takeRecentMessages(
+const mergeWithHistory = function mergeWithHistory(
   dotaClient: GSIHandlerType,
-  message: string
-): string[] {
+  lines: ChatLine[]
+): ReturnType<typeof mergeChatLines> {
   const timestamp = Date.now()
   const recent = (chatHistory.get(dotaClient) ?? []).filter(
     (item) => timestamp - item.timestamp < RECENT_MESSAGE_WINDOW
   )
-  chatHistory.set(
-    dotaClient,
-    [...recent, { text: message, timestamp }].slice(-RECENT_MESSAGE_LIMIT)
+  const messages = mergeChatLines(
+    lines,
+    recent.map((item) => item.text)
   )
-  return recent.map((item) => item.text)
+  chatHistory.set(dotaClient, [
+    ...recent,
+    ...messages.map((item) => ({ text: item.message, timestamp })),
+  ])
+  return messages
 }
 
 const shouldTriggerChattingAlert = function shouldTriggerChattingAlert(
@@ -129,69 +129,59 @@ const sendChattingAlert = function sendChattingAlert(
   }
 }
 
-const translateBatch = async function translateBatch(
-  buffer: TranslationMessage[],
-  dotaClient: GSIHandlerType,
-  translateInChat: boolean,
-  translateOnOverlay: boolean,
-  typedLanguage: TargetLanguageCode
-) {
-  if (buffer.length === 0) {
-    return
-  }
+const getSpeakerLabel = function getSpeakerLabel(
+  { client }: GSIHandlerType,
+  players: RosterPlayer[],
+  playerId: number
+): string {
+  const rosterIndex = players.findIndex((p) => p.slot === playerId)
+  const foundInMatchPlayers = rosterIndex !== -1
+  const playerIdIndex = foundInMatchPlayers ? rosterIndex : playerId
+  const displayHeroName = resolveTranslatedHeroName({
+    foundInMatchPlayers,
+    heroName: getHeroNameOrColor(players[playerIdIndex]?.heroId ?? 0, playerIdIndex),
+    isHighMmr: is8500Plus(client),
+    locale: client.locale,
+    playerId,
+  })
+  return formatTranslatedSpeakerLabel(displayHeroName, playerId, client.locale)
+}
 
-  // Translate all messages in parallel
-  const translationPromises = buffer.map(async (item) => {
-    try {
-      const text = await translateChatMessage(
-        item,
-        typedLanguage,
-        async (...args) => await deeplClient.translateText(...args)
-      )
-      if (text === null) {
+const translateBatch = async function translateBatch(
+  lines: ChatLine[],
+  dotaClient: GSIHandlerType,
+  { language, translateInChat, translateOnOverlay }: NonNullable<PreparedMessage['translation']>
+): Promise<void> {
+  const messages = mergeWithHistory(dotaClient, lines)
+  const { players } = await new MatchDataService(dotaClient.client).resolveRoster()
+  const heroNames = players.flatMap(
+    (player) => getHeroById(player.heroId ?? 0)?.localized_name ?? []
+  )
+
+  const translations = await Promise.all(
+    messages.map(async ({ message, playerId, recentMessages }) => {
+      try {
+        const text = await translateChatMessage(
+          { heroNames, message, recentMessages },
+          language,
+          async (...args) => await deeplClient.translateText(...args)
+        )
+        const translation = await moderateText(text ?? undefined)
+        if (translation === undefined || translation.length === 0) {
+          return null
+        }
+        return `${getSpeakerLabel(dotaClient, players, playerId)}: ${translation}`
+      } catch (error) {
+        logger.error('[Translate] Error:', { error, message })
         return null
       }
-      return { speakerLabel: item.speakerLabel, translation: await moderateText(text) }
-    } catch (error) {
-      logger.error('[Translate] Error:', { error, message: item.message })
-      return null
-    }
-  })
+    })
+  )
 
-  const translations = await Promise.all(translationPromises)
-  const validTranslations = translations.filter((t) => t !== null)
-
-  if (validTranslations.length === 0) {
+  const mergedMessage = translations.filter((part) => part !== null).join(' | ')
+  if (mergedMessage.length === 0) {
     return
   }
-
-  // Group translations by hero and merge messages from same hero
-  const heroMessages = new Map<string, string[]>()
-  for (const translation of validTranslations) {
-    if (
-      translation.translation !== null &&
-      translation.translation !== undefined &&
-      translation.translation.length > 0
-    ) {
-      if (!heroMessages.has(translation.speakerLabel)) {
-        heroMessages.set(translation.speakerLabel, [])
-      }
-      heroMessages.get(translation.speakerLabel)!.push(translation.translation)
-    }
-  }
-
-  // Format the merged message
-  const mergedParts: string[] = []
-  for (const [heroName, messages] of heroMessages) {
-    if (messages.length === 1) {
-      mergedParts.push(`${heroName}: ${messages[0]}`)
-    } else {
-      // Multiple messages from same hero - join with commas
-      mergedParts.push(`${heroName}: ${messages.join(', ')}`)
-    }
-  }
-
-  const mergedMessage = mergedParts.join(' | ')
 
   if (translateOnOverlay) {
     server.io.to(dotaClient.client.token).emit('chatMessage', {
@@ -249,54 +239,20 @@ eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
       return
     }
 
-    // Get hero name
-    const roster = await new MatchDataService(dotaClient.client).resolveRoster()
-    const { players } = roster
-    let playerIdIndex = players.findIndex((p) => p.slot === event.player_id)
-    const foundInMatchPlayers = playerIdIndex !== -1
-    if (!foundInMatchPlayers) {
-      playerIdIndex = event.player_id
-    }
-    const heroName = getHeroNameOrColor(players[playerIdIndex]?.heroId ?? 0, playerIdIndex)
-    const displayHeroName = resolveTranslatedHeroName({
-      foundInMatchPlayers,
-      heroName,
-      isHighMmr: is8500Plus(dotaClient.client),
-      locale: dotaClient.client.locale,
-      playerId: event.player_id,
-    })
-    const speakerLabel = formatTranslatedSpeakerLabel(
-      displayHeroName,
-      event.player_id,
-      dotaClient.client.locale
-    )
-
-    // Resolve the roster before taking a buffer. A failed lookup must not leave
-    // an entry without a timer, and a slow lookup can outlive the previous batch.
     const clientKey = dotaClient.client.name
+    const line = { playerId: event.player_id, text: message }
     const buffer = translationBuffers.get(clientKey)
-    const item = {
-      message,
-      recentMessages: takeRecentMessages(dotaClient, message),
-      speakerLabel,
-    }
     if (buffer) {
-      buffer.push(item)
+      buffer.push(line)
       return
     }
 
-    const batch = [item]
+    const batch = [line]
     translationBuffers.set(clientKey, batch)
     setTimeout(() => {
       // Messages arriving while DeepL is in flight belong to the next batch.
       translationBuffers.delete(clientKey)
-      void processTranslationBuffer(
-        batch,
-        dotaClient,
-        translation.translateInChat,
-        translation.translateOnOverlay,
-        translation.language
-      )
+      void processTranslationBuffer(batch, dotaClient, translation)
     }, TRANSLATION_DEBOUNCE_TIME)
   },
 })

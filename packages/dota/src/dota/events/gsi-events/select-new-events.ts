@@ -1,9 +1,15 @@
+import { DotaEventTypes } from '../../../types'
 import type { DotaEvent } from '../../../types'
 
-const eventKey = (event: DotaEvent): string => `${event.game_time}-${event.event_type}`
+// game_time stops during a pause, so chat also needs its speaker and text. Without
+// them every line after the first in a pause looks like a duplicate.
+const eventKey = (event: DotaEvent): string =>
+  event.event_type === DotaEventTypes.ChatMessage
+    ? [event.game_time, event.event_type, event.player_id, event.message].join('-')
+    : `${event.game_time}-${event.event_type}`
 
 // Deduplicates incoming GSI events against already-seen events by
-// `${game_time}-${event_type}`, returning only the unseen ones in input order.
+// `eventKey`, returning only the unseen ones, oldest first.
 // Keep just the keys for this match. Record them after filtering so two events with
 // the same key in a single packet both fire, as they did with the prior-tick snapshot.
 //
@@ -24,5 +30,6 @@ export const selectNewEvents = function selectNewEvents(
   for (const event of fresh) {
     seen.add(eventKey(event))
   }
-  return fresh
+  // Dota lists the newest event first, including within the same second.
+  return fresh.toReversed().toSorted((a, b) => a.game_time - b.game_time)
 }

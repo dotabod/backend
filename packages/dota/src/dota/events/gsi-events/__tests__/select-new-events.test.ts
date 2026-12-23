@@ -49,6 +49,32 @@ describe('selectNewEvents — basic selection', () => {
   })
 })
 
+describe('selectNewEvents — chat', () => {
+  const chat = (gameTime: number, playerId: number, message: string): DotaEvent => ({
+    ...ev(gameTime, DotaEventTypes.ChatMessage),
+    message,
+    player_id: playerId,
+  })
+
+  it('returns lines oldest first, although Dota lists the newest first', () => {
+    const lines = [chat(12, 1, 'third'), chat(10, 1, 'second'), chat(10, 1, 'first')]
+    expect(selectNewEvents(new Set(), lines).map((line) => line.message)).toStrictEqual([
+      'first',
+      'second',
+      'third',
+    ])
+  })
+
+  it('keeps later lines from a pause, when game_time stands still', () => {
+    const seen = new Set<string>()
+    const first = chat(10, 1, 'pause pls')
+    const reply = chat(10, 2, 'ok')
+    selectNewEvents(seen, [first])
+    expect(selectNewEvents(seen, [reply, first])).toStrictEqual([reply])
+    expect(selectNewEvents(seen, [reply, first])).toStrictEqual([])
+  })
+})
+
 describe('selectNewEvents — dedup across ticks (the sliding window)', () => {
   it('does not re-select an event already seen on a prior tick', () => {
     const seen = new Set<string>()

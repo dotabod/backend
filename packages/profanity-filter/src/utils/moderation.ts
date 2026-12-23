@@ -334,7 +334,7 @@ const moderateTextSingle = async function moderateTextSingle(
     return '***'
   }
 
-  if (process.env.OPENAI_API_KEYS === undefined || process.env.OPENAI_API_KEYS.length === 0) {
+  if (process.env.OPENAI_API_KEY === undefined || process.env.OPENAI_API_KEY.length === 0) {
     return text
   }
 

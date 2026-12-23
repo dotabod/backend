@@ -401,6 +401,43 @@ describe('MatchDataService — resolveRoster source/stage/completeness', () => {
     expect(r.heroesStatus).toBe('failed')
   })
 
+  it('reads draft names from a Vision reply that has no heroes list', async () => {
+    withVisionHost()
+    mockVision({
+      draft_player_order: ['A', null, 'C'],
+      heroes_status: 'waiting',
+      is_draft: true,
+      match_id: '8800000001',
+    })
+    const r = await new MatchDataService(makeClient()).resolveRoster()
+    expect(r.source).toBe('vision-draft')
+    expect(r.players.map((p) => p.playerName)).toStrictEqual(['A', 'C'])
+  })
+
+  it.each([0, 14])('keeps pick-screen names when the streamer hero is %i', async (ownHeroId) => {
+    withVisionHost()
+    const names = Array.from({ length: 10 }, (_, i) => `Player ${i + 1}`)
+    mockVision({
+      heroes: names.map((name, i) => ({
+        detection_source: 'pick_screen',
+        hero_id: 0,
+        hero_localized_name: null,
+        hero_name: null,
+        match_score: 0,
+        player_name: name,
+        position: i % 5,
+        team: i < 5 ? 'Radiant' : 'Dire',
+      })),
+      heroes_status: 'waiting',
+      match_id: '8800000001',
+    })
+    const r = await new MatchDataService(makeClient({ ownHeroId })).resolveRoster()
+    expect(r.source).toBe('vision-heroes')
+    expect(r.heroesStatus).toBe('waiting')
+    expect(r.players.map((p) => p.playerName)).toStrictEqual(names)
+    expect(r.players.every((p) => p.heroId === null)).toBeTruthy()
+  })
+
   it('gsi-self when no Mongo doc and no Vision', async () => {
     mongoDoc = null
     noVisionHost()
