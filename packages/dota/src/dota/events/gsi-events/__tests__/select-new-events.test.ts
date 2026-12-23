@@ -50,10 +50,10 @@ describe('selectNewEvents — basic selection', () => {
 })
 
 describe('selectNewEvents — chat', () => {
-  const chat = (game_time: number, player_id: number, message: string): DotaEvent => ({
-    ...ev(game_time, DotaEventTypes.ChatMessage),
+  const chat = (gameTime: number, playerId: number, message: string): DotaEvent => ({
+    ...ev(gameTime, DotaEventTypes.ChatMessage),
     message,
-    player_id,
+    player_id: playerId,
   })
 
   it('returns lines oldest first, although Dota lists the newest first', () => {

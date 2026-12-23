@@ -18,6 +18,8 @@ export const DOTA_WORDS = new Set([
   ),
 ])
 
+const DROW_RANGER = 'Drow Ranger'
+
 // Slang DeepL misreads, spelled out in words it handles. Only add a term after
 // checking that DeepL gets it wrong with the context and language we send: most
 // lingo (рош, 肉山, 跳刀) is already fine, and extra rewrites make it worse.
@@ -43,7 +45,7 @@ const RUSSIAN_SLANG = new Map([
   ['гуль', 'Ghoul'],
   ['дасты', 'Dust of Appearance'],
   ['дезоль', 'Desolator'],
-  ['дровка', 'Drow Ranger'],
+  ['дровка', DROW_RANGER],
   ['еул', "Eul's Scepter"],
   ['кура', 'курьер'],
   ['куре', 'курьеру'],
@@ -74,7 +76,7 @@ const RUSSIAN_SLANG = new Map([
   ['сф', 'Shadow Fiend'],
   ['тб', 'Terrorblade'],
   ['торма', 'Tormentor'],
-  ['тракса', 'Drow Ranger'],
+  ['тракса', DROW_RANGER],
   ['фура', "Nature's Prophet"],
   ['хг', 'хайграунд'],
   ['цм', 'Crystal Maiden'],
@@ -90,7 +92,7 @@ const CHINESE_SLANG = new Map([
   ['小牛', 'Earthshaker'],
   ['小鱼人', 'Slark'],
   ['小鱼', 'Slark'],
-  ['小黑', 'Drow Ranger'],
+  ['小黑', DROW_RANGER],
   ['屠夫', 'Pudge'],
   ['开雾', '使用诡计之雾'],
   ['拍拍', 'Ursa'],
