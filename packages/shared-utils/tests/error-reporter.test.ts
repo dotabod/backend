@@ -34,6 +34,23 @@ const flush = async (logger: ReturnType<typeof createAppLogger>): Promise<string
   return bodies
 }
 
+const exceptionEvent = z.object({
+  exception: z.object({
+    values: z.array(
+      z.object({
+        stacktrace: z.object({ frames: z.array(z.object({ filename: z.string().optional() })) }),
+        type: z.string(),
+        value: z.string(),
+      })
+    ),
+  }),
+  fingerprint: z.array(z.string()),
+})
+
+// An envelope is three lines of JSON: its header, the item header and the event.
+const parseExceptionEvent = (envelope = '') =>
+  exceptionEvent.parse(JSON.parse(envelope.split('\n').at(-1) ?? ''))
+
 describe('error reporting', () => {
   beforeEach(async () => {
     bodies.length = 0
@@ -81,6 +98,34 @@ describe('error reporting', () => {
     const [event] = await flush(logger)
 
     expect(event).toContain('"value":"socket closed"')
+  })
+
+  it('sends only the message when no error is attached', async () => {
+    const logger = createAppLogger()
+    logger.error('Failed to connect')
+    const [event] = await flush(logger)
+
+    expect(event).toContain('"message":"Failed to connect"')
+    expect(event).toContain('"fingerprint":["dota","Failed to connect"]')
+    expect(event).not.toContain('"exception"')
+    expect(event).not.toContain('"stacktrace"')
+  })
+
+  it('keeps the type and stack of a logged error and its cause', async () => {
+    const logger = createAppLogger()
+    const cause = new RangeError('socket closed')
+    logger.error('Failed to open bet', { error: new TypeError('Twitch said no', { cause }) })
+    const [envelope] = await flush(logger)
+    const { exception, fingerprint } = parseExceptionEvent(envelope)
+
+    expect(fingerprint).toStrictEqual(['{{ default }}', 'dota', 'Failed to open bet'])
+    expect(exception.values.map(({ type, value }) => `${type}: ${value}`)).toStrictEqual([
+      'RangeError: socket closed',
+      'TypeError: Twitch said no',
+    ])
+    for (const { stacktrace } of exception.values) {
+      expect(stacktrace.frames.at(-1)?.filename).toContain('error-reporter.test.ts')
+    }
   })
 
   it('keeps tokens and account IDs on the host', async () => {
