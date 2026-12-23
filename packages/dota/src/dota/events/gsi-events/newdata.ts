@@ -689,7 +689,7 @@ const recoverDraftStart = function recoverDraftStart(client: SocketClient, data:
 }
 
 const handleNewEvents = function handleNewEvents(data: Packet, dotaClient: GSIHandlerType) {
-  // Deduped against already-seen events by `${game_time}-${event_type}`.
+  // Deduped against already-seen events, oldest first.
   const newEvents = selectNewEvents(dotaClient.seenEventKeys, data.events)
 
   if (newEvents.length > 0) {

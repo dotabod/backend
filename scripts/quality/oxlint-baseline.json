@@ -1966,26 +1966,6 @@
         "severity": "error"
       }
     },
-    "0ddbac0a63002d236a9b17d22fc04020dd3cc1e29df9ad3f2814c2709fb7315a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-non-null-assertion)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "}",
-              "heroMessages.get(translation.speakerLabel)!.push(translation.translation)",
-              "}"
-            ],
-            "message": "",
-            "span": "heroMessages.get(translation.speakerLabel)!"
-          }
-        ],
-        "message": "Forbidden non-null assertion.",
-        "severity": "error"
-      }
-    },
     "0ddc807730ac586b110f30ae26653138c179e1730f9da26e592675a6b5c3071b": {
       "count": 1,
       "diagnostic": {
