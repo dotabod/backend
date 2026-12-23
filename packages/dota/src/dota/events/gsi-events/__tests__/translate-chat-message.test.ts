@@ -52,7 +52,7 @@ describe(translateChatMessage, () => {
     const request = { message: 'кура сдохла', recentMessages: ['где кура?', 'gg'] }
     await translateChatMessage(request, 'en-US', translateText)
     expect(translateText).toHaveBeenCalledOnce()
-    const [text, sourceLanguage, targetLanguage, { context }] = translateText.mock.calls[0]
+    const [[text, sourceLanguage, targetLanguage, { context }]] = translateText.mock.calls
     expect([text, sourceLanguage, targetLanguage]).toStrictEqual(['курьер сдохла', 'ru', 'en-US'])
     expect(context).toMatch(/^Dota 2 match chat\..*\nгде кура\?\ngg$/u)
   })
