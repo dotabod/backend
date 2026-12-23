@@ -2,7 +2,6 @@ import { moderateText } from '@dotabod/profanity-filter'
 import { logger } from '@dotabod/shared-utils'
 import { DeepLClient } from 'deepl-node'
 import type { TargetLanguageCode } from 'deepl-node'
-import { franc } from 'franc'
 
 import { chatClient, sayChatReplies } from '../../../twitch/chat-client'
 import { DotaEventTypes } from '../../../types'
@@ -15,6 +14,8 @@ import { MatchDataService } from '../../lib/matchData'
 import { server } from '../../server'
 import eventHandler from '../event-handler'
 import { prepareChatMessage } from './prepare-chat-message.js'
+import { translateChatMessage } from './translate-chat-message.js'
+import type { ChatTranslationRequest } from './translate-chat-message.js'
 import {
   formatTranslatedInGameChatMessages,
   formatTranslatedSpeakerLabel,
@@ -50,44 +51,32 @@ const lastChattingMessage = new Map<string, number>()
 const TRANSLATION_DEBOUNCE_TIME = 5000
 
 // Buffer for translation messages
-interface TranslationMessage {
-  message: string
+interface TranslationMessage extends ChatTranslationRequest {
   speakerLabel: string
 }
 
 const translationBuffers = new Map<string, TranslationMessage[]>()
 
-const detectNonLatinCharacters = function detectNonLatinCharacters(message: string): boolean {
-  const hasCyrillic = /[\u0400-\u04FF]/u.test(message)
-  const hasArabic = /[\u0600-\u06FF]/u.test(message)
-  const hasChinese = /[\u4E00-\u9FFF]/u.test(message)
-  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF]/u.test(message)
-  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF]/u.test(message)
-  return hasCyrillic || hasArabic || hasChinese || hasJapanese || hasKorean
-}
+// Earlier chat tells DeepL what a short reply like "took it" refers to
+const RECENT_MESSAGE_LIMIT = 5
+// 60 seconds
+const RECENT_MESSAGE_WINDOW = 60_000
+// Weak keys drop a streamer's chat along with their handler
+const recentMessages = new WeakMap<GSIHandlerType, { text: string; timestamp: number }[]>()
 
-const isLikelyEnglish = function isLikelyEnglish(message: string): boolean {
-  const englishWords =
-    /\b(the|and|or|but|in|on|at|to|for|of|with|by|an|a|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|can|shall|this|that|these|those|here|there|where|when|why|how|what|who|which|all|some|any|every|most|many|much|few|little|no|not|yes|ok|okay|hi|hello|hey|bye|good|bad|big|small|long|short|hot|cold|new|old|high|low|right|wrong|true|false|first|last|next|now|then|soon|later|before|after|up|down|in|out|on|off|over|under|above|below|left|right|front|back|inside|outside|open|close|full|empty|fast|slow|easy|hard|quick|quickly|slowly|carefully|well|badly|better|best|worse|worst|more|most|less|least|many|much|few|little|some|any|every|all|no|none|nothing|something|anything|everything|everyone|someone|anyone|noone)\b/giu
-
-  const wordCount = message.split(/\s+/u).length
-  const englishWordMatches = (message.match(englishWords) ?? []).length
-  const englishRatio = wordCount > 0 ? englishWordMatches / wordCount : 0
-  const hasNonLatinChars = detectNonLatinCharacters(message)
-
-  return !hasNonLatinChars && englishRatio > 0.3 && /^[a-zA-Z\s\d.,!?\-'"()]+$/u.test(message)
-}
-
-const normalizeText = function normalizeText(text: string): string {
-  return (
-    text
-      // Remove punctuation
-      .replaceAll(/[^\w\s]/gu, '')
-      // Normalize spaces
-      .replaceAll(/\s+/gu, ' ')
-      .toLowerCase()
-      .trim()
+const takeRecentMessages = function takeRecentMessages(
+  dotaClient: GSIHandlerType,
+  message: string
+): string[] {
+  const timestamp = Date.now()
+  const recent = (recentMessages.get(dotaClient) ?? []).filter(
+    (item) => timestamp - item.timestamp < RECENT_MESSAGE_WINDOW
   )
+  recentMessages.set(
+    dotaClient,
+    [...recent, { text: message, timestamp }].slice(-RECENT_MESSAGE_LIMIT)
+  )
+  return recent.map((item) => item.text)
 }
 
 const shouldTriggerChattingAlert = function shouldTriggerChattingAlert(
@@ -153,31 +142,20 @@ const translateBatch = async function translateBatch(
 
   // Translate all messages in parallel
   const translationPromises = buffer.map(async (item) => {
-    const detectedLang = franc(item.message, { minLength: 3 })
-    const isEnglish = detectedLang === 'eng' || detectedLang === 'sco'
-
-    if (!isEnglish && !isLikelyEnglish(item.message) && detectedLang !== 'und') {
-      try {
-        const { text } = await deeplClient.translateText(item.message, null, typedLanguage)
-        const moderatedTranslation = await moderateText(text)
-
-        // Skip if translation is identical or too short
-        const normalizedOriginal = normalizeText(item.message)
-        const normalizedTranslation = normalizeText(text)
-        if (normalizedTranslation === normalizedOriginal || normalizedTranslation.length < 3) {
-          return null
-        }
-
-        return {
-          speakerLabel: item.speakerLabel,
-          translation: moderatedTranslation,
-        }
-      } catch (error) {
-        logger.error('[Translate] Error:', { error, message: item.message })
+    try {
+      const text = await translateChatMessage(
+        item,
+        typedLanguage,
+        async (...args) => await deeplClient.translateText(...args)
+      )
+      if (text === null) {
         return null
       }
+      return { speakerLabel: item.speakerLabel, translation: await moderateText(text) }
+    } catch (error) {
+      logger.error('[Translate] Error:', { error, message: item.message })
+      return null
     }
-    return null
   })
 
   const translations = await Promise.all(translationPromises)
@@ -297,7 +275,11 @@ eventHandler.registerEvent(`event:${DotaEventTypes.ChatMessage}`, {
     // an entry without a timer, and a slow lookup can outlive the previous batch.
     const clientKey = dotaClient.client.name
     const buffer = translationBuffers.get(clientKey)
-    const item = { message, speakerLabel }
+    const item = {
+      message,
+      recentMessages: takeRecentMessages(dotaClient, message),
+      speakerLabel,
+    }
     if (buffer) {
       buffer.push(item)
       return

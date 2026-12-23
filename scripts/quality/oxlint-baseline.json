@@ -9742,26 +9742,6 @@
         "severity": "error"
       }
     },
-    "4a28a394fffcadbc874d6b5f5233d19e061bed3ecd58e4737a6900ce31a96cf8": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(expression-complexity)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "const hasKorean = /[\\uAC00-\\uD7AF\\u1100-\\u11FF]/u.test(message)",
-              "return hasCyrillic || hasArabic || hasChinese || hasJapanese || hasKorean",
-              "}"
-            ],
-            "message": "",
-            "span": "hasCyrillic || hasArabic || hasChinese || hasJapanese || hasKorean"
-          }
-        ],
-        "message": "Reduce the number of conditional operators (4) used in the expression (maximum allowed 3).",
-        "severity": "error"
-      }
-    },
     "4a373c1a8a5b9ac15b3fa64e0daf54137a89b270e7bf9363151b1242c7e5beb1": {
       "count": 1,
       "diagnostic": {
@@ -16472,26 +16452,6 @@
           }
         ],
         "message": "Enforces a maximum number assertion calls in a test body.",
-        "severity": "error"
-      }
-    },
-    "85046dea2123dfa0cc0e10f00ec6d56e2d306623a76c0d3679c493ca566a9b14": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(prefer-named-capture-group)",
-        "file": "packages/dota/src/dota/events/gsi-events/event.chat_message.ts",
-        "labels": [
-          {
-            "context": [
-              "const englishWords =",
-              "/\\b(the|and|or|but|in|on|at|to|for|of|with|by|an|a|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|can|shall|this|that|these|those|here|there|where|when|why|how|what|who|which|all|some|any|every|most|many|much|few|little|no|not|yes|ok|okay|hi|hello|hey|bye|good|bad|big|small|long|short|hot|cold|new|old|high|low|right|wrong|true|false|first|last|next|now|then|soon|later|before|after|up|down|in|out|on|off|over|under|above|below|left|right|front|back|inside|outside|open|close|full|empty|fast|slow|easy|hard|quick|quickly|slowly|carefully|well|badly|better|best|worse|worst|more|most|less|least|many|much|few|little|some|any|every|all|no|none|nothing|something|anything|everything|everyone|someone|anyone|noone)\\b/giu",
-              ""
-            ],
-            "message": "",
-            "span": "(the|and|or|but|in|on|at|to|for|of|with|by|an|a|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|can|shall|this|that|these|those|here|there|where|when|why|how|what|who|which|all|some|any|every|most|many|much|few|little|no|not|yes|ok|okay|hi|hello|hey|bye|good|bad|big|small|long|short|hot|cold|new|old|high|low|right|wrong|true|false|first|last|next|now|then|soon|later|before|after|up|down|in|out|on|off|over|under|above|below|left|right|front|back|inside|outside|open|close|full|empty|fast|slow|easy|hard|quick|quickly|slowly|carefully|well|badly|better|best|worse|worst|more|most|less|least|many|much|few|little|some|any|every|all|no|none|nothing|something|anything|everything|everyone|someone|anyone|noone)"
-          }
-        ],
-        "message": "Capture group should be named.",
         "severity": "error"
       }
     },
