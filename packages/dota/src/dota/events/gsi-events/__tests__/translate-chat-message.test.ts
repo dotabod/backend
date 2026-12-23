@@ -51,8 +51,9 @@ describe(translateChatMessage, () => {
     const translateText = createTranslator('The courier died')
     const request = { message: 'кура сдохла', recentMessages: ['где кура?', 'gg'] }
     await translateChatMessage(request, 'en-US', translateText)
-    expect(translateText).toHaveBeenCalledExactlyOnceWith('курьер сдохла', 'ru', 'en-US', {
-      context: expect.stringMatching(/^Dota 2 match chat\..*\nгде кура\?\ngg$/u),
-    })
+    expect(translateText).toHaveBeenCalledOnce()
+    const [text, sourceLanguage, targetLanguage, { context }] = translateText.mock.calls[0]
+    expect([text, sourceLanguage, targetLanguage]).toStrictEqual(['курьер сдохла', 'ru', 'en-US'])
+    expect(context).toMatch(/^Dota 2 match chat\..*\nгде кура\?\ngg$/u)
   })
 })

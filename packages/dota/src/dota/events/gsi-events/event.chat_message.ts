@@ -62,17 +62,17 @@ const RECENT_MESSAGE_LIMIT = 5
 // 60 seconds
 const RECENT_MESSAGE_WINDOW = 60_000
 // Weak keys drop a streamer's chat along with their handler
-const recentMessages = new WeakMap<GSIHandlerType, { text: string; timestamp: number }[]>()
+const chatHistory = new WeakMap<GSIHandlerType, { text: string; timestamp: number }[]>()
 
 const takeRecentMessages = function takeRecentMessages(
   dotaClient: GSIHandlerType,
   message: string
 ): string[] {
   const timestamp = Date.now()
-  const recent = (recentMessages.get(dotaClient) ?? []).filter(
+  const recent = (chatHistory.get(dotaClient) ?? []).filter(
     (item) => timestamp - item.timestamp < RECENT_MESSAGE_WINDOW
   )
-  recentMessages.set(
+  chatHistory.set(
     dotaClient,
     [...recent, { text: message, timestamp }].slice(-RECENT_MESSAGE_LIMIT)
   )
