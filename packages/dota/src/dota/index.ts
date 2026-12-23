@@ -2,7 +2,7 @@ import './events/gsi-event-loader'
 import { lstatSync, readdirSync } from 'node:fs'
 import path, { join } from 'node:path'
 
-import { logger } from '@dotabod/shared-utils'
+import { exitAfterReporting, logger } from '@dotabod/shared-utils'
 import chokidar from 'chokidar'
 import i18next from 'i18next'
 import FsBackend from 'i18next-fs-backend'
@@ -121,7 +121,7 @@ const main = async () => {
 const logAndExit = (err: unknown) => {
   logger.error('Unhandled error occurred. Exiting...', { error: err })
   console.log(err)
-  process.exit(1)
+  void exitAfterReporting(1)
 }
 
 // Add event listeners to catch uncaught exceptions and unhandled rejections

@@ -1,4 +1,4 @@
-import { checkSupabaseHealth, startHeartbeat } from '@dotabod/shared-utils'
+import { checkSupabaseHealth, logger, startHeartbeat } from '@dotabod/shared-utils'
 
 import { redisClient } from './db/redis-instance'
 import { steamSocket } from './steam/ws'
@@ -6,19 +6,18 @@ import { steamSocket } from './steam/ws'
 process.on('SIGTERM', () => process.exit(0))
 process.on('SIGINT', () => process.exit(0))
 
-const initServer = function initServer() {
-  Promise.all([import('./dota/index'), import('./twitch/index')])
-    .then(() => {
-      // All imports are now loaded
-      console.log('Modules loaded')
-    })
-    .catch((error) => {
-      console.error('Error during setup:', error)
-    })
+const initServer = async function initServer(): Promise<void> {
+  try {
+    await Promise.all([import('./dota/index'), import('./twitch/index')])
+    // All imports are now loaded
+    console.log('Modules loaded')
+  } catch (error) {
+    logger.error('Error during setup', { error })
+  }
   // ... any other setup you might need
 }
 
-initServer()
+void initServer()
 
 // Report dota's dependency health to dedicated Uptime Kuma push monitors.
 // dota process liveness is already covered by the gsi.dotabod.com HTTP monitor.

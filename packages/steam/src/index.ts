@@ -1,11 +1,11 @@
 import { startHeartbeat } from '@dotabod/shared-utils/heartbeat'
+import { logger } from '@dotabod/shared-utils/logger'
 import type { Socket } from 'socket.io'
 
 import { initSpectatorProtobuff } from './init-spectator-protobuff'
 import { getSocketIoServer } from './socket-server'
 import Dota, { GetRealTimeStats } from './steam'
 import type { MatchMinimalDetailsResponse } from './types/match-minimal-details'
-import { logger } from './utils/logger'
 import { withTimeout } from './utils/with-timeout.js'
 
 process.on('SIGTERM', () => process.exit(0))
@@ -80,7 +80,7 @@ socketIoServer.on('connection', (socket) => {
   })
 
   socket.on('error', (error) => {
-    console.error('Socket error:', error)
+    logger.error('Socket error', { error })
     cleanupSocket(socket)
   })
 

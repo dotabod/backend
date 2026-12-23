@@ -1,6 +1,8 @@
 import {
   checkBotStatus,
   checkSupabaseHealth,
+  exitAfterReporting,
+  exitOnCrash,
   getTwitchAPI,
   logger,
   startHeartbeat,
@@ -14,6 +16,7 @@ import { setupSocketServer } from './utils/socket-manager'
 
 process.on('SIGTERM', () => process.exit(0))
 process.on('SIGINT', () => process.exit(0))
+exitOnCrash()
 
 const isNonEmptyText = function isNonEmptyText(value: string | null | undefined): value is string {
   return value !== null && value !== undefined && value.length > 0
@@ -105,12 +108,12 @@ const startup = async function startup() {
     await ensureEventSubInitialized('startup')
   } catch (error) {
     logger.error('Error during startup', error)
-    process.exit(1)
+    await exitAfterReporting(1)
   }
 }
 
 // Start the service and handle any uncaught errors
 startup().catch((error) => {
   logger.error('Fatal error during startup', error)
-  process.exit(1)
+  void exitAfterReporting(1)
 })

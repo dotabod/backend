@@ -1,9 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { logger } from '@dotabod/shared-utils/logger'
 import { MongoClient } from 'mongodb'
 import type { Db, MongoClientOptions } from 'mongodb'
-
-import { logger } from './utils/logger'
 
 interface MongoConnection<TDatabase> {
   db: () => TDatabase

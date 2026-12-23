@@ -1,6 +1,5 @@
+import { logger as defaultLogger } from '@dotabod/shared-utils/logger'
 import { z } from 'zod'
-
-import { logger as defaultLogger } from './utils/logger'
 
 const STEAM_ID64_BASE = 76_561_197_960_265_728n
 const CACHE_TTL_MS = 10 * 60 * 1000

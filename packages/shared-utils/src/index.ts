@@ -3,12 +3,24 @@ export { default as supabase, getSupabaseClient } from './db/supabase'
 export type { Database, Json, Tables } from './db/supabase-types'
 
 // Disable reason tracking
-export * from './disableReason/index'
+export { commandDisable } from './disableReason/command-disable'
+export {
+  recordDisableNotification,
+  resolveDisableNotifications,
+  trackDisableReason,
+  trackResolveReason,
+} from './disableReason/service'
+export type {
+  DisableNotificationData,
+  DisableReason,
+  DisableReasonMetadata,
+  ReasonContext,
+} from './disableReason/types'
 // Uptime monitoring
 export { checkSupabaseHealth } from './check-supabase-health'
 export { startHeartbeat } from './heartbeat'
 // Logger
-export { logger } from './logger'
+export { exitAfterReporting, exitOnCrash, logger } from './logger'
 
 // Bot status tracking
 export { botStatus, checkBotStatus } from './twitch/bot-ban-status'

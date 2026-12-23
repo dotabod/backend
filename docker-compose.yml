@@ -24,6 +24,7 @@ services:
       - DB_URL
       - MONGO_URL
       - DOTABOD_ENV
+      - SENTRY_DSN
       - TWITCH_BOT_PROVIDERID
       - TWITCH_CLIENT_ID
       - TWITCH_CLIENT_SECRET
@@ -46,6 +47,7 @@ services:
       - STEAM_USER
       - STEAM_WEB_API
       - DOTABOD_ENV
+      - SENTRY_DSN
 
   twitch-events:
     ports:
@@ -68,6 +70,7 @@ services:
       - EVENTSUB_HOST
       - MONGO_URL
       - DOTABOD_ENV
+      - SENTRY_DSN
       - TWITCH_CLIENT_ID
       - TWITCH_BOT_PROVIDERID
       - TWITCH_CLIENT_SECRET
@@ -101,6 +104,7 @@ services:
       - DB_URL
       - MONGO_URL
       - DOTABOD_ENV
+      - SENTRY_DSN
       - STEAM_WEB_API
       - TWITCH_BOT_PROVIDERID
       - TWITCH_CLIENT_ID

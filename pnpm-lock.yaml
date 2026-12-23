@@ -217,6 +217,9 @@ importers:
 
   packages/shared-utils:
     dependencies:
+      '@sentry/core':
+        specifier: ^11.29.0
+        version: 11.29.0
       '@supabase/supabase-js':
         specifier: ^2.21.0
         version: 2.106.1
@@ -229,6 +232,9 @@ importers:
       winston:
         specifier: ^3.17.0
         version: 3.19.0
+      winston-transport:
+        specifier: ^4.9.0
+        version: 4.9.0
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -265,9 +271,6 @@ importers:
       steam-user:
         specifier: ^5.3.0
         version: 5.3.0(patch_hash=bafed4bdc6f766f54b90a07abbb3423993fae6e0190e10f9f953c395a12e47fe)
-      winston:
-        specifier: ^3.13.0
-        version: 3.19.0
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -1469,6 +1472,14 @@ packages:
 
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
+
+  '@sentry/conventions@0.38.0':
+    resolution: {integrity: sha512-JMjECG8vRRZUffebxoqx9BVorVd0J0u4t9xJGY3E2VAGce47v/C6JutV+5muoEXHgDrx68OnMFaQA8qNeD/0tw==}
+    engines: {node: '>=14'}
+
+  '@sentry/core@11.29.0':
+    resolution: {integrity: sha512-+jenCtqbdbBlX8Zhb9TF4ysq3nfUoSj8+afgK3SNqkUY5rlrQcPAHFYlwNCy6+mrheIIlbwMgDa0G3zoQ7xAhQ==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@sinclair/typebox@0.34.49':
     resolution: {integrity: sha512-brySQQs7Jtn0joV8Xh9ZV/hZb9Ozb0pmazDIASBkYKCjXrXU3mpcFahmK/z4YDhGkQvP9mWJbVyahdtU5wQA+A==}
@@ -4058,10 +4069,12 @@ snapshots:
 
   '@dotabod/shared-utils@file:packages/shared-utils':
     dependencies:
+      '@sentry/core': 11.29.0
       '@supabase/supabase-js': 2.108.2
       '@twurple/api': 7.2.1(@twurple/auth@7.2.1)
       '@twurple/auth': 7.2.1
       winston: 3.19.0
+      winston-transport: 4.9.0
       zod: 4.6.7
     transitivePeerDependencies:
       - encoding
@@ -4679,6 +4692,12 @@ snapshots:
   '@rolldown/pluginutils@1.0.1': {}
 
   '@sec-ant/readable-stream@0.4.1': {}
+
+  '@sentry/conventions@0.38.0': {}
+
+  '@sentry/core@11.29.0':
+    dependencies:
+      '@sentry/conventions': 0.38.0
 
   '@sinclair/typebox@0.34.49': {}
 

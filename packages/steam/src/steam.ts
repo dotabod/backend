@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { promisify } from 'node:util'
 
+import { exitAfterReporting, logger } from '@dotabod/shared-utils/logger'
 // @ts-expect-error no types
 import Dota2 from 'dota2'
 import retry from 'retry'
@@ -24,7 +25,6 @@ import type { SteamLogOnDetails, SteamUserClient } from './utils/dota2-steam-use
 import { GcWatchdog } from './utils/gc-watchdog'
 import type { GcEvent } from './utils/gc-watchdog'
 import { getAccountsFromMatch } from './utils/get-accounts-from-match'
-import { logger } from './utils/logger'
 import { computeReconnectDelay } from './utils/reconnect-backoff'
 import { retryCustom } from './utils/retry'
 
@@ -243,7 +243,7 @@ class Dota {
       // Non-zero so Docker's restart policy (unless-stopped / on-failure) brings
       // us back in a fresh process — the only reliably-clean state for the
       // node-dota2 connection.
-      process.exit(1)
+      void exitAfterReporting(1)
     }
     this.writeGcHealth()
   }

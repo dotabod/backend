@@ -100,7 +100,8 @@ def compare_windows(base, candidate):
 IMPORTS = {
     "dota": ["@dotabod/shared-utils", "express", "socket.io", "socket.io-client", "mongodb",
              "redis", "i18next", "zod"],
-    "steam": ["socket.io", "socket.io-client", "mongodb", "steam-user", "dota2", "winston"],
+    "steam": ["socket.io", "socket.io-client", "mongodb", "steam-user", "dota2",
+              "@dotabod/shared-utils/heartbeat"],
     "twitch-chat": ["@dotabod/shared-utils", "socket.io", "socket.io-client", "ws", "zod"],
     "twitch-events": ["@dotabod/shared-utils", "express", "socket.io", "p-limit", "zod"],
     "clip-processor-py": ["flask", "psycopg2", "dota_hero_detection"],

@@ -1,3 +1,5 @@
+import { logger } from '@dotabod/shared-utils'
+
 export const scheduleNonOverlapping = function scheduleNonOverlapping(
   fn: () => Promise<void>,
   intervalMs: number
@@ -8,8 +10,9 @@ export const scheduleNonOverlapping = function scheduleNonOverlapping(
     inFlight = true
     try {
       await fn()
-    } catch {
+    } catch (error) {
       // Task failures are isolated so later intervals can still run.
+      logger.error('Scheduled task failed', { error })
     } finally {
       inFlight = false
     }

@@ -50,7 +50,7 @@ export const updateUserEvent = function updateUserEvent({
 
       await supabase.from('users').update(filteredData).eq('id', user.userId)
     } catch (error) {
-      console.error(error, 'updateUserEvent error', event.user_id)
+      logger.error('updateUserEvent error', { error, twitchId: event.user_id })
     }
   }
 
