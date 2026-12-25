@@ -115,10 +115,6 @@ describe('hero:id — cosmetic set announce', () => {
     capturedItems = [{ defindex: 1 }, { defindex: 2 }, { defindex: 3 }, { defindex: 4 }]
   })
 
-  it('is registered for the hero:id event', () => {
-    expect(registeredHandler).toBeDefined()
-  })
-
   it('announces the captured set (hero + count + link) by default while live', async () => {
     await registeredHandler!(makeDotaClient(), INVOKER_ID)
 

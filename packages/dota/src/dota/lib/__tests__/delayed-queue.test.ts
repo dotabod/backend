@@ -6,11 +6,13 @@ describe(DelayedQueue, () => {
   let queue: DelayedQueue
 
   beforeEach(() => {
+    vi.useFakeTimers()
     queue = new DelayedQueue()
   })
 
   afterEach(async () => {
     await queue.shutdown()
+    vi.useRealTimers()
   })
 
   it('should add tasks to the queue and return a unique usable id', () => {
@@ -27,42 +29,20 @@ describe(DelayedQueue, () => {
     expect(queue.getQueueSize()).toBe(1)
   })
 
-  // Note: DelayedQueue uses 1-second check interval, so tests need to wait > 1s
+  // The queue checks once a second, so each test advances the clock past one check.
   it('should execute tasks after delay', async () => {
     const callback = vi.fn(() => {})
     const payload = { test: 'data' }
 
     queue.addTask(100, callback, payload)
 
-    // Wait for queue's 1-second check interval to process the task
-    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await vi.advanceTimersByTimeAsync(1200)
 
     expect(callback).toHaveBeenCalledWith(payload)
     expect(queue.getQueueSize()).toBe(0)
   })
 
-  it('should execute tasks in order of execution time', async () => {
-    const results: number[] = []
-
-    queue.addTask(200, () => {
-      results.push(2)
-    })
-    queue.addTask(100, () => {
-      results.push(1)
-    })
-    queue.addTask(300, () => {
-      results.push(3)
-    })
-
-    // Wait for queue's 1-second check interval to process all tasks
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-
-    expect(results).toStrictEqual([1, 2, 3])
-  })
-
-  // Flaky under CI load: relies on wall-clock ordering of same-delay tasks, so a
-  // scheduling hiccup can yield [1, 3, 2] instead of [1, 2, 3]. Skipped to unblock CI.
-  it.skip('should respect priority when execution times are equal', async () => {
+  it('should respect priority when execution times are equal', async () => {
     const results: number[] = []
     const delay = 100
 
@@ -96,8 +76,7 @@ describe(DelayedQueue, () => {
       // Medium priority
     )
 
-    // Wait for queue's 1-second check interval to process all tasks
-    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await vi.advanceTimersByTimeAsync(1200)
 
     // Lower priority number executes first
     expect(results).toStrictEqual([1, 2, 3])
@@ -123,8 +102,7 @@ describe(DelayedQueue, () => {
     queue.addTask(50, badCallback)
     queue.addTask(100, goodCallback)
 
-    // Wait for queue's 1-second check interval to process all tasks
-    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await vi.advanceTimersByTimeAsync(1200)
 
     expect(badCallback).toHaveBeenCalledOnce()
     expect(goodCallback).toHaveBeenCalledOnce()

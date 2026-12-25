@@ -2,12 +2,19 @@
  * Integration test for DelayedQueue without external dependencies
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DelayedQueue } from '../delayed-queue'
 
 describe('DelayedQueue Integration', () => {
-  // Note: DelayedQueue uses 1-second check interval, so tests need to wait > 1s
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   // Lower priority number = higher priority (standard convention)
   it('should handle multiple tasks with different delays and priorities', async () => {
     const queue = new DelayedQueue()
@@ -51,8 +58,8 @@ describe('DelayedQueue Integration', () => {
       // 25ms, priority 1
     )
 
-    // Wait for queue's 1-second check interval to process all tasks
-    await new Promise((resolve) => setTimeout(resolve, 1200))
+    // The queue checks once a second.
+    await vi.advanceTimersByTimeAsync(1200)
 
     // Verify execution order: task4 (25ms), then task1 (50ms, priority 1),
     // then task2 (50ms, priority 3), then task3 (100ms)

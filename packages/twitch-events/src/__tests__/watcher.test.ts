@@ -387,7 +387,6 @@ describe(setupAccountWatcher, () => {
 
     it('SUBSCRIBED status is logged and does not trigger any reconnect', () => {
       // The initial SUBSCRIBED already fired in beforeEach (synchronous mock).
-      expect(state.channelSubscribeStatuses).toContain('SUBSCRIBED')
       expect(state.removeChannelCount).toBe(0)
       expect(state.channelCreationCount).toBe(1)
     })

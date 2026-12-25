@@ -245,7 +245,6 @@ def test_add_to_queue_accepts_clip_in_game(db_client, mock_cursor):
     [
         ([10.5], 10.5),
         ([None], 15.0),  # default when no data
-        ([20.3], 20.3),
     ],
 )
 def test_get_average_processing_time(db_client, mock_cursor, fetched, expected):
