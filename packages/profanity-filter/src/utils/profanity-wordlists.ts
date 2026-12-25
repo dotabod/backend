@@ -13,6 +13,7 @@ import {
   removeSeparators,
   stripNonAlphanumeric,
 } from './text-normalization'
+import { compileSubstrings } from './word-list-pattern'
 
 // Russian profanity terms (common ones)
 const russianProfanityList = [
@@ -451,16 +452,12 @@ const createRussianSubstitutionVariants = function createRussianSubstitutionVari
 
 // Only the dictionary is expanded. Keep no chat text, and use the same substring
 // checks for each spelling, including mixed-script substitutions.
-const russianSpellings = new Set(russianProfanityList.flatMap(createRussianSubstitutionVariants))
+const russianSpellingsPattern = compileSubstrings(
+  new Set(russianProfanityList.flatMap(createRussianSubstitutionVariants))
+)
 
 const containsRussianProfanity = function containsRussianProfanity(variation: string): boolean {
-  const lowerVariation = variation.toLowerCase()
-  for (const spelling of russianSpellings) {
-    if (lowerVariation.includes(spelling)) {
-      return true
-    }
-  }
-  return false
+  return russianSpellingsPattern.test(variation.toLowerCase())
 }
 
 export const detectRussianProfanity = function detectRussianProfanity(text: string): boolean {

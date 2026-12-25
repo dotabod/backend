@@ -30,6 +30,7 @@ overrides:
   steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5
 
 patchedDependencies:
+  curse-filter@6.0.0: 265eae9b05b63d64ff3bfa5a681ddd52b7edea4368e3cc364e28e2acb8b594ea
   steam-crypto@0.0.1: f660d1a533f85081dab059801eb0cf52da18049fd953454670e28364c0d69d68
   steam-resources: 6f7e286a1ab9ee99348f9cdcf03a9786e0345119f37f95349905a5701cd80b11
   steam-user@5.3.0: bafed4bdc6f766f54b90a07abbb3423993fae6e0190e10f9f953c395a12e47fe
@@ -188,7 +189,7 @@ importers:
         version: 4.0.0
       curse-filter:
         specifier: ^6.0.0
-        version: 6.0.0
+        version: 6.0.0(patch_hash=265eae9b05b63d64ff3bfa5a681ddd52b7edea4368e3cc364e28e2acb8b594ea)
       elysia:
         specifier: ^1.4.29
         version: 1.4.29(@sinclair/typebox@0.34.49)(exact-mirror@1.0.0)(file-type@22.0.1)(openapi-types@12.1.3)(typescript@7.0.2)
@@ -4049,7 +4050,7 @@ snapshots:
       '@2toad/profanity': 3.3.0
       axios: 1.21.0
       bad-words: 4.1.5
-      curse-filter: 6.0.0
+      curse-filter: 6.0.0(patch_hash=265eae9b05b63d64ff3bfa5a681ddd52b7edea4368e3cc364e28e2acb8b594ea)
       elysia: 1.4.30(@sinclair/typebox@0.34.49)(exact-mirror@1.0.0)(file-type@22.0.1)(openapi-types@12.1.3)(typescript@7.0.2)
       leo-profanity: 1.9.0
       naughty-words: 1.2.0
@@ -5333,7 +5334,7 @@ snapshots:
 
   cuint@0.2.2: {}
 
-  curse-filter@6.0.0: {}
+  curse-filter@6.0.0(patch_hash=265eae9b05b63d64ff3bfa5a681ddd52b7edea4368e3cc364e28e2acb8b594ea): {}
 
   d@1.0.2:
     dependencies:
