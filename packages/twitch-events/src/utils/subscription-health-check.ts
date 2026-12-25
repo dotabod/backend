@@ -1,13 +1,11 @@
-import { checkBotStatus, fetchConduitId, getTwitchHeaders, logger } from '@dotabod/shared-utils'
-import { z } from 'zod'
+import { checkBotStatus, fetchConduitId, logger } from '@dotabod/shared-utils'
 
-import { eventSubMap, recordSubscription } from '../chat-sub-ids'
-import { EVENT_SUB_STATUSES } from '../interfaces'
+import { conflictingTypes, eventSubMap, subscriptionScan } from '../chat-sub-ids'
+import { ensureSubscriptionsLoaded } from '../fetch-existing-subscriptions'
+import type { WaitForRetry } from '../fetch-existing-subscriptions'
 import { genericSubscribe } from '../subscribe-chat-messages-for-user'
-import { TWITCH_EVENT_TYPE_NAMES } from '../twitch-event-types'
 import type { TwitchEventTypes } from '../twitch-event-types'
 import { getAccountIds } from '../twitch/lib/get-account-ids'
-import { rateLimiter } from './rate-limiter-core'
 
 // The periodic sweep only scans these. Secondary types (predictions, polls)
 // are still registered up-front by initUserSubscriptions on signup and on every
@@ -22,22 +20,8 @@ const CRITICAL_SUBSCRIPTION_TYPES = [
 ] as const satisfies readonly (keyof TwitchEventTypes)[]
 type CriticalSubscriptionType = (typeof CRITICAL_SUBSCRIPTION_TYPES)[number]
 const CHAT_SUBSCRIPTION_TYPE = 'channel.chat.message'
-const subscriptionPageSchema = z.object({
-  data: z.array(
-    z.object({
-      condition: z
-        .object({
-          broadcaster_user_id: z.string().optional(),
-          user_id: z.string().optional(),
-        })
-        .optional(),
-      id: z.string(),
-      status: z.enum(EVENT_SUB_STATUSES),
-      type: z.enum(TWITCH_EVENT_TYPE_NAMES),
-    })
-  ),
-  pagination: z.object({ cursor: z.string().optional() }).optional(),
-})
+const SCAN_FAILURES_BEFORE_PARTIAL_REPAIR = 3
+const PARTIAL_REPAIR_LIMIT_MS = 4 * 60 * 1000
 
 interface HealthCheckContext {
   accountIds: string[]
@@ -45,14 +29,10 @@ interface HealthCheckContext {
   isBanned: boolean
   lastLogTime: number
   processedCount: number
+  repairDeadline: number
   result: HealthCheckResult
   startTime: number
   usersWithMissingCritical: Map<string, CriticalSubscriptionType[]>
-}
-
-interface SubscriptionPageResult {
-  cursor?: string
-  fetchedCount: number
 }
 
 interface HealthCheckResult {
@@ -72,6 +52,10 @@ const repairCriticalSubscription = async function repairCriticalSubscription(
 ): Promise<void> {
   try {
     const success = await genericSubscribe(conduitId, userId, type)
+    if (success && conflictingTypes.get(userId)?.has(type) === true) {
+      // It already existed, so nothing was fixed.
+      return
+    }
     if (success) {
       result.fixedSubscriptions += 1
       result.criticalFixCount += 1
@@ -103,9 +87,14 @@ const queueMissingSubscriptions = function queueMissingSubscriptions(
   repairs: Promise<void>[]
 ): void {
   const existing = eventSubMap.get(userId)
+  const conflicts = subscriptionScan.complete ? undefined : conflictingTypes.get(userId)
   let missing: CriticalSubscriptionType[] | undefined
   for (const type of CRITICAL_SUBSCRIPTION_TYPES) {
-    if (existing?.[type] !== undefined || (context.isBanned && type === CHAT_SUBSCRIPTION_TYPE)) {
+    if (
+      existing?.[type] !== undefined ||
+      conflicts?.has(type) === true ||
+      (context.isBanned && type === CHAT_SUBSCRIPTION_TYPE)
+    ) {
       continue
     }
     missing ??= []
@@ -157,172 +146,129 @@ const processAccountChunks = async function processAccountChunks(
   if (repairs.length > 0) {
     await Promise.all(repairs)
     logHealthCheckProgress(context)
-    await processAccountChunks(context)
+    if (Date.now() < context.repairDeadline) {
+      await processAccountChunks(context)
+    }
   }
 }
 
-const storeSubscriptionPage = function storeSubscriptionPage(
-  page: z.infer<typeof subscriptionPageSchema>
-): number {
-  let fetchedCount = 0
-  for (const subscription of page.data) {
-    const broadcasterId =
-      subscription.condition?.broadcaster_user_id ?? subscription.condition?.user_id
-    if (broadcasterId === undefined || broadcasterId.length === 0) {
-      continue
+// A scan that keeps failing must not leave missing subscriptions unrepaired, so
+// after a few failures repair from the partial map. conflictingTypes keeps that
+// from asking about the same subscription twice, and the time limit leaves room
+// for the next check to try the scan again.
+const loadSubscriptionsForRepair = async function loadSubscriptionsForRepair(
+  waitForRetry?: WaitForRetry
+): Promise<void> {
+  try {
+    await ensureSubscriptionsLoaded(waitForRetry)
+  } catch (error) {
+    const { consecutiveFailures } = subscriptionScan
+    if (consecutiveFailures < SCAN_FAILURES_BEFORE_PARTIAL_REPAIR) {
+      throw error
     }
-
-    recordSubscription(broadcasterId, subscription.type, subscription.id)
-    fetchedCount += 1
+    logger.warn('[TWITCHEVENTS] Repairing from an incomplete subscription scan', {
+      consecutiveFailures,
+      error: error instanceof Error ? error.message : String(error),
+    })
   }
-  return fetchedCount
 }
 
-const fetchSubscriptionPage = async function fetchSubscriptionPage(
-  headers: Awaited<ReturnType<typeof getTwitchHeaders>>,
-  cursor?: string
-): Promise<SubscriptionPageResult> {
-  return await rateLimiter.schedule(async () => {
-    const url = new URL('https://api.twitch.tv/helix/eventsub/subscriptions')
-    if (cursor !== undefined && cursor.length > 0) {
-      url.searchParams.append('after', cursor)
-    }
+export const runSubscriptionHealthCheck = async function runSubscriptionHealthCheck(
+  waitForRetry?: WaitForRetry
+): Promise<HealthCheckResult> {
+  logger.info('[TWITCHEVENTS] Starting subscription health check')
+  const startTime = Date.now()
 
-    const response = await fetch(url.toString(), { headers, method: 'GET' })
-    if (response.status !== 200) {
-      logger.error('[TWITCHEVENTS] Failed to fetch subscriptions', { status: response.status })
-      return { fetchedCount: 0 }
-    }
+  // Get conduit ID for creating subscriptions
+  const conduitId = await fetchConduitId()
 
-    const responseBody: unknown = await response.json()
-    const parsedPage = subscriptionPageSchema.safeParse(responseBody)
-    if (!parsedPage.success) {
-      throw new Error('Twitch returned an invalid EventSub subscriptions response')
-    }
-    return {
-      cursor: parsedPage.data.pagination?.cursor,
-      fetchedCount: storeSubscriptionPage(parsedPage.data),
-    }
+  // Validate conduit ID before proceeding
+  if (conduitId === null || conduitId.length === 0) {
+    const errorMessage = 'No valid conduit ID available - health check cannot proceed'
+    logger.error(`[TWITCHEVENTS] ${errorMessage}`)
+    throw new Error(errorMessage)
+  }
+
+  // Check if the bot is banned - we'll skip channel.chat.message subscriptions if so
+  const isBanned = await checkBotStatus()
+  if (isBanned) {
+    logger.warn(
+      '[TWITCHEVENTS] Bot is currently banned, will skip channel.chat.message subscriptions'
+    )
+  }
+
+  await loadSubscriptionsForRepair(waitForRetry)
+
+  // Get all user account IDs
+  const accountIds = await getAccountIds()
+
+  if (!accountIds.length) {
+    const errorMessage = 'No user accounts found - health check cannot proceed'
+    logger.error(`[TWITCHEVENTS] ${errorMessage}`)
+    throw new Error(errorMessage)
+  }
+
+  logger.info(`[TWITCHEVENTS] joining ${accountIds.length} channels`)
+
+  // Track results
+  const result: HealthCheckResult = {
+    criticalFixCount: 0,
+    errorCount: 0,
+    fixedSubscriptions: 0,
+    totalUsers: accountIds.length,
+    userErrors: {},
+    usersWithIssues: 0,
+  }
+
+  const usersWithMissingCritical = new Map<string, CriticalSubscriptionType[]>()
+  await processAccountChunks({
+    accountIds,
+    conduitId,
+    isBanned,
+    lastLogTime: Date.now(),
+    processedCount: 0,
+    repairDeadline: subscriptionScan.complete
+      ? Number.POSITIVE_INFINITY
+      : Date.now() + PARTIAL_REPAIR_LIMIT_MS,
+    result,
+    startTime,
+    usersWithMissingCritical,
   })
-}
 
-const fetchSubscriptionPages = async function fetchSubscriptionPages(
-  headers: Awaited<ReturnType<typeof getTwitchHeaders>>,
-  cursor?: string,
-  fetchedCount = 0
-): Promise<number> {
-  const page = await fetchSubscriptionPage(headers, cursor)
-  const totalFetched = fetchedCount + page.fetchedCount
-  if (page.cursor === undefined || page.cursor.length === 0) {
-    return totalFetched
-  }
-  return await fetchSubscriptionPages(headers, page.cursor, totalFetched)
-}
+  // Calculate final timing
+  const totalTimeSec = (Date.now() - startTime) / 1000
+  const minutes = Math.floor(totalTimeSec / 60)
+  const seconds = Math.round(totalTimeSec % 60)
 
-const fetchSubscriptionsForHealthCheck =
-  async function fetchSubscriptionsForHealthCheck(): Promise<void> {
-    logger.info('[TWITCHEVENTS] Fetching current subscriptions from Twitch API')
-    const headers = await getTwitchHeaders()
-    const fetchedCount = await fetchSubscriptionPages(headers)
-    logger.info('[TWITCHEVENTS] Fetched current subscriptions', { count: fetchedCount })
-  }
-
-export const runSubscriptionHealthCheck =
-  async function runSubscriptionHealthCheck(): Promise<HealthCheckResult> {
-    logger.info('[TWITCHEVENTS] Starting subscription health check')
-    const startTime = Date.now()
-
-    // Get conduit ID for creating subscriptions
-    const conduitId = await fetchConduitId()
-
-    // Validate conduit ID before proceeding
-    if (conduitId === null || conduitId.length === 0) {
-      const errorMessage = 'No valid conduit ID available - health check cannot proceed'
-      logger.error(`[TWITCHEVENTS] ${errorMessage}`)
-      throw new Error(errorMessage)
-    }
-
-    // Check if the bot is banned - we'll skip channel.chat.message subscriptions if so
-    const isBanned = await checkBotStatus()
-    if (isBanned) {
-      logger.warn(
-        '[TWITCHEVENTS] Bot is currently banned, will skip channel.chat.message subscriptions'
-      )
-    }
-
-    // Get all user account IDs
-    const accountIds = await getAccountIds()
-
-    if (!accountIds.length) {
-      const errorMessage = 'No user accounts found - health check cannot proceed'
-      logger.error(`[TWITCHEVENTS] ${errorMessage}`)
-      throw new Error(errorMessage)
-    }
-
-    logger.info(`[TWITCHEVENTS] joining ${accountIds.length} channels`)
-
-    // Fetch existing subscriptions if eventSubMap is empty
-    if (eventSubMap.size === 0) {
-      logger.info('[TWITCHEVENTS] EventSubMap is empty, fetching existing subscriptions')
-      await fetchSubscriptionsForHealthCheck()
-    }
-
-    // Track results
-    const result: HealthCheckResult = {
-      criticalFixCount: 0,
-      errorCount: 0,
-      fixedSubscriptions: 0,
-      totalUsers: accountIds.length,
-      userErrors: {},
-      usersWithIssues: 0,
-    }
-
-    const usersWithMissingCritical = new Map<string, CriticalSubscriptionType[]>()
-    await processAccountChunks({
-      accountIds,
-      conduitId,
-      isBanned,
-      lastLogTime: Date.now(),
-      processedCount: 0,
-      result,
-      startTime,
-      usersWithMissingCritical,
+  // Create detailed report of users with missing critical subscriptions
+  if (usersWithMissingCritical.size > 0) {
+    logger.warn('[TWITCHEVENTS] Users with missing critical subscriptions', {
+      count: result.usersWithIssues,
+      firstTen: [...usersWithMissingCritical.entries()].map(([userId, types]) => ({
+        missingTypes: types,
+        userId,
+      })),
     })
-
-    // Calculate final timing
-    const totalTimeSec = (Date.now() - startTime) / 1000
-    const minutes = Math.floor(totalTimeSec / 60)
-    const seconds = Math.round(totalTimeSec % 60)
-
-    // Create detailed report of users with missing critical subscriptions
-    if (usersWithMissingCritical.size > 0) {
-      logger.warn('[TWITCHEVENTS] Users with missing critical subscriptions', {
-        count: result.usersWithIssues,
-        firstTen: [...usersWithMissingCritical.entries()].map(([userId, types]) => ({
-          missingTypes: types,
-          userId,
-        })),
-      })
-    }
-
-    // Log final summary
-    logger.info('[TWITCHEVENTS] Health check completed', {
-      errorSummary: Object.keys(result.userErrors).length > 0 ? result.userErrors : 'No errors',
-      results: {
-        criticalIssuesFixed: result.criticalFixCount,
-        errorCount: result.errorCount,
-        totalFixed: result.fixedSubscriptions,
-        totalUsers: result.totalUsers,
-        usersWithIssues: result.usersWithIssues,
-      },
-      timing: {
-        averageTimePerUser: `${(totalTimeSec / accountIds.length).toFixed(3)}s`,
-        totalTime: `${minutes}m ${seconds}s`,
-      },
-    })
-
-    return result
   }
+
+  // Log final summary
+  logger.info('[TWITCHEVENTS] Health check completed', {
+    errorSummary: Object.keys(result.userErrors).length > 0 ? result.userErrors : 'No errors',
+    results: {
+      criticalIssuesFixed: result.criticalFixCount,
+      errorCount: result.errorCount,
+      totalFixed: result.fixedSubscriptions,
+      totalUsers: result.totalUsers,
+      usersWithIssues: result.usersWithIssues,
+    },
+    timing: {
+      averageTimePerUser: `${(totalTimeSec / accountIds.length).toFixed(3)}s`,
+      totalTime: `${minutes}m ${seconds}s`,
+    },
+  })
+
+  return result
+}
 
 // CLI entry-point lives in src/scripts/runSubscriptionHealthCheck.ts so this
 // module stays pure ESM. CJS entry-point gates here get inlined into the

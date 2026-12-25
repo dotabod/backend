@@ -1,7 +1,7 @@
 import { checkBotStatus, getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
-import { recordSubscription } from './chat-sub-ids'
+import { conflictingTypes, recordConflict, recordSubscription } from './chat-sub-ids'
 import { EVENT_SUB_STATUSES } from './interfaces'
 import type { TwitchEventTypes } from './twitch-event-types'
 import { revokeEvent } from './twitch/lib/revoke-event'
@@ -127,6 +127,7 @@ export const genericSubscribe = async function genericSubscribe(
 
       if (subscribeReq.status === 409) {
         logger.info(`Subscription already exists for ${type}`, { type })
+        recordConflict(broadcasterId, type)
         return true
       }
 
@@ -205,6 +206,7 @@ export const genericSubscribe = async function genericSubscribe(
       }
 
       recordSubscription(broadcasterId, type, subscription.id)
+      conflictingTypes.get(broadcasterId)?.delete(type)
       return true
     } catch (error) {
       if (error instanceof Error) {

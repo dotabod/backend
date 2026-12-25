@@ -6,7 +6,7 @@ import {
   supabase,
 } from '@dotabod/shared-utils'
 
-import { eventSubMap } from '../../chat-sub-ids'
+import { conflictingTypes, eventSubMap } from '../../chat-sub-ids'
 
 // Constants
 const headers = await getTwitchHeaders()
@@ -20,6 +20,7 @@ export const deleteSubscription = async (id: string) => {
 
 // Function to stop subscriptions for a user
 export const stopUserSubscriptions = async (providerAccountId: string) => {
+  conflictingTypes.delete(providerAccountId)
   const subscriptions = eventSubMap.get(providerAccountId)
   if (subscriptions === undefined) {
     return

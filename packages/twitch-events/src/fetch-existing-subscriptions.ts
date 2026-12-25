@@ -1,7 +1,9 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 import { getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
-import { recordSubscription } from './chat-sub-ids'
+import { conflictingTypes, recordSubscription, subscriptionScan } from './chat-sub-ids'
 import { EVENT_SUB_STATUSES } from './interfaces'
 import type { EventSubStatus } from './interfaces'
 import { TWITCH_EVENT_TYPE_NAMES } from './twitch-event-types'
@@ -50,7 +52,11 @@ type Subscription = SubscriptionPage['data'][number]
 
 const AUTH_GRANT = 'user.authorization.grant'
 const AUTH_REVOKE = 'user.authorization.revoke'
-const headers = await getTwitchHeaders()
+const MAX_PAGE_ATTEMPTS = 6
+const PAGE_TIMEOUT_MS = 30_000
+const MAX_RETRY_DELAY_MS = 120_000
+
+export type WaitForRetry = (delayMs: number) => Promise<void>
 
 export const subsToCleanup: string[] = []
 let fetchedCount = 0
@@ -65,23 +71,70 @@ const resetMetrics = function resetMetrics(): void {
   totalSubscriptions = 0
   uniqueBroadcasters.clear()
   statusCounts.clear()
+  subsToCleanup.length = 0
 }
 
-const fetchPage = async function fetchPage(cursor?: string): Promise<SubscriptionPage> {
+class PageRequestError extends Error {
+  readonly retryAt: number
+  readonly status: number
+
+  constructor(response: Response) {
+    super(`Subscription page request failed with status ${response.status}`)
+    this.name = 'PageRequestError'
+    this.status = response.status
+    this.retryAt =
+      response.status === 429 ? Number(response.headers.get('Ratelimit-Reset') ?? 0) * 1000 : 0
+  }
+}
+
+const requestPage = async function requestPage(
+  cursor: string | undefined,
+  refreshToken: boolean
+): Promise<SubscriptionPage> {
   return await rateLimiter.schedule(async () => {
+    const headers = await getTwitchHeaders(undefined, refreshToken)
     const url = new URL('https://api.twitch.tv/helix/eventsub/subscriptions')
     if (cursor !== undefined && cursor.length > 0) {
       url.searchParams.append('after', cursor)
     }
 
-    const response = await fetch(url.toString(), { headers, method: 'GET' })
+    const response = await fetch(url.toString(), {
+      headers,
+      method: 'GET',
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+    })
     rateLimiter.updateLimits(response.headers)
-    if (response.status === 429) {
-      logger.warn('Rate limit hit, will retry automatically')
-      throw new Error('Rate limit hit')
+    if (!response.ok) {
+      throw new PageRequestError(response)
     }
     return subscriptionPageSchema.parse(await response.json())
   })
+}
+
+// Back off outside the limiter slot so other requests can run in the meantime.
+const fetchPage = async function fetchPage(
+  cursor: string | undefined,
+  waitForRetry: WaitForRetry,
+  attempt = 1,
+  refreshToken = false
+): Promise<SubscriptionPage> {
+  try {
+    return await requestPage(cursor, refreshToken)
+  } catch (error) {
+    if (attempt >= MAX_PAGE_ATTEMPTS) {
+      throw error
+    }
+    const requestError = error instanceof PageRequestError ? error : undefined
+    const untilReset = (requestError?.retryAt ?? 0) - Date.now()
+    const delayMs = Math.min(Math.max(1000 * 2 ** (attempt - 1), untilReset), MAX_RETRY_DELAY_MS)
+    logger.warn('[TWITCHEVENTS] Subscription page failed, retrying', {
+      attempt,
+      delayMs,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    await waitForRetry(delayMs)
+    return await fetchPage(cursor, waitForRetry, attempt + 1, requestError?.status === 401)
+  }
 }
 
 const storeSubscription = function storeSubscription(subscription: Subscription): void {
@@ -148,11 +201,12 @@ const logProgress = function logProgress(progress: FetchProgress): number {
 
 const fetchPages = async function fetchPages(
   cursor: string | undefined,
-  progress: FetchProgress
+  progress: FetchProgress,
+  waitForRetry: WaitForRetry
 ): Promise<number> {
   // Keep only the cursor across the next await. Holding the page here pins
   // every parsed subscription until the last request completes.
-  const nextCursor = storePage(await fetchPage(cursor))
+  const nextCursor = storePage(await fetchPage(cursor, waitForRetry))
   const nextProgress = {
     lastLogTime: progress.lastLogTime,
     pageCount: progress.pageCount + 1,
@@ -161,7 +215,7 @@ const fetchPages = async function fetchPages(
 
   return nextCursor === undefined || nextCursor.length === 0
     ? nextProgress.pageCount
-    : await fetchPages(nextCursor, nextProgress)
+    : await fetchPages(nextCursor, nextProgress, waitForRetry)
 }
 
 const logSummary = function logSummary(pageCount: number): void {
@@ -185,14 +239,43 @@ const logSummary = function logSummary(pageCount: number): void {
   })
 }
 
-export const fetchExistingSubscriptions =
-  async function fetchExistingSubscriptions(): Promise<void> {
-    resetMetrics()
-    logger.info('[TWITCHEVENTS] Fetching existing subscriptions')
-    try {
-      const pageCount = await fetchPages(undefined, { lastLogTime: Date.now(), pageCount: 0 })
-      logSummary(pageCount)
-    } finally {
-      uniqueBroadcasters.clear()
-    }
+export const fetchExistingSubscriptions = async function fetchExistingSubscriptions(
+  waitForRetry: WaitForRetry = delay
+): Promise<void> {
+  resetMetrics()
+  logger.info('[TWITCHEVENTS] Fetching existing subscriptions')
+  try {
+    const progress = { lastLogTime: Date.now(), pageCount: 0 }
+    const pageCount = await fetchPages(undefined, progress, waitForRetry)
+    subscriptionScan.complete = true
+    subscriptionScan.consecutiveFailures = 0
+    conflictingTypes.clear()
+    logSummary(pageCount)
+  } catch (error) {
+    subscriptionScan.consecutiveFailures += 1
+    throw error
+  } finally {
+    uniqueBroadcasters.clear()
   }
+}
+
+let activeScan: Promise<void> | null = null
+
+const runScan = async function runScan(waitForRetry?: WaitForRetry): Promise<void> {
+  try {
+    await fetchExistingSubscriptions(waitForRetry)
+  } finally {
+    activeScan = null
+  }
+}
+
+// Scans until one completes. Callers that overlap share the scan in progress.
+export const ensureSubscriptionsLoaded = async function ensureSubscriptionsLoaded(
+  waitForRetry?: WaitForRetry
+): Promise<void> {
+  if (subscriptionScan.complete) {
+    return
+  }
+  activeScan ??= runScan(waitForRetry)
+  await activeScan
+}
