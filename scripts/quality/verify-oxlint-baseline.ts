@@ -52,7 +52,8 @@ type Policy = z.infer<typeof policySchema>
 
 const scriptDirectory = import.meta.dirname
 const baselinePath = path.join(scriptDirectory, 'oxlint-baseline.json')
-const oxlintExecutable = path.join(scriptDirectory, '../../node_modules/.bin/oxlint')
+// Run through Node: Windows cannot start the node_modules/.bin/oxlint shell script.
+const oxlintEntry = path.join(scriptDirectory, '../../node_modules/oxlint/bin/oxlint')
 const oxlintArgs = [
   '--config',
   'oxlint.config.ts',
@@ -137,7 +138,7 @@ const countDiagnostics = (diagnostics: Diagnostic[]): Record<string, BaselineEnt
 }
 
 const runCommand = (args: string[]) => {
-  const result = spawnSync(oxlintExecutable, args, {
+  const result = spawnSync(process.execPath, [oxlintEntry, ...args], {
     encoding: 'utf-8',
     maxBuffer: 128 * 1024 * 1024,
   })

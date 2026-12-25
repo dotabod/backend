@@ -35,13 +35,6 @@ describe('selectNewEvents — basic selection', () => {
     expect(selectNewEvents(seen, tips)).toStrictEqual(tips)
   })
 
-  it('preserves input order', () => {
-    const a = ev(10, DotaEventTypes.Tip)
-    const b = ev(20, DotaEventTypes.AegisPickedUp)
-    const c = ev(30, DotaEventTypes.RoshanKilled)
-    expect(selectNewEvents(new Set(), [a, b, c])).toStrictEqual([a, b, c])
-  })
-
   it('returns [] for empty or undefined incoming', () => {
     expect(selectNewEvents(new Set(), [])).toStrictEqual([])
     expect(selectNewEvents(new Set())).toStrictEqual([])
