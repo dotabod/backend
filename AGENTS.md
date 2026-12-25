@@ -11,6 +11,10 @@ This repository contains the Dotabod backend monorepo, including shared packages
 - Watch the dispatched run: `gh run watch --exit-status`
 - Production deployment: master CI runs checks, publishes changed service images, then calls `.github/workflows/deploy.yml`. That release also covers Vision (`packages/clip-processor-py`), which Coolify builds from the tested commit. Read [the Coolify deployment skill](.agents/skills/dotabod-coolify-deploy/SKILL.md) for inspection, release verification, retries, and rollback. A successful image build alone is not a deployment.
 
+## On the Windows PC
+
+- `python` and `python3` are Microsoft Store placeholders that only print an error. Run Python with uv, in UTF-8 mode so names with accents print: `PYTHONUTF8=1 uv run --no-project python script.py`. Add `--with <package>` for a library.
+
 ## Production-host resource policy
 
 This checkout shares a host with production services. Builds and repository-wide checks must run only on GitHub-hosted runners.
