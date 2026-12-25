@@ -34,6 +34,14 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def describe_connection_error(error):
+    """Describe a failed connection. For a malformed URL, psycopg2 quotes parts of the password."""
+    message = str(error)
+    if message.startswith('connection to server'):
+        return message
+    return type(error).__name__
+
+
 class PostgresClient:
     """Client for interacting with PostgreSQL database."""
 
@@ -49,7 +57,7 @@ class PostgresClient:
         self._initialized = False
         self._connection_pool = None
 
-        logger.info(f"Initialized PostgreSQL client with URL: {self.database_url}")
+        logger.info("Initialized PostgreSQL client")
 
     def _get_connection(self):
         """Get a connection from the pool."""
@@ -59,7 +67,7 @@ class PostgresClient:
                     1, 10, self.database_url
                 )
             except Exception as e:
-                logger.error(f"Error creating connection pool: {str(e)}")
+                logger.error(f"Error creating connection pool: {describe_connection_error(e)}")
                 return None
 
         try:
@@ -77,7 +85,7 @@ class PostgresClient:
                     conn = self._connection_pool.getconn()
             return conn
         except Exception as e:
-            logger.error(f"Error getting connection from pool: {str(e)}")
+            logger.error(f"Error getting connection from pool: {describe_connection_error(e)}")
             return None
 
     def _return_connection(self, conn):
