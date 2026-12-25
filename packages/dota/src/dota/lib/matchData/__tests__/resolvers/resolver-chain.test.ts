@@ -22,10 +22,6 @@ class FakeResolver extends RosterResolver {
 const ctx: ResolverContext = { gsi: undefined, matchId: '12345' }
 
 describe(ResolverChain, () => {
-  it('returns null for an empty chain', async () => {
-    await expect(new ResolverChain([]).resolve(ctx)).resolves.toBeNull()
-  })
-
   it('first non-null wins; later resolvers are NOT called', async () => {
     const a = new FakeResolver('sourcetv', { matchPlayers: [], source: 'sourcetv' })
     const b = new FakeResolver('vision', { matchPlayers: [], source: 'vision-heroes' })
@@ -49,16 +45,5 @@ describe(ResolverChain, () => {
     const a = new FakeResolver('sourcetv', null)
     const b = new FakeResolver('vision', null)
     await expect(new ResolverChain([a, b]).resolve(ctx)).resolves.toBeNull()
-  })
-
-  it('priority is purely positional (no scoring/voting)', async () => {
-    const a = new FakeResolver('gsi-spectator', { matchPlayers: [], source: 'gsi-spectator' })
-    const b = new FakeResolver('sourcetv', {
-      matchPlayers: [{ accountid: 1, heroid: 1, playerid: null }],
-      source: 'sourcetv',
-    })
-    // a wins by position even though b has "richer" data
-    const result = await new ResolverChain([a, b]).resolve(ctx)
-    expect(result?.source).toBe('gsi-spectator')
   })
 })

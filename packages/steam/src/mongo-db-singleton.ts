@@ -57,6 +57,10 @@ export class MongoConnectionCache<TDatabase> {
         throw new Error('MONGO_URL not set')
       }
 
+      // The error from new URL() carries the whole input, password included.
+      if (!URL.canParse(mongoUrl)) {
+        throw new Error('MONGO_URL is not a valid URL')
+      }
       const { host } = new URL(mongoUrl)
       const client = await this.dependencies.connectClient(mongoUrl, {
         ssl: host === 'mongodb.net' || host.endsWith('.mongodb.net'),

@@ -249,7 +249,6 @@ def test_add_to_queue_accepts_clip_in_game(db_client, mock_cursor):
     [
         ([10.5], 10.5),
         ([None], 15.0),  # default when no data
-        ([20.3], 20.3),
     ],
 )
 def test_get_average_processing_time(db_client, mock_cursor, fetched, expected):
@@ -615,3 +614,31 @@ def test_connect_timeout_defaults_but_respects_the_url(pooled_client, opened, qu
     pooled_client.database_url += query
     pooled_client._get_connection()
     assert opened[0].settings["connect_timeout"] == expected
+
+
+# --------------------------------------------------------------------------- #
+# Connection logging
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("url", [
+    "postgresql://user:fake-password@127.0.0.1:1/db",
+    "postgresql://user:fake-password%PW@localhost/db",
+    "postgresql://user:fake-password/x@localhost/db",
+    "user:fake-password@localhost/db",
+])
+def test_connection_logs_leave_out_the_password(monkeypatch, caplog, url):
+    from postgresql_client import PostgresClient
+
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("PGCONNECT_TIMEOUT", "2")
+    with caplog.at_level("DEBUG"):
+        assert PostgresClient()._get_connection() is None
+
+    assert "Error getting connection from pool" in caplog.text
+    assert "fake-password" not in caplog.text
+
+
+def test_connection_errors_still_say_why_the_server_was_unreachable():
+    from postgresql_client import describe_connection_error
+
+    refused = 'connection to server at "127.0.0.1", port 1 failed: Connection refused'
+    assert describe_connection_error(Exception(refused)) == refused

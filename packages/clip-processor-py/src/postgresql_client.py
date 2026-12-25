@@ -42,6 +42,14 @@ MAX_IDLE_CONNECTIONS = 8
 CONNECT_TIMEOUT_SECONDS = 5
 
 
+def describe_connection_error(error):
+    """Describe a failed connection. For a malformed URL, psycopg2 quotes parts of the password."""
+    message = str(error)
+    if message.startswith('connection to server'):
+        return message
+    return type(error).__name__
+
+
 class PostgresClient:
     """Client for interacting with PostgreSQL database."""
 
@@ -58,7 +66,7 @@ class PostgresClient:
         self._connection_pool = None
         self._pool_lock = threading.Lock()
 
-        logger.info(f"Initialized PostgreSQL client with URL: {self.database_url}")
+        logger.info("Initialized PostgreSQL client")
 
     def _get_pool(self):
         """Create the pool on first use. Connections open only when they are needed."""
@@ -91,7 +99,7 @@ class PostgresClient:
             logger.error("No working database connection after replacing every idle one")
             return None
         except Exception as e:
-            logger.error(f"Error getting connection from pool: {str(e)}")
+            logger.error(f"Error getting connection from pool: {describe_connection_error(e)}")
             return None
 
     def _return_connection(self, conn):
