@@ -86,9 +86,6 @@ class _StopLoop(Exception):
     """Sentinel used to break process_queue_worker's `while True` after one pass."""
 
 
-# --------------------------------------------------------------------------- #
-# parse_bool_param
-# --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
     "value, default, expected",
     [
@@ -110,9 +107,6 @@ def test_parse_bool_param(value, default, expected):
     assert api_server.parse_bool_param(value, default) is expected
 
 
-# --------------------------------------------------------------------------- #
-# extract_clip_id
-# --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
     "url, expected",
     [
@@ -145,9 +139,6 @@ def test_extract_clip_id_junk_urls_return_none(url):
     assert api_server.extract_clip_id(url) is None
 
 
-# --------------------------------------------------------------------------- #
-# reset_stuck_processing_requests
-# --------------------------------------------------------------------------- #
 def test_reset_stuck_counts_both_started_and_null_started():
     db = MagicMock()
     cursor = MagicMock()
@@ -168,9 +159,6 @@ def test_reset_stuck_returns_zero_on_db_error():
         assert api_server.reset_stuck_processing_requests() == 0
 
 
-# --------------------------------------------------------------------------- #
-# process_stream_request
-# --------------------------------------------------------------------------- #
 def test_process_stream_request_direct_returns_result():
     # conftest sets RUN_LOCALLY=true, which forces add_to_queue=False (direct path).
     stream_result = {"players": [{"player_name": "x"}]}
@@ -238,9 +226,6 @@ def test_process_clip_request_dedup_hit_reports_already_queued(monkeypatch):
     start_worker.assert_not_called()
 
 
-# --------------------------------------------------------------------------- #
-# get_image_url
-# --------------------------------------------------------------------------- #
 def test_get_image_url_builds_url_from_request_host(tmp_path):
     fake_request = MagicMock()
     fake_request.host_url = "http://vision.local/"
@@ -259,9 +244,6 @@ def test_get_image_url_returns_none_on_copy_failure(tmp_path):
         assert api_server.get_image_url("/frames/best.jpg", "clip42") == (None, None)
 
 
-# --------------------------------------------------------------------------- #
-# process_queue_worker dispatch
-# --------------------------------------------------------------------------- #
 def _run_worker_once(db, first_request):
     """Drive process_queue_worker through exactly one request then stop."""
     db.get_next_pending_request.side_effect = [first_request, _StopLoop()]

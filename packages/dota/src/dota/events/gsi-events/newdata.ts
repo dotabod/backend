@@ -7,7 +7,6 @@ import { DBSettings, ENABLE_SPECTATE_FRIEND_GAME, getValueOrDefault } from '../.
 import MongoDBSingleton from '../../../steam/mongo-db-singleton'
 import { requestSteam } from '../../../steam/request.js'
 import { steamSocket } from '../../../steam/ws'
-// Import commandHandler here
 import commandHandler from '../../../twitch/lib/command-handler'
 import { findSpectatorIdx } from '../../../twitch/lib/find-gsi-by-account-id'
 import { ChatMessageType, validEventTypes } from '../../../types'
@@ -339,7 +338,6 @@ const saveMatchData = async function saveMatchData(
     return
   }
 
-  // Implement debounce logic
   const debounceKey = client.token
   const now = Date.now()
   const debounceData = saveMatchDataDebounceMap.get(debounceKey)
@@ -351,13 +349,11 @@ const saveMatchData = async function saveMatchData(
     }
   }
 
-  // Mark this execution as in progress
   saveMatchDataDebounceMap.set(debounceKey, { inProgress: true, lastExecuted: now })
 
   try {
     await refreshMatchData(client, matchId, cacheKey, now)
   } finally {
-    // Update the debounce map to mark execution as complete
     const currentDebounce = saveMatchDataDebounceMap.get(debounceKey)
     if (currentDebounce) {
       currentDebounce.inProgress = false
@@ -365,7 +361,6 @@ const saveMatchData = async function saveMatchData(
   }
 }
 
-// Implement a cleanup function to periodically clear expired cache entries
 const cleanupMatchDataCache = function cleanupMatchDataCache() {
   const now = Date.now()
   for (const [key, value] of matchDataCache.entries()) {
@@ -383,7 +378,6 @@ const cleanupMatchDataCache = function cleanupMatchDataCache() {
   setTimeout(cleanupMatchDataCache, 60_000)
 }
 
-// Start the cleanup process
 cleanupMatchDataCache()
 
 // Cache to prevent excessive account sharing logging
@@ -396,7 +390,6 @@ export const __resetAccountSharingLogCacheForTests =
     accountSharingLogCache.clear()
   }
 
-// Cleanup function for account sharing log cache
 const cleanupAccountSharingLogCache = function cleanupAccountSharingLogCache() {
   const now = Date.now()
   for (const [key, timestamp] of accountSharingLogCache.entries()) {
@@ -408,7 +401,6 @@ const cleanupAccountSharingLogCache = function cleanupAccountSharingLogCache() {
   setTimeout(cleanupAccountSharingLogCache, 600_000)
 }
 
-// Start the account sharing log cache cleanup process
 cleanupAccountSharingLogCache()
 
 // Account sharing detection - blocks processing for multiple Steam accounts per token
@@ -428,7 +420,6 @@ export const checkAccountSharing = async function checkAccountSharing(
   const redisKey = `token:${currentToken}:activeSteam32Ids`
 
   try {
-    // Get existing active Steam accounts for this token
     const existingSteamIds = await redisClient.client.get(redisKey)
     let activeSteamIds: string[] = []
 
@@ -436,11 +427,9 @@ export const checkAccountSharing = async function checkAccountSharing(
       activeSteamIds = JSON.parse(existingSteamIds)
     }
 
-    // Add current Steam ID if not already present
     if (!activeSteamIds.includes(steam32Id.toString())) {
       activeSteamIds.push(steam32Id.toString())
 
-      // Update Redis with new list
       await redisClient.client.setEx(
         redisKey,
         // Expire after 1 minute of inactivity
@@ -449,7 +438,6 @@ export const checkAccountSharing = async function checkAccountSharing(
       )
     }
 
-    // Check if multiple Steam accounts are active for this token
     if (activeSteamIds.length > 1) {
       const isFirstAccount = activeSteamIds[0] === steam32Id.toString()
 
@@ -500,7 +488,6 @@ export const checkAccountSharing = async function checkAccountSharing(
           primary_steam32_id: activeSteamIds[0],
         })
 
-        // Send warning message to blocked account
         say(
           client,
           t('accountSharing.blocked', {
@@ -659,18 +646,21 @@ const recordPlayingHeroSlot = async function recordPlayingHeroSlot(
   client: SocketClient,
   purchaser: number
 ): Promise<void> {
-  // Update both Redis and cache
+  // Save the slot before chatting. Until that works every packet comes back
+  // here, and would announce the match again.
+  await redisClient.client.set(`${client.token}:playingHeroSlot`, purchaser)
+  if (playingHeroSlotCache.get(client.token) !== null) {
+    return
+  }
+  playingHeroSlotCache.set(client.token, purchaser)
+
   await Promise.all([
-    redisClient.client.set(`${client.token}:playingHeroSlot`, purchaser),
     saveMatchData(client),
     // The first inventory is a per-match signal, independent of MMR or spectating.
-    // chatterMatchFound handles its own errors so chat cannot block the cache update.
     client.steam32Id !== null && client.steam32Id !== 0
       ? chatterMatchFound(client)
       : Promise.resolve(),
   ])
-  // Update cache with the new value
-  playingHeroSlotCache.set(client.token, purchaser)
 }
 
 const recoverDraftStart = function recoverDraftStart(client: SocketClient, data: Packet): void {
@@ -693,7 +683,6 @@ const handleNewEvents = function handleNewEvents(data: Packet, dotaClient: GSIHa
   const newEvents = selectNewEvents(dotaClient.seenEventKeys, data.events)
 
   if (newEvents.length > 0) {
-    // Emit events and log if necessary
     newEvents.forEach((event) => {
       const rawData = event.data
       let dataType: string | undefined

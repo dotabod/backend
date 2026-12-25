@@ -101,7 +101,6 @@ const fetchDataFromMongo = async (match_id: string) => {
     await mongo.close()
   }
 }
-// Constructs the API URL
 const getApiUrl = (steam_server_id: string) => {
   const apiKey = process.env.STEAM_WEB_API
   if (apiKey === undefined || apiKey.length === 0) {
@@ -289,12 +288,10 @@ class Dota {
     }
   }
 
-  // Check if the Dota2 game coordinator is ready
   private isDota2Ready(): boolean {
     return this.dota2._gcReady
   }
 
-  // Check if the Steam client is logged on
   private isSteamClientLoggedOn(): boolean {
     return Boolean(this.user.loggedOn)
   }
@@ -332,7 +329,6 @@ class Dota {
         const db = await mongo.connect()
 
         try {
-          // Prepare bulk operations
           const bulkOps = uniqueGames.map((game) => ({
             updateOne: {
               filter: { 'match.match_id': game.match_id },
@@ -354,7 +350,6 @@ class Dota {
             },
           }))
 
-          // Perform bulk write
           await db.collection<DelayedGames>('delayedGames').bulkWrite(bulkOps)
         } catch (error) {
           logger.error('Error saving games:', error)
@@ -579,7 +574,6 @@ class Dota {
   public getUserSteamServer = async (steam32Id: number | string): Promise<string> => {
     const steam_id = this.dota2.ToSteamID(Number(steam32Id))
 
-    // Set up the retry operation
     const operation = retry.operation({
       factor: 1.1,
       // Maximum retry timeout (10 seconds)
@@ -918,7 +912,6 @@ export const GetRealTimeStats = async ({
       const gamePlusMore = { ...game, createdAt: new Date() }
 
       if (hasHeroes) {
-        // sort players by team_slot
         sortPlayersBySlot(game)
 
         if (process.env.DOTABOD_ENV === 'production') {
@@ -937,7 +930,6 @@ export const GetRealTimeStats = async ({
       }
 
       if (!waitForHeros) {
-        // sort players by team_slot
         sortPlayersBySlot(game)
 
         await saveMatch({ game: gamePlusMore, match_id, refetchCards })

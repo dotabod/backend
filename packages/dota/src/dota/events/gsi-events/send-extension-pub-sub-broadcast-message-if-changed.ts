@@ -10,20 +10,16 @@ export const sendExtensionPubSubBroadcastMessageIfChanged = async (
   const { client } = dotaClient
   const redisKey = `${client.token}:lastMessage`
 
-  // Retrieve the previous message from Redis
   const prevMessageString = await redisClient.client.get(redisKey)
 
-  // Convert the current message to a string for comparison
   const currentMessageString = JSON.stringify(messageToSend)
 
-  // Compare the current message with the previous one
   if (currentMessageString !== prevMessageString) {
     const accountId = client.Account?.providerAccountId ?? ''
     if (!accountId) {
       return
     }
 
-    // If different, send the message and update Redis
     await sendExtensionPubSubBroadcastMessage(tooltipsConfig, accountId, currentMessageString)
     await redisClient.client.set(redisKey, currentMessageString)
   }
