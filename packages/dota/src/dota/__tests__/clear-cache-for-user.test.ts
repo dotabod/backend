@@ -34,7 +34,7 @@ vi.doMock('@dotabod/shared-utils', () =>
 // deleteRedisData touches redisClient + steam socket; stub the whole GSIHandler
 // re-export surface that clearCacheForUser depends on.
 vi.doMock(import('../gsi-handler'), () => ({
-  deleteRedisData: async () => await Promise.resolve(true),
+  deleteRedisData: async () => {},
 }))
 
 const { clearCacheForUser } = await import('../clear-cache-for-user')

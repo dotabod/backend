@@ -1,6 +1,5 @@
 import { logger } from '@dotabod/shared-utils'
 
-import { redisClient } from '../../db/redis-instance'
 import { events } from '../global-event-emitter'
 import type { GsiEventData } from '../gsi-event'
 import type { GSIHandlerType } from '../gsi-handler-types'
@@ -21,12 +20,6 @@ const runHandler = async (
   try {
     await options.handler(client, data)
   } catch (error) {
-    // Every packet fails while Redis is down or, after a restart, still loading
-    // its data. The connection logs the outage once.
-    const isLoading = error instanceof Error && error.message.startsWith('LOADING')
-    if (redisClient.isDown || isLoading) {
-      return
-    }
     logger.error('Error handling event', { error, eventName, token: client.client.token })
   }
 }

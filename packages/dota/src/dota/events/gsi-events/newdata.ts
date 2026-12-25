@@ -659,21 +659,18 @@ const recordPlayingHeroSlot = async function recordPlayingHeroSlot(
   client: SocketClient,
   purchaser: number
 ): Promise<void> {
-  // Save the slot before chatting. Until that works every packet comes back
-  // here, and would announce the match again.
-  await redisClient.client.set(`${client.token}:playingHeroSlot`, purchaser)
-  if (playingHeroSlotCache.get(client.token) !== null) {
-    return
-  }
-  playingHeroSlotCache.set(client.token, purchaser)
-
+  // Update both Redis and cache
   await Promise.all([
+    redisClient.client.set(`${client.token}:playingHeroSlot`, purchaser),
     saveMatchData(client),
     // The first inventory is a per-match signal, independent of MMR or spectating.
+    // chatterMatchFound handles its own errors so chat cannot block the cache update.
     client.steam32Id !== null && client.steam32Id !== 0
       ? chatterMatchFound(client)
       : Promise.resolve(),
   ])
+  // Update cache with the new value
+  playingHeroSlotCache.set(client.token, purchaser)
 }
 
 const recoverDraftStart = function recoverDraftStart(client: SocketClient, data: Packet): void {

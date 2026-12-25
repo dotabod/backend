@@ -111,18 +111,14 @@ export const emitMinimapBlockerStatus = function emitMinimapBlockerStatus(client
   server.io.to(client.token).emit('STATUS', parsedData.status)
 }
 
-/** Returns false when the keys may still be in Redis. */
-export const deleteRedisData = async function deleteRedisData(
-  client: SocketClient
-): Promise<boolean> {
+export const deleteRedisData = async function deleteRedisData(client: SocketClient) {
   const { steam32Id, token } = client
+  const matchId = (await redisClient.client.get(`${token}:matchId`)) ?? client.gsi?.map?.matchid
+
+  // Clear in-memory cache for playingHeroSlot
+  clearPlayingHeroSlotCache(token)
 
   try {
-    const matchId = (await redisClient.client.get(`${token}:matchId`)) ?? client.gsi?.map?.matchid
-
-    // Clear in-memory cache for playingHeroSlot
-    clearPlayingHeroSlotCache(token)
-
     await redisClient.client
       .multi()
       .del(`${matchId}:${token}:lobbyType`)
@@ -141,10 +137,8 @@ export const deleteRedisData = async function deleteRedisData(
       .del(`${token}:treadtoggle`)
       .del(`${token}:pendingManualResolution`)
       .exec()
-    return true
   } catch (error) {
     logger.error('err deleteRedisData', { error })
-    return false
   }
 }
 
@@ -180,10 +174,6 @@ class GSIHandler implements GSIHandlerType {
   // back to 0), so we fall back to this cache for the unresolved-match
   // snapshot. Keyed by matchId so a new game can't reuse stale numbers.
   private lastInGameSnapshot: InGameSnapshot | null = null
-
-  // Redis tracks a closed match until its delayed cleanup. If an outage makes that
-  // fail, a later packet must not close the match and change MMR again.
-  private closedMatchId: string | null = null
 
   private badgeRequest: BadgeRequest | null = null
 
@@ -330,11 +320,7 @@ class GSIHandler implements GSIHandlerType {
   }
 
   public async resetClientState() {
-    // Forgetting the match while Redis still tracks it would let it be closed
-    // twice. openBets resets again when the next match starts.
-    if (!(await deleteRedisData(this.client))) {
-      return
-    }
+    await deleteRedisData(this.client)
     this.blockCache = undefined
     this.mapBlocker.resetData()
     this.resetPlayerData()
@@ -504,9 +490,6 @@ class GSIHandler implements GSIHandlerType {
       server.io.to(this.client.token).emit('update-medal', detail)
     } catch (error) {
       request.refreshAt = Date.now() + BADGE_RETRY_MS
-      if (redisClient.isDown) {
-        return
-      }
       logger.error('[MMR] emitBadgeUpdate Error getting rank detail', {
         e: error instanceof Error ? error.message : error,
       })
@@ -946,12 +929,12 @@ class GSIHandler implements GSIHandlerType {
 
     const existingBet = bet?.[0]
     try {
-      // Saving to redis so we don't have to query the db again. matchId goes last
-      // because it marks the bet as made.
+      // Saving to redis so we don't have to query the db again
+      await redisClient.client.set(`${client.token}:matchId`, validatedMatchId)
+
       const playingTeam = existingBet?.myTeam ?? validatedMyTeam
       await redisClient.client.set(`${client.token}:playingTeam`, playingTeam)
       await redisClient.client.set(`${client.token}:playingHero`, validatedHeroName)
-      await redisClient.client.set(`${client.token}:matchId`, validatedMatchId)
     } catch (error) {
       logger.error('Error while saving data to Redis:', {
         client: client.name,
@@ -959,9 +942,6 @@ class GSIHandler implements GSIHandlerType {
         matchId: validatedMatchId,
         token: client.token,
       })
-      // A bet that Redis doesn't know about could be opened twice. Try the next packet.
-      this.openingBets = false
-      return
     }
 
     // Check if this bet for this match id already exists, dont continue if it does
@@ -1100,8 +1080,8 @@ class GSIHandler implements GSIHandlerType {
 
     if (getValueOrDefault(DBSettings.streamersAnnounce, client.settings, client.subscription)) {
       const announceMatchId = matchId
-      delayedQueue.addTask(STREAMERS_ANNOUNCE_DELAY_MS, async () => {
-        await this.emitStreamersInMatch(announceMatchId)
+      delayedQueue.addTask(STREAMERS_ANNOUNCE_DELAY_MS, () => {
+        void this.emitStreamersInMatch(announceMatchId)
       })
     }
 
@@ -1290,11 +1270,6 @@ class GSIHandler implements GSIHandlerType {
 
       const isParty = getValueOrDefault(DBSettings.onlyParty, this.client.settings)
 
-      if (this.closedMatchId === matchId) {
-        return
-      }
-      this.closedMatchId = matchId
-
       await this.updateMMR({
         // 22 is game mode for normal game non turbo
         gameMode: playingGameMode ?? 22,
@@ -1312,7 +1287,9 @@ class GSIHandler implements GSIHandlerType {
 
       const TreadToggleData = this.treadsData
       const toggleHandler = async () => {
-        const treadToggleData = await this.readTreadToggles<typeof TreadToggleData>()
+        const treadToggleData = await redisClient.getJson<typeof TreadToggleData>(
+          `${this.client.token}:treadtoggle`
+        )
 
         if (
           treadToggleData?.treadToggles !== null &&
@@ -1332,7 +1309,11 @@ class GSIHandler implements GSIHandlerType {
         }
       }
 
-      void toggleHandler()
+      try {
+        void toggleHandler()
+      } catch (error) {
+        logger.error('err toggleHandler', { error })
+      }
 
       let predictionId: string | null = null
       if (betsEnabled) {
@@ -1439,62 +1420,6 @@ class GSIHandler implements GSIHandlerType {
     return map?.matchid === matchId && map.game_state !== 'DOTA_GAMERULES_STATE_POST_GAME'
   }
 
-  // The callers below run unawaited, so a failed command must not escape them.
-  private async readTreadToggles<T>(): Promise<T | null> {
-    try {
-      return await redisClient.getJson<T>(`${this.client.token}:treadtoggle`)
-    } catch (error) {
-      logger.error('err toggleHandler', { error })
-      return null
-    }
-  }
-
-  // Without this flag !won and !lost still resolve the most recent match.
-  private async flagManualResolution(matchId: string | number): Promise<void> {
-    try {
-      await redisClient.client.set(
-        `${this.client.token}:pendingManualResolution`,
-        JSON.stringify({ matchId, timestamp: Date.now() })
-      )
-    } catch (error) {
-      logger.error('[BETS] Error flagging manual resolution', { error, matchId })
-    }
-  }
-
-  // The block event was already sent, so this runs once per match end. If Redis
-  // can't answer, forget the event so that the next packet tries again.
-  private async readMatchIdToClose(previousBlock: BlockType | undefined): Promise<string | null> {
-    try {
-      return await redisClient.client.get(`${this.client.token}:matchId`)
-    } catch {
-      this.blockCache = previousBlock
-      return null
-    }
-  }
-
-  private async unblockAll(state?: string): Promise<void> {
-    const previousBlock = this.blockCache
-    logger.debug('[BETS] Close bets because unblocked all', {
-      blockCache: previousBlock,
-      name: this.client.name,
-      state,
-    })
-
-    this.emitBlockEvent({ blockType: null, state })
-    // Closing needs Redis. If it can't answer, come back here on the next packet
-    // instead of losing the match end.
-    try {
-      await redisClient.client.get(`${this.client.token}:matchId`)
-    } catch {
-      this.blockCache = previousBlock
-      return
-    }
-    await sendExtensionPubSubBroadcastMessageIfChanged(this, null).catch((error) => {
-      logger.error('err sendExtensionPubSubBroadcastMessageIfChanged', { error })
-    })
-    await this.closeBets()
-  }
-
   private async checkEarlyDCWinner(matchId: string | number) {
     // Prevent multiple concurrent early DC winner checks
     if (this.checkingEarlyDCWinner) {
@@ -1584,7 +1509,10 @@ class GSIHandler implements GSIHandlerType {
       })
 
       // Set pending manual resolution flag in Redis
-      await this.flagManualResolution(matchId)
+      await redisClient.client.set(
+        `${this.client.token}:pendingManualResolution`,
+        JSON.stringify({ matchId, timestamp: Date.now() })
+      )
 
       // Send chat message to notify mods
       const tellChatBets = getValueOrDefault(
@@ -1657,7 +1585,10 @@ class GSIHandler implements GSIHandlerType {
           )
 
           // Set pending manual resolution flag in Redis
-          await this.flagManualResolution(matchId)
+          await redisClient.client.set(
+            `${this.client.token}:pendingManualResolution`,
+            JSON.stringify({ matchId, timestamp: Date.now() })
+          )
 
           // Send chat message to notify mods
           const tellChatBets = getValueOrDefault(
@@ -1922,14 +1853,13 @@ class GSIHandler implements GSIHandlerType {
         isMainScreenState && matchingBlocker?.type === 'empty' ? null : matchingBlocker?.type
 
       if (matchingBlocker !== undefined && this.blockCache !== emittedBlockType) {
-        const previousBlock = this.blockCache
         this.emitBlockEvent({ blockType: emittedBlockType ?? null, state })
 
         // POST_GAME and INIT are valid no-block states, but they are also the final reliable
         // signals for clients that leave before GSI sends a packet without map data. Start the
         // normal match resolution path here so Redis state cannot survive until the next match.
         if (isMainScreenState && matchingBlocker.type === 'empty') {
-          const trackedMatchId = await this.readMatchIdToClose(previousBlock)
+          const trackedMatchId = await redisClient.client.get(`${this.client.token}:matchId`)
           if (trackedMatchId !== null && trackedMatchId.length > 0) {
             await this.closeBets()
           }
@@ -1955,7 +1885,18 @@ class GSIHandler implements GSIHandlerType {
 
       // Unblock all, we are disconnected from the match
       if (!hasValidBlocker && this.blockCache) {
-        await this.unblockAll(state)
+        logger.debug('[BETS] Close bets because unblocked all', {
+          blockCache: this.blockCache,
+          hasValidBlocker,
+          name: this.client.name,
+          state,
+        })
+
+        await sendExtensionPubSubBroadcastMessageIfChanged(this, null).catch((error) => {
+          logger.error('err sendExtensionPubSubBroadcastMessageIfChanged', { error })
+        })
+        this.emitBlockEvent({ blockType: null, state })
+        await this.closeBets()
         return
       }
     } catch (error) {
