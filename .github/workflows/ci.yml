@@ -33,20 +33,21 @@ jobs:
         run: pnpm run quality
       - name: Build all packages
         run: pnpm run build:all
+      - name: Test constants update detection
+        run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Run tests
-        run: pnpm exec vitest run
-        env:
-          # Vitest leaves one core idle by default. Nothing else runs on this machine.
-          VITEST_MAX_WORKERS: '4'
-      - name: Test constants update detection
-        run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   python:
     runs-on: ubuntu-latest
