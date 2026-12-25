@@ -1,7 +1,7 @@
 import { profanity } from '@2toad/profanity'
 import axios from 'axios'
 import { Filter } from 'bad-words'
-import { detect } from 'curse-filter'
+import { langs } from 'curse-filter'
 import leoProfanity from 'leo-profanity'
 import naughtyWords from 'naughty-words'
 import {
@@ -21,6 +21,7 @@ import {
   detectTransphobicContent,
 } from './profanity-wordlists'
 import { createTextVariations } from './text-normalization'
+import { compileWholeWords } from './word-list-pattern'
 
 interface ModerationResponse {
   id: string
@@ -55,8 +56,13 @@ interface WashProfanityResult {
 
 const HATE_SPEECH_SOURCE = 'hate-speech'
 
-// Initialize libraries
-const badWords = new Filter()
+// Filter.isProfane and curse-filter's detect compile one regex per word on every call.
+// These patterns give the same verdicts from the same lists, compiled once at import.
+// bad-words escapes its words. curse-filter does not, so its words are regex sources.
+export const badWordsPattern = compileWholeWords(
+  new Filter().list.map((word) => word.replaceAll(/\W/gu, String.raw`\$&`))
+)
+export const curseFilterPattern = compileWholeWords([...langs.values()].flat())
 
 // Initialize leo-profanity with only English and Russian dictionaries
 // English
@@ -222,7 +228,7 @@ const detectsRussianBadWords = function detectsRussianBadWords(text: string): bo
 
 const detectsBadWords = function detectsBadWords(text: string): boolean {
   try {
-    return badWords.isProfane(text)
+    return badWordsPattern.test(text)
   } catch (error) {
     console.error('Error using bad-words library:', error)
     return false
@@ -257,7 +263,7 @@ const detectsNaughtyWords = function detectsNaughtyWords(text: string): boolean 
 }
 
 const detectsCurseFilter = function detectsCurseFilter(variations: readonly string[]): boolean {
-  return variations.some((variation) => detect(variation))
+  return variations.some((variation) => curseFilterPattern.test(variation))
 }
 
 const detectsToadProfanity = function detectsToadProfanity(variations: readonly string[]): boolean {
@@ -434,10 +440,10 @@ const getBadWordsDetails = function getBadWordsDetails({
   text,
 }: ProfanityDetailContext): ProfanityDetails | null {
   try {
-    return badWords.isProfane(text)
+    return badWordsPattern.test(text)
       ? {
           isFlagged: true,
-          matches: text.split(' ').filter((word) => badWords.isProfane(word)),
+          matches: text.split(' ').filter((word) => badWordsPattern.test(word)),
           source: 'bad-words',
         }
       : null
@@ -507,7 +513,7 @@ const findVariation = function findVariation(
 const getCurseFilterDetails = function getCurseFilterDetails({
   variations,
 }: ProfanityDetailContext): ProfanityDetails | null {
-  const variation = findVariation(variations, detect)
+  const variation = findVariation(variations, (candidate) => curseFilterPattern.test(candidate))
   return variation === null
     ? null
     : { isFlagged: true, matches: [variation], source: 'curse-filter' }
