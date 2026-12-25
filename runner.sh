@@ -149,7 +149,6 @@ gentypes() {
 
 backup() {
     echo "Backing up database"
-    echo "URL is: ${DATABASE_URL}"
     supabase db dump --db-url "${DATABASE_URL%\?*}" -f ./roles.sql --role-only
     supabase db dump --db-url "${DATABASE_URL%\?*}" -f ./schema.sql
     supabase db dump --db-url "${DATABASE_URL%\?*}" -f ./seed.sql --use-copy --data-only
@@ -166,7 +165,6 @@ backup() {
 
 restore() {
     echo "Restoring database"
-    echo "URL is: ${DATABASE_URL}"
     if command -v psql >/dev/null; then
         PSQL_COMMAND=(psql)
     else
