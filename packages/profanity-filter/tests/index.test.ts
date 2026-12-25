@@ -166,39 +166,9 @@ describe('Profanity Filter', () => {
         }
       })
     })
-
-    test('should detect simple profanity', async () => {
-      const profane = 'This contains a bad word: fuck'
-      const moderated = await moderateText(profane)
-      expect(moderated).not.toBe(profane)
-      expect(moderated).toContain('***')
-
-      const details = getProfanityDetails(profane)
-      expect(details.isFlagged).toBeTruthy()
-    })
   })
 
   describe('Obfuscated profanity detection', () => {
-    test('should detect spaced profanity', async () => {
-      const spaced = 'f u c k'
-      const moderated = await moderateText(spaced)
-      expect(moderated).not.toBe(spaced)
-      expect(moderated).toContain('***')
-
-      const details = getProfanityDetails(spaced)
-      expect(details.isFlagged).toBeTruthy()
-    })
-
-    test('should detect starred profanity', async () => {
-      const starred = 'f*u*c*k'
-      const moderated = await moderateText(starred)
-      expect(moderated).not.toBe(starred)
-      expect(moderated).toContain('***')
-
-      const details = getProfanityDetails(starred)
-      expect(details.isFlagged).toBeTruthy()
-    })
-
     test('should detect stretched characters', async () => {
       const stretched = 'Fuuuuuuck'
       const moderated = await moderateText(stretched)

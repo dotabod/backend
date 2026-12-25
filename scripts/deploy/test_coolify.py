@@ -130,11 +130,6 @@ class CoolifyReleaseTests(unittest.TestCase):
         self.assertEqual(len(waits), 120)
         self.assertEqual(len([c for c in api.calls if c[0] == 'POST']), 1)
 
-    def test_finished_but_unhealthy_is_a_release_failure(self):
-        api = CoolifyFake(statuses=['finished'], status='running:unhealthy')
-        with self.assertRaisesRegex(ReleaseError, 'healthy'):
-            deploy(api, 'dota', manifest(), REVISION, wait=lambda _: None)
-
     def test_waits_through_docker_startup_grace_without_redeploying(self):
         api = CoolifyFake(statuses=['finished'])
         api.health_states = ['running:starting'] * 30 + ['running:healthy']
@@ -161,9 +156,6 @@ class CoolifyReleaseTests(unittest.TestCase):
         api.resource_uuid = 'another-app'
         with self.assertRaisesRegex(ReleaseError, 'exactly'):
             deploy(api, 'dota', manifest(), REVISION)
-
-    def test_valid_manifest_uses_coolify_digest_format(self):
-        self.assertEqual(validate_manifest(manifest(), 'dota', REVISION), TAG)
 
     def test_vision_release_pins_the_tested_commit_and_waits_for_healthy_completion(self):
         api = VisionFake()

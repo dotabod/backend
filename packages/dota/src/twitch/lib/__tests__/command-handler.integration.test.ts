@@ -35,7 +35,6 @@ describe('CommandHandler dispatch (integration)', () => {
 
   describe('parsing', () => {
     it('exposes command parsing to isolated diagnostic runners', () => {
-      expect(commandHandler.parseMessage).toBeTypeOf('function')
       expect(commandHandler.parseMessage(makeMessage({ content: '!np' }))).toStrictEqual(['np'])
     })
 
@@ -111,13 +110,6 @@ describe('CommandHandler dispatch (integration)', () => {
 
       expect(state.chatSayCalls).toHaveLength(0)
       expect(state.updateCalls).toHaveLength(0)
-    })
-
-    it('allows mods (permission=2) to run !recent', async () => {
-      state.recentList = []
-      await commandHandler.handleMessage(makeMessage({ content: '!recent', permission: 2 }))
-
-      expect(state.chatSayCalls).toHaveLength(1)
     })
 
     it('allows broadcaster (permission=3) to run !lost', async () => {

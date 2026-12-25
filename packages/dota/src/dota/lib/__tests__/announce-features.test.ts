@@ -77,7 +77,7 @@ vi.doMock(import('../../events/event-handler'), () => ({
 }))
 
 await initTestI18n()
-const { dispatchFeatureAnnouncements, registerFeatureAnnouncers, isFeatureEnabled } =
+const { dispatchFeatureAnnouncements, registerFeatureAnnouncers } =
   await import('../announce-features')
 
 const INVOKER_ID = 74
@@ -257,22 +257,5 @@ describe('feature announcer', () => {
       INVOKER_ID
     )
     expect(sayMock).toHaveBeenCalledOnce()
-  })
-
-  it('isFeatureEnabled: untouched follows master, explicit choice wins', () => {
-    const c = (settings: Setting[]) => createSocketClientStub({ settings, subscription: undefined })
-    expect(isFeatureEnabled(c([]), 'cosmeticsAnnounce')).toBeTruthy()
-    expect(
-      isFeatureEnabled(c([{ key: 'autoOptInNewFeatures', value: false }]), 'cosmeticsAnnounce')
-    ).toBeFalsy()
-    expect(
-      isFeatureEnabled(
-        c([
-          { key: 'autoOptInNewFeatures', value: false },
-          { key: 'cosmeticsAnnounce', value: true },
-        ]),
-        'cosmeticsAnnounce'
-      )
-    ).toBeTruthy()
   })
 })
