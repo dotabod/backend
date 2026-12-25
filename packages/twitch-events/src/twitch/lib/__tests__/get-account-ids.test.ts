@@ -1,127 +1,96 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { getAccountIds } from '../get-account-ids.ts'
 
 interface AccountRow {
+  isRefreshRequired: boolean
   provider: string
   providerAccountId: string
-  requires_refresh: boolean
   scope: string
 }
 
-interface PageResult {
-  data: { providerAccountId: string }[] | null
-  error: Error | null
+interface FakeDatabase {
+  // Kept in ascending ID order, as the unique index returns them.
+  accounts: AccountRow[]
+  // The `gt` filter of each request, or null when it had none.
+  cursors: (string | null)[]
+  failingPage: number | null
+  maxRows: number
+  onPage: (page: number) => void
 }
 
-interface AccountQuery {
-  eq: (column: 'provider', value: string) => AccountQuery
-  gt: (column: 'providerAccountId', value: string) => AccountQuery
-  ilike: (column: 'scope', pattern: string) => AccountQuery
-  limit: (count: number) => Promise<PageResult>
-  neq: (column: 'requires_refresh', value: boolean) => AccountQuery
-  order: (column: 'providerAccountId', options: { ascending: boolean }) => AccountQuery
-}
-
-const db = {
-  accounts: new Map<string, AccountRow>(),
-  beforePage: (_page: number): Error | null => null,
-  cursors: [] as (string | null)[],
+const db: FakeDatabase = {
+  accounts: [],
+  cursors: [],
+  failingPage: null,
   maxRows: 1000,
-  selects: [] as string[],
+  onPage: () => {},
 }
-
-const byId = (left: AccountRow, right: AccountRow): number =>
-  left.providerAccountId < right.providerAccountId ? -1 : 1
-
-// Applies the filters the query asks for, so dropping one changes the result.
-const accountQuery = function accountQuery(): AccountQuery {
-  const filters: ((row: AccountRow) => boolean)[] = []
-  let cursor: string | null = null
-  let isOrdered = false
-  const query: AccountQuery = {
-    eq: (column, value) => {
-      filters.push((row) => row[column] === value)
-      return query
-    },
-    gt: (column, value) => {
-      cursor = value
-      filters.push((row) => row[column] > value)
-      return query
-    },
-    ilike: (column, pattern) => {
-      const needle = pattern.replaceAll('%', '').toLowerCase()
-      filters.push((row) => row[column].toLowerCase().includes(needle))
-      return query
-    },
-    limit: async (count) => {
-      db.cursors.push(cursor)
-      const error = db.beforePage(db.cursors.length)
-      if (error !== null) {
-        return await Promise.resolve({ data: null, error })
-      }
-      const rows = [...db.accounts.values()].filter((row) => filters.every((keep) => keep(row)))
-      const sorted = isOrdered ? rows.toSorted(byId) : rows
-      const data = sorted
-        .slice(0, Math.min(count, db.maxRows))
-        .map(({ providerAccountId }) => ({ providerAccountId }))
-      return await Promise.resolve({ data, error: null })
-    },
-    neq: (column, value) => {
-      filters.push((row) => row[column] !== value)
-      return query
-    },
-    order: (_column, options) => {
-      isOrdered = options.ascending
-      return query
-    },
-  }
-  return query
-}
-
-const logError = vi.hoisted(() => vi.fn())
-
-vi.mock('@dotabod/shared-utils', () => ({
-  logger: { error: logError, info: vi.fn() },
-  supabase: {
-    from: () => ({
-      select: (columns: string) => {
-        db.selects.push(columns)
-        return accountQuery()
-      },
-    }),
-  },
-}))
-
-const { getAccountIds } = await import('../get-account-ids')
 
 const accountId = (index: number): string => String(100_000 + index)
 
-const addAccount = function addAccount(id: string, overrides: Partial<AccountRow> = {}): void {
-  db.accounts.set(id, {
-    provider: 'twitch',
-    providerAccountId: id,
-    requires_refresh: false,
-    scope: 'openid channel:bot',
-    ...overrides,
-  })
-}
+const account = (
+  providerAccountId: string,
+  overrides: Partial<AccountRow> = {}
+): AccountRow => ({
+  isRefreshRequired: false,
+  provider: 'twitch',
+  providerAccountId,
+  scope: 'openid channel:bot',
+  ...overrides,
+})
 
-// Inserted in reverse so the result depends on the query's own ordering.
 const seedAccounts = function seedAccounts(count: number): string[] {
   const ids = Array.from({ length: count }, (_, index) => accountId(index))
-  for (const id of ids.toReversed()) {
-    addAccount(id)
-  }
+  db.accounts = ids.map((id) => account(id))
   return ids
 }
 
+// Answers like PostgREST, applying only the filters present in the request.
+const respondToAccountQuery = function respondToAccountQuery(params: URLSearchParams): Response {
+  const cursor = params.get('providerAccountId')?.replace('gt.', '') ?? null
+  db.cursors.push(cursor)
+  const page = db.cursors.length
+  db.onPage(page)
+  if (page === db.failingPage) {
+    return Response.json({ message: 'statement timeout' }, { status: 500 })
+  }
+  if (
+    params.get('select') !== 'providerAccountId' ||
+    params.get('order') !== 'providerAccountId.asc'
+  ) {
+    return Response.json({ message: `unexpected query ${params.toString()}` }, { status: 400 })
+  }
+
+  const rows = db.accounts.filter(
+    (row) =>
+      (params.get('provider') !== 'eq.twitch' || row.provider === 'twitch') &&
+      (params.get('requires_refresh') !== 'neq.true' || !row.isRefreshRequired) &&
+      (params.get('scope') !== 'ilike.%channel:bot%' || row.scope.includes('channel:bot')) &&
+      (cursor === null || row.providerAccountId > cursor)
+  )
+  const limit = Math.min(Number(params.get('limit')), db.maxRows)
+  return Response.json(
+    rows.slice(0, limit).map(({ providerAccountId }) => ({ providerAccountId }))
+  )
+}
+
+const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const url = new URL(input instanceof Request ? input.url : input)
+  return await Promise.resolve(respondToAccountQuery(url.searchParams))
+})
+
 describe(getAccountIds, () => {
   beforeEach(() => {
-    db.accounts.clear()
-    db.beforePage = () => null
+    db.accounts = []
     db.cursors = []
+    db.failingPage = null
     db.maxRows = 1000
-    db.selects = []
-    logError.mockReset()
+    db.onPage = () => {}
+  })
+
+  afterAll(() => {
+    fetchSpy.mockRestore()
   })
 
   it('collects every account across several pages with a short last page', async () => {
@@ -129,7 +98,6 @@ describe(getAccountIds, () => {
 
     await expect(getAccountIds()).resolves.toStrictEqual(ids)
     expect(db.cursors).toStrictEqual([null, accountId(999), accountId(1999), accountId(2499)])
-    expect(new Set(db.selects)).toStrictEqual(new Set(['providerAccountId']))
   })
 
   it('stops after an empty page when the count is an exact multiple of the page size', async () => {
@@ -153,31 +121,29 @@ describe(getAccountIds, () => {
 
   it('skips accounts that fail a filter', async () => {
     const ids = seedAccounts(2)
-    addAccount('200001', { provider: 'other' })
-    addAccount('200002', { requires_refresh: true })
-    addAccount('200003', { scope: 'openid' })
+    db.accounts.push(
+      account('200001', { provider: 'other' }),
+      account('200002', { isRefreshRequired: true }),
+      account('200003', { scope: 'openid' })
+    )
 
     await expect(getAccountIds()).resolves.toStrictEqual(ids)
   })
 
   it('rejects instead of returning a partial list when page two fails', async () => {
     seedAccounts(1500)
-    db.beforePage = (page) => (page === 2 ? new Error('statement timeout') : null)
+    db.failingPage = 2
 
-    await expect(getAccountIds()).rejects.toThrow('statement timeout')
+    await expect(getAccountIds()).rejects.toMatchObject({ message: 'statement timeout' })
     expect(db.cursors).toHaveLength(2)
-    expect(logError).toHaveBeenCalledWith('[TWITCHEVENTS] getAccountIds query failed', {
-      error: 'statement timeout',
-    })
   })
 
   it('keeps every other account when one loses eligibility between pages', async () => {
     const ids = seedAccounts(1500)
-    db.beforePage = (page) => {
+    db.onPage = (page) => {
       if (page === 2) {
-        addAccount(accountId(0), { requires_refresh: true })
+        db.accounts[0] = account(accountId(0), { isRefreshRequired: true })
       }
-      return null
     }
 
     await expect(getAccountIds()).resolves.toStrictEqual(ids)
@@ -185,11 +151,10 @@ describe(getAccountIds, () => {
 
   it('returns no duplicates when an account becomes eligible between pages', async () => {
     const ids = seedAccounts(1500)
-    db.beforePage = (page) => {
+    db.onPage = (page) => {
       if (page === 2) {
-        addAccount('000001')
+        db.accounts.unshift(account('000001'))
       }
-      return null
     }
 
     await expect(getAccountIds()).resolves.toStrictEqual(ids)
