@@ -23,49 +23,41 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.2.2
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      # `injectWorkspacePackages: true` (pnpm-workspace.yaml) hard-copies each workspace
-      # dep's `files` into consumers' node_modules at install time — it's a static
-      # snapshot, not a symlink, and pnpm never re-syncs it on a later `pnpm install`
-      # even with --force (nothing in the lockfile changed). So shared-utils/profanity-filter
-      # must be built *before* the full install that populates their consumers, or
-      # consumers get an injected copy with no dist/ and fail to resolve at runtime.
-      - name: Install shared-utils + profanity-filter (for build)
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 5
-          max_attempts: 3
-          retry_wait_seconds: 10
-          command: pnpm install --frozen-lockfile --filter @dotabod/shared-utils --filter @dotabod/profanity-filter
-      - name: Build workspace deps for tests
-        run: pnpm --filter @dotabod/shared-utils --filter @dotabod/profanity-filter run build
-      - name: Install remaining dependencies
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 5
-          max_attempts: 3
-          retry_wait_seconds: 10
-          command: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Format, lint, typecheck + dead-code check
         run: pnpm run quality
+      - name: Build all packages
+        run: pnpm run build:all
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - name: Run tests
         run: pnpm exec vitest run
+        env:
+          # Vitest leaves one core idle by default. Nothing else runs on this machine.
+          VITEST_MAX_WORKERS: '4'
       - name: Test constants update detection
         run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
       - name: Test Vision queue results
         working-directory: packages/clip-processor-py
         run: python -m unittest discover -s tests -p 'test_queue_result.py' -v
+      - name: Test deployment orchestration
+        run: python -m unittest discover -s scripts/deploy -p 'test_*.py' -v
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -77,10 +69,23 @@ jobs:
             tests/test_dota_hero_detection.py tests/test_in_game_detection.py \
             tests/test_stream_utils.py tests/test_api_server.py \
             tests/test_error_reporting.py
-      - name: Test deployment orchestration
-        run: python -m unittest discover -s scripts/deploy -p 'test_*.py' -v
-      - name: Build all packages
-        run: pnpm run build:all
+
+  # Branch protection, image builds and Dependabot automerge depend on this one check, so jobs
+  # can be split or renamed without touching repository settings. Add every new job to `needs`.
+  test:
+    if: always()
+    needs: [quality, unit, python]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
 
   resources:
     if: github.event_name == 'workflow_dispatch' && inputs.compare_resources
