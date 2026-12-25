@@ -6,7 +6,8 @@ import {
   startHeartbeat,
 } from '@dotabod/shared-utils'
 
-import { fetchExistingSubscriptions, subsToCleanup } from './fetch-existing-subscriptions'
+import { subscriptionScan } from './chat-sub-ids'
+import { ensureSubscriptionsLoaded, subsToCleanup } from './fetch-existing-subscriptions'
 import { subscribeToEvents } from './subscribe-to-events'
 import { deleteSubscription } from './twitch/lib/revoke-event'
 import { setupHealthServer } from './utils/health-server'
@@ -112,16 +113,23 @@ const cleanUpSubscriptions = async function cleanUpSubscriptions(): Promise<void
   subsToCleanup.length = 0
 }
 
+let reconciliation: 'done' | 'pending' | 'running' = 'pending'
+
 const reconcileSubscriptions = async function reconcileSubscriptions(): Promise<void> {
+  reconciliation = 'running'
   try {
-    await fetchExistingSubscriptions()
+    await ensureSubscriptionsLoaded()
     await subscribeToEvents()
+    reconciliation = 'done'
     await cleanUpSubscriptions()
   } catch (error) {
     logger.error('[TWITCHEVENTS] Background reconciliation failed', {
       count: subsToCleanup.length,
       error: error instanceof Error ? error.message : String(error),
     })
+    if (reconciliation === 'running') {
+      reconciliation = 'pending'
+    }
   }
 }
 
@@ -170,6 +178,10 @@ scheduleNonOverlapping(async () => {
     logger.error('[HEALTHCHECK] subscription scan failed', {
       error: error instanceof Error ? error.message : String(error),
     })
+  }
+  // The startup scan failed but a later one completed, so finish what startup skipped.
+  if (reconciliation === 'pending' && subscriptionScan.complete) {
+    await reconcileSubscriptions()
   }
 }, HEALTH_CHECK_INTERVAL_MS)
 

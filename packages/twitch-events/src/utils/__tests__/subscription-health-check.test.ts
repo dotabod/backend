@@ -35,6 +35,7 @@ describe(runSubscriptionHealthCheck, () => {
   })
 
   it('throws when there are no user accounts', async () => {
+    seedSubscriptions('111', CRITICAL)
     state.accountIds = []
     await expect(runSubscriptionHealthCheck()).rejects.toThrow('No user accounts found')
   })
@@ -158,6 +159,7 @@ describe(runSubscriptionHealthCheck, () => {
               condition: { broadcaster_user_id: '111' },
               id: 's1',
               status: 'enabled',
+              transport: { method: 'conduit' },
               type: 'stream.online',
             },
           ],

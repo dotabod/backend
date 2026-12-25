@@ -418,7 +418,7 @@ vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
 })
 
 // Import after mocks are registered.
-const { eventSubMap, recordSubscription } = await import('../chat-sub-ids')
+const { eventSubMap, recordSubscription, subscriptionScan } = await import('../chat-sub-ids')
 export { eventSubMap }
 export const { runSubscriptionHealthCheck } = await import('../utils/subscription-health-check')
 export const { RateLimiter } = await import('../utils/rate-limiter-core')
@@ -450,6 +450,7 @@ export const seedSubscriptions = function seedSubscriptions(
   userId: string,
   types: readonly (keyof TwitchEventTypes)[]
 ) {
+  subscriptionScan.complete = true
   eventSubMap.set(userId, {})
   for (const type of types) {
     recordSubscription(userId, type, `${userId}-${type}`)
@@ -457,5 +458,6 @@ export const seedSubscriptions = function seedSubscriptions(
 }
 
 export const clearSubscriptions = function clearSubscriptions() {
+  subscriptionScan.complete = false
   eventSubMap.clear()
 }

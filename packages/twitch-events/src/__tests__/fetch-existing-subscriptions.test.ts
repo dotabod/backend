@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { EventSubStatus } from '../interfaces.ts'
-import type { TwitchEventTypes } from '../twitch-event-types.ts'
 import {
   clearSubscriptions,
   eventSubMap,
@@ -16,9 +14,9 @@ interface SubscriptionFixture {
     client_id?: string
   }
   id: string
-  status: EventSubStatus
+  status: string
   transport: { method: string }
-  type: keyof TwitchEventTypes
+  type: string
 }
 
 const sub = (overrides: Partial<SubscriptionFixture> = {}) =>
@@ -67,6 +65,44 @@ describe(fetchExistingSubscriptions, () => {
       'stream.offline': 'offline',
       'stream.online': 'replacement',
     })
+  })
+
+  it('completes the scan when a page has an unknown status or type', async () => {
+    fetchState.queue = [
+      {
+        json: {
+          data: [
+            sub({ condition: {}, id: 'unknown-type', type: 'channel.future.event' }),
+            sub({ id: 'unknown-status', status: 'future_status', type: 'user.update' }),
+            sub({ id: 's1' }),
+          ],
+        },
+        status: 200,
+      },
+    ]
+    await fetchExistingSubscriptions()
+    expect(eventSubMap.get('111')).toStrictEqual({
+      'stream.online': 's1',
+      'user.update': 'unknown-status',
+    })
+    expect(subsToCleanup).toHaveLength(0)
+  })
+
+  it('treats subscriptions on a deleted conduit as missing', async () => {
+    fetchState.queue = [
+      {
+        json: {
+          data: [
+            sub({ id: 'dead-online', status: 'conduit_deleted' }),
+            sub({ id: 'dead-offline', status: 'conduit_deleted', type: 'stream.offline' }),
+            sub({ id: 'live-online' }),
+          ],
+        },
+        status: 200,
+      },
+    ]
+    await fetchExistingSubscriptions()
+    expect(eventSubMap.get('111')).toStrictEqual({ 'stream.online': 'live-online' })
   })
 
   it('follows pagination cursors across pages', async () => {
