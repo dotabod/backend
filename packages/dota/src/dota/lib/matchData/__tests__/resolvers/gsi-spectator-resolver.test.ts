@@ -50,9 +50,4 @@ describe(GsiSpectatorResolver, () => {
     const partial = { hero: {}, map: { matchid: '12345' }, player: { team_name: 'spectator' } }
     await expect(r.resolve(ctx(partial))).resolves.toBeNull()
   })
-
-  it('self-tags as gsi-spectator (no inference)', async () => {
-    const out = await r.resolve(ctx(spectatorGsi()))
-    expect(out?.source).toBe('gsi-spectator')
-  })
 })

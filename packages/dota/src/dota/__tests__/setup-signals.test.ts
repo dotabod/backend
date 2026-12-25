@@ -11,6 +11,13 @@ vi.mock('@dotabod/shared-utils', () => ({
 
 const { recordGsiActivity, recordOverlaySocketActivity } = await import('../setup-signals')
 
+const countOverlayLastSeenWrites = function countOverlayLastSeenWrites(): number {
+  const lastSeenWrites = upsert.mock.calls.filter(
+    ([row]) => row.key === 'overlay_socket_last_seen_at'
+  )
+  return lastSeenWrites.length
+}
+
 describe('setup activity signals', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -90,16 +97,40 @@ describe('setup activity signals', () => {
     }
   )
 
-  it('refreshes the overlay socket timestamp after the throttle window', async () => {
-    recordOverlaySocketActivity('overlay-user')
+  it('records first-seen immediately, before the last-seen flush', async () => {
+    recordOverlaySocketActivity('immediate-overlay-user')
+
+    expect(upsert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ key: 'overlay_first_seen_at', userId: 'immediate-overlay-user' }),
+      expect.objectContaining({ ignoreDuplicates: true })
+    )
     await vi.runAllTimersAsync()
-    vi.setSystemTime(new Date('2026-09-04T12:01:01.000Z'))
-    recordOverlaySocketActivity('overlay-user')
+  })
+
+  it.each([
+    [174, 1],
+    [176, 2],
+  ] as const)(
+    'throttles overlay last-seen writes (activity at 0s and %is, %i total)',
+    async (seconds, expected) => {
+      recordOverlaySocketActivity(`overlay-user-${seconds}`)
+      await vi.advanceTimersByTimeAsync(seconds * 1000)
+      recordOverlaySocketActivity(`overlay-user-${seconds}`)
+      await vi.runAllTimersAsync()
+
+      expect(countOverlayLastSeenWrites()).toBe(expected)
+    }
+  )
+
+  it('writes last-seen twice across four 60s overlay heartbeats', async () => {
+    recordOverlaySocketActivity('heartbeat-user')
+    const heartbeat = setInterval(() => {
+      recordOverlaySocketActivity('heartbeat-user')
+    }, 60_000)
+    await vi.advanceTimersByTimeAsync(180_000)
+    clearInterval(heartbeat)
     await vi.runAllTimersAsync()
 
-    const lastSeenWrites = upsert.mock.calls.filter(
-      ([row]) => row.key === 'overlay_socket_last_seen_at'
-    )
-    expect(lastSeenWrites).toHaveLength(2)
+    expect(countOverlayLastSeenWrites()).toBe(2)
   })
 })

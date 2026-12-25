@@ -7,7 +7,11 @@ import type { SetupSignalKey } from './setup-signal-keys'
 // can't grow these unboundedly. On eviction the next packet pays one redundant
 // idempotent upsert — harmless. Sized for ~10k active users per pod.
 const CACHE_MAX = 10_000
-const LAST_SEEN_WRITE_INTERVAL_MS = 60_000
+
+// The overlay heartbeat arrives every 60s, so 175s lets every third one through
+// despite timer jitter (a write every ~180s, or 240s after one missed heartbeat).
+// Must stay below the 5-minute freshness window in the frontend's diagnose-setup.ts.
+const LAST_SEEN_WRITE_INTERVAL_MS = 175_000
 
 class BoundedSet {
   private readonly set = new Set<string>()

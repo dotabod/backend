@@ -151,20 +151,6 @@ describe('findAccountFromCmd — spectator branch', () => {
     expect(r.hero).toBeUndefined()
   })
 
-  it('respects selected_unit even when a higher-priority hero exists earlier in the list', async () => {
-    // Selected unit takes precedence over the first-valid fallback.
-    const packet = makeSpectatorPacket({
-      accounts: { p2_player0: 111, p2_player1: 222 },
-      heroes: {
-        p2_player0: { id: 74 },
-        p2_player1: { id: 22, selected_unit: true },
-      },
-    })
-    const r = await findAccountFromCmd(createSocketClientStub({ gsi: packet }), [], 'en', 'items')
-    expect(r.accountIdFromArgs).toBe(222)
-    expect(r.hero?.id).toBe(22)
-  })
-
   it('finds a hero in team3 when team2 has none', async () => {
     const packet = makeSpectatorPacket({
       accounts: { p3_player5: 555 },

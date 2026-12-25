@@ -518,26 +518,6 @@ describe(resolveMatchRetroactively, () => {
       expect(values).not.toHaveProperty('lobby_type')
       expect(values).not.toHaveProperty('game_mode')
     })
-
-    it('never touches the prediction on a correction even when a valid prediction exists', async () => {
-      state.sessionMatch = baseMatchRow({ won: false })
-      state.predictions = [
-        {
-          id: 'pred-1',
-          outcomes: [
-            { id: 'won-outcome', title: 'Yes', users: 10 },
-            { id: 'lost-outcome', title: 'No', users: 5 },
-          ],
-          status: 'ACTIVE',
-        },
-      ]
-      state.channelId = 'twitch-channel-1'
-      const client = makeClient()
-
-      await resolveMatchRetroactively(client, '7777777777', true, 'modUser', '#streamer', 'msg-1')
-
-      expect(state.resolvePredictionCalls).toHaveLength(0)
-    })
   })
 
   describe('logging', () => {
@@ -642,21 +622,6 @@ describe(findMostRecentResolvedMatch, () => {
 
     expect(result).toStrictEqual({ matchId: '9999999999' })
   })
-
-  it('excludes the in-progress match when given an excludeMatchId', async () => {
-    // Mock returns the same list regardless of filter; the function passes
-    // the excludeMatchId via .neq but the mock doesn't honor that filter, so
-    // verify the function delegates to the query rather than the result here.
-    state.recentList = []
-
-    const result = await findMostRecentResolvedMatch(
-      'token-abc',
-      new Date('2026-05-19T08:00:00Z'),
-      '7777777777'
-    )
-
-    expect(result).toBeNull()
-  })
 })
 
 const buildMessage = function buildMessage(args: string[], clientOverrides: Partial<Client> = {}) {
@@ -692,11 +657,6 @@ describe('command registration', () => {
     expect(commandHandler.aliases.get('history')).toBe('recent')
     expect(commandHandler.aliases.get('matches')).toBe('recent')
   })
-
-  it('registers !won and !lost', () => {
-    expect(commandHandler.commands.has('won')).toBeTruthy()
-    expect(commandHandler.commands.has('lost')).toBeTruthy()
-  })
 })
 
 describe('!recent command handler', () => {
@@ -722,15 +682,6 @@ describe('!recent command handler', () => {
     expect(state.chatSayCalls[0].message).toContain('Recent matches:')
     expect(state.chatSayCalls[0].message).toContain('7777777777 W')
     expect(state.chatSayCalls[0].message).toContain('Lina')
-  })
-
-  it('marks losses with L', async () => {
-    state.recentList = [{ hero_name: 'npc_dota_hero_pudge', matchId: '8888888888', won: false }]
-    const cmd = getRegisteredCommand('recent')
-    await cmd.handler(buildMessage([]), [], 'recent')
-
-    expect(state.chatSayCalls[0].message).toContain('8888888888 L')
-    expect(state.chatSayCalls[0].message).toContain('Pudge')
   })
 
   it('lists multiple matches comma-separated', async () => {

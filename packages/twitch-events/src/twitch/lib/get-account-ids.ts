@@ -1,25 +1,25 @@
 import { logger, supabase } from '@dotabod/shared-utils'
 
-// PostgREST caps unpaginated selects at 1000 rows. Ordering by followers desc
-// meant only the top ~1000 most-followed channels were ever health-checked -
-// any account below that cutoff could lose a subscription (e.g. a failed,
-// non-retried channel.chat.message subscribe) and never get auto-repaired.
-// Page through with .range() so every account is covered.
+// PostgREST caps unpaginated selects at 1000 rows, so page through every account.
+// Seeking past the last ID keeps each page cheap, and an account that changes
+// eligibility mid-sweep cannot shift others across a page boundary.
 const PAGE_SIZE = 1000
 
 const appendAccountPage = async function appendAccountPage(
-  from: number,
-  ids: string[]
-): Promise<boolean> {
-  const { data, error } = await supabase
+  ids: string[],
+  after?: string
+): Promise<string | undefined> {
+  const eligibleAccounts = supabase
     .from('accounts')
-    .select('providerAccountId, users!inner(followers)')
+    .select('providerAccountId')
     .eq('provider', 'twitch')
     .neq('requires_refresh', true)
     .ilike('scope', '%channel:bot%')
-    .order('followers', { ascending: false, nullsFirst: false, referencedTable: 'users' })
+  const remainingAccounts =
+    after === undefined ? eligibleAccounts : eligibleAccounts.gt('providerAccountId', after)
+  const { data, error } = await remainingAccounts
     .order('providerAccountId', { ascending: true })
-    .range(from, from + PAGE_SIZE - 1)
+    .limit(PAGE_SIZE)
 
   if (error !== null) {
     logger.error('[TWITCHEVENTS] getAccountIds query failed', { error: error.message })
@@ -31,23 +31,25 @@ const appendAccountPage = async function appendAccountPage(
       ids.push(row.providerAccountId)
     }
   }
-  return data.length === PAGE_SIZE
+  return data.at(-1)?.providerAccountId
 }
 
-// Retain only the selected IDs while requesting the next page.
+// Retain only the selected IDs while requesting the next page. Only an empty page
+// ends the sweep: a short one may just mean the server caps rows below PAGE_SIZE.
 const fetchAccountPage = async function fetchAccountPage(
-  from: number,
-  ids: string[]
+  ids: string[],
+  after?: string
 ): Promise<void> {
-  if (await appendAccountPage(from, ids)) {
-    await fetchAccountPage(from + PAGE_SIZE, ids)
+  const last = await appendAccountPage(ids, after)
+  if (last !== undefined) {
+    await fetchAccountPage(ids, last)
   }
 }
 
 export const getAccountIds = async function getAccountIds(): Promise<string[]> {
   logger.info('[TWITCHSETUP] Running getAccountIds')
   const providerIds: string[] = []
-  await fetchAccountPage(0, providerIds)
+  await fetchAccountPage(providerIds)
 
   if (providerIds.length < 10) {
     logger.info(`[TWITCHEVENTS] joining ${providerIds.length} channels`, { providerIds })

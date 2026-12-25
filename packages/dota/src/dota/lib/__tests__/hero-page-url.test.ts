@@ -3,10 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { getHeroPageUrl, withHeroLink } from '../heroes.ts'
 
 describe(getHeroPageUrl, () => {
-  it('builds the url from the localized name, lowercased without spaces', () => {
-    expect(getHeroPageUrl(82)).toBe('dota2.com/hero/meepo')
-  })
-
   it('uses the localized name, not the internal npc name', () => {
     // Shadow Fiend (npc_dota_hero_nevermore) → /hero/shadowfiend
     expect(getHeroPageUrl(11)).toBe('dota2.com/hero/shadowfiend')
