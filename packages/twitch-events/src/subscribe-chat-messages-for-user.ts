@@ -9,6 +9,7 @@ import { rateLimiter } from './utils/rate-limiter-core'
 
 const EVENTSUB_SUBSCRIPTIONS_URL = 'https://api.twitch.tv/helix/eventsub/subscriptions'
 const AUTHORIZATION_ERROR_TERMS = ['authorization', 'access', 'permission', 'scope'] as const
+const TOKEN_REFRESH_COOLDOWN_MS = 60_000
 const botUserId = process.env.TWITCH_BOT_PROVIDERID
 if (botUserId === undefined || botUserId.length === 0) {
   throw new Error('Bot user id not found')
@@ -41,6 +42,23 @@ const getTwitchErrorMessage = function getTwitchErrorMessage(
   }
 }
 
+let lastTokenRefresh = 0
+
+const wasTokenJustRefreshed = (): boolean =>
+  Date.now() - lastTokenRefresh < TOKEN_REFRESH_COOLDOWN_MS
+
+// Every subscription uses the same app token, so when many fail together one
+// refresh serves them all. A refresh that throws also starts the cooldown.
+const getAppHeaders = async function getAppHeaders(
+  forceRefresh: boolean
+): Promise<Record<string, string>> {
+  if (!forceRefresh || wasTokenJustRefreshed()) {
+    return await getTwitchHeaders()
+  }
+  lastTokenRefresh = Date.now()
+  return await getTwitchHeaders(undefined, true)
+}
+
 export const genericSubscribe = async function genericSubscribe(
   conduitId: string,
   broadcasterId: string,
@@ -66,7 +84,8 @@ export const genericSubscribe = async function genericSubscribe(
   // The limiter runs one task at a time, so a retry scheduled from inside this
   // task would wait forever for the slot it holds. null asks for the retry below.
   const subscribed = await rateLimiter.schedule(async (): Promise<boolean | null> => {
-    const headers = await getTwitchHeaders(undefined, forceRefreshToken)
+    const canRefreshToken = !forceRefreshToken && !wasTokenJustRefreshed()
+    const headers = await getAppHeaders(forceRefreshToken)
 
     const baseBody = {
       transport: {
@@ -141,7 +160,7 @@ export const genericSubscribe = async function genericSubscribe(
           type,
         })
 
-        if (!forceRefreshToken) {
+        if (canRefreshToken) {
           logger.info('Retrying subscription with fresh token', {
             broadcaster_user_id: broadcasterId,
             type,
@@ -149,11 +168,8 @@ export const genericSubscribe = async function genericSubscribe(
           return null
         }
 
-        logger.error('Token refresh failed, revoking user', {
-          broadcaster_user_id: broadcasterId,
-          type,
-        })
-        revokeEvent({ providerAccountId: broadcasterId })
+        // A 401 rejects our app token and says nothing about the broadcaster, so
+        // do not revoke them. Missing user authorization is a 403, handled below.
         throw new Error(`Authentication failed after token refresh: ${errorMessage}`)
       }
 
