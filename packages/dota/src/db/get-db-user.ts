@@ -13,40 +13,37 @@ import type { SocketClient } from '../types'
 import { isSubscriptionActive } from '../types/subscription'
 import type { SubscriptionRow } from '../types/subscription'
 
-export default async function getDBUser({
-  token,
-  twitchId: providerAccountId,
-  ip: _ip,
-}: {
-  token?: string
-  twitchId?: string
-  ip?: string
-} = {}): Promise<{
+interface UserLookup {
   reason: string
   result: SocketClient | null | undefined
-}> {
-  const lookupToken = token ?? providerAccountId ?? ''
+}
 
-  if (invalidTokens.has(lookupToken)) {
-    return { reason: 'Token is in invalidTokens set', result: null }
+/** Block a token after a query error, for as long as the error justifies. */
+const blockFailedLookup = function blockFailedLookup(
+  lookupToken: string,
+  error: { code: string },
+  logFailure: () => void
+): void {
+  if (error.code === 'PGRST116') {
+    // Genuine "0 rows": providerAccountId and users.id are both unique, so >1
+    // rows can't surface as PGRST116. Safe to persist for 24h.
+    invalidTokens.add(lookupToken)
+    return
   }
+  // Transient DB error — log for observability but only cache in-memory so the
+  // token works again soon after the database recovers.
+  logFailure()
+  invalidTokens.addEphemeral(lookupToken)
+}
 
-  let client = findUser(token) ?? findUserByTwitchId(providerAccountId)
-  if (client) {
-    lookingupToken.delete(lookupToken)
-    return { reason: 'Client found by token or twitchId', result: client }
-  }
-
-  if (lookingupToken.has(lookupToken)) {
-    return { reason: 'Token is currently being looked up', result: null }
-  }
-
-  lookingupToken.set(lookupToken, true)
-
+const resolveUserId = async function resolveUserId(
+  lookupToken: string,
+  token: string | undefined,
+  providerAccountId: string | undefined
+): Promise<{ reason: string; userId: string | null }> {
   if (!lookupToken) {
     invalidTokens.add(lookupToken)
-    lookingupToken.delete(lookupToken)
-    return { reason: 'No lookup token provided', result: null }
+    return { reason: 'No lookup token provided', userId: null }
   }
 
   let userId = token === undefined || token.length === 0 ? null : token
@@ -60,32 +57,26 @@ export default async function getDBUser({
     userId = data?.userId ?? null
 
     if (error) {
-      if (error.code === 'PGRST116') {
-        // Genuine "0 rows" (DB enforces uniqueness on provider+providerAccountId,
-        // so >1 rows can't surface as PGRST116 here). Safe to persist for 24h.
-        invalidTokens.add(lookupToken)
-      } else {
-        // Transient DB error — log for observability but only cache in-memory
-        // so recovery on next deploy doesn't require waiting out the 24h TTL.
+      blockFailedLookup(lookupToken, error, () => {
         logger.error('[USER] accounts lookup failed', { error, lookupToken, providerAccountId })
-        invalidTokens.addEphemeral(lookupToken)
-      }
-      lookingupToken.delete(lookupToken)
+      })
       return {
         reason: `Error looking up userId by providerAccountId: ${error.message}`,
-        result: null,
+        userId: null,
       }
     }
   }
 
   if (userId === null || userId.length === 0) {
     invalidTokens.add(lookupToken)
-    lookingupToken.delete(lookupToken)
-    return { reason: 'No userId found', result: null }
+    return { reason: 'No userId found', userId: null }
   }
 
-  // Fetch user by `twitchId` and `token`
-  const { data: user, error: userError } = await supabase
+  return { reason: 'userId found', userId }
+}
+
+const queryUser = async function queryUser(userId: string) {
+  return await supabase
     .from('users')
     .select(
       `
@@ -129,59 +120,18 @@ export default async function getDBUser({
     )
     .eq('id', userId)
     .single()
+}
 
-  // Handle errors
-  if (userError) {
-    if (userError.code === 'PGRST116') {
-      // Genuine "0 rows" — user was deleted (users.id is the primary key so
-      // >1 rows can't surface as PGRST116). Safe to persist for 24h.
-      invalidTokens.add(lookupToken)
-    } else {
-      // Transient DB error — log for observability but only cache in-memory.
-      logger.error('[USER] users lookup failed', { error: userError, lookupToken })
-      invalidTokens.addEphemeral(lookupToken)
-    }
-    lookingupToken.delete(lookupToken)
-    return { reason: `Error fetching user from supabase: ${userError.message}`, result: null }
-  }
+type UserRow = NonNullable<Awaited<ReturnType<typeof queryUser>>['data']>
+type AccountRow = Omit<
+  NonNullable<SocketClient['Account']>,
+  'obtainment_timestamp' | 'requires_refresh'
+> & {
+  obtainment_timestamp: string | null
+  requires_refresh: boolean | null
+}
 
-  if (!user?.id) {
-    logger.info('Invalid token', { token: lookupToken })
-    invalidTokens.add(lookupToken)
-    lookingupToken.delete(lookupToken)
-    return { reason: 'No user or user.id found', result: null }
-  }
-
-  // Hard gate: banned user. Persist in invalidTokens so subsequent GSI POSTs
-  // short-circuit at the top of getDBUser without re-hitting the DB. The
-  // dota watcher's UPDATE:users handler adds to invalidTokens on the
-  // null→set banned_at transition so a live ban is effective immediately.
-  if (user.banned_at !== null && user.banned_at !== undefined && user.banned_at.length > 0) {
-    invalidTokens.add(lookupToken)
-    lookingupToken.delete(lookupToken)
-    return { reason: 'User is banned', result: null }
-  }
-
-  // If they require a refresh, don't cache them
-  const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account
-  if (Account?.requires_refresh === true) {
-    invalidTokens.add(lookupToken)
-    lookingupToken.delete(lookupToken)
-    return { reason: 'Account requires refresh', result: null }
-  }
-
-  client = findUser(user.id)
-  if (client) {
-    lookingupToken.delete(lookupToken)
-    return { reason: 'Client found by user.id', result: client }
-  }
-
-  if (Account === null || Account === undefined) {
-    logger.info('Invalid token missing Account??', { token: lookupToken })
-    invalidTokens.add(lookupToken)
-    lookingupToken.delete(lookupToken)
-    return { reason: 'No Account found', result: undefined }
-  }
+const buildClient = function buildClient(user: UserRow, Account: AccountRow): SocketClient {
   let subscription: SocketClient['subscription'] | undefined
   if (Array.isArray(user.subscriptions) && user.subscriptions.length > 0) {
     const activeSubscription =
@@ -192,7 +142,7 @@ export default async function getDBUser({
     }
   }
 
-  const userInfo = {
+  return {
     ...user,
     Account: {
       ...Account,
@@ -218,14 +168,111 @@ export default async function getDBUser({
     subscription,
     token: user.id,
   }
+}
 
-  const gsiHandler = gsiHandlers.get(userInfo.id) ?? createGSIHandler(userInfo)
-  gsiHandlers.set(userInfo.id, gsiHandler)
+const fetchDBUser = async function fetchDBUser(
+  lookupToken: string,
+  token: string | undefined,
+  providerAccountId: string | undefined
+): Promise<UserLookup> {
+  const { reason, userId } = await resolveUserId(lookupToken, token, providerAccountId)
+  if (userId === null) {
+    return { reason, result: null }
+  }
 
-  twitchIdToToken.set(Account.providerAccountId, userInfo.id)
-  twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)
-  lookingupToken.delete(lookupToken)
-  invalidTokens.delete(userInfo.id)
+  const { data: user, error: userError } = await queryUser(userId)
+
+  // Handle errors
+  if (userError) {
+    blockFailedLookup(lookupToken, userError, () => {
+      logger.error('[USER] users lookup failed', { error: userError, lookupToken })
+    })
+    return { reason: `Error fetching user from supabase: ${userError.message}`, result: null }
+  }
+
+  if (!user?.id) {
+    logger.info('Invalid token', { token: lookupToken })
+    invalidTokens.add(lookupToken)
+    return { reason: 'No user or user.id found', result: null }
+  }
+
+  // Hard gate: banned user. Persist in invalidTokens so subsequent GSI POSTs
+  // short-circuit at the top of getDBUser without re-hitting the DB. The
+  // dota watcher's UPDATE:users handler adds to invalidTokens on the
+  // null→set banned_at transition so a live ban is effective immediately.
+  if (user.banned_at !== null && user.banned_at !== undefined && user.banned_at.length > 0) {
+    invalidTokens.add(lookupToken)
+    return { reason: 'User is banned', result: null }
+  }
+
+  // If they require a refresh, don't cache them
+  const [Account] = [user.Account].flat()
+  if (Account?.requires_refresh === true) {
+    invalidTokens.add(lookupToken)
+    return { reason: 'Account requires refresh', result: null }
+  }
+
+  const client = findUser(user.id)
+  if (client) {
+    return { reason: 'Client found by user.id', result: client }
+  }
+
+  if (Account === null || Account === undefined) {
+    logger.info('Invalid token missing Account??', { token: lookupToken })
+    invalidTokens.add(lookupToken)
+    return { reason: 'No Account found', result: undefined }
+  }
+
+  const userInfo = buildClient(user, Account)
+  const gsiHandler = gsiHandlers.get(userInfo.token) ?? createGSIHandler(userInfo)
+  gsiHandlers.set(userInfo.token, gsiHandler)
+
+  twitchIdToToken.set(Account.providerAccountId, userInfo.token)
+  twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.token)
+  invalidTokens.delete(userInfo.token)
 
   return { reason: 'User successfully retrieved', result: userInfo }
+}
+
+/**
+ * The only place that decides how long a failed lookup blocks a token: confirmed
+ * invalid users for 24h (persisted), database errors for 5 minutes in memory.
+ * Callers must not add to invalidTokens because a result is empty.
+ */
+export default async function getDBUser({
+  token,
+  twitchId: providerAccountId,
+  ip: _ip,
+}: {
+  token?: string
+  twitchId?: string
+  ip?: string
+} = {}): Promise<UserLookup> {
+  const lookupToken = token ?? providerAccountId ?? ''
+
+  if (invalidTokens.has(lookupToken)) {
+    return { reason: 'Token is in invalidTokens set', result: null }
+  }
+
+  const client = findUser(token) ?? findUserByTwitchId(providerAccountId)
+  if (client) {
+    lookingupToken.delete(lookupToken)
+    return { reason: 'Client found by token or twitchId', result: client }
+  }
+
+  if (lookingupToken.has(lookupToken)) {
+    return { reason: 'Token is currently being looked up', result: null }
+  }
+
+  lookingupToken.set(lookupToken, true)
+  try {
+    return await fetchDBUser(lookupToken, token, providerAccountId)
+  } catch (error) {
+    // A throw says nothing about whether the token is valid.
+    logger.error('[USER] user lookup threw', { error, lookupToken })
+    invalidTokens.addEphemeral(lookupToken)
+    return { reason: 'User lookup threw', result: null }
+  } finally {
+    lookingupToken.delete(lookupToken)
+  }
 }

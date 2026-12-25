@@ -236,7 +236,7 @@ describe('validateToken cleanup', () => {
     vi.useRealTimers()
   })
 
-  it('caches an invalid lookup and releases pending auth', async () => {
+  it('leaves blocking a failed lookup to getDBUser and releases pending auth', async () => {
     vi.useFakeTimers()
     const request = makeRequest()
     const { response, statusCalls, bodies } = makeResponse()
@@ -247,7 +247,7 @@ describe('validateToken cleanup', () => {
 
     expect(statusCalls).toStrictEqual([200])
     expect(bodies).toStrictEqual(['{"error":"Invalid token, skipping auth check"}'])
-    expect(invalidTokens.has('token-1')).toBeTruthy()
+    expect(invalidTokens.has('token-1')).toBeFalsy()
     expect(pendingCheckAuth.has('token-1')).toBeFalsy()
     vi.useRealTimers()
   })
