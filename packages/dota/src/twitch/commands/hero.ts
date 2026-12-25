@@ -97,7 +97,8 @@ const handleRequestedPlayer = async function handleRequestedPlayer(
   )
   const heroId = hero?.id ?? 0
   const steam32Id = Number(player?.accountid ?? 0)
-  if (heroId <= 0 || !(steam32Id > 0)) {
+  const hasPlayerData = heroId > 0 && steam32Id > 0
+  if (!hasPlayerData) {
     chatClient.say(
       channel,
       t('missingMatchData', { emote: 'PauseChamp', lng: client.locale }),
