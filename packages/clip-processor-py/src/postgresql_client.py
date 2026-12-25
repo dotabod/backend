@@ -9,11 +9,13 @@ to cache and retrieve clip processing results.
 import os
 import json
 import logging
+import threading
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, List, Tuple
 import traceback
 import psycopg2
 from psycopg2.pool import ThreadedConnectionPool
+from psycopg2.extensions import parse_dsn
 from psycopg2.extras import RealDictCursor
 import uuid
 import statistics
@@ -33,6 +35,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+MAX_CONNECTIONS = 10
+# Calls overlap and nest, so several connections stay open between them.
+MAX_IDLE_CONNECTIONS = 8
+# Without a limit, a server that accepts but never answers blocks the queue forever.
+CONNECT_TIMEOUT_SECONDS = 5
+
 
 class PostgresClient:
     """Client for interacting with PostgreSQL database."""
@@ -48,42 +56,53 @@ class PostgresClient:
         self.queue_table = "processing_queue"
         self._initialized = False
         self._connection_pool = None
+        self._pool_lock = threading.Lock()
 
         logger.info(f"Initialized PostgreSQL client with URL: {self.database_url}")
 
-    def _get_connection(self):
-        """Get a connection from the pool."""
-        if not self._connection_pool:
-            try:
-                self._connection_pool = ThreadedConnectionPool(
-                    1, 10, self.database_url
-                )
-            except Exception as e:
-                logger.error(f"Error creating connection pool: {str(e)}")
-                return None
+    def _get_pool(self):
+        """Create the pool on first use. Connections open only when they are needed."""
+        with self._pool_lock:
+            if not self._connection_pool:
+                # A connect_timeout in DATABASE_URL wins over the default.
+                settings = {'connect_timeout': CONNECT_TIMEOUT_SECONDS, **parse_dsn(self.database_url)}
+                pool = ThreadedConnectionPool(0, MAX_CONNECTIONS, **settings)
+                # The constructor opens minconn connections at once. After that, psycopg2
+                # only uses minconn as the number of returned connections to keep open.
+                pool.minconn = MAX_IDLE_CONNECTIONS
+                self._connection_pool = pool
+            return self._connection_pool
 
+    def _get_connection(self):
+        """Get a working connection from the pool, or None."""
         try:
-            conn = self._connection_pool.getconn()
-            if conn:
-                # Validate the connection is still alive
+            pool = self._get_pool()
+            # A database restart kills every idle connection, so discard until one works.
+            for _ in range(MAX_CONNECTIONS + 1):
+                conn = pool.getconn()
                 try:
                     cursor = conn.cursor()
                     cursor.execute("SELECT 1")
                     cursor.close()
+                    return conn
                 except Exception as e:
                     logger.warning(f"Connection validation failed, getting new connection: {str(e)}")
-                    # Return the bad connection and try to get a new one
-                    self._connection_pool.putconn(conn, close=True)
-                    conn = self._connection_pool.getconn()
-            return conn
+                    pool.putconn(conn, close=True)
+            logger.error("No working database connection after replacing every idle one")
+            return None
         except Exception as e:
             logger.error(f"Error getting connection from pool: {str(e)}")
             return None
 
     def _return_connection(self, conn):
-        """Return a connection to the pool."""
+        """Return a connection to the pool, which rolls back any open transaction."""
         if self._connection_pool and conn:
-            self._connection_pool.putconn(conn)
+            try:
+                self._connection_pool.putconn(conn)
+            except psycopg2.Error as e:
+                # The rollback failed, and psycopg2 still counts the connection as in use.
+                logger.warning(f"Discarding connection that could not be reset: {str(e)}")
+                self._connection_pool.putconn(conn, close=True)
 
     def _test_connection(self) -> bool:
         """Test the connection to PostgreSQL."""
@@ -847,6 +866,7 @@ class PostgresClient:
         # Check if match_id / only_draft columns exist
         has_match_id_column = False
         has_only_draft_column = False
+        conn = None
         try:
             conn = self._get_connection()
             if conn is not None:
@@ -862,12 +882,14 @@ class PostgresClient:
                 """)
                 has_only_draft_column = cursor.fetchone() is not None
                 cursor.close()
-                self._return_connection(conn)
             else:
                 logger.warning("Failed to get connection for checking queue columns")
         except Exception as e:
             logger.warning(f"Error checking for match_id column: {e}")
             # Continue anyway, we'll handle it in the query
+        finally:
+            if conn:
+                self._return_connection(conn)
 
         # Validate request type. 'clip_in_game' is a clip whose frame is the live
         # in-game HUD bar (vs the pre-game screens) — treated as a clip everywhere

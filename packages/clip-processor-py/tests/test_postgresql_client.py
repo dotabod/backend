@@ -10,7 +10,11 @@ These pin:
 import json
 from unittest.mock import MagicMock
 
+import psycopg2
 import pytest
+from psycopg2.extensions import TRANSACTION_STATUS_IDLE, TRANSACTION_STATUS_INTRANS
+
+from postgresql_client import PostgresClient
 
 
 # --------------------------------------------------------------------------- #
@@ -473,3 +477,141 @@ def test_is_queue_processing_false_when_zero(db_client, mock_cursor):
     assert db_client.is_queue_processing() is False
 
 
+
+
+# --------------------------------------------------------------------------- #
+# Connection pool: real psycopg2 pool, fake connections
+# --------------------------------------------------------------------------- #
+class FakeConnection:
+    def __init__(self):
+        self.closed = 0
+        self.dead = False
+        self.rollbacks = 0
+        self.info = MagicMock(transaction_status=TRANSACTION_STATUS_IDLE)
+
+    def cursor(self, **_kwargs):
+        cursor = MagicMock()
+        cursor.execute.side_effect = self._execute
+        cursor.fetchone.return_value = None
+        cursor.fetchall.return_value = []
+        return cursor
+
+    def _execute(self, *_args):
+        if self.dead:
+            raise psycopg2.OperationalError("server closed the connection unexpectedly")
+        self.info.transaction_status = TRANSACTION_STATUS_INTRANS
+
+    def rollback(self):
+        if self.dead:
+            raise psycopg2.OperationalError("server closed the connection unexpectedly")
+        self.rollbacks += 1
+        self.info.transaction_status = TRANSACTION_STATUS_IDLE
+
+    def close(self):
+        self.closed = 1
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """Every connection the pool opens, in order."""
+    connections = []
+
+    def connect(*_args, **kwargs):
+        connection = FakeConnection()
+        connection.settings = kwargs
+        connections.append(connection)
+        return connection
+
+    monkeypatch.setattr(psycopg2, "connect", connect)
+    return connections
+
+
+@pytest.fixture
+def pooled_client(opened):
+    client = PostgresClient()
+    client.database_url = "postgresql://user:pass@db.invalid/clips"
+    client._initialized = True
+    return client
+
+
+def _fill_pool(client, count):
+    held = [client._get_connection() for _ in range(count)]
+    for connection in held:
+        client._return_connection(connection)
+    return held
+
+
+def test_pool_opens_connections_only_when_needed(pooled_client, opened):
+    connection = pooled_client._get_connection()
+    assert opened == [connection]
+
+
+def test_pool_reuses_connections_for_nested_calls(pooled_client, opened):
+    for _ in range(5):
+        outer = pooled_client._get_connection()
+        pooled_client.get_average_processing_time()
+        pooled_client._return_connection(outer)
+    assert len(opened) == 2
+
+
+def test_pool_keeps_at_most_the_idle_limit(pooled_client, opened):
+    _fill_pool(pooled_client, 10)
+    assert sum(not connection.closed for connection in opened) == 8
+
+
+def test_returned_connection_is_not_left_in_a_transaction(pooled_client):
+    [connection] = _fill_pool(pooled_client, 1)
+    assert connection.rollbacks == 1
+    assert connection.info.transaction_status == TRANSACTION_STATUS_IDLE
+
+
+def test_every_dead_idle_connection_is_replaced(pooled_client, opened):
+    stale = _fill_pool(pooled_client, 8)
+    for connection in stale:
+        connection.dead = True
+
+    connection = pooled_client._get_connection()
+
+    assert connection not in stale
+    assert all(old.closed for old in stale)
+    pooled_client._return_connection(connection)
+    assert pooled_client._connection_pool._used == {}
+
+
+def test_dead_replacements_are_never_returned_or_leaked(pooled_client, opened, monkeypatch):
+    monkeypatch.setattr(FakeConnection, "_execute", MagicMock(side_effect=psycopg2.OperationalError))
+    assert pooled_client._get_connection() is None
+    assert all(connection.closed for connection in opened)
+    assert pooled_client._connection_pool._used == {}
+
+
+def test_connection_that_dies_in_use_is_not_leaked(pooled_client):
+    connection = pooled_client._get_connection()
+    connection.dead = True
+    pooled_client._return_connection(connection)
+    assert connection.closed
+    assert pooled_client._connection_pool._used == {}
+
+
+def test_failed_column_check_returns_its_connection(pooled_client, monkeypatch):
+    connection = pooled_client._get_connection()
+    pooled_client._return_connection(connection)
+    monkeypatch.setattr(
+        connection, "cursor", MagicMock(side_effect=[MagicMock(), RuntimeError("boom")])
+    )
+    pooled_client.add_to_queue("invalid")
+    assert pooled_client._connection_pool._used == {}
+
+
+def test_exhausted_pool_returns_none_and_recovers(pooled_client):
+    held = [pooled_client._get_connection() for _ in range(10)]
+    assert pooled_client._get_connection() is None
+    pooled_client._return_connection(held[0])
+    assert pooled_client._get_connection() is held[0]
+
+
+@pytest.mark.parametrize(("query", "expected"), [("", 5), ("?connect_timeout=3", "3")])
+def test_connect_timeout_defaults_but_respects_the_url(pooled_client, opened, query, expected):
+    pooled_client.database_url += query
+    pooled_client._get_connection()
+    assert opened[0].settings["connect_timeout"] == expected
