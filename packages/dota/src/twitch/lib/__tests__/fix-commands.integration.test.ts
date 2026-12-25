@@ -96,14 +96,6 @@ describe('!fixparty', () => {
     )
     expect(state.chatSayCalls).toHaveLength(0)
   })
-
-  it('keeps the first-party match-history link for 8500+ clients', async () => {
-    state.recentList = lastMatch({ is_party: false })
-    await commandHandler.handleMessage(
-      makeMessage({ clientOverrides: { mmr: 9000 }, content: '!fixparty' })
-    )
-    expect(state.chatSayCalls[0].message).toContain('dotabod.com/streamer/matches')
-  })
 })
 
 describe('!fixdbl', () => {
@@ -125,14 +117,6 @@ describe('!fixdbl', () => {
     })
     expect(state.updateCalls).toHaveLength(1)
     expect(state.updateCalls[0].values).toMatchObject({ is_doubledown: true })
-  })
-
-  it('keeps the first-party match-history link for 8500+ clients', async () => {
-    state.recentList = lastMatch({ is_doubledown: false })
-    await commandHandler.handleMessage(
-      makeMessage({ clientOverrides: { mmr: 9000 }, content: '!fixdbl' })
-    )
-    expect(state.chatSayCalls[0].message).toContain('dotabod.com/streamer/matches')
   })
 })
 

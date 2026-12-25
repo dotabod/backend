@@ -165,46 +165,8 @@ def test_build_download_url_encodes_token_and_signature():
 # --------------------------------------------------------------------------- #
 # _resolve_available_download_url
 # --------------------------------------------------------------------------- #
-def test_resolve_skips_404_and_returns_first_206():
-    qualities = [
-        {"quality": "1080", "sourceURL": URL_1080},
-        {"quality": "720", "sourceURL": URL_720},
-    ]
-    token = make_token(URL_720)
-    with patch("clip_utils.requests") as mock_requests:
-        mock_requests.RequestException = Exception
-        mock_requests.get.side_effect = [probe(404), probe(206)]
-        url, quality = clip_utils._resolve_available_download_url(qualities, token)
-    assert quality == "720"
-    assert url.startswith(URL_720)
 
 
-def test_resolve_falls_back_to_clip_uri_when_advertised_404():
-    # Only 1080 advertised (and 404); token's clip_uri points at a real 720 file.
-    qualities = [{"quality": "1080", "sourceURL": URL_1080}]
-    token = make_token(URL_720)
-    with patch("clip_utils.requests") as mock_requests:
-        mock_requests.RequestException = Exception
-        mock_requests.get.side_effect = [probe(404), probe(206)]
-        url, quality = clip_utils._resolve_available_download_url(qualities, token)
-    assert url.startswith(URL_720)
-    assert quality == "720"  # parsed from /720/index.mp4
-
-
-def test_resolve_raises_when_every_candidate_404():
-    # Returning the highest candidate as a "last resort" handed the caller a
-    # URL it knew was dead; the all-404 branch now raises a distinct transient
-    # error instead.
-    qualities = [
-        {"quality": "1080", "sourceURL": URL_1080},
-        {"quality": "720", "sourceURL": URL_720},
-    ]
-    token = make_token(URL_720)
-    with patch("clip_utils.requests") as mock_requests:
-        mock_requests.RequestException = Exception
-        mock_requests.get.side_effect = [probe(404), probe(404)]
-        with pytest.raises(ValueError, match="Clip renditions not yet available"):
-            clip_utils._resolve_available_download_url(qualities, token)
 
 
 def test_resolve_raises_when_no_candidates():

@@ -4,6 +4,7 @@
 
 declare module 'bad-words' {
   export class Filter {
+    list: string[]
     constructor(options?: {
       emptyList?: boolean
       exclude?: string[]
