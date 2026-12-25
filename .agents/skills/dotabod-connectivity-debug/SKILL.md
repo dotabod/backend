@@ -46,6 +46,11 @@ nothing.
 `overlay_socket_last_seen_at` were added in September 2026. Their absence does not
 erase older first-seen history; interpret them only for incidents after rollout.
 
+The backend writes `gsi_last_seen_at` and `overlay_socket_last_seen_at` at most
+once every 175 seconds per user. An active user's timestamp is normally up to
+about 3 minutes old, or 4 after one missed overlay heartbeat. Treat either signal
+as stale only once it is more than 5 minutes old.
+
 The `users.id` value is also the GSI authentication token. Never print it, paste it
 into a response, or include it in raw diagnostic output. The helper keeps it
 internal.

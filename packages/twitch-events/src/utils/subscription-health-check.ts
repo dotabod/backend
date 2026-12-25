@@ -122,7 +122,7 @@ const queueMissingSubscriptions = function queueMissingSubscriptions(
 
 const logHealthCheckProgress = function logHealthCheckProgress(context: HealthCheckContext) {
   const now = Date.now()
-  if (context.processedCount % 200 !== 0 && now - context.lastLogTime <= 5000) {
+  if (now - context.lastLogTime <= 5000) {
     return
   }
 
