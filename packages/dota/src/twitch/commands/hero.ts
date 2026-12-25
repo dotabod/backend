@@ -3,12 +3,21 @@ import { t } from 'i18next'
 import { getHeroWinLoss } from '../../db/get-hero-win-loss'
 import { gsiHandlers } from '../../dota/lib/consts'
 import { hasCurrentGameContext } from '../../dota/lib/get-current-match-id'
-import { getHeroByName, getHeroNameOrColor } from '../../dota/lib/heroes'
+import { getHeroByName, getHeroNameOrColor, heroColors } from '../../dota/lib/heroes'
 import { DBSettings } from '../../settings'
 import { chatClient } from '../chat-client'
 import commandHandler from '../lib/command-handler'
 import type { MessageType } from '../lib/command-handler'
 import { findAccountFromCmd } from '../lib/find-gsi-by-account-id'
+
+// A slot (1-10) or color asks about a player in the current match. Anything else is a hero name.
+const isPlayerRequest = function isPlayerRequest(args: string[]): boolean {
+  const requested = args[0]?.toLowerCase() ?? ''
+  return (
+    /^(?:[1-9]|10)$/u.test(requested) ||
+    heroColors.some((heroColor) => heroColor.toLowerCase() === requested)
+  )
+}
 
 const handleNotPlaying = function handleNotPlaying(message: MessageType): void {
   chatClient.say(
@@ -20,6 +29,7 @@ const handleNotPlaying = function handleNotPlaying(message: MessageType): void {
 
 const speakHeroStats = function speakHeroStats({
   heroNameOrColor,
+  playerColor,
   hasHero,
   win,
   lose,
@@ -29,6 +39,7 @@ const speakHeroStats = function speakHeroStats({
 }: {
   hasHero: boolean
   heroNameOrColor?: string
+  playerColor?: string
   lng: string
   lose: number
   channel: string
@@ -42,7 +53,7 @@ const speakHeroStats = function speakHeroStats({
     chatClient.say(
       channel,
       t(hasHero ? 'herostats.noneStreamer' : 'herostats.noneColor', {
-        color: heroNameOrColor,
+        color: playerColor ?? heroNameOrColor,
         heroName: heroNameOrColor,
         lng,
         timeperiod,
@@ -55,7 +66,7 @@ const speakHeroStats = function speakHeroStats({
   chatClient.say(
     channel,
     t(hasHero ? 'herostats.winrateStreamer' : 'herostats.winrateColor', {
-      color: heroNameOrColor,
+      color: playerColor ?? heroNameOrColor,
       count: total,
       heroName: heroNameOrColor,
       lng,
@@ -109,7 +120,8 @@ commandHandler.registerCommand('hero', {
     } = message
 
     try {
-      if (args.length > 0) {
+      const playerRequested = isPlayerRequest(args)
+      if (args.length > 0 && !playerRequested) {
         await handleRequestedHero(message, args)
         return
       }
@@ -122,18 +134,29 @@ commandHandler.registerCommand('hero', {
 
       const { ourHero, player, hero, playerIdx } = await findAccountFromCmd(
         client,
-        args,
+        args.slice(0, 1),
         client.locale,
         command
       )
 
       const steam32Id = Number(player?.accountid ?? (ourHero ? client.steam32Id : undefined))
+      if (playerRequested && (!hero?.id || !steam32Id)) {
+        chatClient.say(
+          channel,
+          t('missingMatchData', { emote: 'PauseChamp', lng: locale }),
+          message.user.messageId
+        )
+        return
+      }
+
+      const isStreamer =
+        ourHero ||
+        steam32Id === client.steam32Id ||
+        client.SteamAccount.some((account) => account.steam32Id === steam32Id)
+      const isOtherPlayer = playerRequested && !isStreamer
       const records = await getHeroWinLoss({
         heroId: hero?.id ?? 0,
-        isStreamer:
-          ourHero ||
-          steam32Id === client.steam32Id ||
-          client.SteamAccount.some((account) => account.steam32Id === steam32Id),
+        isStreamer,
         steam32Id,
         token: client.token,
       })
@@ -145,10 +168,11 @@ commandHandler.registerCommand('hero', {
       speakHeroStats({
         ...records,
         channel,
-        hasHero: hero?.id !== undefined && hero.id !== 0,
+        hasHero: hero?.id !== undefined && hero.id !== 0 && !isOtherPlayer,
         heroNameOrColor: getHeroNameOrColor(hero?.id ?? 0, playerIdx),
         lng: locale,
         message,
+        playerColor: isOtherPlayer && playerIdx !== undefined ? heroColors[playerIdx] : undefined,
       })
     } catch (error) {
       chatClient.say(
