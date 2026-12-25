@@ -43,6 +43,24 @@ const seedAccounts = function seedAccounts(count: number): string[] {
   return ids
 }
 
+const ELIGIBILITY_FILTERS = [
+  {
+    column: 'provider',
+    filter: 'eq.twitch',
+    matches: (row: AccountRow): boolean => row.provider === 'twitch',
+  },
+  {
+    column: 'requires_refresh',
+    filter: 'neq.true',
+    matches: (row: AccountRow): boolean => !row.isRefreshRequired,
+  },
+  {
+    column: 'scope',
+    filter: 'ilike.%channel:bot%',
+    matches: (row: AccountRow): boolean => row.scope.includes('channel:bot'),
+  },
+]
+
 // Answers like PostgREST, applying only the filters present in the request.
 const respondToAccountQuery = function respondToAccountQuery(params: URLSearchParams): Response {
   const cursor = params.get('providerAccountId')?.replace('gt.', '') ?? null
@@ -59,13 +77,12 @@ const respondToAccountQuery = function respondToAccountQuery(params: URLSearchPa
     return Response.json({ message: `unexpected query ${params.toString()}` }, { status: 400 })
   }
 
-  const rows = db.accounts.filter(
-    (row) =>
-      (params.get('provider') !== 'eq.twitch' || row.provider === 'twitch') &&
-      (params.get('requires_refresh') !== 'neq.true' || !row.isRefreshRequired) &&
-      (params.get('scope') !== 'ilike.%channel:bot%' || row.scope.includes('channel:bot')) &&
-      (cursor === null || row.providerAccountId > cursor)
-  )
+  let rows = db.accounts.filter((row) => cursor === null || row.providerAccountId > cursor)
+  for (const { column, filter, matches } of ELIGIBILITY_FILTERS) {
+    if (params.get(column) === filter) {
+      rows = rows.filter((row) => matches(row))
+    }
+  }
   const limit = Math.min(Number(params.get('limit')), db.maxRows)
   return Response.json(rows.slice(0, limit).map(({ providerAccountId }) => ({ providerAccountId })))
 }
