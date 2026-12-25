@@ -2,10 +2,14 @@ import os
 import json
 import requests
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from urllib.parse import urlsplit
+
 from tqdm import tqdm
+from urllib3.exceptions import ProtocolError
 
 # Configure logging
 logging.basicConfig(level=getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper(), logging.INFO), format='%(asctime)s - %(levelname)s - %(message)s')
@@ -34,6 +38,11 @@ ALTERNATE_RETRY_SECONDS = 24 * 60 * 60
 CANDIDATE_SPECTRAL_SUFFIXES = ("alt", "alt1", "alt2", "alt3", "persona1")
 SPECTRAL_PROBE_TIMEOUT_SECONDS = 10
 SPECTRAL_PROBE_MAX_WORKERS = 16
+
+# Each worker has at most one request open, so this also caps the load on either
+# image host. It is half of what the variant probe already sends to Spectral.
+PORTRAIT_DOWNLOAD_MAX_WORKERS = 8
+PORTRAIT_THROTTLE_PAUSE_SECONDS = 5
 
 
 def hero_tag_from_internal_name(internal_name):
@@ -341,12 +350,47 @@ def discover_spectral_variants(heroes, cached_hero_data=None):
     return heroes
 
 
-def download_image(image_url, image_path, description):
+class PortraitConnection:
+    """One download worker's keep-alive session (sessions are not shared by threads)."""
+
+    def __init__(self):
+        self.session = requests.Session()
+        self.reused_hosts = set()
+
+    def get(self, url, **kwargs):
+        """GET ``url``, replacing a kept-alive connection the server has closed.
+
+        A server may close an idle connection just as it is reused. A new
+        connection per request never sees that, so ask once more on a new one.
+        Hosts that have not answered this worker yet are never asked twice.
+        """
+        host = urlsplit(url).netloc
+        try:
+            response = self.session.get(url, **kwargs)
+        except requests.ConnectionError as exc:
+            closed_early = bool(exc.args) and isinstance(exc.args[0], ProtocolError)
+            if host not in self.reused_hosts or not closed_early:
+                raise
+            self.reused_hosts.discard(host)
+            response = requests.get(url, **kwargs)
+        else:
+            self.reused_hosts.add(host)
+        return response
+
+    def close(self):
+        self.session.close()
+
+
+def download_image(get, image_url, image_path, description):
     """Fetch a small portrait, checking status before writing any image bytes."""
     logger.debug(f"Downloading {description} from {image_url}")
-    response = requests.get(image_url, timeout=REQUEST_TIMEOUT_SECONDS)
+    response = get(image_url, timeout=REQUEST_TIMEOUT_SECONDS)
     response.raise_for_status()
-    image_path.write_bytes(response.content)
+    # A portrait that exists is never downloaded again, so it must appear complete.
+    # The temporary name must not end in .png: template loading globs for those.
+    partial_path = image_path.with_name(f"{image_path.name}.part")
+    partial_path.write_bytes(response.content)
+    partial_path.replace(image_path)
 
 
 def merge_hero_variants(hero, existing_hero):
@@ -380,75 +424,125 @@ def merge_hero_variants(hero, existing_hero):
     return variants
 
 
+def refresh_hero_portraits(hero, existing_hero, get, throttled=None):
+    """Download one hero's missing portraits, base first.
+
+    Returns ``(record, downloaded, deferred)``. ``record`` is the hero_data entry,
+    or None without any portrait. When a ``throttled`` event is given, a 429 sets
+    it and heroes that still need a download are deferred instead of failed.
+    """
+    localized_name = hero.get("localized_name")
+    tag = hero.get("tag")
+    hero_variants = []
+    retry_at = unavailable_alternates(existing_hero, tag)
+    downloaded = 0
+
+    for variant in merge_hero_variants(hero, existing_hero):
+        variant_name = variant.get("variant")
+        image_path = Path(variant["image_path"])
+        description = f"{localized_name} {variant_name} portrait"
+
+        if not image_path.exists():
+            if variant_name in retry_at:
+                continue
+            if throttled is not None and throttled.is_set():
+                return None, downloaded, True
+            try:
+                download_image(get, variant["image_url"], image_path, description)
+                downloaded += 1
+            except (requests.RequestException, OSError) as exc:
+                status = None
+                if isinstance(exc, requests.HTTPError) and exc.response is not None:
+                    status = exc.response.status_code
+                if throttled is not None and status == 429:
+                    throttled.set()
+                    return None, downloaded, True
+                # Spectral lists some variants before the files exist. Its
+                # 404 body is itself a PNG and must never become a template.
+                if variant_name != "base" and status == 404:
+                    retry_at[variant_name] = time.time() + ALTERNATE_RETRY_SECONDS
+                    logger.debug(f"Unavailable alternate portrait: {description}")
+                    continue
+                logger.error(f"Error downloading {description}: {exc}")
+                if variant_name == "base":
+                    break
+                continue
+
+        retry_at.pop(variant_name, None)
+        hero_variants.append(variant)
+
+    if not hero_variants:
+        return None, downloaded, False
+
+    record = {
+        "id": hero.get("id"),
+        "name": hero.get("name"),
+        "tag": tag,
+        "localized_name": localized_name,
+        "aliases": (existing_hero or {}).get("aliases", hero.get("aliases", "")),
+        "alt_name": (existing_hero or {}).get("alt_name", hero.get("alt_name", "")),
+        "spectral_probed": bool(
+            hero.get("spectral_probed") or (existing_hero or {}).get("spectral_probed")
+        ),
+        "alternate_retry_at": retry_at,
+        "variants": hero_variants
+    }
+    return record, downloaded, False
+
+
 def download_hero_images(heroes, existing_hero_data=None):
     """Download hero images for all heroes in the list, including alt icons."""
     logger.info(f"Downloading hero images to {ASSETS_DIR}")
 
-    hero_data = []
     existing_by_id = {
         hero.get("id"): hero
         for hero in existing_hero_data or []
     }
-    downloaded_any = False
+    worker = threading.local()
+    connections = []
+    throttled = threading.Event()
 
-    for hero in tqdm(heroes, desc="Downloading hero images"):
-        hero_id = hero.get("id")
-        full_name = hero.get("name")
-        localized_name = hero.get("localized_name")
-        tag = hero.get("tag")
-        existing_hero = existing_by_id.get(hero_id)
-        hero_variants = []
-        retry_at = unavailable_alternates(existing_hero, tag)
+    def start_worker():
+        worker.connection = PortraitConnection()
+        connections.append(worker.connection)
 
-        for variant in merge_hero_variants(hero, existing_hero):
-            variant_name = variant.get("variant")
-            image_path = Path(variant["image_path"])
-            image_url = variant["image_url"]
-            description = f"{localized_name} {variant_name} portrait"
+    def refresh(hero):
+        return refresh_hero_portraits(
+            hero, existing_by_id.get(hero.get("id")), worker.connection.get, throttled
+        )
 
-            if not image_path.exists():
-                if variant_name in retry_at:
-                    continue
-                try:
-                    download_image(image_url, image_path, description)
-                    downloaded_any = True
-                except (requests.RequestException, OSError) as exc:
-                    # Spectral lists some variants before the files exist. Its
-                    # 404 body is itself a PNG and must never become a template.
-                    if (variant_name != "base" and isinstance(exc, requests.HTTPError)
-                            and exc.response is not None and exc.response.status_code == 404):
-                        retry_at[variant_name] = time.time() + ALTERNATE_RETRY_SECONDS
-                        logger.debug(f"Unavailable alternate portrait: {description}")
-                        continue
-                    logger.error(f"Error downloading {description}: {exc}")
-                    if variant_name == "base":
-                        break
-                    continue
+    started_at = time.monotonic()
+    try:
+        with ThreadPoolExecutor(PORTRAIT_DOWNLOAD_MAX_WORKERS, initializer=start_worker) as executor:
+            # map() yields in roster order, whichever hero finishes first.
+            results = list(tqdm(
+                executor.map(refresh, heroes), total=len(heroes), desc="Downloading hero images"
+            ))
+    finally:
+        for connection in connections:
+            connection.close()
 
-            retry_at.pop(variant_name, None)
-            hero_variants.append(variant)
+    downloaded = sum(count for _, count, _ in results)
+    hero_data = []
+    if throttled.is_set():
+        logger.warning("Portrait host is rate limiting, downloading the rest one at a time")
+        time.sleep(PORTRAIT_THROTTLE_PAUSE_SECONDS)
+    for hero, (record, _, deferred) in zip(heroes, results):
+        if deferred:
+            record, count, _ = refresh_hero_portraits(
+                hero, existing_by_id.get(hero.get("id")), requests.get
+            )
+            downloaded += count
+        if record:
+            hero_data.append(record)
 
-        if not hero_variants:
-            continue
-
-        # Add hero with all its variants to the hero data
-        hero_data.append({
-            "id": hero_id,
-            "name": full_name,
-            "tag": tag,
-            "localized_name": localized_name,
-            "aliases": (existing_hero or {}).get("aliases", hero.get("aliases", "")),
-            "alt_name": (existing_hero or {}).get("alt_name", hero.get("alt_name", "")),
-            "spectral_probed": bool(
-                hero.get("spectral_probed") or (existing_hero or {}).get("spectral_probed")
-            ),
-            "alternate_retry_at": retry_at,
-            "variants": hero_variants
-        })
+    logger.info(
+        f"Fetched {downloaded} missing portraits in {time.monotonic() - started_at:.1f}s"
+    )
 
     # Count total variants downloaded
     total_variants = sum(len(hero["variants"]) for hero in hero_data)
-    logger.info(f"Successfully downloaded {total_variants} hero images for {len(hero_data)} heroes")
+    logger.info(f"{total_variants} hero images available for {len(hero_data)} heroes")
 
     # Save hero data to a JSON file for later use
     hero_data_path = ASSETS_DIR / "hero_data.json"
@@ -457,7 +551,7 @@ def download_hero_images(heroes, existing_hero_data=None):
 
     logger.info(f"Hero data saved to {hero_data_path}")
 
-    if downloaded_any:
+    if downloaded:
         invalidate_template_cache()
 
     return hero_data

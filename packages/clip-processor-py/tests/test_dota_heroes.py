@@ -3,11 +3,14 @@
 import json
 import logging
 import tempfile
+import threading
+import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from urllib3.exceptions import ProtocolError
 
 import dota_heroes
 
@@ -28,6 +31,11 @@ class FakeProbeResponse:
 
     def close(self):
         return None
+
+    def raise_for_status(self):
+        return None
+
+    content = b"fake-image-bytes"
 
 
 def _probe_session(existing_urls):
@@ -169,7 +177,7 @@ def test_get_hero_data_refreshes_missing_remote_hero_and_missing_variants():
              patch.object(dota_heroes, "download_hero_abilities", return_value={}), \
              patch.object(dota_heroes, "get_hero_list", return_value=current_heroes), \
              patch.object(dota_heroes.requests, "Session", return_value=_probe_session(set())), \
-             patch.object(dota_heroes.requests, "get", return_value=FakeImageResponse()):
+             patch.object(dota_heroes.requests.Session, "get", return_value=FakeImageResponse()):
             refreshed = dota_heroes.get_hero_data(refresh=True)
 
         hero_ids = {h["id"] for h in refreshed}
@@ -399,8 +407,7 @@ def test_get_hero_data_downloads_discovered_variant_and_persists_marker():
         with patch.object(dota_heroes, "ASSETS_DIR", assets_dir), \
              patch.object(dota_heroes, "download_hero_abilities", return_value={}), \
              patch.object(dota_heroes, "get_hero_list", return_value=current_heroes), \
-             patch.object(dota_heroes.requests, "Session", return_value=_probe_session(existing)), \
-             patch.object(dota_heroes.requests, "get", return_value=FakeImageResponse()):
+             patch.object(dota_heroes.requests, "Session", return_value=_probe_session(existing)):
             refreshed = dota_heroes.get_hero_data(refresh=True)
 
         # Discovered "_alt" portrait was downloaded and recorded.
@@ -442,7 +449,8 @@ def test_alternate_404_is_cached_until_retry_then_recovered(portrait_roster, tmp
     caplog.set_level(logging.WARNING)
     with patch.object(dota_heroes, "get_hero_list", return_value=portrait_roster), \
          patch.object(dota_heroes, "download_hero_abilities", return_value={}), \
-         patch.object(dota_heroes.requests, "get", side_effect=[
+         patch.object(dota_heroes, "discover_spectral_variants"), \
+         patch.object(dota_heroes.requests.Session, "get", side_effect=[
              FakeImageResponse(), missing_portrait(404), FakeImageResponse()
          ]) as fetch:
         data = dota_heroes.get_hero_data()
@@ -465,13 +473,13 @@ def test_alternate_404_is_cached_until_retry_then_recovered(portrait_roster, tmp
 
 
 def test_base_404_remains_an_error(portrait_roster, caplog):
-    with patch.object(dota_heroes.requests, "get", return_value=missing_portrait(404)):
+    with patch.object(dota_heroes.requests.Session, "get", return_value=missing_portrait(404)):
         assert dota_heroes.download_hero_images(portrait_roster) == []
     assert "Error downloading Sven base portrait" in caplog.text
 
 
 def test_alternate_server_error_is_retryable_immediately(portrait_roster, caplog):
-    with patch.object(dota_heroes.requests, "get", side_effect=[
+    with patch.object(dota_heroes.requests.Session, "get", side_effect=[
         FakeImageResponse(), missing_portrait(503), FakeImageResponse()
     ]):
         data = dota_heroes.download_hero_images(portrait_roster)
@@ -479,3 +487,150 @@ def test_alternate_server_error_is_retryable_immediately(portrait_roster, caplog
         assert "Error downloading Sven carnival portrait" in caplog.text
         recovered = dota_heroes.download_hero_images(portrait_roster, data)
         assert len(recovered[0]["variants"]) == 2
+
+
+# --------------------------------------------------------------------------- #
+# Parallel portrait downloads
+# --------------------------------------------------------------------------- #
+def roster(count, alticons=()):
+    return [
+        {"id": i, "name": f"npc_dota_hero_h{i}", "tag": f"h{i}", "localized_name": f"H{i}",
+         "alticons": list(alticons), "spectral_probed": True}
+        for i in range(1, count + 1)
+    ]
+
+
+def test_parallel_downloads_are_bounded_and_keep_roster_order(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    workers = dota_heroes.PORTRAIT_DOWNLOAD_MAX_WORKERS
+    # Only passes if a full set of workers is downloading at the same time.
+    all_busy = threading.Barrier(workers, timeout=10)
+    lock = threading.Lock()
+    active = peak = 0
+    finished = []
+
+    def fake_get(self, url, **kwargs):
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        all_busy.wait()
+        number = int(url.rsplit("/h", 1)[1].removesuffix(".png"))
+        time.sleep((workers - number % workers) * 0.005)
+        with lock:
+            active -= 1
+            finished.append(number)
+        return FakeImageResponse()
+
+    with patch.object(dota_heroes.requests.Session, "get", fake_get):
+        data = dota_heroes.download_hero_images(roster(workers * 2))
+
+    expected = list(range(1, workers * 2 + 1))
+    assert peak == workers
+    assert finished != expected
+    assert [hero["id"] for hero in data] == expected
+    assert json.loads((tmp_path / "hero_data.json").read_text()) == data
+
+
+def test_only_missing_portraits_are_requested_and_cache_is_kept_otherwise(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    heroes = roster(3)
+    for hero in heroes:
+        (tmp_path / f"{hero['id']}_base.png").write_bytes(b"existing")
+    cache = tmp_path / "templates_cache.npz"
+    cache.write_bytes(b"cache")
+
+    with patch.object(dota_heroes.requests.Session, "get", return_value=FakeImageResponse()) as fetch:
+        dota_heroes.download_hero_images(heroes)
+        fetch.assert_not_called()
+        assert cache.exists()
+
+        (tmp_path / "2_base.png").unlink()
+        dota_heroes.download_hero_images(heroes)
+        assert [call.args[0] for call in fetch.call_args_list] == [
+            dota_heroes.steam_hero_image_url("h2")
+        ]
+        assert not cache.exists()
+    assert (tmp_path / "1_base.png").read_bytes() == b"existing"
+
+
+def test_failed_base_skips_only_that_heros_variants(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    requested = []
+
+    def fake_get(self, url, **kwargs):
+        requested.append(url)
+        if url == dota_heroes.steam_hero_image_url("h2"):
+            return missing_portrait(500)
+        return FakeImageResponse()
+
+    with patch.object(dota_heroes.requests.Session, "get", fake_get):
+        data = dota_heroes.download_hero_images(roster(3, ["alt"]))
+
+    assert [hero["id"] for hero in data] == [1, 3]
+    assert dota_heroes.legacy_hero_image_url("h2", "alt") not in requested
+
+
+def test_rate_limit_falls_back_to_one_request_at_a_time(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    monkeypatch.setattr(dota_heroes, "PORTRAIT_THROTTLE_PAUSE_SECONDS", 0)
+    workers = dota_heroes.PORTRAIT_DOWNLOAD_MAX_WORKERS
+    with patch.object(dota_heroes.requests.Session, "get",
+                      side_effect=lambda *a, **k: missing_portrait(429)) as parallel, \
+         patch.object(dota_heroes.requests, "get", return_value=FakeImageResponse()) as sequential:
+        data = dota_heroes.download_hero_images(roster(40))
+
+    assert 1 <= parallel.call_count <= workers
+    assert sequential.call_count == 40
+    assert [hero["id"] for hero in data] == list(range(1, 41))
+
+
+def test_persistent_rate_limit_is_not_retried_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    monkeypatch.setattr(dota_heroes, "PORTRAIT_THROTTLE_PAUSE_SECONDS", 0)
+    limited = missing_portrait(429)
+    with patch.object(dota_heroes.requests.Session, "get", return_value=limited), \
+         patch.object(dota_heroes.requests, "get", return_value=limited) as sequential:
+        assert dota_heroes.download_hero_images(roster(20)) == []
+    assert sequential.call_count == 20
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_interrupted_write_leaves_no_portrait_and_is_downloaded_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(dota_heroes, "ASSETS_DIR", tmp_path)
+    write_bytes = Path.write_bytes
+
+    def killed_halfway(path, content):
+        write_bytes(path, content[:4])
+        raise KeyboardInterrupt
+
+    with patch.object(dota_heroes.requests.Session, "get", return_value=FakeImageResponse()):
+        with patch.object(Path, "write_bytes", killed_halfway), pytest.raises(KeyboardInterrupt):
+            dota_heroes.download_hero_images(roster(1))
+        assert not list(tmp_path.glob("*.png"))
+
+        dota_heroes.download_hero_images(roster(1))
+    assert (tmp_path / "1_base.png").read_bytes() == FakeImageResponse.content
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_closed_keep_alive_connection_is_replaced_once():
+    url = dota_heroes.steam_hero_image_url("sven")
+    closed = requests.ConnectionError(ProtocolError("Connection aborted."))
+    connection = dota_heroes.PortraitConnection()
+    with patch.object(dota_heroes.requests.Session, "get", side_effect=[
+        closed, FakeImageResponse(), closed, closed, FakeImageResponse(), requests.ReadTimeout()
+    ]), patch.object(dota_heroes.requests, "get", return_value=FakeImageResponse()) as fresh:
+        # The host has not answered yet, so this is an outage.
+        with pytest.raises(requests.ConnectionError):
+            connection.get(url)
+        connection.get(url)
+        connection.get(url)
+        assert fresh.call_count == 1
+        # Closed again without an answer in between: no second replacement.
+        with pytest.raises(requests.ConnectionError):
+            connection.get(url)
+        connection.get(url)
+        with pytest.raises(requests.ReadTimeout):
+            connection.get(url)
+        assert fresh.call_count == 1
