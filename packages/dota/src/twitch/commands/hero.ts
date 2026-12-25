@@ -11,11 +11,10 @@ import type { MessageType } from '../lib/command-handler'
 import { findAccountFromCmd } from '../lib/find-gsi-by-account-id'
 
 // A slot (1-10) or color asks about a player in the current match. Anything else is a hero name.
-const isPlayerRequest = function isPlayerRequest(args: string[]): boolean {
-  const requested = args[0]?.toLowerCase() ?? ''
+const isPlayerRequest = function isPlayerRequest(requested: string): boolean {
   return (
     /^(?:[1-9]|10)$/u.test(requested) ||
-    heroColors.some((heroColor) => heroColor.toLowerCase() === requested)
+    heroColors.some((heroColor) => heroColor.toLowerCase() === requested.toLowerCase())
   )
 }
 
@@ -29,7 +28,7 @@ const handleNotPlaying = function handleNotPlaying(message: MessageType): void {
 
 const speakHeroStats = function speakHeroStats({
   heroNameOrColor,
-  playerColor,
+  playerColor = heroNameOrColor,
   hasHero,
   win,
   lose,
@@ -53,7 +52,7 @@ const speakHeroStats = function speakHeroStats({
     chatClient.say(
       channel,
       t(hasHero ? 'herostats.noneStreamer' : 'herostats.noneColor', {
-        color: playerColor ?? heroNameOrColor,
+        color: playerColor,
         heroName: heroNameOrColor,
         lng,
         timeperiod,
@@ -66,7 +65,7 @@ const speakHeroStats = function speakHeroStats({
   chatClient.say(
     channel,
     t(hasHero ? 'herostats.winrateStreamer' : 'herostats.winrateColor', {
-      color: playerColor ?? heroNameOrColor,
+      color: playerColor,
       count: total,
       heroName: heroNameOrColor,
       lng,
@@ -77,10 +76,66 @@ const speakHeroStats = function speakHeroStats({
   )
 }
 
+const handleRequestedPlayer = async function handleRequestedPlayer(
+  message: MessageType,
+  requested: string,
+  command: string
+): Promise<void> {
+  const {
+    channel: { name: channel, client },
+  } = message
+  if (!hasCurrentGameContext(client)) {
+    handleNotPlaying(message)
+    return
+  }
+
+  const { hero, player, playerIdx } = await findAccountFromCmd(
+    client,
+    [requested],
+    client.locale,
+    command
+  )
+  const heroId = hero?.id ?? 0
+  const steam32Id = Number(player?.accountid ?? 0)
+  if (heroId <= 0 || !(steam32Id > 0)) {
+    chatClient.say(
+      channel,
+      t('missingMatchData', { emote: 'PauseChamp', lng: client.locale }),
+      message.user.messageId
+    )
+    return
+  }
+
+  const isStreamer =
+    steam32Id === client.steam32Id ||
+    client.SteamAccount.some((account) => account.steam32Id === steam32Id)
+  const records = await getHeroWinLoss({ heroId, isStreamer, steam32Id, token: client.token })
+  if (!records) {
+    chatClient.say(channel, t('gameNotFound', { lng: client.locale }), message.user.messageId)
+    return
+  }
+
+  speakHeroStats({
+    ...records,
+    channel,
+    hasHero: isStreamer,
+    heroNameOrColor: getHeroNameOrColor(heroId),
+    lng: client.locale,
+    message,
+    playerColor: getHeroNameOrColor(0, playerIdx),
+  })
+}
+
 const handleRequestedHero = async function handleRequestedHero(
   message: MessageType,
-  args: string[]
+  args: string[],
+  command: string
 ): Promise<void> {
+  if (isPlayerRequest(args[0])) {
+    await handleRequestedPlayer(message, args[0], command)
+    return
+  }
+
   const {
     channel: { name: channel, client },
   } = message
@@ -120,9 +175,8 @@ commandHandler.registerCommand('hero', {
     } = message
 
     try {
-      const playerRequested = isPlayerRequest(args)
-      if (args.length > 0 && !playerRequested) {
-        await handleRequestedHero(message, args)
+      if (args.length > 0) {
+        await handleRequestedHero(message, args, command)
         return
       }
 
@@ -134,29 +188,18 @@ commandHandler.registerCommand('hero', {
 
       const { ourHero, player, hero, playerIdx } = await findAccountFromCmd(
         client,
-        args.slice(0, 1),
+        args,
         client.locale,
         command
       )
 
       const steam32Id = Number(player?.accountid ?? (ourHero ? client.steam32Id : undefined))
-      if (playerRequested && (!hero?.id || !steam32Id)) {
-        chatClient.say(
-          channel,
-          t('missingMatchData', { emote: 'PauseChamp', lng: locale }),
-          message.user.messageId
-        )
-        return
-      }
-
-      const isStreamer =
-        ourHero ||
-        steam32Id === client.steam32Id ||
-        client.SteamAccount.some((account) => account.steam32Id === steam32Id)
-      const isOtherPlayer = playerRequested && !isStreamer
       const records = await getHeroWinLoss({
         heroId: hero?.id ?? 0,
-        isStreamer,
+        isStreamer:
+          ourHero ||
+          steam32Id === client.steam32Id ||
+          client.SteamAccount.some((account) => account.steam32Id === steam32Id),
         steam32Id,
         token: client.token,
       })
@@ -168,11 +211,10 @@ commandHandler.registerCommand('hero', {
       speakHeroStats({
         ...records,
         channel,
-        hasHero: hero?.id !== undefined && hero.id !== 0 && !isOtherPlayer,
+        hasHero: hero?.id !== undefined && hero.id !== 0,
         heroNameOrColor: getHeroNameOrColor(hero?.id ?? 0, playerIdx),
         lng: locale,
         message,
-        playerColor: isOtherPlayer && playerIdx !== undefined ? heroColors[playerIdx] : undefined,
       })
     } catch (error) {
       chatClient.say(
