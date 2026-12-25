@@ -63,7 +63,9 @@ export const genericSubscribe = async function genericSubscribe(
     return false
   }
 
-  return await rateLimiter.schedule(async (): Promise<boolean> => {
+  // The limiter runs one task at a time, so a retry scheduled from inside this
+  // task would wait forever for the slot it holds. null asks for the retry below.
+  const subscribed = await rateLimiter.schedule(async (): Promise<boolean | null> => {
     const headers = await getTwitchHeaders(undefined, forceRefreshToken)
 
     const baseBody = {
@@ -144,7 +146,7 @@ export const genericSubscribe = async function genericSubscribe(
             broadcaster_user_id: broadcasterId,
             type,
           })
-          return await genericSubscribe(conduitId, broadcasterId, type, true)
+          return null
         }
 
         logger.error('Token refresh failed, revoking user', {
@@ -213,6 +215,8 @@ export const genericSubscribe = async function genericSubscribe(
       throw new Error(`Unknown error: ${String(error)}`, { cause: error })
     }
   })
+
+  return subscribed ?? (await genericSubscribe(conduitId, broadcasterId, type, true))
 }
 
 export const subscribeToAuthGrantOrRevoke = async function subscribeToAuthGrantOrRevoke(
