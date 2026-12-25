@@ -1,3 +1,5 @@
+import { inspect } from 'node:util'
+
 import { describe, expect, it } from 'vitest'
 
 import { MongoConnectionCache } from '../mongo-db-singleton'
@@ -36,6 +38,24 @@ describe(MongoConnectionCache, () => {
       connectAttempts: 2,
       retryAttempts: [1],
     })
+  })
+
+  it('leaves the URL out of the error when it cannot be parsed', async () => {
+    const cache = new MongoConnectionCache<FakeDatabase>({
+      connectClient: async () => await Promise.resolve({ db: () => fakeDb }),
+      getMongoUrl: () => 'mongodb://user:fake-password@one:27017,two:27017/db',
+      maxAttempts: 1,
+      onRetry: (attempt) => {
+        expect(attempt).toBe(1)
+      },
+      waitForRetry: async () => {
+        await Promise.resolve()
+      },
+    })
+
+    const [connection] = await Promise.allSettled([cache.connect()])
+    expect(connection.status).toBe('rejected')
+    expect(inspect(connection, { depth: null, showHidden: true })).not.toContain('fake-password')
   })
 
   it('reuses a successful connection', async () => {

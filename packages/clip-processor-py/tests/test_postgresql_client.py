@@ -472,3 +472,31 @@ def test_is_queue_processing_false_when_zero(db_client, mock_cursor):
     assert db_client.is_queue_processing() is False
 
 
+
+
+# --------------------------------------------------------------------------- #
+# Connection logging
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("url", [
+    "postgresql://user:fake-password@127.0.0.1:1/db",
+    "postgresql://user:fake-password%PW@localhost/db",
+    "postgresql://user:fake-password/x@localhost/db",
+    "user:fake-password@localhost/db",
+])
+def test_connection_logs_leave_out_the_password(monkeypatch, caplog, url):
+    from postgresql_client import PostgresClient
+
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("PGCONNECT_TIMEOUT", "2")
+    with caplog.at_level("DEBUG"):
+        assert PostgresClient()._get_connection() is None
+
+    assert "Error creating connection pool" in caplog.text
+    assert "fake-password" not in caplog.text
+
+
+def test_connection_errors_still_say_why_the_server_was_unreachable():
+    from postgresql_client import describe_connection_error
+
+    refused = 'connection to server at "127.0.0.1", port 1 failed: Connection refused'
+    assert describe_connection_error(Exception(refused)) == refused
