@@ -72,6 +72,11 @@ export const getHeroByName = function getHeroByName(
     .toLowerCase()
     .trim()
 
+  // Every hero name includes an empty string, so "5" would match the first hero.
+  if (localName.length === 0) {
+    return null
+  }
+
   let lookInHeroes = Object.values(heroes)
   if (
     heroIdsInMatch !== undefined &&
