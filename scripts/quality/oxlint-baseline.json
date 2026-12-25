@@ -9678,22 +9678,6 @@
         "severity": "error"
       }
     },
-    "49b349c8cb32daafb2e7c7feb77252a0391c6bfd34ad20ad6ede3bc87bd5a201": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": ["...user,", "Account: {", "...Account,"],
-            "message": "",
-            "span": "Account: {\n      ...Account,\n      obtainment_timestamp:\n        Account.obtainment_timestamp === null ||\n        Account.obtainment_timestamp === undefined ||\n        Account.obtainment_timestamp === ''\n          ? null\n          : new Date(Account.obtainment_timestamp),\n      requires_refresh: Account.requires_refresh ?? false,\n    }"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
     "49b918916edc50eb119cfc20aeff79276e9e36f3672ab73befc5e9c7724bd5d3": {
       "count": 1,
       "diagnostic": {
@@ -11770,26 +11754,6 @@
           }
         ],
         "message": "Refactor this union type to have less than 3 elements.",
-        "severity": "error"
-      }
-    },
-    "5a5171c63a291454d3dbae71a8eaba04da1626292bc2dc50ac89630a799d1f1c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,",
-              "},"
-            ],
-            "message": "",
-            "span": "requires_refresh: Account.requires_refresh ?? false"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
@@ -15174,26 +15138,6 @@
         "severity": "error"
       }
     },
-    "7912b7e6ff98b1d46f5c3a6a6bbd0daa386ca4b35e908fc10a9f23120e4d736f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "obtainment_timestamp:",
-              "Account.obtainment_timestamp === null ||",
-              "Account.obtainment_timestamp === undefined ||"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
-        "severity": "error"
-      }
-    },
     "7924983c9c4643b7099aefa27b65804f471cc4284ae0e3a2367200035c8dd08d": {
       "count": 1,
       "diagnostic": {
@@ -16508,26 +16452,6 @@
           }
         ],
         "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
-    "859110fbde78c9d7215027cc8d7c4d063c3f3070cb5d70f6d1649b9f1179d260": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "twitchIdToToken.set(Account.providerAccountId, userInfo.id)",
-              "twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)"
-            ],
-            "message": "",
-            "span": "providerAccountId"
-          }
-        ],
-        "message": "Unsafe member access .providerAccountId on an `any` value.",
         "severity": "error"
       }
     },
@@ -18918,26 +18842,6 @@
         "severity": "error"
       }
     },
-    "9818b6c67d2dbb38fa0ed50b11be093339469a702a4afebdc15db921b999284e": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account",
-              "if (Account?.requires_refresh === true) {",
-              "invalidTokens.add(lookupToken)"
-            ],
-            "message": "",
-            "span": "requires_refresh"
-          }
-        ],
-        "message": "Unsafe member access .requires_refresh on an `any` value.",
-        "severity": "error"
-      }
-    },
     "983b7cf2d152468254f39da0df62409cc7831fb0c13bf8cbe962b52837aef1ef": {
       "count": 1,
       "diagnostic": {
@@ -20841,22 +20745,6 @@
         "severity": "error"
       }
     },
-    "a6a91a4406036b62f929ceea6209a03f01a825d171e4f26398e933a73f20bdcd": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": ["", "export default async function getDBUser({", "token,"],
-            "message": "",
-            "span": "async function getDBUser({\n  token,\n  twitchId: providerAccountId,\n  ip: _ip,\n}: {\n  token?: string\n  twitchId?: string\n  ip?: string\n} = {}): Promise<{\n  reason: string\n  result: SocketClient | null | undefined\n}> {\n  const lookupToken = token ?? providerAccountId ?? ''\n\n  if (invalidTokens.has(lookupToken)) {\n    return { reason: 'Token is in invalidTokens set', result: null }\n  }\n\n  let client = findUser(token) ?? findUserByTwitchId(providerAccountId)\n  if (client) {\n    lookingupToken.delete(lookupToken)\n    return { reason: 'Client found by token or twitchId', result: client }\n  }\n\n  if (lookingupToken.has(lookupToken)) {\n    return { reason: 'Token is currently being looked up', result: null }\n  }\n\n  lookingupToken.set(lookupToken, true)\n\n  if (!lookupToken) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No lookup token provided', result: null }\n  }\n\n  let userId = token === undefined || token.length === 0 ? null : token\n  if (providerAccountId !== undefined && providerAccountId.length > 0) {\n    const { data, error } = await supabase\n      .from('accounts')\n      .select('userId')\n      .eq('provider', 'twitch')\n      .eq('providerAccountId', providerAccountId)\n      .single()\n    userId = data?.userId ?? null\n\n    if (error) {\n      if (error.code === 'PGRST116') {\n        // Genuine \"0 rows\" (DB enforces uniqueness on provider+providerAccountId,\n        // so >1 rows can't surface as PGRST116 here). Safe to persist for 24h.\n        invalidTokens.add(lookupToken)\n      } else {\n        // Transient DB error — log for observability but only cache in-memory\n        // so recovery on next deploy doesn't require waiting out the 24h TTL.\n        logger.error('[USER] accounts lookup failed', { error, lookupToken, providerAccountId })\n        invalidTokens.addEphemeral(lookupToken)\n      }\n      lookingupToken.delete(lookupToken)\n      return {\n        reason: `Error looking up userId by providerAccountId: ${error.message}`,\n        result: null,\n      }\n    }\n  }\n\n  if (userId === null || userId.length === 0) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No userId found', result: null }\n  }\n\n  // Fetch user by `twitchId` and `token`\n  const { data: user, error: userError } = await supabase\n    .from('users')\n    .select(\n      `\n    id,\n    name,\n    mmr,\n    steam32Id,\n    stream_online,\n    stream_start_date,\n    beta_tester,\n    locale,\n    banned_at,\n    subscriptions (\n      id,\n      tier,\n      status,\n      isGift\n    ),\n    Account:accounts (\n      refresh_token,\n      scope,\n      expires_at,\n      requires_refresh,\n      expires_in,\n      obtainment_timestamp,\n      access_token,\n      providerAccountId\n    ),\n    SteamAccount:steam_accounts (\n      mmr,\n      connectedUserIds,\n      steam32Id,\n      name,\n      leaderboard_rank\n    ),\n    settings (\n      key,\n      value\n    )\n  `\n    )\n    .eq('id', userId)\n    .single()\n\n  // Handle errors\n  if (userError) {\n    if (userError.code === 'PGRST116') {\n      // Genuine \"0 rows\" — user was deleted (users.id is the primary key so\n      // >1 rows can't surface as PGRST116). Safe to persist for 24h.\n      invalidTokens.add(lookupToken)\n    } else {\n      // Transient DB error — log for observability but only cache in-memory.\n      logger.error('[USER] users lookup failed', { error: userError, lookupToken })\n      invalidTokens.addEphemeral(lookupToken)\n    }\n    lookingupToken.delete(lookupToken)\n    return { reason: `Error fetching user from supabase: ${userError.message}`, result: null }\n  }\n\n  if (!user?.id) {\n    logger.info('Invalid token', { token: lookupToken })\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No user or user.id found', result: null }\n  }\n\n  // Hard gate: banned user. Persist in invalidTokens so subsequent GSI POSTs\n  // short-circuit at the top of getDBUser without re-hitting the DB. The\n  // dota watcher's UPDATE:users handler adds to invalidTokens on the\n  // null→set banned_at transition so a live ban is effective immediately.\n  if (user.banned_at !== null && user.banned_at !== undefined && user.banned_at.length > 0) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'User is banned', result: null }\n  }\n\n  // If they require a refresh, don't cache them\n  const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account\n  if (Account?.requires_refresh === true) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'Account requires refresh', result: null }\n  }\n\n  client = findUser(user.id)\n  if (client) {\n    lookingupToken.delete(lookupToken)\n    return { reason: 'Client found by user.id', result: client }\n  }\n\n  if (Account === null || Account === undefined) {\n    logger.info('Invalid token missing Account??', { token: lookupToken })\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No Account found', result: undefined }\n  }\n  let subscription: SocketClient['subscription'] | undefined\n  if (Array.isArray(user.subscriptions) && user.subscriptions.length > 0) {\n    const activeSubscription =\n      user.subscriptions.find((sub: SubscriptionRow) => isSubscriptionActive(sub)) ??\n      user.subscriptions[0]\n    subscription = {\n      ...activeSubscription,\n    }\n  }\n\n  const userInfo = {\n    ...user,\n    Account: {\n      ...Account,\n      obtainment_timestamp:\n        Account.obtainment_timestamp === null ||\n        Account.obtainment_timestamp === undefined ||\n        Account.obtainment_timestamp === ''\n          ? null\n          : new Date(Account.obtainment_timestamp),\n      requires_refresh: Account.requires_refresh ?? false,\n    },\n    mmr: user.mmr || user.SteamAccount[0]?.mmr || 0,\n    steam32Id:\n      user.steam32Id === null || user.steam32Id === undefined || user.steam32Id === 0\n        ? (user.SteamAccount[0]?.steam32Id ?? 0)\n        : user.steam32Id,\n    stream_start_date:\n      user.stream_start_date === null ||\n      user.stream_start_date === undefined ||\n      user.stream_start_date.length === 0\n        ? null\n        : new Date(user.stream_start_date),\n    subscription,\n    token: user.id,\n  }\n\n  const gsiHandler = gsiHandlers.get(userInfo.id) ?? createGSIHandler(userInfo)\n  gsiHandlers.set(userInfo.id, gsiHandler)\n\n  twitchIdToToken.set(Account.providerAccountId, userInfo.id)\n  twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)\n  lookingupToken.delete(lookupToken)\n  invalidTokens.delete(userInfo.id)\n\n  return { reason: 'User successfully retrieved', result: userInfo }\n}"
-          }
-        ],
-        "message": "async function `getDBUser` has a complexity of 52. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "a6d16e1e6ef66894ee81d88cba224d782c728eb0a7c57a1059be763e1593fa0e": {
       "count": 1,
       "diagnostic": {
@@ -21178,26 +21066,6 @@
         "severity": "error"
       }
     },
-    "a8621034b5e9029281ffc2f2083ae495e690ca6aceddbf6d7aa742e579c519d6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "twitchIdToToken.set(Account.providerAccountId, userInfo.id)",
-              "twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)"
-            ],
-            "message": "",
-            "span": "Account.providerAccountId"
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type string.",
-        "severity": "error"
-      }
-    },
     "a86283113b694cbaea969355f1c64ffd6495dfad335295b321c8111f53ab29a1": {
       "count": 1,
       "diagnostic": {
@@ -21355,26 +21223,6 @@
           }
         ],
         "message": "This dictionary's unknown value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
-        "severity": "error"
-      }
-    },
-    "a9f90638e0515ab4823c4595948ac34a92393fc5faff25448d4f70df5edfd39f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,",
-              "},"
-            ],
-            "message": "",
-            "span": "requires_refresh"
-          }
-        ],
-        "message": "Unsafe member access .requires_refresh on an `any` value.",
         "severity": "error"
       }
     },
@@ -22447,26 +22295,6 @@
           }
         ],
         "message": "This assertion chain discards type evidence. Keep the original precise type, or parse untrusted input at its boundary before narrowing it.",
-        "severity": "error"
-      }
-    },
-    "b3276a6e1d9a75083b3d3fea90a32be75c3da0a7a2e101fbe786748e6de84a27": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "? null",
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
         "severity": "error"
       }
     },
@@ -24507,26 +24335,6 @@
         "severity": "error"
       }
     },
-    "c5a2858dec1153fd9bb3386ba2a46c53f2c62ab22ae58caa3fe2684ba7eabd4f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "? null",
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,"
-            ],
-            "message": "",
-            "span": "Account.obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type string | number | Date.",
-        "severity": "error"
-      }
-    },
     "c5bbc2c249ec9987c8765d884630b039289fb39d3125484a9e8f4a10c4782bb3": {
       "count": 1,
       "diagnostic": {
@@ -25585,26 +25393,6 @@
         "severity": "error"
       }
     },
-    "cd849f503d065a287638c9d6705e4689bd2ce73f7e20e99eaf1c40b6accb037c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "// If they require a refresh, don't cache them",
-              "const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account",
-              "if (Account?.requires_refresh === true) {"
-            ],
-            "message": "",
-            "span": "Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
     "cde360853f02c503c660cb10a2f6280bb908e5cb6bfe4f115655a97c80f6217d": {
       "count": 1,
       "diagnostic": {
@@ -26418,26 +26206,6 @@
           }
         ],
         "message": "Unsafe type assertion: type '{ minS: number; maxS: number; }' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
-    "d490abd2a1ae721b442c55dab72c3ef4142958531ef570c5cc14edd749a133ea": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "Account.obtainment_timestamp === null ||",
-              "Account.obtainment_timestamp === undefined ||",
-              "Account.obtainment_timestamp === ''"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
         "severity": "error"
       }
     },
@@ -27662,22 +27430,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "ddb6635fba099ddbdfe925d8e6dfa9faf56ca6287e8342c3d4b05a33957d1c1f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(cognitive-complexity)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": ["", "export default async function getDBUser({", "token,"],
-            "message": "",
-            "span": "getDBUser"
-          }
-        ],
-        "message": "Refactor this function to reduce its Cognitive Complexity from 30 to the 20 allowed.",
         "severity": "error"
       }
     },
@@ -29759,26 +29511,6 @@
           }
         ],
         "message": "Prefer `async`/`await` to the callback pattern",
-        "severity": "error"
-      }
-    },
-    "ed0d0346e452aa247410d54ac8c7d9f8d75901435b0eeefde69496f89f012f22": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "Account.obtainment_timestamp === undefined ||",
-              "Account.obtainment_timestamp === ''",
-              "? null"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
         "severity": "error"
       }
     },
