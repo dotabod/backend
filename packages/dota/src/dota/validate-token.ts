@@ -106,14 +106,15 @@ export const validateTokenRequest = async function validateTokenRequest(
       return admitPacket(client, req.body, res)
     }
 
-    invalidTokens.add(token)
+    // getDBUser already blocked the token for as long as the failure warrants.
     replyDiscarded(res, 'invalid')
     return false
   } catch (error) {
     logger.info('[GSI] Error checking auth', {
       error: error instanceof Error ? error.name : 'unknown',
     })
-    invalidTokens.add(token)
+    // An unexpected error is not proof of a bad token, so never persist it.
+    invalidTokens.addEphemeral(token)
     replyDiscarded(res, 'invalid')
     return false
   } finally {

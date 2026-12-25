@@ -2434,6 +2434,26 @@
         "severity": "error"
       }
     },
+    "11066ed7294c2f301b24bc826cdf2034fb1af64b59767f25e9eb1f461651aa4a": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(complexity)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": [
+              "",
+              "private async checkEarlyDCWinner(matchId: string | number) {",
+              "// Prevent multiple concurrent early DC winner checks"
+            ],
+            "message": "",
+            "span": "(matchId: string | number) {\n    // Prevent multiple concurrent early DC winner checks\n    if (this.checkingEarlyDCWinner) {\n      logger.info('[BETS] Already checking early DC winner, skipping duplicate call', {\n        matchId,\n        name: this.client.name,\n      })\n      return\n    }\n\n    this.checkingEarlyDCWinner = true\n\n    // Check if the bet for this match is already closed in the database\n    const { data: matchData, error } = await supabase\n      .from('matches')\n      .select('won')\n      .is('won', null)\n      .eq('matchId', matchId.toString())\n      .eq('userId', this.client.token)\n      .single()\n\n    if (error !== null || matchData === null || matchData === undefined) {\n      logger.info('[BETS] Match already closed or not found, skipping early DC winner check', {\n        error: error?.message,\n        matchId,\n        name: this.client.name,\n      })\n      this.checkingEarlyDCWinner = false\n      return\n    }\n\n    logger.info('[BETS] Streamer exited the match before it ended with a winner', {\n      endingBets: this.endingBets,\n      matchId,\n      name: this.client.name,\n      openingBets: this.openingBets,\n    })\n\n    // Persist a snapshot so unresolved-match messages can show hero / KDA /\n    // score / length. The live packet that triggered the DC has usually shed\n    // these values (hero/player empty, scores back to 0), so the merge prefers\n    // the cached last-in-game snapshot for this match.\n    const cached =\n      this.lastInGameSnapshot?.matchId === matchId.toString() ? this.lastInGameSnapshot : null\n    const snapshotMatch = buildUnresolvedSnapshot({\n      cached,\n      gsi: this.client.gsi,\n      matchId: matchId.toString(),\n      now: new Date(),\n    })\n    // Only write while still unresolved and only if no snapshot exists yet, so a\n    // concurrent resolution can't be clobbered and re-entry can't reset updated_at\n    // (the reminder's 10-minute anchor). hero_name is set at bet-open and again\n    // on hero swap — only overwrite it when we actually have one.\n    const kdaForDb = {\n      assists: snapshotMatch.kda?.assists ?? null,\n      deaths: snapshotMatch.kda?.deaths ?? null,\n      duration: snapshotMatch.kda?.duration ?? null,\n      kills: snapshotMatch.kda?.kills ?? null,\n    }\n    await supabase\n      .from('matches')\n      .update({\n        ...(snapshotMatch.hero_name !== null &&\n        snapshotMatch.hero_name !== undefined &&\n        snapshotMatch.hero_name.length > 0\n          ? { hero_name: snapshotMatch.hero_name }\n          : {}),\n        dire_score: snapshotMatch.dire_score,\n        kda: kdaForDb,\n        radiant_score: snapshotMatch.radiant_score,\n        updated_at: snapshotMatch.updated_at,\n      })\n      .match({ matchId: matchId.toString(), userId: this.client.token })\n      .is('won', null)\n      .is('kda', null)\n\n    // Check if player is high MMR (8500+)\n    const isHighMmr = is8500Plus(this.client)\n\n    if (isHighMmr) {\n      // For high MMR players, skip automatic retries and prompt for manual resolution\n      logger.info('[BETS] High MMR player detected, prompting for manual resolution', {\n        matchId,\n        mmr: this.getMmr(),\n        name: this.client.name,\n      })\n\n      // Set pending manual resolution flag in Redis\n      await this.flagManualResolution(matchId)\n\n      // Send chat message to notify mods\n      const tellChatBets = getValueOrDefault(\n        DBSettings.tellChatBets,\n        this.client.settings,\n        this.client.subscription\n      )\n      if (tellChatBets && this.client.stream_online) {\n        say(\n          this.client,\n          t('bets.manualResolution', {\n            details: formatUnresolvedMatch(snapshotMatch),\n            emote: 'PauseChamp',\n            lng: this.client.locale,\n            matchId,\n          })\n        )\n      }\n\n      this.checkingEarlyDCWinner = false\n      return\n    }\n\n    // Set up retry parameters for lower MMR players\n    // Try up to 5 times\n    const MAX_RETRIES = 5\n    // 30 seconds between retries (total 2.5 minutes)\n    const RETRY_DELAY = 30_000\n    let retryCount = 0\n\n    const attemptFetchMatchData = async (): Promise<void> => {\n      // Check if they rejoined the match they disconnected from\n      if (this.isBackInMatch(matchId)) {\n        logger.info('[BETS] Streamer rejoined the match, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        // Let the next exit from this match start a fresh check\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      // Check if the bet for this match is already closed in the database\n      const { data: matchNotEnded, error } = await supabase\n        .from('matches')\n        .select('won')\n        // Null means there is a winner of this match\n        .is('won', null)\n        .eq('matchId', matchId.toString())\n        .eq('userId', this.client.token)\n        .single()\n\n      if (matchNotEnded === null || matchNotEnded === undefined || error !== null) {\n        logger.info('[BETS] Match already ended, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        return\n      }\n\n      if (retryCount >= MAX_RETRIES) {\n        // Handle exhausting all retries - prompt for manual resolution instead of refunding\n        if (this.client.stream_online) {\n          logger.info(\n            'Exceeded maximum retries for early DC match check, prompting for manual resolution',\n            {\n              matchId,\n              name: this.client.name,\n            }\n          )\n\n          // Set pending manual resolution flag in Redis\n          await this.flagManualResolution(matchId)\n\n          // Send chat message to notify mods\n          const tellChatBets = getValueOrDefault(\n            DBSettings.tellChatBets,\n            this.client.settings,\n            this.client.subscription\n          )\n          if (tellChatBets) {\n            say(\n              this.client,\n              t('bets.manualResolution', {\n                details: formatUnresolvedMatch(snapshotMatch),\n                emote: 'PauseChamp',\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n          }\n        }\n\n        // Reset the flag since we've exhausted retries\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      try {\n        // Request match data from Steam socket\n        const getMatchDetailsPromise = new Promise<MatchMinimalDetailsResponse>(\n          (resolve, reject) => {\n            steamSocket.emit(\n              'getMatchMinimalDetails',\n              { match_id: Number(matchId) },\n              (err: unknown, response: MatchMinimalDetailsResponse) => {\n                if (err !== null && err !== undefined) {\n                  reject(err)\n                } else {\n                  resolve(response)\n                }\n              }\n            )\n          }\n        )\n\n        const response = await getMatchDetailsPromise\n        const matchData = response?.matches?.[0]\n\n        // Check if we got a valid response with match outcome\n        if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          [\n            EMatchOutcome.k_EMatchOutcome_RadVictory,\n            EMatchOutcome.k_EMatchOutcome_DireVictory,\n          ].includes(matchData.match_outcome)\n        ) {\n          logger.info('Successfully retrieved match result for early DC', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Determine winner based on match outcome\n          // k_EMatchOutcome_RadVictory = 2, k_EMatchOutcome_DireVictory = 3\n          const winningTeam =\n            matchData.match_outcome === EMatchOutcome.k_EMatchOutcome_RadVictory\n              ? 'radiant'\n              : 'dire'\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          await this.closeBets(winningTeam, response)\n        } else if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          matchData.match_outcome > EMatchOutcome.k_EMatchOutcome_DireVictory\n        ) {\n          // Not scored\n          logger.info('Match not scored, skipping early DC winner check', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          logger.info('This is likely a no stats recorded match', {\n            matchId,\n            name: this.client.name,\n          })\n\n          if (this.client.stream_online) {\n            say(\n              this.client,\n              t('bets.notScored', {\n                emote: 'D:',\n                key: DBSettings.tellChatBets,\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n            const predictionResponse = await supabase\n              .from('matches')\n              .select('predictionId')\n              .eq('matchId', matchId.toString())\n              .eq('userId', this.client.token)\n              .is('won', null)\n              .single()\n            if (\n              predictionResponse.data?.predictionId !== null &&\n              predictionResponse.data?.predictionId !== undefined &&\n              predictionResponse.data.predictionId.length > 0\n            ) {\n              const oldBetId = await refundTwitchBet(\n                this.getChannelId(),\n                predictionResponse.data.predictionId\n              )\n              if (oldBetId !== null && oldBetId !== undefined && oldBetId.length > 0) {\n                await supabase\n                  .from('matches')\n                  .update({ predictionId: null, updated_at: new Date().toISOString() })\n                  .eq('predictionId', oldBetId)\n              }\n            }\n          }\n          // No-stats match can never be resolved with !won/!lost; don't nag for it.\n          await this.suppressUnresolvedReminder(matchId)\n          await this.resetClientState()\n          return\n        } else {\n          // Invalid response, retry after delay\n          retryCount += 1\n          logger.info('Invalid match data response, scheduling retry', {\n            matchId,\n            maxRetries: MAX_RETRIES,\n            name: this.client.name,\n            response,\n            retryCount,\n          })\n\n          setTimeout(attemptFetchMatchData, RETRY_DELAY)\n        }\n      } catch (error) {\n        // Error occurred, retry after delay\n        retryCount += 1\n        logger.error('Error in early DC match check, scheduling retry', {\n          error,\n          matchId,\n          maxRetries: MAX_RETRIES,\n          name: this.client.name,\n          retryCount,\n        })\n\n        setTimeout(attemptFetchMatchData, RETRY_DELAY)\n      }\n    }\n\n    try {\n      // Start the first attempt\n      await attemptFetchMatchData()\n    } catch (error) {\n      // If any uncaught error occurs, reset the flag\n      logger.error('Uncaught error in checkEarlyDCWinner', {\n        error,\n        matchId,\n        name: this.client.name,\n      })\n      this.checkingEarlyDCWinner = false\n    }\n  }"
+          }
+        ],
+        "message": "private async method `checkEarlyDCWinner` has a complexity of 23. Maximum allowed is 20.",
+        "severity": "error"
+      }
+    },
     "1129012190844b9b83f26c9e1849e44f88b96d2b41c6474bd35df344fa38f5a9": {
       "count": 1,
       "diagnostic": {
@@ -4852,26 +4872,6 @@
         "severity": "error"
       }
     },
-    "269b62202bf5885d0451497b8e2650580a3ca56e16b08da76223070cc9f1fed9": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "async closeBets(winningTeam: Team | null = null, gcData?: MatchClosingDetailsResponse) {",
-              "if (this.endingBets) {"
-            ],
-            "message": "",
-            "span": "(winningTeam: Team | null = null, gcData?: MatchClosingDetailsResponse) {\n    if (this.endingBets) {\n      return\n    }\n    this.endingBets = true\n\n    try {\n      const match = gcData?.matches?.[0]\n      const longMatchId = match?.match_id\n        ? (() => {\n            const id = new Long(match.match_id.low, match.match_id.high).toString()\n            const numId = Number(id)\n            return !Number.isNaN(numId) && numId > 1 ? id : undefined\n          })()\n        : undefined\n      const matchId = (await redisClient.client.get(`${this.client.token}:matchId`)) ?? longMatchId\n      const player = match?.players?.find(\n        (player) => player.account_id === Number(this.client.gsi?.player?.accountid)\n      )\n      const gcTeam =\n        player?.team_number === DotaGcTeam.DOTA_GC_TEAM_GOOD_GUYS\n          ? 'radiant'\n          : player?.team_number === DotaGcTeam.DOTA_GC_TEAM_BAD_GUYS\n            ? 'dire'\n            : null\n      const myTeam: Team | null =\n        typeof player?.team_number === 'number'\n          ? (gcTeam ?? null)\n          : (parseTeam(await redisClient.client.get(`${this.client.token}:playingTeam`)) ??\n            (this.client.gsi?.player?.team_name === 'radiant' ||\n            this.client.gsi?.player?.team_name === 'dire'\n              ? this.client.gsi?.player?.team_name\n              : null))\n\n      if (this.openingBets || matchId === null || matchId === undefined || matchId.length === 0) {\n        logger.debug('[BETS] Not closing bets', {\n          endingBets: this.endingBets,\n          name: this.client.name,\n          openingBets: this.openingBets,\n          playingMatchId: matchId,\n        })\n\n        if (matchId === null || matchId === undefined || matchId.length === 0) {\n          await this.resetClientState()\n        }\n        return\n      }\n\n      const betsEnabled = getValueOrDefault(\n        DBSettings.bets,\n        this.client.settings,\n        this.client.subscription\n      )\n      const heroSlot =\n        player?.player_slot ?? (await getRedisNumberValue(`${this.client.token}:playingHeroSlot`))\n      const heroName =\n        getHeroById(player?.hero_id)?.key ??\n        (await redisClient.client.get(`${this.client.token}:playingHero`))\n\n      const localWinner = this.resolveWinner(winningTeam, matchId)\n\n      // An early without waiting for ancient to blow up\n      // We have to check every few seconds with an api to see if the match is over\n      if (!localWinner) {\n        void this.checkEarlyDCWinner(matchId)\n        return\n      }\n\n      const scores = buildClosingScores({\n        gcMatch: match,\n        gcPlayer: player,\n        gsi: this.client.gsi,\n      })\n      const won = myTeam === localWinner\n      logger.info('[BETS] end bets won data', {\n        channel: this.client.name,\n        localWinner,\n        myTeam,\n        playingMatchId: matchId,\n        won,\n      })\n\n      // Both or one undefined\n      if (!myTeam) {\n        // Very rare case, but it can happen. Once every 7 days\n        logger.error('[BETS] trying to end bets but did not find localWinner or myTeam', {\n          channel: this.client.name,\n          matchId,\n        })\n        return\n      }\n\n      logger.debug('[BETS] Running end bets to award mmr and close predictions', {\n        matchId,\n        name: this.client.name,\n      })\n\n      const channel = this.client.name\n\n      // Pretty rare case, 26 times in 7 days. Usually when they test Dotabod in a custom lobby\n      // Custom lobbies create a match ID but don't report any stats\n      if (\n        (this.client.gsi?.map?.dire_score === null ||\n          this.client.gsi?.map?.dire_score === undefined ||\n          this.client.gsi.map.dire_score === 0) &&\n        (this.client.gsi?.map?.radiant_score === null ||\n          this.client.gsi?.map?.radiant_score === undefined ||\n          this.client.gsi.map.radiant_score === 0) &&\n        // After an early DC the live GSI can already be the next match, still at 0-0\n        this.client.gsi?.map?.matchid === matchId\n      ) {\n        logger.info('This is likely a no stats recorded match', {\n          matchId,\n          name: this.client.name,\n        })\n\n        if (this.client.stream_online) {\n          say(\n            this.client,\n            t('bets.notScored', {\n              emote: 'D:',\n              key: DBSettings.tellChatBets,\n              lng: this.client.locale,\n              matchId,\n            })\n          )\n          const predictionResponse = await supabase\n            .from('matches')\n            .select('predictionId')\n            .eq('matchId', matchId)\n            .eq('userId', this.client.token)\n            .is('won', null)\n            .single()\n          if (\n            predictionResponse.data?.predictionId !== null &&\n            predictionResponse.data?.predictionId !== undefined &&\n            predictionResponse.data.predictionId.length > 0\n          ) {\n            const oldBetId = await refundTwitchBet(\n              this.getChannelId(),\n              predictionResponse.data.predictionId\n            )\n            if (oldBetId !== null && oldBetId !== undefined && oldBetId.length > 0) {\n              await supabase\n                .from('matches')\n                .update({ predictionId: null, updated_at: new Date().toISOString() })\n                .eq('predictionId', oldBetId)\n            }\n          }\n        }\n        // No-stats match can never be resolved with !won/!lost; don't nag for it.\n        await this.suppressUnresolvedReminder(matchId)\n        await this.resetClientState()\n        return\n      }\n\n      // 0 is a correct lobby type meaning unranked\n      // https://github.com/dotabod/backend/issues/373#issuecomment-2366822786\n      // Default to ranked if we don't have valid data\n      const playingLobbyType = await getRedisNumberValue(\n        `${matchId}:${this.client.token}:lobbyType`\n      )\n      const playingGameMode = await getRedisNumberValue(`${matchId}:${this.client.token}:gameMode`)\n\n      // Use the lobby type from Redis if it exists (including 0)\n      // Otherwise default to ranked\n      const localLobbyType = playingLobbyType ?? LOBBY_TYPE_RANKED\n\n      const isParty = getValueOrDefault(DBSettings.onlyParty, this.client.settings)\n\n      await this.updateMMR({\n        // 22 is game mode for normal game non turbo\n        gameMode: playingGameMode ?? 22,\n        heroName,\n        heroSlot,\n        increase: won,\n        isParty,\n        lobbyType: localLobbyType,\n        matchId,\n        myTeam,\n        scores,\n      })\n\n      await this.storeLeaderboardStanding()\n\n      const TreadToggleData = this.treadsData\n      const toggleHandler = async () => {\n        const treadToggleData = await redisClient.getJson<typeof TreadToggleData>(\n          `${this.client.token}:treadtoggle`\n        )\n\n        if (\n          treadToggleData?.treadToggles !== null &&\n          treadToggleData?.treadToggles !== undefined &&\n          treadToggleData.treadToggles > 0 &&\n          this.client.stream_online\n        ) {\n          say(\n            this.client,\n            t('treadToggle', {\n              count: treadToggleData.treadToggles,\n              lng: this.client.locale,\n              manaCount: treadToggleData.manaSaved,\n              matchId,\n            })\n          )\n        }\n      }\n\n      try {\n        void toggleHandler()\n      } catch (error) {\n        logger.error('err toggleHandler', { error })\n      }\n\n      let predictionId: string | null = null\n      if (betsEnabled) {\n        try {\n          const predictionResponse = await supabase\n            .from('matches')\n            .select('predictionId')\n            .eq('matchId', matchId.toString())\n            .eq('userId', this.client.token)\n            .single()\n\n          if (\n            !predictionResponse.error &&\n            typeof predictionResponse.data?.predictionId === 'string' &&\n            predictionResponse.data.predictionId.length > 0\n          ) {\n            predictionId = predictionResponse.data.predictionId\n          } else {\n            logger.info('[BETS] Skipping Twitch closure because predictionId is unavailable', {\n              channel,\n              error: predictionResponse.error?.message,\n              matchId,\n            })\n          }\n        } catch (error) {\n          logger.info('[BETS] Skipping Twitch closure because predictionId is unreadable', {\n            channel,\n            error: error instanceof Error ? error.message : error,\n            matchId,\n          })\n        }\n      }\n\n      delayedQueue.addTask(getStreamDelay(this.client.settings, this.client.subscription), () => {\n        const message = won\n          ? t('bets.won', { emote: 'Happi', lng: this.client.locale })\n          : t('bets.lost', { emote: 'Happi', lng: this.client.locale })\n\n        say(this.client, message, { chattersKey: 'matchOutcome', delay: false })\n\n        if (\n          !betsEnabled ||\n          predictionId === null ||\n          predictionId === undefined ||\n          predictionId.length === 0\n        ) {\n          logger.debug('Bets are not enabled or no prediction was opened, stopping here', {\n            name: this.client.name,\n          })\n          this.resetClientState().catch(() => {\n            //\n          })\n          return\n        }\n\n        closeTwitchBet(\n          won,\n          this.getChannelId(),\n          matchId,\n          this.client.settings,\n          this.client.subscription\n        )\n          .then(() => {\n            logger.info('[BETS] end bets', {\n              didWin: won,\n              event: 'end_bets',\n              matchId,\n              name: this.client.name,\n              player_team: myTeam,\n              winning_team: localWinner,\n            })\n          })\n          .catch((error: unknown) => {\n            logger.error('[BETS] Error closing twitch bet', {\n              channel,\n              e: error instanceof Error ? error.message : error,\n              matchId,\n            })\n          })\n          .finally(() => {\n            this.resetClientState().catch((error) => {\n              logger.error('Error resetting client state', { error })\n            })\n          })\n      })\n    } catch (error) {\n      logger.error('Error closing bets', { error, name: this.client.name })\n    } finally {\n      this.endingBets = false\n    }\n  }"
-          }
-        ],
-        "message": "async method `closeBets` has a complexity of 78. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "26e117cd4170ff13fd89f951ef3b6b7c9fe1aad32770917691164497df70c89e": {
       "count": 1,
       "diagnostic": {
@@ -6692,26 +6692,6 @@
             ],
             "message": "",
             "span": "vi.doMock('../../../../twitch/lib/open-twitch-bet', () => ({\n      openTwitchBet: async () => {},\n    }))"
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "354f29534d9320751368fbdad814733ff2d4eaf420be68f23c71962ee438f316": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "packages/dota/src/dota/__tests__/clear-cache-for-user.test.ts",
-        "labels": [
-          {
-            "context": [
-              "// re-export surface that clearCacheForUser depends on.",
-              "vi.doMock(import('../gsi-handler'), () => ({",
-              "deleteRedisData: async () => {},"
-            ],
-            "message": "",
-            "span": "vi.doMock(import('../gsi-handler'), () => ({\n  deleteRedisData: async () => {},\n}))"
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
@@ -9546,22 +9526,6 @@
         "severity": "error"
       }
     },
-    "4964d4ad85fa96fb0bc268dfc2fbbe7e0406ff0cefeb5177c94126513ef45b6f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": ["*/", "async setupOBSBlockers(state?: string) {", "try {"],
-            "message": "",
-            "span": "(state?: string) {\n    try {\n      if (isSpectator(this.client.gsi) || isArcade(this.client.gsi)) {\n        const blockType = isSpectator(this.client.gsi) ? 'spectator' : 'arcade'\n        if (this.blockCache === blockType) {\n          return\n        }\n\n        this.emitBadgeUpdate()\n        this.emitWLUpdate()\n        this.emitBlockEvent({ blockType, state })\n\n        if (blockType === 'spectator') {\n          await this.emitNotablePlayers()\n        }\n        return\n      }\n\n      // TODO: if the game is matchid 0 also dont show these? ie bot match. hero demo are type 'arcade'\n\n      const heroName: string | undefined = this.client.gsi?.hero?.name\n      const heroPicked = (this.client.gsi?.hero?.id ?? 0) > 0\n      const heroLockedIn = heroName?.startsWith('npc_') === true\n      const heroNotLockedIn = heroName === ''\n      const pickingPhase = pickSates.includes(state ?? '')\n\n      // Picked hero, but enemy can't see yet\n      if (pickingPhase && heroPicked && heroNotLockedIn) {\n        // invasive hero blocking overlay that hides all picked hero info\n        this.emitBlockEvent({ blockType: 'strategy', state })\n        return\n      }\n\n      // Picked hero, enemy can see it now\n      if (pickingPhase && heroPicked && heroLockedIn) {\n        // less invasive strategy that shows our hero but hides teammates\n        this.emitBlockEvent({ blockType: 'strategy-2', state })\n        return\n      }\n\n      // Check what needs to be blocked\n      const matchingBlocker = blockTypes.find((blocker) => blocker.states.includes(state ?? ''))\n      const hasValidBlocker = !!matchingBlocker\n      const isMainScreenState = [\n        'DOTA_GAMERULES_STATE_INIT',\n        'DOTA_GAMERULES_STATE_POST_GAME',\n      ].includes(state ?? '')\n\n      // Refresh the unresolved-match cache on every GSI tick while playing —\n      // not only on the state transition into 'playing'. Capturing once at\n      // game-start leaves the cache frozen at 0/0/0, 0-0, ~0s, which is what\n      // showed up in chat after early DCs.\n      if (matchingBlocker?.type === 'playing') {\n        this.captureInGameSnapshot()\n      }\n\n      const emittedBlockType =\n        isMainScreenState && matchingBlocker?.type === 'empty' ? null : matchingBlocker?.type\n\n      if (matchingBlocker !== undefined && this.blockCache !== emittedBlockType) {\n        this.emitBlockEvent({ blockType: emittedBlockType ?? null, state })\n\n        // POST_GAME and INIT are valid no-block states, but they are also the final reliable\n        // signals for clients that leave before GSI sends a packet without map data. Start the\n        // normal match resolution path here so Redis state cannot survive until the next match.\n        if (isMainScreenState && matchingBlocker.type === 'empty') {\n          const trackedMatchId = await redisClient.client.get(`${this.client.token}:matchId`)\n          if (trackedMatchId !== null && trackedMatchId.length > 0) {\n            await this.closeBets()\n          }\n        }\n\n        if (matchingBlocker.type === 'playing') {\n          emitMinimapBlockerStatus(this.client)\n          this.emitBadgeUpdate()\n          this.emitWLUpdate()\n\n          try {\n            await maybeSendRoshAegisEvent(this.client.token, this.client)\n          } catch (error) {\n            logger.error('err maybeSendRoshAegisEvent', { error })\n          }\n        }\n      }\n\n      // No blocker changes, don't emit any socket message\n      if (!hasValidBlocker && !this.blockCache) {\n        return\n      }\n\n      // Unblock all, we are disconnected from the match\n      if (!hasValidBlocker && this.blockCache) {\n        logger.debug('[BETS] Close bets because unblocked all', {\n          blockCache: this.blockCache,\n          hasValidBlocker,\n          name: this.client.name,\n          state,\n        })\n\n        await sendExtensionPubSubBroadcastMessageIfChanged(this, null).catch((error) => {\n          logger.error('err sendExtensionPubSubBroadcastMessageIfChanged', { error })\n        })\n        this.emitBlockEvent({ blockType: null, state })\n        await this.closeBets()\n        return\n      }\n    } catch (error) {\n      logger.error('Error in setupOBSBlockers', {\n        error,\n        name: this.client?.name,\n        state,\n      })\n    }\n  }"
-          }
-        ],
-        "message": "async method `setupOBSBlockers` has a complexity of 41. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "49703ddef4a6f0a6d2458ed27edf0d23698b6d1285a78f8d441a28977d830b67": {
       "count": 1,
       "diagnostic": {
@@ -9635,22 +9599,6 @@
           }
         ],
         "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
-        "severity": "error"
-      }
-    },
-    "49b349c8cb32daafb2e7c7feb77252a0391c6bfd34ad20ad6ede3bc87bd5a201": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": ["...user,", "Account: {", "...Account,"],
-            "message": "",
-            "span": "Account: {\n      ...Account,\n      obtainment_timestamp:\n        Account.obtainment_timestamp === null ||\n        Account.obtainment_timestamp === undefined ||\n        Account.obtainment_timestamp === ''\n          ? null\n          : new Date(Account.obtainment_timestamp),\n      requires_refresh: Account.requires_refresh ?? false,\n    }"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
@@ -11101,6 +11049,26 @@
         "severity": "error"
       }
     },
+    "555ee17eacc44d26f2c18f1e9118197fd0a10f3fa5dec7b12b48a082352152ad": {
+      "count": 1,
+      "diagnostic": {
+        "code": "anti-slop(no-module-mocking)",
+        "file": "packages/dota/src/dota/__tests__/clear-cache-for-user.test.ts",
+        "labels": [
+          {
+            "context": [
+              "// re-export surface that clearCacheForUser depends on.",
+              "vi.doMock(import('../gsi-handler'), () => ({",
+              "deleteRedisData: async () => await Promise.resolve(true),"
+            ],
+            "message": "",
+            "span": "vi.doMock(import('../gsi-handler'), () => ({\n  deleteRedisData: async () => await Promise.resolve(true),\n}))"
+          }
+        ],
+        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
+        "severity": "error"
+      }
+    },
     "556018db5905b8cf4e40a10dab82834408b79dc487769da8231c22b3665515af": {
       "count": 1,
       "diagnostic": {
@@ -11219,6 +11187,22 @@
           }
         ],
         "message": "This dictionary's unknown value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
+        "severity": "error"
+      }
+    },
+    "562602c9b9b07207a46c51e0d319686a7feb235c8ae52850ced948b664100962": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(no-useless-return)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": ["await this.unblockAll(state)", "return", "}"],
+            "message": "",
+            "span": "return"
+          }
+        ],
+        "message": "Unnecessary return statement.",
         "severity": "error"
       }
     },
@@ -11677,26 +11661,6 @@
         "severity": "error"
       }
     },
-    "5a5171c63a291454d3dbae71a8eaba04da1626292bc2dc50ac89630a799d1f1c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,",
-              "},"
-            ],
-            "message": "",
-            "span": "requires_refresh: Account.requires_refresh ?? false"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
     "5a53c9191570cc58f44e2fa654cb215c84bf58393ed18eb71a0789026d55ac28": {
       "count": 1,
       "diagnostic": {
@@ -11962,26 +11926,6 @@
           }
         ],
         "message": "Parameter '_index' is declared but never used.",
-        "severity": "error"
-      }
-    },
-    "5bc4aee831611374f137636eb8337395d5a19f2dc2686440cac10307833f77f5": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-undefined-assignment)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "await deleteRedisData(this.client)",
-              "this.blockCache = undefined",
-              "this.mapBlocker.resetData()"
-            ],
-            "message": "",
-            "span": "undefined"
-          }
-        ],
-        "message": "Use null instead.",
         "severity": "error"
       }
     },
@@ -12374,6 +12318,22 @@
           }
         ],
         "message": "Make sure that using this pseudorandom number generator is safe here.",
+        "severity": "error"
+      }
+    },
+    "5fca4569a81c4f8b85ca1710f977ee0500ca9292a218b24c4d5083df505cc663": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(complexity)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": ["*/", "async setupOBSBlockers(state?: string) {", "try {"],
+            "message": "",
+            "span": "(state?: string) {\n    try {\n      if (isSpectator(this.client.gsi) || isArcade(this.client.gsi)) {\n        const blockType = isSpectator(this.client.gsi) ? 'spectator' : 'arcade'\n        if (this.blockCache === blockType) {\n          return\n        }\n\n        this.emitBadgeUpdate()\n        this.emitWLUpdate()\n        this.emitBlockEvent({ blockType, state })\n\n        if (blockType === 'spectator') {\n          await this.emitNotablePlayers()\n        }\n        return\n      }\n\n      // TODO: if the game is matchid 0 also dont show these? ie bot match. hero demo are type 'arcade'\n\n      const heroName: string | undefined = this.client.gsi?.hero?.name\n      const heroPicked = (this.client.gsi?.hero?.id ?? 0) > 0\n      const heroLockedIn = heroName?.startsWith('npc_') === true\n      const heroNotLockedIn = heroName === ''\n      const pickingPhase = pickSates.includes(state ?? '')\n\n      // Picked hero, but enemy can't see yet\n      if (pickingPhase && heroPicked && heroNotLockedIn) {\n        // invasive hero blocking overlay that hides all picked hero info\n        this.emitBlockEvent({ blockType: 'strategy', state })\n        return\n      }\n\n      // Picked hero, enemy can see it now\n      if (pickingPhase && heroPicked && heroLockedIn) {\n        // less invasive strategy that shows our hero but hides teammates\n        this.emitBlockEvent({ blockType: 'strategy-2', state })\n        return\n      }\n\n      // Check what needs to be blocked\n      const matchingBlocker = blockTypes.find((blocker) => blocker.states.includes(state ?? ''))\n      const hasValidBlocker = !!matchingBlocker\n      const isMainScreenState = [\n        'DOTA_GAMERULES_STATE_INIT',\n        'DOTA_GAMERULES_STATE_POST_GAME',\n      ].includes(state ?? '')\n\n      // Refresh the unresolved-match cache on every GSI tick while playing —\n      // not only on the state transition into 'playing'. Capturing once at\n      // game-start leaves the cache frozen at 0/0/0, 0-0, ~0s, which is what\n      // showed up in chat after early DCs.\n      if (matchingBlocker?.type === 'playing') {\n        this.captureInGameSnapshot()\n      }\n\n      const emittedBlockType =\n        isMainScreenState && matchingBlocker?.type === 'empty' ? null : matchingBlocker?.type\n\n      if (matchingBlocker !== undefined && this.blockCache !== emittedBlockType) {\n        const previousBlock = this.blockCache\n        this.emitBlockEvent({ blockType: emittedBlockType ?? null, state })\n\n        // POST_GAME and INIT are valid no-block states, but they are also the final reliable\n        // signals for clients that leave before GSI sends a packet without map data. Start the\n        // normal match resolution path here so Redis state cannot survive until the next match.\n        if (isMainScreenState && matchingBlocker.type === 'empty') {\n          const trackedMatchId = await this.readMatchIdToClose(previousBlock)\n          if (trackedMatchId !== null && trackedMatchId.length > 0) {\n            await this.closeBets()\n          }\n        }\n\n        if (matchingBlocker.type === 'playing') {\n          emitMinimapBlockerStatus(this.client)\n          this.emitBadgeUpdate()\n          this.emitWLUpdate()\n\n          try {\n            await maybeSendRoshAegisEvent(this.client.token, this.client)\n          } catch (error) {\n            logger.error('err maybeSendRoshAegisEvent', { error })\n          }\n        }\n      }\n\n      // No blocker changes, don't emit any socket message\n      if (!hasValidBlocker && !this.blockCache) {\n        return\n      }\n\n      // Unblock all, we are disconnected from the match\n      if (!hasValidBlocker && this.blockCache) {\n        await this.unblockAll(state)\n        return\n      }\n    } catch (error) {\n      logger.error('Error in setupOBSBlockers', {\n        error,\n        name: this.client?.name,\n        state,\n      })\n    }\n  }"
+          }
+        ],
+        "message": "async method `setupOBSBlockers` has a complexity of 41. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -14056,6 +14016,26 @@
         "severity": "error"
       }
     },
+    "6e9f23aba874b654bdf76fbe552e59fdb452fe16f700e0e9753eaec2ca2dd8cf": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(use-unknown-in-catch-callback-variable)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": [
+              "}",
+              "await sendExtensionPubSubBroadcastMessageIfChanged(this, null).catch((error) => {",
+              "logger.error('err sendExtensionPubSubBroadcastMessageIfChanged', { error })"
+            ],
+            "message": "",
+            "span": "error"
+          }
+        ],
+        "message": "Prefer the safe `: unknown` for a `catch` callback variable.",
+        "severity": "error"
+      }
+    },
     "6ea58480ec75e9c607fa1fecf7f9ad4390c75ed404c9cb29be2d0899f9472c74": {
       "count": 1,
       "diagnostic": {
@@ -15043,26 +15023,6 @@
         "severity": "error"
       }
     },
-    "7912b7e6ff98b1d46f5c3a6a6bbd0daa386ca4b35e908fc10a9f23120e4d736f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "obtainment_timestamp:",
-              "Account.obtainment_timestamp === null ||",
-              "Account.obtainment_timestamp === undefined ||"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
-        "severity": "error"
-      }
-    },
     "7924983c9c4643b7099aefa27b65804f471cc4284ae0e3a2367200035c8dd08d": {
       "count": 1,
       "diagnostic": {
@@ -15096,6 +15056,26 @@
           }
         ],
         "message": "Remove the declaration of the unused '_isMultilingual' variable.",
+        "severity": "error"
+      }
+    },
+    "79cfece828ee4e2827831eb1e95e960e1f75028aade1aea287f3f76cdbe754bb": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(complexity)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": [
+              "",
+              "const attemptFetchMatchData = async (): Promise<void> => {",
+              "// Check if they rejoined the match they disconnected from"
+            ],
+            "message": "",
+            "span": "async (): Promise<void> => {\n      // Check if they rejoined the match they disconnected from\n      if (this.isBackInMatch(matchId)) {\n        logger.info('[BETS] Streamer rejoined the match, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        // Let the next exit from this match start a fresh check\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      // Check if the bet for this match is already closed in the database\n      const { data: matchNotEnded, error } = await supabase\n        .from('matches')\n        .select('won')\n        // Null means there is a winner of this match\n        .is('won', null)\n        .eq('matchId', matchId.toString())\n        .eq('userId', this.client.token)\n        .single()\n\n      if (matchNotEnded === null || matchNotEnded === undefined || error !== null) {\n        logger.info('[BETS] Match already ended, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        return\n      }\n\n      if (retryCount >= MAX_RETRIES) {\n        // Handle exhausting all retries - prompt for manual resolution instead of refunding\n        if (this.client.stream_online) {\n          logger.info(\n            'Exceeded maximum retries for early DC match check, prompting for manual resolution',\n            {\n              matchId,\n              name: this.client.name,\n            }\n          )\n\n          // Set pending manual resolution flag in Redis\n          await this.flagManualResolution(matchId)\n\n          // Send chat message to notify mods\n          const tellChatBets = getValueOrDefault(\n            DBSettings.tellChatBets,\n            this.client.settings,\n            this.client.subscription\n          )\n          if (tellChatBets) {\n            say(\n              this.client,\n              t('bets.manualResolution', {\n                details: formatUnresolvedMatch(snapshotMatch),\n                emote: 'PauseChamp',\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n          }\n        }\n\n        // Reset the flag since we've exhausted retries\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      try {\n        // Request match data from Steam socket\n        const getMatchDetailsPromise = new Promise<MatchMinimalDetailsResponse>(\n          (resolve, reject) => {\n            steamSocket.emit(\n              'getMatchMinimalDetails',\n              { match_id: Number(matchId) },\n              (err: unknown, response: MatchMinimalDetailsResponse) => {\n                if (err !== null && err !== undefined) {\n                  reject(err)\n                } else {\n                  resolve(response)\n                }\n              }\n            )\n          }\n        )\n\n        const response = await getMatchDetailsPromise\n        const matchData = response?.matches?.[0]\n\n        // Check if we got a valid response with match outcome\n        if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          [\n            EMatchOutcome.k_EMatchOutcome_RadVictory,\n            EMatchOutcome.k_EMatchOutcome_DireVictory,\n          ].includes(matchData.match_outcome)\n        ) {\n          logger.info('Successfully retrieved match result for early DC', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Determine winner based on match outcome\n          // k_EMatchOutcome_RadVictory = 2, k_EMatchOutcome_DireVictory = 3\n          const winningTeam =\n            matchData.match_outcome === EMatchOutcome.k_EMatchOutcome_RadVictory\n              ? 'radiant'\n              : 'dire'\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          await this.closeBets(winningTeam, response)\n        } else if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          matchData.match_outcome > EMatchOutcome.k_EMatchOutcome_DireVictory\n        ) {\n          // Not scored\n          logger.info('Match not scored, skipping early DC winner check', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          logger.info('This is likely a no stats recorded match', {\n            matchId,\n            name: this.client.name,\n          })\n\n          if (this.client.stream_online) {\n            say(\n              this.client,\n              t('bets.notScored', {\n                emote: 'D:',\n                key: DBSettings.tellChatBets,\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n            const predictionResponse = await supabase\n              .from('matches')\n              .select('predictionId')\n              .eq('matchId', matchId.toString())\n              .eq('userId', this.client.token)\n              .is('won', null)\n              .single()\n            if (\n              predictionResponse.data?.predictionId !== null &&\n              predictionResponse.data?.predictionId !== undefined &&\n              predictionResponse.data.predictionId.length > 0\n            ) {\n              const oldBetId = await refundTwitchBet(\n                this.getChannelId(),\n                predictionResponse.data.predictionId\n              )\n              if (oldBetId !== null && oldBetId !== undefined && oldBetId.length > 0) {\n                await supabase\n                  .from('matches')\n                  .update({ predictionId: null, updated_at: new Date().toISOString() })\n                  .eq('predictionId', oldBetId)\n              }\n            }\n          }\n          // No-stats match can never be resolved with !won/!lost; don't nag for it.\n          await this.suppressUnresolvedReminder(matchId)\n          await this.resetClientState()\n          return\n        } else {\n          // Invalid response, retry after delay\n          retryCount += 1\n          logger.info('Invalid match data response, scheduling retry', {\n            matchId,\n            maxRetries: MAX_RETRIES,\n            name: this.client.name,\n            response,\n            retryCount,\n          })\n\n          setTimeout(attemptFetchMatchData, RETRY_DELAY)\n        }\n      } catch (error) {\n        // Error occurred, retry after delay\n        retryCount += 1\n        logger.error('Error in early DC match check, scheduling retry', {\n          error,\n          matchId,\n          maxRetries: MAX_RETRIES,\n          name: this.client.name,\n          retryCount,\n        })\n\n        setTimeout(attemptFetchMatchData, RETRY_DELAY)\n      }\n    }"
+          }
+        ],
+        "message": "async function has a complexity of 27. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -16260,6 +16240,22 @@
         "severity": "error"
       }
     },
+    "851dd4cecc2dfa66cd6248441ee0059b2ffe3750907a1f5d11782f2d27083538": {
+      "count": 1,
+      "diagnostic": {
+        "code": "sonarjs(no-undefined-assignment)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": ["}", "this.blockCache = undefined", "this.mapBlocker.resetData()"],
+            "message": "",
+            "span": "undefined"
+          }
+        ],
+        "message": "Use null instead.",
+        "severity": "error"
+      }
+    },
     "852ef086cd6065eba0150b5cfe1420665dc4e78121700bf3f70c069651fd16ff": {
       "count": 1,
       "diagnostic": {
@@ -16337,26 +16333,6 @@
           }
         ],
         "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
-    "859110fbde78c9d7215027cc8d7c4d063c3f3070cb5d70f6d1649b9f1179d260": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "twitchIdToToken.set(Account.providerAccountId, userInfo.id)",
-              "twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)"
-            ],
-            "message": "",
-            "span": "providerAccountId"
-          }
-        ],
-        "message": "Unsafe member access .providerAccountId on an `any` value.",
         "severity": "error"
       }
     },
@@ -18727,26 +18703,6 @@
         "severity": "error"
       }
     },
-    "9818b6c67d2dbb38fa0ed50b11be093339469a702a4afebdc15db921b999284e": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account",
-              "if (Account?.requires_refresh === true) {",
-              "invalidTokens.add(lookupToken)"
-            ],
-            "message": "",
-            "span": "requires_refresh"
-          }
-        ],
-        "message": "Unsafe member access .requires_refresh on an `any` value.",
-        "severity": "error"
-      }
-    },
     "983b7cf2d152468254f39da0df62409cc7831fb0c13bf8cbe962b52837aef1ef": {
       "count": 1,
       "diagnostic": {
@@ -20590,22 +20546,6 @@
         "severity": "error"
       }
     },
-    "a6a91a4406036b62f929ceea6209a03f01a825d171e4f26398e933a73f20bdcd": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": ["", "export default async function getDBUser({", "token,"],
-            "message": "",
-            "span": "async function getDBUser({\n  token,\n  twitchId: providerAccountId,\n  ip: _ip,\n}: {\n  token?: string\n  twitchId?: string\n  ip?: string\n} = {}): Promise<{\n  reason: string\n  result: SocketClient | null | undefined\n}> {\n  const lookupToken = token ?? providerAccountId ?? ''\n\n  if (invalidTokens.has(lookupToken)) {\n    return { reason: 'Token is in invalidTokens set', result: null }\n  }\n\n  let client = findUser(token) ?? findUserByTwitchId(providerAccountId)\n  if (client) {\n    lookingupToken.delete(lookupToken)\n    return { reason: 'Client found by token or twitchId', result: client }\n  }\n\n  if (lookingupToken.has(lookupToken)) {\n    return { reason: 'Token is currently being looked up', result: null }\n  }\n\n  lookingupToken.set(lookupToken, true)\n\n  if (!lookupToken) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No lookup token provided', result: null }\n  }\n\n  let userId = token === undefined || token.length === 0 ? null : token\n  if (providerAccountId !== undefined && providerAccountId.length > 0) {\n    const { data, error } = await supabase\n      .from('accounts')\n      .select('userId')\n      .eq('provider', 'twitch')\n      .eq('providerAccountId', providerAccountId)\n      .single()\n    userId = data?.userId ?? null\n\n    if (error) {\n      if (error.code === 'PGRST116') {\n        // Genuine \"0 rows\" (DB enforces uniqueness on provider+providerAccountId,\n        // so >1 rows can't surface as PGRST116 here). Safe to persist for 24h.\n        invalidTokens.add(lookupToken)\n      } else {\n        // Transient DB error — log for observability but only cache in-memory\n        // so recovery on next deploy doesn't require waiting out the 24h TTL.\n        logger.error('[USER] accounts lookup failed', { error, lookupToken, providerAccountId })\n        invalidTokens.addEphemeral(lookupToken)\n      }\n      lookingupToken.delete(lookupToken)\n      return {\n        reason: `Error looking up userId by providerAccountId: ${error.message}`,\n        result: null,\n      }\n    }\n  }\n\n  if (userId === null || userId.length === 0) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No userId found', result: null }\n  }\n\n  // Fetch user by `twitchId` and `token`\n  const { data: user, error: userError } = await supabase\n    .from('users')\n    .select(\n      `\n    id,\n    name,\n    mmr,\n    steam32Id,\n    stream_online,\n    stream_start_date,\n    beta_tester,\n    locale,\n    banned_at,\n    subscriptions (\n      id,\n      tier,\n      status,\n      isGift\n    ),\n    Account:accounts (\n      refresh_token,\n      scope,\n      expires_at,\n      requires_refresh,\n      expires_in,\n      obtainment_timestamp,\n      access_token,\n      providerAccountId\n    ),\n    SteamAccount:steam_accounts (\n      mmr,\n      connectedUserIds,\n      steam32Id,\n      name,\n      leaderboard_rank\n    ),\n    settings (\n      key,\n      value\n    )\n  `\n    )\n    .eq('id', userId)\n    .single()\n\n  // Handle errors\n  if (userError) {\n    if (userError.code === 'PGRST116') {\n      // Genuine \"0 rows\" — user was deleted (users.id is the primary key so\n      // >1 rows can't surface as PGRST116). Safe to persist for 24h.\n      invalidTokens.add(lookupToken)\n    } else {\n      // Transient DB error — log for observability but only cache in-memory.\n      logger.error('[USER] users lookup failed', { error: userError, lookupToken })\n      invalidTokens.addEphemeral(lookupToken)\n    }\n    lookingupToken.delete(lookupToken)\n    return { reason: `Error fetching user from supabase: ${userError.message}`, result: null }\n  }\n\n  if (!user?.id) {\n    logger.info('Invalid token', { token: lookupToken })\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No user or user.id found', result: null }\n  }\n\n  // Hard gate: banned user. Persist in invalidTokens so subsequent GSI POSTs\n  // short-circuit at the top of getDBUser without re-hitting the DB. The\n  // dota watcher's UPDATE:users handler adds to invalidTokens on the\n  // null→set banned_at transition so a live ban is effective immediately.\n  if (user.banned_at !== null && user.banned_at !== undefined && user.banned_at.length > 0) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'User is banned', result: null }\n  }\n\n  // If they require a refresh, don't cache them\n  const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account\n  if (Account?.requires_refresh === true) {\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'Account requires refresh', result: null }\n  }\n\n  client = findUser(user.id)\n  if (client) {\n    lookingupToken.delete(lookupToken)\n    return { reason: 'Client found by user.id', result: client }\n  }\n\n  if (Account === null || Account === undefined) {\n    logger.info('Invalid token missing Account??', { token: lookupToken })\n    invalidTokens.add(lookupToken)\n    lookingupToken.delete(lookupToken)\n    return { reason: 'No Account found', result: undefined }\n  }\n  let subscription: SocketClient['subscription'] | undefined\n  if (Array.isArray(user.subscriptions) && user.subscriptions.length > 0) {\n    const activeSubscription =\n      user.subscriptions.find((sub: SubscriptionRow) => isSubscriptionActive(sub)) ??\n      user.subscriptions[0]\n    subscription = {\n      ...activeSubscription,\n    }\n  }\n\n  const userInfo = {\n    ...user,\n    Account: {\n      ...Account,\n      obtainment_timestamp:\n        Account.obtainment_timestamp === null ||\n        Account.obtainment_timestamp === undefined ||\n        Account.obtainment_timestamp === ''\n          ? null\n          : new Date(Account.obtainment_timestamp),\n      requires_refresh: Account.requires_refresh ?? false,\n    },\n    mmr: user.mmr || user.SteamAccount[0]?.mmr || 0,\n    steam32Id:\n      user.steam32Id === null || user.steam32Id === undefined || user.steam32Id === 0\n        ? (user.SteamAccount[0]?.steam32Id ?? 0)\n        : user.steam32Id,\n    stream_start_date:\n      user.stream_start_date === null ||\n      user.stream_start_date === undefined ||\n      user.stream_start_date.length === 0\n        ? null\n        : new Date(user.stream_start_date),\n    subscription,\n    token: user.id,\n  }\n\n  const gsiHandler = gsiHandlers.get(userInfo.id) ?? createGSIHandler(userInfo)\n  gsiHandlers.set(userInfo.id, gsiHandler)\n\n  twitchIdToToken.set(Account.providerAccountId, userInfo.id)\n  twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)\n  lookingupToken.delete(lookupToken)\n  invalidTokens.delete(userInfo.id)\n\n  return { reason: 'User successfully retrieved', result: userInfo }\n}"
-          }
-        ],
-        "message": "async function `getDBUser` has a complexity of 52. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "a6d16e1e6ef66894ee81d88cba224d782c728eb0a7c57a1059be763e1593fa0e": {
       "count": 1,
       "diagnostic": {
@@ -20847,26 +20787,6 @@
         "severity": "error"
       }
     },
-    "a8270a9419de692f299876362febfdde8ee19b2042da5b43c64c7eeb2a0180f7": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "const attemptFetchMatchData = async (): Promise<void> => {",
-              "// Check if they rejoined the match they disconnected from"
-            ],
-            "message": "",
-            "span": "async (): Promise<void> => {\n      // Check if they rejoined the match they disconnected from\n      if (this.isBackInMatch(matchId)) {\n        logger.info('[BETS] Streamer rejoined the match, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        // Let the next exit from this match start a fresh check\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      // Check if the bet for this match is already closed in the database\n      const { data: matchNotEnded, error } = await supabase\n        .from('matches')\n        .select('won')\n        // Null means there is a winner of this match\n        .is('won', null)\n        .eq('matchId', matchId.toString())\n        .eq('userId', this.client.token)\n        .single()\n\n      if (matchNotEnded === null || matchNotEnded === undefined || error !== null) {\n        logger.info('[BETS] Match already ended, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        return\n      }\n\n      if (retryCount >= MAX_RETRIES) {\n        // Handle exhausting all retries - prompt for manual resolution instead of refunding\n        if (this.client.stream_online) {\n          logger.info(\n            'Exceeded maximum retries for early DC match check, prompting for manual resolution',\n            {\n              matchId,\n              name: this.client.name,\n            }\n          )\n\n          // Set pending manual resolution flag in Redis\n          await redisClient.client.set(\n            `${this.client.token}:pendingManualResolution`,\n            JSON.stringify({ matchId, timestamp: Date.now() })\n          )\n\n          // Send chat message to notify mods\n          const tellChatBets = getValueOrDefault(\n            DBSettings.tellChatBets,\n            this.client.settings,\n            this.client.subscription\n          )\n          if (tellChatBets) {\n            say(\n              this.client,\n              t('bets.manualResolution', {\n                details: formatUnresolvedMatch(snapshotMatch),\n                emote: 'PauseChamp',\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n          }\n        }\n\n        // Reset the flag since we've exhausted retries\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      try {\n        // Request match data from Steam socket\n        const getMatchDetailsPromise = new Promise<MatchMinimalDetailsResponse>(\n          (resolve, reject) => {\n            steamSocket.emit(\n              'getMatchMinimalDetails',\n              { match_id: Number(matchId) },\n              (err: unknown, response: MatchMinimalDetailsResponse) => {\n                if (err !== null && err !== undefined) {\n                  reject(err)\n                } else {\n                  resolve(response)\n                }\n              }\n            )\n          }\n        )\n\n        const response = await getMatchDetailsPromise\n        const matchData = response?.matches?.[0]\n\n        // Check if we got a valid response with match outcome\n        if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          [\n            EMatchOutcome.k_EMatchOutcome_RadVictory,\n            EMatchOutcome.k_EMatchOutcome_DireVictory,\n          ].includes(matchData.match_outcome)\n        ) {\n          logger.info('Successfully retrieved match result for early DC', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Determine winner based on match outcome\n          // k_EMatchOutcome_RadVictory = 2, k_EMatchOutcome_DireVictory = 3\n          const winningTeam =\n            matchData.match_outcome === EMatchOutcome.k_EMatchOutcome_RadVictory\n              ? 'radiant'\n              : 'dire'\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          await this.closeBets(winningTeam, response)\n        } else if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          matchData.match_outcome > EMatchOutcome.k_EMatchOutcome_DireVictory\n        ) {\n          // Not scored\n          logger.info('Match not scored, skipping early DC winner check', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          logger.info('This is likely a no stats recorded match', {\n            matchId,\n            name: this.client.name,\n          })\n\n          if (this.client.stream_online) {\n            say(\n              this.client,\n              t('bets.notScored', {\n                emote: 'D:',\n                key: DBSettings.tellChatBets,\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n            const predictionResponse = await supabase\n              .from('matches')\n              .select('predictionId')\n              .eq('matchId', matchId.toString())\n              .eq('userId', this.client.token)\n              .is('won', null)\n              .single()\n            if (\n              predictionResponse.data?.predictionId !== null &&\n              predictionResponse.data?.predictionId !== undefined &&\n              predictionResponse.data.predictionId.length > 0\n            ) {\n              const oldBetId = await refundTwitchBet(\n                this.getChannelId(),\n                predictionResponse.data.predictionId\n              )\n              if (oldBetId !== null && oldBetId !== undefined && oldBetId.length > 0) {\n                await supabase\n                  .from('matches')\n                  .update({ predictionId: null, updated_at: new Date().toISOString() })\n                  .eq('predictionId', oldBetId)\n              }\n            }\n          }\n          // No-stats match can never be resolved with !won/!lost; don't nag for it.\n          await this.suppressUnresolvedReminder(matchId)\n          await this.resetClientState()\n          return\n        } else {\n          // Invalid response, retry after delay\n          retryCount += 1\n          logger.info('Invalid match data response, scheduling retry', {\n            matchId,\n            maxRetries: MAX_RETRIES,\n            name: this.client.name,\n            response,\n            retryCount,\n          })\n\n          setTimeout(attemptFetchMatchData, RETRY_DELAY)\n        }\n      } catch (error) {\n        // Error occurred, retry after delay\n        retryCount += 1\n        logger.error('Error in early DC match check, scheduling retry', {\n          error,\n          matchId,\n          maxRetries: MAX_RETRIES,\n          name: this.client.name,\n          retryCount,\n        })\n\n        setTimeout(attemptFetchMatchData, RETRY_DELAY)\n      }\n    }"
-          }
-        ],
-        "message": "async function has a complexity of 27. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "a82b1bdef8581941f13cd3d4c1e696bc1136aa2838f9116ef75d55a4635379d1": {
       "count": 1,
       "diagnostic": {
@@ -20924,26 +20844,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "a8621034b5e9029281ffc2f2083ae495e690ca6aceddbf6d7aa742e579c519d6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "twitchIdToToken.set(Account.providerAccountId, userInfo.id)",
-              "twitchNameToToken.set(userInfo.name.toLowerCase(), userInfo.id)"
-            ],
-            "message": "",
-            "span": "Account.providerAccountId"
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type string.",
         "severity": "error"
       }
     },
@@ -21104,26 +21004,6 @@
           }
         ],
         "message": "This dictionary's unknown value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
-        "severity": "error"
-      }
-    },
-    "a9f90638e0515ab4823c4595948ac34a92393fc5faff25448d4f70df5edfd39f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,",
-              "},"
-            ],
-            "message": "",
-            "span": "requires_refresh"
-          }
-        ],
-        "message": "Unsafe member access .requires_refresh on an `any` value.",
         "severity": "error"
       }
     },
@@ -21651,6 +21531,26 @@
         "severity": "error"
       }
     },
+    "aea8f14342562da0e765a262e72bc5d8f79159eaf1a4b0b710c9c325c0dc73c8": {
+      "count": 1,
+      "diagnostic": {
+        "code": "sonarjs(no-undefined-assignment)",
+        "file": "packages/dota/src/db/get-db-user.ts",
+        "labels": [
+          {
+            "context": [
+              "invalidTokens.add(lookupToken)",
+              "return { reason: 'No Account found', result: undefined }",
+              "}"
+            ],
+            "message": "",
+            "span": "undefined"
+          }
+        ],
+        "message": "Use null instead.",
+        "severity": "error"
+      }
+    },
     "aedf70a7000203412ea16004532f429a1f47198f9231b86049e55b728d0c0ae1": {
       "count": 1,
       "diagnostic": {
@@ -21728,26 +21628,6 @@
           }
         ],
         "message": "Capture group should be named.",
-        "severity": "error"
-      }
-    },
-    "af52f8e170b03e5b75bf8005530c6b6637c1c5ef9676d132c043c25ce29c209b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-undefined-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "lookingupToken.delete(lookupToken)",
-              "return { reason: 'No Account found', result: undefined }",
-              "}"
-            ],
-            "message": "",
-            "span": "undefined"
-          }
-        ],
-        "message": "Use null instead.",
         "severity": "error"
       }
     },
@@ -22192,26 +22072,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "b3276a6e1d9a75083b3d3fea90a32be75c3da0a7a2e101fbe786748e6de84a27": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "? null",
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
         "severity": "error"
       }
     },
@@ -23125,6 +22985,26 @@
           }
         ],
         "message": "Placing a void expression inside another expression is forbidden.",
+        "severity": "error"
+      }
+    },
+    "bcf351d8de20cd8ebad5bd0348f8ac4d81e01a70636d32f1e2c7cdeb2db31622": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(complexity)",
+        "file": "packages/dota/src/dota/gsi-handler.ts",
+        "labels": [
+          {
+            "context": [
+              "",
+              "async closeBets(winningTeam: Team | null = null, gcData?: MatchClosingDetailsResponse) {",
+              "if (this.endingBets) {"
+            ],
+            "message": "",
+            "span": "(winningTeam: Team | null = null, gcData?: MatchClosingDetailsResponse) {\n    if (this.endingBets) {\n      return\n    }\n    this.endingBets = true\n\n    try {\n      const match = gcData?.matches?.[0]\n      const longMatchId = match?.match_id\n        ? (() => {\n            const id = new Long(match.match_id.low, match.match_id.high).toString()\n            const numId = Number(id)\n            return !Number.isNaN(numId) && numId > 1 ? id : undefined\n          })()\n        : undefined\n      const matchId = (await redisClient.client.get(`${this.client.token}:matchId`)) ?? longMatchId\n      const player = match?.players?.find(\n        (player) => player.account_id === Number(this.client.gsi?.player?.accountid)\n      )\n      const gcTeam =\n        player?.team_number === DotaGcTeam.DOTA_GC_TEAM_GOOD_GUYS\n          ? 'radiant'\n          : player?.team_number === DotaGcTeam.DOTA_GC_TEAM_BAD_GUYS\n            ? 'dire'\n            : null\n      const myTeam: Team | null =\n        typeof player?.team_number === 'number'\n          ? (gcTeam ?? null)\n          : (parseTeam(await redisClient.client.get(`${this.client.token}:playingTeam`)) ??\n            (this.client.gsi?.player?.team_name === 'radiant' ||\n            this.client.gsi?.player?.team_name === 'dire'\n              ? this.client.gsi?.player?.team_name\n              : null))\n\n      if (this.openingBets || matchId === null || matchId === undefined || matchId.length === 0) {\n        logger.debug('[BETS] Not closing bets', {\n          endingBets: this.endingBets,\n          name: this.client.name,\n          openingBets: this.openingBets,\n          playingMatchId: matchId,\n        })\n\n        if (matchId === null || matchId === undefined || matchId.length === 0) {\n          await this.resetClientState()\n        }\n        return\n      }\n\n      const betsEnabled = getValueOrDefault(\n        DBSettings.bets,\n        this.client.settings,\n        this.client.subscription\n      )\n      const heroSlot =\n        player?.player_slot ?? (await getRedisNumberValue(`${this.client.token}:playingHeroSlot`))\n      const heroName =\n        getHeroById(player?.hero_id)?.key ??\n        (await redisClient.client.get(`${this.client.token}:playingHero`))\n\n      const localWinner = this.resolveWinner(winningTeam, matchId)\n\n      // An early without waiting for ancient to blow up\n      // We have to check every few seconds with an api to see if the match is over\n      if (!localWinner) {\n        void this.checkEarlyDCWinner(matchId)\n        return\n      }\n\n      const scores = buildClosingScores({\n        gcMatch: match,\n        gcPlayer: player,\n        gsi: this.client.gsi,\n      })\n      const won = myTeam === localWinner\n      logger.info('[BETS] end bets won data', {\n        channel: this.client.name,\n        localWinner,\n        myTeam,\n        playingMatchId: matchId,\n        won,\n      })\n\n      // Both or one undefined\n      if (!myTeam) {\n        // Very rare case, but it can happen. Once every 7 days\n        logger.error('[BETS] trying to end bets but did not find localWinner or myTeam', {\n          channel: this.client.name,\n          matchId,\n        })\n        return\n      }\n\n      logger.debug('[BETS] Running end bets to award mmr and close predictions', {\n        matchId,\n        name: this.client.name,\n      })\n\n      const channel = this.client.name\n\n      // Pretty rare case, 26 times in 7 days. Usually when they test Dotabod in a custom lobby\n      // Custom lobbies create a match ID but don't report any stats\n      if (\n        (this.client.gsi?.map?.dire_score === null ||\n          this.client.gsi?.map?.dire_score === undefined ||\n          this.client.gsi.map.dire_score === 0) &&\n        (this.client.gsi?.map?.radiant_score === null ||\n          this.client.gsi?.map?.radiant_score === undefined ||\n          this.client.gsi.map.radiant_score === 0) &&\n        // After an early DC the live GSI can already be the next match, still at 0-0\n        this.client.gsi?.map?.matchid === matchId\n      ) {\n        logger.info('This is likely a no stats recorded match', {\n          matchId,\n          name: this.client.name,\n        })\n\n        if (this.client.stream_online) {\n          say(\n            this.client,\n            t('bets.notScored', {\n              emote: 'D:',\n              key: DBSettings.tellChatBets,\n              lng: this.client.locale,\n              matchId,\n            })\n          )\n          const predictionResponse = await supabase\n            .from('matches')\n            .select('predictionId')\n            .eq('matchId', matchId)\n            .eq('userId', this.client.token)\n            .is('won', null)\n            .single()\n          if (\n            predictionResponse.data?.predictionId !== null &&\n            predictionResponse.data?.predictionId !== undefined &&\n            predictionResponse.data.predictionId.length > 0\n          ) {\n            const oldBetId = await refundTwitchBet(\n              this.getChannelId(),\n              predictionResponse.data.predictionId\n            )\n            if (oldBetId !== null && oldBetId !== undefined && oldBetId.length > 0) {\n              await supabase\n                .from('matches')\n                .update({ predictionId: null, updated_at: new Date().toISOString() })\n                .eq('predictionId', oldBetId)\n            }\n          }\n        }\n        // No-stats match can never be resolved with !won/!lost; don't nag for it.\n        await this.suppressUnresolvedReminder(matchId)\n        await this.resetClientState()\n        return\n      }\n\n      // 0 is a correct lobby type meaning unranked\n      // https://github.com/dotabod/backend/issues/373#issuecomment-2366822786\n      // Default to ranked if we don't have valid data\n      const playingLobbyType = await getRedisNumberValue(\n        `${matchId}:${this.client.token}:lobbyType`\n      )\n      const playingGameMode = await getRedisNumberValue(`${matchId}:${this.client.token}:gameMode`)\n\n      // Use the lobby type from Redis if it exists (including 0)\n      // Otherwise default to ranked\n      const localLobbyType = playingLobbyType ?? LOBBY_TYPE_RANKED\n\n      const isParty = getValueOrDefault(DBSettings.onlyParty, this.client.settings)\n\n      if (this.closedMatchId === matchId) {\n        return\n      }\n      this.closedMatchId = matchId\n\n      await this.updateMMR({\n        // 22 is game mode for normal game non turbo\n        gameMode: playingGameMode ?? 22,\n        heroName,\n        heroSlot,\n        increase: won,\n        isParty,\n        lobbyType: localLobbyType,\n        matchId,\n        myTeam,\n        scores,\n      })\n\n      await this.storeLeaderboardStanding()\n\n      const TreadToggleData = this.treadsData\n      const toggleHandler = async () => {\n        const treadToggleData = await this.readTreadToggles<typeof TreadToggleData>()\n\n        if (\n          treadToggleData?.treadToggles !== null &&\n          treadToggleData?.treadToggles !== undefined &&\n          treadToggleData.treadToggles > 0 &&\n          this.client.stream_online\n        ) {\n          say(\n            this.client,\n            t('treadToggle', {\n              count: treadToggleData.treadToggles,\n              lng: this.client.locale,\n              manaCount: treadToggleData.manaSaved,\n              matchId,\n            })\n          )\n        }\n      }\n\n      void toggleHandler()\n\n      let predictionId: string | null = null\n      if (betsEnabled) {\n        try {\n          const predictionResponse = await supabase\n            .from('matches')\n            .select('predictionId')\n            .eq('matchId', matchId.toString())\n            .eq('userId', this.client.token)\n            .single()\n\n          if (\n            !predictionResponse.error &&\n            typeof predictionResponse.data?.predictionId === 'string' &&\n            predictionResponse.data.predictionId.length > 0\n          ) {\n            predictionId = predictionResponse.data.predictionId\n          } else {\n            logger.info('[BETS] Skipping Twitch closure because predictionId is unavailable', {\n              channel,\n              error: predictionResponse.error?.message,\n              matchId,\n            })\n          }\n        } catch (error) {\n          logger.info('[BETS] Skipping Twitch closure because predictionId is unreadable', {\n            channel,\n            error: error instanceof Error ? error.message : error,\n            matchId,\n          })\n        }\n      }\n\n      delayedQueue.addTask(getStreamDelay(this.client.settings, this.client.subscription), () => {\n        const message = won\n          ? t('bets.won', { emote: 'Happi', lng: this.client.locale })\n          : t('bets.lost', { emote: 'Happi', lng: this.client.locale })\n\n        say(this.client, message, { chattersKey: 'matchOutcome', delay: false })\n\n        if (\n          !betsEnabled ||\n          predictionId === null ||\n          predictionId === undefined ||\n          predictionId.length === 0\n        ) {\n          logger.debug('Bets are not enabled or no prediction was opened, stopping here', {\n            name: this.client.name,\n          })\n          this.resetClientState().catch(() => {\n            //\n          })\n          return\n        }\n\n        closeTwitchBet(\n          won,\n          this.getChannelId(),\n          matchId,\n          this.client.settings,\n          this.client.subscription\n        )\n          .then(() => {\n            logger.info('[BETS] end bets', {\n              didWin: won,\n              event: 'end_bets',\n              matchId,\n              name: this.client.name,\n              player_team: myTeam,\n              winning_team: localWinner,\n            })\n          })\n          .catch((error: unknown) => {\n            logger.error('[BETS] Error closing twitch bet', {\n              channel,\n              e: error instanceof Error ? error.message : error,\n              matchId,\n            })\n          })\n          .finally(() => {\n            this.resetClientState().catch((error) => {\n              logger.error('Error resetting client state', { error })\n            })\n          })\n      })\n    } catch (error) {\n      logger.error('Error closing bets', { error, name: this.client.name })\n    } finally {\n      this.endingBets = false\n    }\n  }"
+          }
+        ],
+        "message": "async method `closeBets` has a complexity of 78. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -24132,26 +24012,6 @@
         "severity": "error"
       }
     },
-    "c4d1d11b53c082d49adeb007d6796e6ee7c2ba9c99753239f4f5a7cac052fb09": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "private async checkEarlyDCWinner(matchId: string | number) {",
-              "// Prevent multiple concurrent early DC winner checks"
-            ],
-            "message": "",
-            "span": "(matchId: string | number) {\n    // Prevent multiple concurrent early DC winner checks\n    if (this.checkingEarlyDCWinner) {\n      logger.info('[BETS] Already checking early DC winner, skipping duplicate call', {\n        matchId,\n        name: this.client.name,\n      })\n      return\n    }\n\n    this.checkingEarlyDCWinner = true\n\n    // Check if the bet for this match is already closed in the database\n    const { data: matchData, error } = await supabase\n      .from('matches')\n      .select('won')\n      .is('won', null)\n      .eq('matchId', matchId.toString())\n      .eq('userId', this.client.token)\n      .single()\n\n    if (error !== null || matchData === null || matchData === undefined) {\n      logger.info('[BETS] Match already closed or not found, skipping early DC winner check', {\n        error: error?.message,\n        matchId,\n        name: this.client.name,\n      })\n      this.checkingEarlyDCWinner = false\n      return\n    }\n\n    logger.info('[BETS] Streamer exited the match before it ended with a winner', {\n      endingBets: this.endingBets,\n      matchId,\n      name: this.client.name,\n      openingBets: this.openingBets,\n    })\n\n    // Persist a snapshot so unresolved-match messages can show hero / KDA /\n    // score / length. The live packet that triggered the DC has usually shed\n    // these values (hero/player empty, scores back to 0), so the merge prefers\n    // the cached last-in-game snapshot for this match.\n    const cached =\n      this.lastInGameSnapshot?.matchId === matchId.toString() ? this.lastInGameSnapshot : null\n    const snapshotMatch = buildUnresolvedSnapshot({\n      cached,\n      gsi: this.client.gsi,\n      matchId: matchId.toString(),\n      now: new Date(),\n    })\n    // Only write while still unresolved and only if no snapshot exists yet, so a\n    // concurrent resolution can't be clobbered and re-entry can't reset updated_at\n    // (the reminder's 10-minute anchor). hero_name is set at bet-open and again\n    // on hero swap — only overwrite it when we actually have one.\n    const kdaForDb = {\n      assists: snapshotMatch.kda?.assists ?? null,\n      deaths: snapshotMatch.kda?.deaths ?? null,\n      duration: snapshotMatch.kda?.duration ?? null,\n      kills: snapshotMatch.kda?.kills ?? null,\n    }\n    await supabase\n      .from('matches')\n      .update({\n        ...(snapshotMatch.hero_name !== null &&\n        snapshotMatch.hero_name !== undefined &&\n        snapshotMatch.hero_name.length > 0\n          ? { hero_name: snapshotMatch.hero_name }\n          : {}),\n        dire_score: snapshotMatch.dire_score,\n        kda: kdaForDb,\n        radiant_score: snapshotMatch.radiant_score,\n        updated_at: snapshotMatch.updated_at,\n      })\n      .match({ matchId: matchId.toString(), userId: this.client.token })\n      .is('won', null)\n      .is('kda', null)\n\n    // Check if player is high MMR (8500+)\n    const isHighMmr = is8500Plus(this.client)\n\n    if (isHighMmr) {\n      // For high MMR players, skip automatic retries and prompt for manual resolution\n      logger.info('[BETS] High MMR player detected, prompting for manual resolution', {\n        matchId,\n        mmr: this.getMmr(),\n        name: this.client.name,\n      })\n\n      // Set pending manual resolution flag in Redis\n      await redisClient.client.set(\n        `${this.client.token}:pendingManualResolution`,\n        JSON.stringify({ matchId, timestamp: Date.now() })\n      )\n\n      // Send chat message to notify mods\n      const tellChatBets = getValueOrDefault(\n        DBSettings.tellChatBets,\n        this.client.settings,\n        this.client.subscription\n      )\n      if (tellChatBets && this.client.stream_online) {\n        say(\n          this.client,\n          t('bets.manualResolution', {\n            details: formatUnresolvedMatch(snapshotMatch),\n            emote: 'PauseChamp',\n            lng: this.client.locale,\n            matchId,\n          })\n        )\n      }\n\n      this.checkingEarlyDCWinner = false\n      return\n    }\n\n    // Set up retry parameters for lower MMR players\n    // Try up to 5 times\n    const MAX_RETRIES = 5\n    // 30 seconds between retries (total 2.5 minutes)\n    const RETRY_DELAY = 30_000\n    let retryCount = 0\n\n    const attemptFetchMatchData = async (): Promise<void> => {\n      // Check if they rejoined the match they disconnected from\n      if (this.isBackInMatch(matchId)) {\n        logger.info('[BETS] Streamer rejoined the match, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        // Let the next exit from this match start a fresh check\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      // Check if the bet for this match is already closed in the database\n      const { data: matchNotEnded, error } = await supabase\n        .from('matches')\n        .select('won')\n        // Null means there is a winner of this match\n        .is('won', null)\n        .eq('matchId', matchId.toString())\n        .eq('userId', this.client.token)\n        .single()\n\n      if (matchNotEnded === null || matchNotEnded === undefined || error !== null) {\n        logger.info('[BETS] Match already ended, skipping early DC winner check', {\n          matchId,\n          name: this.client.name,\n        })\n        return\n      }\n\n      if (retryCount >= MAX_RETRIES) {\n        // Handle exhausting all retries - prompt for manual resolution instead of refunding\n        if (this.client.stream_online) {\n          logger.info(\n            'Exceeded maximum retries for early DC match check, prompting for manual resolution',\n            {\n              matchId,\n              name: this.client.name,\n            }\n          )\n\n          // Set pending manual resolution flag in Redis\n          await redisClient.client.set(\n            `${this.client.token}:pendingManualResolution`,\n            JSON.stringify({ matchId, timestamp: Date.now() })\n          )\n\n          // Send chat message to notify mods\n          const tellChatBets = getValueOrDefault(\n            DBSettings.tellChatBets,\n            this.client.settings,\n            this.client.subscription\n          )\n          if (tellChatBets) {\n            say(\n              this.client,\n              t('bets.manualResolution', {\n                details: formatUnresolvedMatch(snapshotMatch),\n                emote: 'PauseChamp',\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n          }\n        }\n\n        // Reset the flag since we've exhausted retries\n        this.checkingEarlyDCWinner = false\n        return\n      }\n\n      try {\n        // Request match data from Steam socket\n        const getMatchDetailsPromise = new Promise<MatchMinimalDetailsResponse>(\n          (resolve, reject) => {\n            steamSocket.emit(\n              'getMatchMinimalDetails',\n              { match_id: Number(matchId) },\n              (err: unknown, response: MatchMinimalDetailsResponse) => {\n                if (err !== null && err !== undefined) {\n                  reject(err)\n                } else {\n                  resolve(response)\n                }\n              }\n            )\n          }\n        )\n\n        const response = await getMatchDetailsPromise\n        const matchData = response?.matches?.[0]\n\n        // Check if we got a valid response with match outcome\n        if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          [\n            EMatchOutcome.k_EMatchOutcome_RadVictory,\n            EMatchOutcome.k_EMatchOutcome_DireVictory,\n          ].includes(matchData.match_outcome)\n        ) {\n          logger.info('Successfully retrieved match result for early DC', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Determine winner based on match outcome\n          // k_EMatchOutcome_RadVictory = 2, k_EMatchOutcome_DireVictory = 3\n          const winningTeam =\n            matchData.match_outcome === EMatchOutcome.k_EMatchOutcome_RadVictory\n              ? 'radiant'\n              : 'dire'\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          await this.closeBets(winningTeam, response)\n        } else if (\n          matchData !== undefined &&\n          typeof matchData.match_outcome === 'number' &&\n          matchData.match_outcome > EMatchOutcome.k_EMatchOutcome_DireVictory\n        ) {\n          // Not scored\n          logger.info('Match not scored, skipping early DC winner check', {\n            matchId,\n            matchOutcome: matchData.match_outcome,\n            name: this.client.name,\n          })\n\n          // Reset flag before calling closeBets to prevent duplicate calls from closeBets\n          this.checkingEarlyDCWinner = false\n          logger.info('This is likely a no stats recorded match', {\n            matchId,\n            name: this.client.name,\n          })\n\n          if (this.client.stream_online) {\n            say(\n              this.client,\n              t('bets.notScored', {\n                emote: 'D:',\n                key: DBSettings.tellChatBets,\n                lng: this.client.locale,\n                matchId,\n              })\n            )\n            const predictionResponse = await supabase\n              .from('matches')\n              .select('predictionId')\n              .eq('matchId', matchId.toString())\n              .eq('userId', this.client.token)\n              .is('won', null)\n              .single()\n            if (\n              predictionResponse.data?.predictionId !== null &&\n              predictionResponse.data?.predictionId !== undefined &&\n              predictionResponse.data.predictionId.length > 0\n            ) {\n              const oldBetId = await refundTwitchBet(\n                this.getChannelId(),\n                predictionResponse.data.predictionId\n              )\n              if (oldBetId !== null && oldBetId !== undefined && oldBetId.length > 0) {\n                await supabase\n                  .from('matches')\n                  .update({ predictionId: null, updated_at: new Date().toISOString() })\n                  .eq('predictionId', oldBetId)\n              }\n            }\n          }\n          // No-stats match can never be resolved with !won/!lost; don't nag for it.\n          await this.suppressUnresolvedReminder(matchId)\n          await this.resetClientState()\n          return\n        } else {\n          // Invalid response, retry after delay\n          retryCount += 1\n          logger.info('Invalid match data response, scheduling retry', {\n            matchId,\n            maxRetries: MAX_RETRIES,\n            name: this.client.name,\n            response,\n            retryCount,\n          })\n\n          setTimeout(attemptFetchMatchData, RETRY_DELAY)\n        }\n      } catch (error) {\n        // Error occurred, retry after delay\n        retryCount += 1\n        logger.error('Error in early DC match check, scheduling retry', {\n          error,\n          matchId,\n          maxRetries: MAX_RETRIES,\n          name: this.client.name,\n          retryCount,\n        })\n\n        setTimeout(attemptFetchMatchData, RETRY_DELAY)\n      }\n    }\n\n    try {\n      // Start the first attempt\n      await attemptFetchMatchData()\n    } catch (error) {\n      // If any uncaught error occurs, reset the flag\n      logger.error('Uncaught error in checkEarlyDCWinner', {\n        error,\n        matchId,\n        name: this.client.name,\n      })\n      this.checkingEarlyDCWinner = false\n    }\n  }"
-          }
-        ],
-        "message": "private async method `checkEarlyDCWinner` has a complexity of 23. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "c4f02747c63d1ad816e5217a7afbd7e4fd39b719cb15136e6f51674a76843cf5": {
       "count": 1,
       "diagnostic": {
@@ -24249,26 +24109,6 @@
           }
         ],
         "message": "Unexpected negated condition.",
-        "severity": "error"
-      }
-    },
-    "c5a2858dec1153fd9bb3386ba2a46c53f2c62ab22ae58caa3fe2684ba7eabd4f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "? null",
-              ": new Date(Account.obtainment_timestamp),",
-              "requires_refresh: Account.requires_refresh ?? false,"
-            ],
-            "message": "",
-            "span": "Account.obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type string | number | Date.",
         "severity": "error"
       }
     },
@@ -25330,26 +25170,6 @@
         "severity": "error"
       }
     },
-    "cd849f503d065a287638c9d6705e4689bd2ce73f7e20e99eaf1c40b6accb037c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "// If they require a refresh, don't cache them",
-              "const Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account",
-              "if (Account?.requires_refresh === true) {"
-            ],
-            "message": "",
-            "span": "Account = Array.isArray(user?.Account) ? user.Account[0] : user.Account"
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
     "cde360853f02c503c660cb10a2f6280bb908e5cb6bfe4f115655a97c80f6217d": {
       "count": 1,
       "diagnostic": {
@@ -26123,26 +25943,6 @@
           }
         ],
         "message": "Unsafe type assertion: type '{ minS: number; maxS: number; }' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
-    "d490abd2a1ae721b442c55dab72c3ef4142958531ef570c5cc14edd749a133ea": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "Account.obtainment_timestamp === null ||",
-              "Account.obtainment_timestamp === undefined ||",
-              "Account.obtainment_timestamp === ''"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
         "severity": "error"
       }
     },
@@ -27347,22 +27147,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "ddb6635fba099ddbdfe925d8e6dfa9faf56ca6287e8342c3d4b05a33957d1c1f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(cognitive-complexity)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": ["", "export default async function getDBUser({", "token,"],
-            "message": "",
-            "span": "getDBUser"
-          }
-        ],
-        "message": "Refactor this function to reduce its Cognitive Complexity from 30 to the 20 allowed.",
         "severity": "error"
       }
     },
@@ -29427,26 +29211,6 @@
         "severity": "error"
       }
     },
-    "ed0d0346e452aa247410d54ac8c7d9f8d75901435b0eeefde69496f89f012f22": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "packages/dota/src/db/get-db-user.ts",
-        "labels": [
-          {
-            "context": [
-              "Account.obtainment_timestamp === undefined ||",
-              "Account.obtainment_timestamp === ''",
-              "? null"
-            ],
-            "message": "",
-            "span": "obtainment_timestamp"
-          }
-        ],
-        "message": "Unsafe member access .obtainment_timestamp on an `any` value.",
-        "severity": "error"
-      }
-    },
     "ed4fae0b0d9b3cda71c9e0c91da8c01720beb973c5003ff4a43326bd9f7d0246": {
       "count": 1,
       "diagnostic": {
@@ -30539,22 +30303,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "f5fc895d3d7196b6ff1dec092d22dcd4e6a9e0b7e96dfe0477221ab32d7da0ac": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-useless-return)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": ["await this.closeBets()", "return", "}"],
-            "message": "",
-            "span": "return"
-          }
-        ],
-        "message": "Unnecessary return statement.",
         "severity": "error"
       }
     },
@@ -31788,26 +31536,6 @@
           }
         ],
         "message": "Require test cases and hooks to be inside a `describe` block",
-        "severity": "error"
-      }
-    },
-    "ff08dd350c7fe33d6987926255cc614c5aff1effe384a3a870c7d3dcfcc326be": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(use-unknown-in-catch-callback-variable)",
-        "file": "packages/dota/src/dota/gsi-handler.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "await sendExtensionPubSubBroadcastMessageIfChanged(this, null).catch((error) => {",
-              "logger.error('err sendExtensionPubSubBroadcastMessageIfChanged', { error })"
-            ],
-            "message": "",
-            "span": "error"
-          }
-        ],
-        "message": "Prefer the safe `: unknown` for a `catch` callback variable.",
         "severity": "error"
       }
     },
