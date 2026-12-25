@@ -1,0 +1,21 @@
+diff --git a/lib/index.d.ts b/lib/index.d.ts
+index fdd0c3ef26dff533f8dd2292c3fdb92022765721..f491a171bb3034c76a6345e31f1874b84305160e 100644
+--- a/lib/index.d.ts
++++ b/lib/index.d.ts
+@@ -1,4 +1,4 @@
+ export { detect, filter } from './sync.js';
+-export { SupportedLang, supportedLangs, CustomKeywords, KeywordsSet, KeywordsSetConstructor } from './utils.js';
++export { SupportedLang, langs, supportedLangs, CustomKeywords, KeywordsSet, KeywordsSetConstructor } from './utils.js';
+ export { detectMiddleware } from './middlewares/detectMiddleware.js';
+ export { MiddlewaresConfig } from './middlewares/middlewaresConfig.js';
+diff --git a/lib/index.js b/lib/index.js
+index 99cbf09942156b66cb7c88a57f09daa39f0ed92b..172eedc5395f734e13dee5482f0de2b30994c5a1 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -1,5 +1,5 @@
+ export { detect, filter } from './sync.js';
+-export { supportedLangs, CustomKeywords } from './utils.js';
++export { langs, supportedLangs, CustomKeywords } from './utils.js';
+ export { detectMiddleware } from './middlewares/detectMiddleware.js';
+ export { MiddlewaresConfig } from './middlewares/middlewaresConfig.js';
+ //# sourceMappingURL=index.js.map
