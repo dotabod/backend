@@ -50,9 +50,6 @@ def probe(status_code):
     return resp
 
 
-# --------------------------------------------------------------------------- #
-# CDN quality fallback
-# --------------------------------------------------------------------------- #
 def test_falls_back_to_720_when_1080_is_404():
     qualities = [
         {"quality": "1080", "sourceURL": URL_1080},
@@ -119,9 +116,6 @@ def test_raises_when_every_candidate_404():
     assert mock_requests.post.call_count == 3
 
 
-# --------------------------------------------------------------------------- #
-# Retry / backoff
-# --------------------------------------------------------------------------- #
 def test_retries_then_raises_after_max_attempts():
     with patch("clip_utils.requests") as mock_requests, \
          patch("clip_utils.time.sleep") as sleep:
@@ -151,22 +145,12 @@ def test_succeeds_on_second_attempt():
     assert mock_requests.post.call_count == 2
 
 
-# --------------------------------------------------------------------------- #
-# _build_download_url
-# --------------------------------------------------------------------------- #
 def test_build_download_url_encodes_token_and_signature():
     token = make_token(URL_1080)
     url = clip_utils._build_download_url(URL_1080, token)
     assert url.startswith(URL_1080 + "?token=")
     assert quote(token["value"]) in url
     assert f"sig={token['signature']}" in url
-
-
-# --------------------------------------------------------------------------- #
-# _resolve_available_download_url
-# --------------------------------------------------------------------------- #
-
-
 
 
 def test_resolve_raises_when_no_candidates():

@@ -402,7 +402,6 @@ class SetupSupabase {
         { event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },
         async (payload: { new: Tables<'gift_subscriptions'> }) => {
           const newObj = payload.new
-          // Fetch the subscription details to get the userId
           const { data: subscriptionData, error: subError } = await supabase
             .from('subscriptions')
             .select('userId')
@@ -433,7 +432,6 @@ class SetupSupabase {
           }
 
           try {
-            // Calculate duration string
             let durationString = ''
             const giftQuantityRaw = newObj.giftQuantity
 
@@ -469,7 +467,6 @@ class SetupSupabase {
             }
             // If quantity is null/undefined, we just don't add a duration string silently.
 
-            // Construct the base message using translation keys
             const baseMessage = newObj.senderName
               ? t('giftSub', {
                   lng: client.locale,
@@ -479,27 +476,22 @@ class SetupSupabase {
                   lng: client.locale,
                 })
 
-            // Prepare optional details parts
             const detailsParts: string[] = []
             if (durationString) {
               detailsParts.push(durationString)
             }
             if (isNonEmptyString(newObj.giftMessage)) {
-              // Ensure message is trimmed and quoted
               const trimmedMessage = String(newObj.giftMessage).trim()
               if (trimmedMessage.length > 0) {
                 detailsParts.push(`"${trimmedMessage}"`)
               }
             }
 
-            // Combine base message and details with proper spacing
             let fullMessage = baseMessage
             if (detailsParts.length > 0) {
               fullMessage += ` ${detailsParts.join(' ')}`
             }
 
-            // Send notification message to chat
-            // Add logging
             logger.info(`Sending gift notification: ${fullMessage}`)
             chatClient.say(client.name, fullMessage)
           } catch (error) {

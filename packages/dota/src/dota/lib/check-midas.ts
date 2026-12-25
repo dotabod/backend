@@ -34,7 +34,6 @@ export const checkPassiveMidas = async function checkPassiveMidas(client: Socket
 const checkMidasIterator = async function checkMidasIterator(client: SocketClient) {
   const { token, gsi: data } = client
 
-  // Find the midas in player's inventory
   const midasItem = findItem({ data, itemName: 'item_hand_of_midas', searchStashAlso: true })
 
   // Check if player has a midas. findItem returns `Item[] | false`, so an
@@ -43,7 +42,6 @@ const checkMidasIterator = async function checkMidasIterator(client: SocketClien
     return false
   }
 
-  // Get passive midas data from Redis
   const passiveMidasData = (await redisClient.getJson<PassiveMidasData>(
     `${token}:passiveMidas`
   )) ?? {
@@ -57,7 +55,6 @@ const checkMidasIterator = async function checkMidasIterator(client: SocketClien
 
   // Hand of Midas has 2 charges since patch 7.38. Both charges full means player is not using it.
   if (midasCharges === 2 && !passiveMidasData.told && !passiveMidasData.firstNoticedPassive) {
-    // Set the time when passive midas was first noticed
     await redisClient.setJson(`${token}:passiveMidas`, {
       ...passiveMidasData,
       firstNoticedPassive: currentTime,
@@ -69,7 +66,6 @@ const checkMidasIterator = async function checkMidasIterator(client: SocketClien
     currentTime - passiveMidasData.firstNoticedPassive > passiveMidasThreshold &&
     !passiveMidasData.told
   ) {
-    // Set the time when passive midas was told to chat
     await redisClient.setJson(`${token}:passiveMidas`, {
       ...passiveMidasData,
       told: currentTime,
@@ -77,7 +73,6 @@ const checkMidasIterator = async function checkMidasIterator(client: SocketClien
     return true
   }
   if (midasCharges !== 2 && passiveMidasData.told) {
-    // Calculate the time taken to use midas after being passive
     const secondsToUse = Math.round(
       (Date.now() - passiveMidasData.told + passiveMidasThreshold) / 1000
     )

@@ -20,18 +20,12 @@ def client(monkeypatch):
     return api_server.app.test_client()
 
 
-# --------------------------------------------------------------------------- #
-# /health (no auth)
-# --------------------------------------------------------------------------- #
 def test_health_ok_without_auth(client):
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "ok"
 
 
-# --------------------------------------------------------------------------- #
-# /health/twitch_gql canary
-# --------------------------------------------------------------------------- #
 def test_canary_skipped_when_slug_unset(client, monkeypatch):
     monkeypatch.delenv("VISION_CANARY_CLIP_SLUG", raising=False)
     resp = client.get("/health/twitch_gql")
@@ -71,9 +65,6 @@ def test_canary_fails_on_raised_exception(client, monkeypatch):
     assert resp.get_json()["reason"] == "twitch_gql_error"
 
 
-# --------------------------------------------------------------------------- #
-# require_api_key
-# --------------------------------------------------------------------------- #
 def test_metrics_requires_key_when_not_local(client, monkeypatch):
     monkeypatch.setenv("RUN_LOCALLY", "false")
     monkeypatch.setattr(api_server, "API_KEY", "secret")
@@ -107,9 +98,6 @@ def test_local_mode_bypasses_auth(client, monkeypatch):
     assert resp.status_code == 200
 
 
-# --------------------------------------------------------------------------- #
-# /queue/status/<request_id>
-# --------------------------------------------------------------------------- #
 def test_queue_status_not_found(client):
     db = MagicMock()
     db.get_queue_status.return_value = None
@@ -141,9 +129,6 @@ def test_queue_status_completed_attaches_clip_result(client):
     assert resp.get_json()["result"]["players"] == [{"player_name": "x"}]
 
 
-# --------------------------------------------------------------------------- #
-# /images/<filename> security
-# --------------------------------------------------------------------------- #
 def test_serve_image_rejects_dotdot(client):
     resp = client.get("/images/foo..jpg")
     assert resp.status_code == 400
@@ -170,9 +155,6 @@ def test_serve_image_serves_existing_file_with_security_headers(client, tmp_path
     assert "no-store" in resp.headers["Cache-Control"]
 
 
-# --------------------------------------------------------------------------- #
-# /detect_in_game
-# --------------------------------------------------------------------------- #
 def test_detect_in_game_routes_to_clip_request_in_game(client):
     # conftest sets RUN_LOCALLY=true so auth is bypassed and the route processes
     # synchronously through process_clip_request (which we patch).

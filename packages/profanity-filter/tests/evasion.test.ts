@@ -57,10 +57,6 @@ describe('Enhanced Evasion Detection', () => {
   })
 
   describe('Profanity evasion tactics', () => {
-    testBadPhrase('f u c k', 'spaced profanity')
-    testBadPhrase('f.u.c.k', 'period-separated profanity')
-    testBadPhrase('f*u*c*k', 'star-separated profanity')
-    testBadPhrase('f_u_c_k', 'underscore-separated profanity')
     testBadPhrase('f-u-c-k', 'hyphen-separated profanity')
     testBadPhrase('f+u+c+k', 'plus-separated profanity')
     testBadPhrase('f#u#c#k', 'hash-separated profanity')

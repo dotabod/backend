@@ -10,17 +10,13 @@
   },
   "workspaces": {
     ".": {
-      "entry": [
-        "detect-circular-deps.ts",
-        "scripts/remove-unused-decls.ts",
-        "services/mongodb/src/init.js"
-      ]
+      "entry": ["detect-circular-deps.ts", "services/mongodb/src/init.js"]
     },
     "packages/dota": {
       "entry": ["src/dev/index.ts", "src/**/__tests__/**/*.ts", "src/**/*.test.ts"]
     },
     "packages/profanity-filter": {
-      "entry": ["src/example-client.ts", "tests/**/*.ts"]
+      "entry": ["tests/**/*.ts"]
     },
     "packages/shared-utils": {},
     "packages/steam": { "entry": ["src/__tests__/resource-workload.ts"] },

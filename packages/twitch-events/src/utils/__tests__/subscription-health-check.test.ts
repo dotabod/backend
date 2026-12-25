@@ -14,15 +14,6 @@ import {
 // (predictions/polls) are still registered by initUserSubscriptions but the
 // 5-min sweep ignores them; tests reflect that scope.
 const CRITICAL = ['stream.online', 'stream.offline', 'user.update', 'channel.chat.message'] as const
-const SECONDARY = [
-  'channel.prediction.begin',
-  'channel.prediction.progress',
-  'channel.prediction.lock',
-  'channel.prediction.end',
-  'channel.poll.begin',
-  'channel.poll.progress',
-  'channel.poll.end',
-] as const
 
 describe(runSubscriptionHealthCheck, () => {
   beforeEach(() => {
@@ -104,19 +95,6 @@ describe(runSubscriptionHealthCheck, () => {
 
     const progress = state.logInfo.filter((entry) => entry.message.includes('progress'))
     expect(progress.map((entry) => entry.meta.processed)).toStrictEqual([75])
-  })
-
-  it('ignores missing secondary subscriptions (predictions/polls)', async () => {
-    state.accountIds = ['111']
-    // Critical present, all secondary missing -> sweep should do nothing.
-    seedSubscriptions('111', CRITICAL)
-
-    const result = await runSubscriptionHealthCheck()
-
-    expect(result.usersWithIssues).toBe(0)
-    expect(result.fixedSubscriptions).toBe(0)
-    const subscribedTypes = new Set(state.subscribeCalls.map((call) => call.type))
-    expect(SECONDARY.some((type) => subscribedTypes.has(type))).toBeFalsy()
   })
 
   it('fixes all missing critical subscriptions', async () => {

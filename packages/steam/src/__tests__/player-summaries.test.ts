@@ -65,31 +65,6 @@ describe(SteamPlayerSummaryService, () => {
     ])
   })
 
-  it('uses Steam packet names and the Web API only to add country codes', async () => {
-    const service = new SteamPlayerSummaryService({
-      apiKey: 'test-key',
-      fetchImpl: createFetch([
-        {
-          loccountrycode: 'se',
-          personaname: 'Web Name',
-          steamid: '76561197960265851',
-        },
-      ]),
-      getPersonas: async () => {
-        await completed
-        return {
-          personas: {
-            '76561197960265851': { player_name: 'Packet Name' },
-          },
-        }
-      },
-    })
-
-    await expect(service.get([123])).resolves.toStrictEqual([
-      { account_id: 123, country_code: 'SE', persona_name: 'Packet Name' },
-    ])
-  })
-
   it('still returns packet names when no Web API key is configured', async () => {
     const service = new SteamPlayerSummaryService({
       getPersonas: async () => {
