@@ -29,10 +29,7 @@ const db: FakeDatabase = {
 
 const accountId = (index: number): string => String(100_000 + index)
 
-const account = (
-  providerAccountId: string,
-  overrides: Partial<AccountRow> = {}
-): AccountRow => ({
+const account = (providerAccountId: string, overrides: Partial<AccountRow> = {}): AccountRow => ({
   isRefreshRequired: false,
   provider: 'twitch',
   providerAccountId,
@@ -70,9 +67,7 @@ const respondToAccountQuery = function respondToAccountQuery(params: URLSearchPa
       (cursor === null || row.providerAccountId > cursor)
   )
   const limit = Math.min(Number(params.get('limit')), db.maxRows)
-  return Response.json(
-    rows.slice(0, limit).map(({ providerAccountId }) => ({ providerAccountId }))
-  )
+  return Response.json(rows.slice(0, limit).map(({ providerAccountId }) => ({ providerAccountId })))
 }
 
 const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
