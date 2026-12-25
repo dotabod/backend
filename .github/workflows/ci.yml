@@ -68,7 +68,8 @@ jobs:
           python -m pytest tests/test_clip_utils.py tests/test_dota_heroes.py \
             tests/test_dota_hero_detection.py tests/test_in_game_detection.py \
             tests/test_stream_utils.py tests/test_api_server.py \
-            tests/test_error_reporting.py tests/test_hero_confidence.py
+            tests/test_error_reporting.py tests/test_hero_confidence.py \
+            tests/test_postgresql_client.py
 
   # Branch protection, image builds and Dependabot automerge depend on this one check, so jobs
   # can be split or renamed without touching repository settings. Add every new job to `needs`.
