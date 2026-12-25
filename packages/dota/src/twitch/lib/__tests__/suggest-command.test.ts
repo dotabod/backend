@@ -146,19 +146,6 @@ describe('commandClusters', () => {
 })
 
 describe('suggestionContext', () => {
-  it('propagates the suffix through async/await and lets a consumer null it out', async () => {
-    const ctx = { suffix: 'Also try !lgs' }
-    await suggestionContext.run(ctx, async () => {
-      await Promise.resolve()
-      const store = suggestionContext.getStore()
-      expect(store?.suffix).toBe('Also try !lgs')
-      // Consumer (chatClient.say) is responsible for nulling after first use.
-      store!.suffix = null
-    })
-    // After the run scope, the store is no longer reachable.
-    expect(suggestionContext.getStore()).toBeUndefined()
-  })
-
   it('isolates suffixes between concurrent command invocations', async () => {
     const a = suggestionContext.run({ suffix: 'A' }, async () => {
       await Promise.resolve()

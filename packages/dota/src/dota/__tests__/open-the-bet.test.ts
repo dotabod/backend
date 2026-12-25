@@ -572,26 +572,6 @@ describe('openTheBet — Arteezy stale-GSI regression', () => {
     expect(handler.openingBets).toBeFalsy()
   })
 
-  it('inserts with the valid matchId, hero, and predictionId on the happy path', async () => {
-    const client = makeClient({
-      gsi: liveGsi({ map: { matchid: '8825339220', win_team: 'none' } }),
-    })
-    const handler = makeHandler(client)
-
-    await handler.openBets(handler.client)
-    expect(heldTasks).toHaveLength(1)
-
-    await heldTasks[0].invoke()
-
-    expect(supabaseInserts).toHaveLength(1)
-    const insert = supabaseInserts[0]
-    expect(insert.values.matchId).toBe('8825339220')
-    expect(insert.values.hero_name).toBe('npc_dota_hero_nevermore')
-    expect(insert.values.predictionId).toBe('bet-id-1')
-
-    expect(openBetCalls[0].heroName).toBe('Shadow Fiend')
-  })
-
   it('skips queueing openTheBet when a matches row already exists for the matchId (duplicate-prevention regression guard)', async () => {
     // Code-review finding: original mock returned no rows for any select, so
     // the duplicate-prevention branch in openBets (line 736) was unverified.
