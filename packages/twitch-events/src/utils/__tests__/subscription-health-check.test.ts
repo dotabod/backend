@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   clearSubscriptions,
@@ -31,6 +31,10 @@ describe(runSubscriptionHealthCheck, () => {
     // fetchState is process-wide; reset so a prior file's queued response can't leak in.
     fetchState.queue = []
     fetchState.calls = []
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('throws when no conduit ID is available', async () => {
@@ -69,6 +73,37 @@ describe(runSubscriptionHealthCheck, () => {
     const summary = state.logWarn.find((entry) => entry.message.includes('Users with missing'))
     expect(summary?.meta.count).toBe(27)
     expect(summary?.meta.firstTen).toHaveLength(10)
+  })
+
+  it('logs no progress lines when the sweep is fast', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    state.accountIds = Array.from({ length: 400 }, (_, index) => String(index))
+    for (const userId of state.accountIds) {
+      seedSubscriptions(userId, CRITICAL)
+    }
+
+    const result = await runSubscriptionHealthCheck()
+
+    expect(result.totalUsers).toBe(400)
+    expect(state.logInfo.filter((entry) => entry.message.includes('progress'))).toHaveLength(0)
+  })
+
+  it('logs progress once more than five seconds pass during a slow sweep', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    state.accountIds = Array.from({ length: 100 }, (_, index) => String(index))
+    for (const userId of state.accountIds) {
+      seedSubscriptions(userId, CRITICAL.slice(1))
+    }
+    // One repair per account, so each 25-account chunk takes 2.5 seconds.
+    state.subscribeResult = () => {
+      vi.setSystemTime(Date.now() + 100)
+      return true
+    }
+
+    await runSubscriptionHealthCheck()
+
+    const progress = state.logInfo.filter((entry) => entry.message.includes('progress'))
+    expect(progress.map((entry) => entry.meta.processed)).toStrictEqual([75])
   })
 
   it('ignores missing secondary subscriptions (predictions/polls)', async () => {
