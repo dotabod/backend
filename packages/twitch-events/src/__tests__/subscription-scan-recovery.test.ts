@@ -163,6 +163,17 @@ describe('subscription scan recovery', () => {
     expect(eventSubMap.get('2')?.['stream.online']).toBe('real-2-stream.online')
   })
 
+  it('scans again when the first scan found nothing', async () => {
+    failOnce(0, () => Response.json({ data: [], pagination: {}, total: 0 }))
+    await ensureSubscriptionsLoaded(waitForRetry)
+    expect(eventSubMap.size).toBe(0)
+
+    await runSubscriptionHealthCheck(waitForRetry)
+
+    expect(requestedPages).toStrictEqual([0, 0, 1, 2])
+    expect(posts).toHaveLength(0)
+  })
+
   it('shares a scan that is still running', async () => {
     await Promise.all([
       ensureSubscriptionsLoaded(waitForRetry),

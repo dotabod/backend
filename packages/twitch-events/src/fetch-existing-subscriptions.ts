@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
-import { conflictingTypes, recordSubscription, subscriptionScan } from './chat-sub-ids'
+import { conflictingTypes, eventSubMap, recordSubscription, subscriptionScan } from './chat-sub-ids'
 import { TWITCH_EVENT_TYPE_NAMES } from './twitch-event-types'
 import { rateLimiter } from './utils/rate-limiter-core'
 
@@ -280,7 +280,8 @@ const runScan = async function runScan(waitForRetry?: WaitForRetry): Promise<voi
 export const ensureSubscriptionsLoaded = async function ensureSubscriptionsLoaded(
   waitForRetry?: WaitForRetry
 ): Promise<void> {
-  if (subscriptionScan.complete) {
+  // An empty list is more likely a bad response than an account with no subscriptions.
+  if (subscriptionScan.complete && eventSubMap.size > 0) {
     return
   }
   activeScan ??= runScan(waitForRetry)
