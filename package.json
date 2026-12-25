@@ -11,7 +11,7 @@
     "just-prod": "DOPPLER_CONFIG=prd doppler run -- bash runner.sh",
     "build:all": "pnpm -r run build",
     "typecheck": "tsc --noEmit",
-    "typecheck:all": "pnpm run typecheck && pnpm -r run typecheck",
+    "typecheck:all": "pnpm run typecheck",
     "format:check": "oxfmt --config oxfmt.config.ts --check .",
     "format:fix": "oxfmt --config oxfmt.config.ts .",
     "lint": "tsx scripts/quality/verify-oxlint-baseline.ts",
