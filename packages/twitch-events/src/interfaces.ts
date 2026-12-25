@@ -53,6 +53,7 @@ export const EVENT_SUB_STATUSES = [
   'notification_failures_exceeded',
   'authorization_revoked',
   'moderator_removed',
+  'guest_star_moderator_removed',
   'user_removed',
   'chat_user_banned',
   'version_removed',
@@ -65,6 +66,7 @@ export const EVENT_SUB_STATUSES = [
   'websocket_network_timeout',
   'websocket_network_error',
   'websocket_failed_to_reconnect',
+  'conduit_deleted',
 ] as const
 
 export type EventSubStatus = (typeof EVENT_SUB_STATUSES)[number]

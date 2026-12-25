@@ -4,8 +4,6 @@ import { getTwitchHeaders, logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
 import { conflictingTypes, recordSubscription, subscriptionScan } from './chat-sub-ids'
-import { EVENT_SUB_STATUSES } from './interfaces'
-import type { EventSubStatus } from './interfaces'
 import { TWITCH_EVENT_TYPE_NAMES } from './twitch-event-types'
 import { rateLimiter } from './utils/rate-limiter-core'
 
@@ -29,6 +27,8 @@ interface ProgressMetadata {
   total: number | 'unknown'
 }
 
+// One subscription with a status or type Twitch added later must not fail the
+// whole page, because then no scan could ever complete.
 const subscriptionPageSchema = z.object({
   data: z.array(
     z.object({
@@ -38,9 +38,9 @@ const subscriptionPageSchema = z.object({
         user_id: z.string().optional(),
       }),
       id: z.string(),
-      status: z.enum(EVENT_SUB_STATUSES),
+      status: z.string(),
       transport: z.object({ method: z.string() }),
-      type: z.enum(TWITCH_EVENT_TYPE_NAMES),
+      type: z.union([z.enum(TWITCH_EVENT_TYPE_NAMES), z.string().transform(() => null)]),
     })
   ),
   pagination: z.object({ cursor: z.string().optional() }).optional(),
@@ -63,7 +63,7 @@ let fetchedCount = 0
 let startTime = 0
 let totalSubscriptions = 0
 const uniqueBroadcasters = new Set<string>()
-const statusCounts = new Map<EventSubStatus, number>()
+const statusCounts = new Map<string, number>()
 
 const resetMetrics = function resetMetrics(): void {
   fetchedCount = 0
@@ -138,7 +138,8 @@ const fetchPage = async function fetchPage(
 }
 
 const storeSubscription = function storeSubscription(subscription: Subscription): void {
-  if (subscription.type === AUTH_GRANT || subscription.type === AUTH_REVOKE) {
+  const { status, type } = subscription
+  if (type === null || type === AUTH_GRANT || type === AUTH_REVOKE) {
     return
   }
 
@@ -152,9 +153,15 @@ const storeSubscription = function storeSubscription(subscription: Subscription)
     return
   }
 
+  statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1)
+  // Its conduit is gone, so it can never deliver again. Leave it out of the map
+  // so that it gets created on the current conduit.
+  if (status === 'conduit_deleted') {
+    return
+  }
+
   uniqueBroadcasters.add(broadcasterId)
-  statusCounts.set(subscription.status, (statusCounts.get(subscription.status) ?? 0) + 1)
-  recordSubscription(broadcasterId, subscription.type, subscription.id)
+  recordSubscription(broadcasterId, type, subscription.id)
   fetchedCount += 1
 }
 

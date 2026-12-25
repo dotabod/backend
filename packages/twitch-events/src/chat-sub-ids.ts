@@ -25,8 +25,9 @@ export const recordSubscription = function recordSubscription(
 // on Twitch, so its absence is not a reason to create it.
 export const subscriptionScan = { complete: false, consecutiveFailures: 0 }
 
-// Types Twitch answered 409 for. The reply carries no ID, so they cannot go in
-// eventSubMap. Repairs made without a complete scan use this to ask only once.
+// Types Twitch answered 409 for. The ID is only in the error message text, which
+// Twitch says not to depend on, so they stay out of eventSubMap. Repairs made
+// without a complete scan use this to ask only once.
 export const conflictingTypes = new Map<string, Set<keyof TwitchEventTypes>>()
 
 export const recordConflict = function recordConflict(
