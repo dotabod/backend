@@ -8,7 +8,6 @@ import {
 
 import { conflictingTypes, eventSubMap } from '../../chat-sub-ids'
 
-// Constants
 const headers = await getTwitchHeaders()
 
 export const deleteSubscription = async (id: string) => {
@@ -18,7 +17,6 @@ export const deleteSubscription = async (id: string) => {
   })
 }
 
-// Function to stop subscriptions for a user
 export const stopUserSubscriptions = async (providerAccountId: string) => {
   conflictingTypes.delete(providerAccountId)
   const subscriptions = eventSubMap.get(providerAccountId)
@@ -26,7 +24,6 @@ export const stopUserSubscriptions = async (providerAccountId: string) => {
     return
   }
 
-  // Delete each subscription and remove from map
   await Promise.all(
     Object.values(subscriptions).map(async (id) => {
       try {
@@ -114,12 +111,10 @@ export const revokeEvent = function revokeEvent({
     botStatus.isBanned = true
   }
 
-  // Clear any existing timeout for this user
   if (pendingRevokes.has(providerAccountId)) {
     clearTimeout(pendingRevokes.get(providerAccountId))
   }
 
-  // Set a new timeout
   pendingRevokes.set(
     providerAccountId,
     setTimeout(() => {

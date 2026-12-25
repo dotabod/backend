@@ -54,9 +54,6 @@ def test_tiny_frame_is_rejected():
     assert extract_in_game_hero_icons(tiny) == []
 
 
-# --------------------------------------------------------------------------- #
-# match_in_game_icon
-# --------------------------------------------------------------------------- #
 def _bordered_template(hero_id, localized, base):
     """Build a (id, name, localized, bordered_template) tuple like load_in_game_templates."""
     tpl = cv2.resize(base, (128, 72))
@@ -109,9 +106,6 @@ def test_match_in_game_icon_respects_top_n():
     assert len(match_in_game_icon(_solid((40, 0, 0)), templates, top_n=5)) == 5
 
 
-# --------------------------------------------------------------------------- #
-# load_in_game_templates
-# --------------------------------------------------------------------------- #
 def test_load_in_game_templates_globs_and_borders(tmp_path, monkeypatch):
     # Reset the module-level cache so this test controls what gets loaded.
     monkeypatch.setattr(dota_hero_detection, "_IN_GAME_TEMPLATES", None)

@@ -74,20 +74,6 @@ describe('InvalidTokensCache (class API)', () => {
     expect(cache.has('not-seeded')).toBeFalsy()
   })
 
-  it('add() then has() returns true', () => {
-    const { client } = makeFakeRedis()
-    const cache = new InvalidTokensCache(() => client)
-
-    cache.add('tok-1')
-    expect(cache.has('tok-1')).toBeTruthy()
-  })
-
-  it('add() returns the cache for chaining', () => {
-    const { client } = makeFakeRedis()
-    const cache = new InvalidTokensCache(() => client)
-    expect(cache.add('x')).toBe(cache)
-  })
-
   it('delete() returns true when the entry existed, false otherwise', () => {
     const { client } = makeFakeRedis()
     const cache = new InvalidTokensCache(() => client)

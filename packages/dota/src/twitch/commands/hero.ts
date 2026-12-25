@@ -3,12 +3,20 @@ import { t } from 'i18next'
 import { getHeroWinLoss } from '../../db/get-hero-win-loss'
 import { gsiHandlers } from '../../dota/lib/consts'
 import { hasCurrentGameContext } from '../../dota/lib/get-current-match-id'
-import { getHeroByName, getHeroNameOrColor } from '../../dota/lib/heroes'
+import { getHeroByName, getHeroNameOrColor, heroColors } from '../../dota/lib/heroes'
 import { DBSettings } from '../../settings'
 import { chatClient } from '../chat-client'
 import commandHandler from '../lib/command-handler'
 import type { MessageType } from '../lib/command-handler'
 import { findAccountFromCmd } from '../lib/find-gsi-by-account-id'
+
+// A slot (1-10) or color asks about a player in the current match. Anything else is a hero name.
+const isPlayerRequest = function isPlayerRequest(requested: string): boolean {
+  return (
+    /^(?:[1-9]|10)$/u.test(requested) ||
+    heroColors.some((heroColor) => heroColor.toLowerCase() === requested.toLowerCase())
+  )
+}
 
 const handleNotPlaying = function handleNotPlaying(message: MessageType): void {
   chatClient.say(
@@ -20,6 +28,7 @@ const handleNotPlaying = function handleNotPlaying(message: MessageType): void {
 
 const speakHeroStats = function speakHeroStats({
   heroNameOrColor,
+  playerColor = heroNameOrColor,
   hasHero,
   win,
   lose,
@@ -29,6 +38,7 @@ const speakHeroStats = function speakHeroStats({
 }: {
   hasHero: boolean
   heroNameOrColor?: string
+  playerColor?: string
   lng: string
   lose: number
   channel: string
@@ -42,7 +52,7 @@ const speakHeroStats = function speakHeroStats({
     chatClient.say(
       channel,
       t(hasHero ? 'herostats.noneStreamer' : 'herostats.noneColor', {
-        color: heroNameOrColor,
+        color: playerColor,
         heroName: heroNameOrColor,
         lng,
         timeperiod,
@@ -55,7 +65,7 @@ const speakHeroStats = function speakHeroStats({
   chatClient.say(
     channel,
     t(hasHero ? 'herostats.winrateStreamer' : 'herostats.winrateColor', {
-      color: heroNameOrColor,
+      color: playerColor,
       count: total,
       heroName: heroNameOrColor,
       lng,
@@ -66,10 +76,67 @@ const speakHeroStats = function speakHeroStats({
   )
 }
 
+const handleRequestedPlayer = async function handleRequestedPlayer(
+  message: MessageType,
+  requested: string,
+  command: string
+): Promise<void> {
+  const {
+    channel: { name: channel, client },
+  } = message
+  if (!hasCurrentGameContext(client)) {
+    handleNotPlaying(message)
+    return
+  }
+
+  const { hero, player, playerIdx } = await findAccountFromCmd(
+    client,
+    [requested],
+    client.locale,
+    command
+  )
+  const heroId = hero?.id ?? 0
+  const steam32Id = Number(player?.accountid ?? 0)
+  const hasPlayerData = heroId > 0 && steam32Id > 0
+  if (!hasPlayerData) {
+    chatClient.say(
+      channel,
+      t('missingMatchData', { emote: 'PauseChamp', lng: client.locale }),
+      message.user.messageId
+    )
+    return
+  }
+
+  const isStreamer =
+    steam32Id === client.steam32Id ||
+    client.SteamAccount.some((account) => account.steam32Id === steam32Id)
+  const records = await getHeroWinLoss({ heroId, isStreamer, steam32Id, token: client.token })
+  if (!records) {
+    chatClient.say(channel, t('gameNotFound', { lng: client.locale }), message.user.messageId)
+    return
+  }
+
+  speakHeroStats({
+    ...records,
+    channel,
+    hasHero: isStreamer,
+    heroNameOrColor: getHeroNameOrColor(heroId),
+    lng: client.locale,
+    message,
+    playerColor: getHeroNameOrColor(0, playerIdx),
+  })
+}
+
 const handleRequestedHero = async function handleRequestedHero(
   message: MessageType,
-  args: string[]
+  args: string[],
+  command: string
 ): Promise<void> {
+  if (isPlayerRequest(args[0])) {
+    await handleRequestedPlayer(message, args[0], command)
+    return
+  }
+
   const {
     channel: { name: channel, client },
   } = message
@@ -110,7 +177,7 @@ commandHandler.registerCommand('hero', {
 
     try {
       if (args.length > 0) {
-        await handleRequestedHero(message, args)
+        await handleRequestedHero(message, args, command)
         return
       }
 

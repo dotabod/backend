@@ -424,21 +424,17 @@ def extract_hero_bar(frame, debug=False):
         tuple: (success, cropped_image, center_x)
     """
     try:
-        # Get frame dimensions
         height, width = frame.shape[:2]
         logger.debug(f"Frame dimensions: {width}x{height}")
 
-        # Find the center of the frame
         center_x = width // 2
         logger.debug(f"Center point: {center_x}")
 
         # The top bar usually starts at the top of the screen
         top_offset = 0
 
-        # Height of the hero bar
         bar_height = HERO_TOTAL_HEIGHT
 
-        # Check if frame is large enough
         if width < 5*(HERO_WIDTH+HERO_GAP) + CLOCK_TOTAL_WIDTH + 5*(HERO_WIDTH+HERO_GAP) or height < bar_height:
             logger.warning(f"Frame too small: {width}x{height}, need at least {5*(HERO_WIDTH+HERO_GAP) + CLOCK_TOTAL_WIDTH + 5*(HERO_WIDTH+HERO_GAP)}x{bar_height}")
             return False, None, center_x
@@ -508,7 +504,6 @@ def extract_hero_bar(frame, debug=False):
 
             save_debug_image(visualization, "top_bar_annotated_skewed")
 
-        # Success
         return True, frame[top_offset:top_offset+bar_height, 0:width], center_x
     except Exception as e:
         logger.error(f"Error extracting hero bar: {e}")
@@ -761,7 +756,6 @@ def crop_hero_portrait(hero_icon, debug=False):
         The cropped portrait section
     """
     try:
-        # Get dimensions of the input image
         height, width = hero_icon.shape[:2]
 
         # Reference dimensions for the hero icon from the top bar
@@ -793,7 +787,6 @@ def crop_hero_portrait(hero_icon, debug=False):
             logger.error("Invalid crop dimensions")
             return hero_icon  # Return the original if we can't crop
 
-        # Perform the crop
         cropped_portrait = hero_icon[y_start:y_start+crop_height, x_start:x_start+crop_width]
 
         # Save debug image if needed
@@ -834,7 +827,6 @@ def crop_rank_banner(top_bar, center_x, team, position, debug=False):
         The cropped rank banner section
     """
     try:
-        # Get dimensions of the input image
         height, width = top_bar.shape[:2]
 
         # Calculate the position of the hero
@@ -1296,7 +1288,6 @@ def get_player_name_area_coordinates(top_bar, center_x, team, position):
     Returns:
         tuple: (x_start, y_start, width, height) for player name area
     """
-    # Get dimensions of the input image
     height, width = top_bar.shape[:2]
     # Calculate the position of the hero
     if team == "Radiant":
@@ -1352,7 +1343,6 @@ def annotate_player_name_areas(top_bar, center_x, debug=False):
         # Draw outlines for both teams
         for team in ["Radiant", "Dire"]:
             for position in range(5):
-                # Get player name area coordinates
                 x_start, player_y_start, player_width, player_height = get_player_name_area_coordinates(
                     top_bar, center_x, team, position)
 
@@ -1368,7 +1358,6 @@ def annotate_player_name_areas(top_bar, center_x, debug=False):
                            (x_start, player_y_start - 5),
                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)
 
-        # Save the visualization
         if debug:
             save_debug_image(visualization, "top_bar_player_name_areas_outlined", "Player name areas outlined with 1px border")
 
@@ -1432,7 +1421,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
             logger.error(f"Could not load frame: {frame_path}")
             return []
 
-        # Load heroes data
         performance_timer.start('load_heroes_data')
         heroes_data = load_heroes_data()
         performance_timer.stop('load_heroes_data')
@@ -1441,7 +1429,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
             logger.error("Could not load heroes data")
             return []
 
-        # Extract the hero bar
         performance_timer.start('extract_hero_bar')
         success, top_bar, center_x = extract_hero_bar(frame, debug=debug)
         performance_timer.stop('extract_hero_bar')
@@ -1472,7 +1459,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
             performance_timer.stop('annotate_player_name_areas')
             save_debug_image(annotated_player_names, "top_bar_annotated_with_player_names")
 
-        # Extract hero icons
         performance_timer.start('extract_hero_icons')
         hero_icons = extract_hero_icons(top_bar, center_x, debug=debug)
         performance_timer.stop('extract_hero_icons')
@@ -1610,7 +1596,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
                 player_name = names.get((team, position))
 
                 if player_name:
-                    # Store the player name
                     hero['player_name'] = player_name
                     logger.debug(f"Player name detected for {team} position {position+1}: {player_name}")
 
@@ -1635,7 +1620,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
                     performance_timer.stop('crop_rank_banner')
 
                     if rank_banner is not None:
-                        # Store the shape of the rank banner
                         hero['rank_banner_shape'] = rank_banner.shape[:2]
 
                         # Prefer the glyph-matched read; only pay for Tesseract on the
@@ -1649,7 +1633,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
                             rank_number, rank_text = extract_rank_text(rank_banner, debug=debug)
                             performance_timer.stop('extract_rank_text')
 
-                        # Store the rank information
                         if rank_number is not None:
                             hero['rank'] = rank_number
                             hero['rank_text'] = rank_text
@@ -1659,7 +1642,6 @@ def process_frame_for_heroes(frame_path, debug=False, *, improve_over=None):
                             rank_info = f"_rank{hero.get('rank', 'unknown')}" if 'rank' in hero else ""
                             save_debug_image(rank_banner, f"{team.lower()}_pos{position+1}_{hero['hero_localized_name'].replace(' ', '_')}{rank_info}_rank_banner")
 
-        # Sort by team and position
         identified_heroes.sort(key=lambda h: (h['team'] == 'Dire', h['position']))
 
         return identified_heroes
@@ -1835,13 +1817,11 @@ def detect_hero_color_bars(frame_path, expected_colors, debug=False):
     """
     performance_timer.start('detect_hero_color_bars')
     try:
-        # Load the frame
         frame = load_image(frame_path)
         if frame is None:
             logger.error(f"Could not load frame: {frame_path}")
             return 0.0, {}
 
-        # Extract the hero bar
         success, top_bar, center_x = extract_hero_bar(frame, debug=debug)
         if not success or top_bar is None:
             logger.warning(f"Could not extract hero bar from frame: {frame_path}")
@@ -1874,7 +1854,6 @@ def detect_hero_color_bars(frame_path, expected_colors, debug=False):
             # Extract the color bar area (top padding only)
             color_bar = top_bar[0:HERO_TOP_PADDING, x_start:x_start+HERO_WIDTH]
 
-            # Skip if empty
             if color_bar.size == 0:
                 continue
 
@@ -1888,7 +1867,6 @@ def detect_hero_color_bars(frame_path, expected_colors, debug=False):
             # Convert BGR to RGB for comparison with expected colors
             avg_color_rgb = (int(avg_color[2]), int(avg_color[1]), int(avg_color[0]))
 
-            # Store the detected color
             detected_colors["Radiant"][i] = avg_color_rgb
 
             # Check if this color is close to the expected color for this position
@@ -1906,18 +1884,13 @@ def detect_hero_color_bars(frame_path, expected_colors, debug=False):
             if color_similarity > 0.8:
                 matches += 1
 
-            # Draw rectangle in debug mode
             if debug:
-                # Draw rectangle for the color bar area
                 cv2.rectangle(visualization, (x_start, 0), (x_start+HERO_WIDTH, HERO_TOP_PADDING),
                              (int(avg_color[0]), int(avg_color[1]), int(avg_color[2])), -1)
-                # Add color info text
                 cv2.putText(visualization, f"R{i+1}: {avg_color_rgb}", (x_start, HERO_TOP_PADDING+15),
                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1)
-                # Add similarity score
                 cv2.putText(visualization, f"{color_similarity:.2f}", (x_start, HERO_TOP_PADDING+30),
                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1)
-                # Indicate if it's a match or not
                 cv2.putText(visualization, "✓" if color_similarity > 0.8 else "✗",
                           (x_start + HERO_WIDTH - 15, HERO_TOP_PADDING+30),
                           cv2.FONT_HERSHEY_SIMPLEX, 0.4,
@@ -1980,7 +1953,6 @@ def detect_hero_color_bars(frame_path, expected_colors, debug=False):
                           cv2.FONT_HERSHEY_SIMPLEX, 0.4,
                           (0, 255, 0) if color_similarity > 0.8 else (0, 0, 255), 1)
 
-        # Save the visualization
         if debug:
             save_debug_image(visualization, "hero_color_bars", f"Match score: {matches}/{total_positions}")
 
@@ -2038,7 +2010,6 @@ def process_frames_for_heroes(frame_paths, debug=False):
     for i, frame_path in tqdm(reversed_frames, desc="Finding frame with best color bars (last to first)"):
         logger.debug(f"Analyzing color bars in frame {i+1}/{len(frame_paths)}: {frame_path}")
 
-        # Check color bars in this frame
         performance_timer.start(f'color_bars_{i+1}')
         match_score, detected_colors = detect_hero_color_bars(frame_path, expected_colors, debug=(debug and len(frame_paths)-i < 3))
         performance_timer.stop(f'color_bars_{i+1}')
@@ -2063,7 +2034,6 @@ def process_frames_for_heroes(frame_paths, debug=False):
             logger.warning(f"No perfect match found, using best match with score {best_color_match_score:.2f} (frame {best_color_frame_index+1})")
         else:
             logger.info(f"No good color match found, best score was only {best_color_match_score:.2f} in frame {best_color_frame_index+1}")
-            # Stop timing for all frames
             total_duration = performance_timer.stop('process_all_frames')
             logger.info(f"Processing failed due to insufficient color match score (required >= 0.7)")
             return [], {'frame_index': best_color_frame_index, 'frame_path': best_color_frame_path, 'match_score': best_color_match_score, 'detected_colors': best_detected_colors}
@@ -2071,12 +2041,10 @@ def process_frames_for_heroes(frame_paths, debug=False):
     # Process only the best frame for hero identification
     logger.info(f"Processing frame #{best_color_frame_index+1}: {best_color_frame_path} with color match score {best_color_match_score:.2f}")
 
-    # Process the selected frame
     performance_timer.start('process_best_frame')
     heroes = process_frame_for_heroes(best_color_frame_path, debug=debug)
     performance_timer.stop('process_best_frame')
 
-    # Create a dictionary with information about the best frame
     best_frame_info = {
         'frame_index': best_color_frame_index,
         'frame_path': best_color_frame_path,
@@ -2084,7 +2052,6 @@ def process_frames_for_heroes(frame_paths, debug=False):
         'detected_colors': best_detected_colors
     }
 
-    # Stop timing for all frames
     total_duration = performance_timer.stop('process_all_frames')
     logger.info(f"All frames processed in {total_duration:.3f} seconds, {len(heroes)} heroes identified")
 
@@ -2175,13 +2142,11 @@ def adjust_levels(image, black_point, white_point, gamma):
     Returns:
         The adjusted image
     """
-    # Convert to float for processing
     img_float = image.astype(np.float32)
 
     # Scale the image pixel values from the range [black_point, white_point] to [0, 255]
     adjusted = np.clip((img_float - black_point) * (255.0 / (white_point - black_point)), 0, 255)
 
-    # Apply gamma correction
     adjusted = (adjusted / 255.0) ** (1.0 / gamma) * 255
 
     # Ensure the pixel values are properly scaled
@@ -2248,7 +2213,6 @@ def extract_rank_text(rank_banner, debug=False):
         if not text:
             text = pytesseract.image_to_string(gray, config=custom_config).strip()
 
-        # Extract all digits from the text using regex
         digits = re.findall(r'\d+', text)
 
         # Handle rank number extraction
@@ -2338,7 +2302,6 @@ def extract_rank_text(rank_banner, debug=False):
                         rank_number = raw_number
 
         if debug:
-            # More detailed debug output
             logger.debug(f"OCR extracted text: '{text}', digits found: {digits}")
             if "Rank" in text:
                 logger.debug(f"English text detected, using first digit group: {rank_number}")
@@ -3054,7 +3017,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
     Returns:
         dict: Detection results or None if processing failed
     """
-    # Start the overall timing
     performance_timer.start('total_execution')
 
     os.environ["ADD_BORDER"] = "1"
@@ -3108,7 +3070,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
                     print("Error: clip_utils module not available")
                 return None
 
-            # Get clip details
             performance_timer.start('get_clip_details')
             clip_details = get_clip_details(clip_url)
             performance_timer.stop('get_clip_details')
@@ -3168,7 +3129,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
             frames_dir = TEMP_DIR / "frames"
             frames_dir.mkdir(exist_ok=True)
 
-            # Capture frames from the stream
             performance_timer.start('capture_frames')
             frame_paths = capture_frames_func(username, num_frames=num_frames)
             performance_timer.stop('capture_frames')
@@ -3252,7 +3212,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
         # Use all frames for color bar detection and hero identification
         logger.info(f"Analyzing all frames for hero color bars")
 
-        # Process frames for heroes using our approach
         performance_timer.start('process_frames')
         heroes, best_frame_info = process_frames_for_heroes(frame_paths, debug=debug)
         processing_time = performance_timer.stop('process_frames')
@@ -3335,7 +3294,6 @@ def process_media(media_source, source_type="clip", debug=False, min_score=0.4, 
             # Extract team captains from the best frame
             captains = extract_team_captains_from_frame(best_frame_path, debug=debug)
 
-            # Format the result as a dictionary
             result = {
                 'heroes': heroes,
                 'players': players,
@@ -3497,7 +3455,6 @@ def annotate_rank_areas(top_bar, center_x, debug=False):
                            (ref_x_start, ref_y_start - 5),
                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)
 
-        # Save the visualization
         if debug:
             save_debug_image(visualization, "top_bar_rank_areas_outlined", "Rank banner areas outlined with 1px border")
 
@@ -3508,7 +3465,6 @@ def annotate_rank_areas(top_bar, center_x, debug=False):
 
 def main():
     """Main function."""
-    # Start the overall timing
     performance_timer.start('total_execution')
 
     try:

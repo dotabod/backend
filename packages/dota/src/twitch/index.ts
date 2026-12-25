@@ -175,16 +175,13 @@ twitchChat.on(
       await checkAltAccount(channel, user, channelId, userInfo, messageId, client)
     }
 
-    // Check if rankOnly mode is enabled
     const rankOnlySettings = getValueOrDefault(
       DBSettings.rankOnly,
       client.settings,
       client.subscription
     )
 
-    // If rankOnly is enabled and the user isn't staff, check their rank
     if (rankOnlySettings.enabled && !isStaff) {
-      // Check the user's rank
       const userRankTier = await getUserRankTier(user)
 
       // If they don't meet the rank requirement, delete the message
@@ -278,8 +275,6 @@ const events = {
 }
 
 twitchChat.on('event', (eventName: keyof typeof events, broadcasterId: string, data: unknown) => {
-  // Can start doing something with the events
-
   const token = getTokenFromTwitchId(broadcasterId)
   if (token === null || token.length === 0) {
     return

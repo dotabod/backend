@@ -186,6 +186,79 @@ describe('!hero', () => {
     )
   })
 
+  it.each(['2', 'teal', 'Teal', '2 3d'])("reports the streamer's slot for %s", async (arg) => {
+    state.delayedGame = {
+      match: { match_id: '7777777777' },
+      players: [
+        { accountid: 111, heroid: 1 },
+        { accountid: 99_999, heroid: 2 },
+      ],
+    }
+    state.recentList = [
+      { hero_name: 'npc_dota_hero_axe', matchId: '1', won: true },
+      { hero_name: 'npc_dota_hero_axe', matchId: '2', won: false },
+    ]
+
+    await commandHandler.handleMessage(
+      makeMessage({
+        clientOverrides: { gsi: liveGsi(), steam32Id: 99_999 },
+        content: `!hero ${arg}`,
+      })
+    )
+
+    expect(state.chatSayCalls).toHaveLength(1)
+    expect(state.chatSayCalls[0].message).toBe('Winrate is 50% on Axe in 30d from 2 matches.')
+  })
+
+  it("names the player's color when a slot belongs to someone else", async () => {
+    state.delayedGame = {
+      match: { match_id: '7777777777' },
+      players: [
+        { accountid: 99_999, heroid: 1 },
+        { accountid: 111, heroid: 2 },
+      ],
+    }
+
+    await commandHandler.handleMessage(
+      makeMessage({
+        clientOverrides: { gsi: liveGsi(), steam32Id: 99_999 },
+        content: '!hero 2',
+      })
+    )
+
+    expect(state.chatSayCalls).toHaveLength(1)
+    expect(state.chatSayCalls[0].message).toBe('Teal has no matches played as Axe in 30d')
+  })
+
+  it('does not guess a hero when the requested slot is missing from the roster', async () => {
+    state.delayedGame = {
+      match: { match_id: '7777777777' },
+      players: [
+        { accountid: 99_999, heroid: 1 },
+        { accountid: 111, heroid: 2 },
+      ],
+    }
+
+    await commandHandler.handleMessage(
+      makeMessage({
+        clientOverrides: { gsi: liveGsi(), steam32Id: 99_999 },
+        content: '!hero 5',
+      })
+    )
+
+    expect(state.chatSayCalls).toHaveLength(1)
+    expect(state.chatSayCalls[0].message).toBe(
+      t('missingMatchData', { emote: 'PauseChamp', lng: 'en' })
+    )
+  })
+
+  it('does not match a hero from a number outside the slot range', async () => {
+    await commandHandler.handleMessage(makeMessage({ content: '!hero 11' }))
+
+    expect(state.chatSayCalls).toHaveLength(1)
+    expect(state.chatSayCalls[0].message).toBe(t('gameNotFound', { lng: 'en' }))
+  })
+
   it.each([
     [
       'spectating',

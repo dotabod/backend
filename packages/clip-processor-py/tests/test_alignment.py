@@ -19,9 +19,6 @@ def _p(*names):
     return [{"player_name": n} for n in names]
 
 
-# --------------------------------------------------------------------------- #
-# _normalize_name
-# --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
     "raw, expected",
     [
@@ -38,9 +35,6 @@ def test_normalize_name(raw, expected):
     assert _normalize_name(raw) == expected
 
 
-# --------------------------------------------------------------------------- #
-# _align_players_with_draft
-# --------------------------------------------------------------------------- #
 def test_exact_match_same_order():
     players = _p("Miracle-", "N0tail", "Topson", "Ceb")
     draft = ["Miracle-", "N0tail", "Topson", "Ceb"]
@@ -119,9 +113,6 @@ def test_reordered_length_matches_draft_when_counts_differ():
     assert reordered[2] is None  # unmatched draft slot stays empty
 
 
-# --------------------------------------------------------------------------- #
-# _refine_alignment_with_captains_and_leftovers
-# --------------------------------------------------------------------------- #
 def test_refine_anchors_captains_from_draft_info():
     # Nothing matched yet; captains in draft_info anchor draft 0/1 to exact names.
     players = _p("RadiantCap", "DireCap")

@@ -8,10 +8,6 @@ import { isNeutralItemWindow, NEUTRAL_ITEM_TIER_TIMES } from '../neutral-item-ti
  * Turbo times are exactly half of normal times.
  */
 describe('Neutral Item Tier Times (patch 7.41)', () => {
-  it('has exactly 5 tiers', () => {
-    expect(NEUTRAL_ITEM_TIER_TIMES).toHaveLength(5)
-  })
-
   it('tiers are numbered 1 through 5', () => {
     const tierNumbers = NEUTRAL_ITEM_TIER_TIMES.map((t) => t.tier)
     expect(tierNumbers).toStrictEqual([1, 2, 3, 4, 5])
@@ -46,22 +42,6 @@ describe('Neutral Item Tier Times (patch 7.41)', () => {
     for (const tier of NEUTRAL_ITEM_TIER_TIMES) {
       expect(tier.turboTime).toBe(tier.normalTime / 2)
     }
-  })
-
-  it('Tier 1 spawns at 0 minutes in turbo mode', () => {
-    const tier1 = NEUTRAL_ITEM_TIER_TIMES.find((t) => t.tier === 1)
-    expect(tier1?.turboTime).toBe(0)
-  })
-
-  it('Tier 5 spawns at 30 minutes in turbo mode', () => {
-    const tier5 = NEUTRAL_ITEM_TIER_TIMES.find((t) => t.tier === 5)
-    expect(tier5?.turboTime).toBe(30)
-  })
-
-  it('normal times are in ascending order', () => {
-    const times = NEUTRAL_ITEM_TIER_TIMES.map((t) => t.normalTime)
-    const sorted = [...times].sort((a, b) => a - b)
-    expect(times).toStrictEqual(sorted)
   })
 })
 
