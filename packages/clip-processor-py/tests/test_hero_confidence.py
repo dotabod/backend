@@ -27,9 +27,6 @@ def ten_heroes(weak_slots=()):
     return heroes
 
 
-# --------------------------------------------------------------------------- #
-# is_valid_hud
-# --------------------------------------------------------------------------- #
 def test_is_valid_hud_accepts_enough_strong_slots():
     assert dhd.is_valid_hud(ten_heroes(), threshold=0.75, min_valid=8) is True
 
@@ -48,9 +45,6 @@ def test_is_valid_hud_rejects_empty():
     assert dhd.is_valid_hud([], threshold=0.75, min_valid=8) is False
 
 
-# --------------------------------------------------------------------------- #
-# redetect_low_confidence_slots
-# --------------------------------------------------------------------------- #
 def test_redetect_replaces_weak_slot_with_higher_score():
     heroes = ten_heroes(weak_slots={("Dire", 3)})
     # The extra frame reads the occluded slot clearly as a different, confident hero.

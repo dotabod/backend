@@ -823,6 +823,26 @@
         "severity": "error"
       }
     },
+    "0646b397e1a534ba42a68fcd5f80d876bca670db20dd6746c0903f800d0b6858": {
+      "count": 1,
+      "diagnostic": {
+        "code": "unicorn(no-array-for-each)",
+        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
+        "labels": [
+          {
+            "context": [
+              "if (newEvents.length > 0) {",
+              "newEvents.forEach((event) => {",
+              "const rawData = event.data"
+            ],
+            "message": "",
+            "span": "forEach"
+          }
+        ],
+        "message": "Do not use `Array#forEach`",
+        "severity": "error"
+      }
+    },
     "06efcf852be8202657ed8961f394f7064b1504c4e7810416a683e1d13c46c40f": {
       "count": 1,
       "diagnostic": {
@@ -1629,6 +1649,22 @@
           }
         ],
         "message": "Unsafe type assertion: type 'MinimapEntityType' is more narrow than the original type.",
+        "severity": "error"
+      }
+    },
+    "0cce7c5f20b7e0a1f497ad864c6d2479fd9fd3a920aacb59ea661d489d526da8": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(strict-void-return)",
+        "file": "packages/dota/src/twitch/index.ts",
+        "labels": [
+          {
+            "context": ["'msg',", "async (", "channel: string,"],
+            "message": "",
+            "span": "async (\n    channel: string,\n    user: string,\n    text: string,\n    {\n      channelId,\n      commandMessageId,\n      userInfo,\n      messageId,\n    }: {\n      channelId: string\n      commandMessageId?: string\n      userInfo: {\n        isMod: boolean\n        isBroadcaster: boolean\n        isSubscriber: boolean\n        userId: string\n      }\n      messageId: string\n    }\n  ) => {\n    if (!channelId) {\n      logger.error('No channelId', { channel, text, user })\n      return\n    }\n\n    // Skip rank check for mods and broadcasters\n    const isStaff = userInfo.isMod || userInfo.isBroadcaster\n\n    // So we can get the users settings cuz some commands are disabled\n    // This runs every command, but its cached so no hit on db\n    const { result: client, reason } = await getDBUser({ twitchId: channelId })\n    if (!client) {\n      warnMissingUser(channel, channelId, user, text, reason)\n      return\n    }\n\n    delete lastMissingUserMessageTimestamps[channel]\n\n    if (text === '!altcheck' && (userInfo.userId === '32474777' || isStaff)) {\n      disableAltAccountCheck = !disableAltAccountCheck\n      return\n    }\n\n    // Looks up the chatter's followage date, and their Twitch account creation date, and if its within 10 days of each other, sends a message replying to them\n    // Only check this for now\n    const shouldCheckAltAccount = !disableAltAccountCheck && channelId === '40754777'\n    if (shouldCheckAltAccount) {\n      await checkAltAccount(channel, user, channelId, userInfo, messageId, client)\n    }\n\n    const rankOnlySettings = getValueOrDefault(\n      DBSettings.rankOnly,\n      client.settings,\n      client.subscription\n    )\n\n    if (rankOnlySettings.enabled && !isStaff) {\n      const userRankTier = await getUserRankTier(user)\n\n      // If they don't meet the rank requirement, delete the message\n      if (userRankTier < rankOnlySettings.minimumRankTier) {\n        try {\n          const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)\n\n          // Do this as the bot which should be a moderator in the channel\n          await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {\n            const requiredRank =\n              rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)\n            await ctx.moderation.banUser(channelId, {\n              duration: 30,\n              reason: t('rankOnlyMode', {\n                lng: client.locale || 'en',\n                name: user,\n                requiredRank,\n                url: 'dotabod.com/verify',\n              }),\n              user: userInfo.userId,\n            })\n          })\n        } catch (error) {\n          logger.error('[TWITCH] Failed to delete message or timeout user', {\n            channel,\n            error,\n            messageId,\n            user,\n          })\n        }\n\n        warnForRank(channel, user, userRankTier, rankOnlySettings, client.locale)\n        return\n      }\n    }\n\n    // Letting one pleb in\n    if (plebMode.has(channelId) && !isStaff && !userInfo.isSubscriber) {\n      plebMode.delete(channelId)\n      const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)\n      await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {\n        await ctx.chat.updateSettings(channelId, {\n          emoteOnlyModeEnabled: false,\n          subscriberOnlyModeEnabled: true,\n        })\n      })\n      chatClient.say(\n        channel,\n        t('pleb', { context: 'off', emote: 'EZ Clap', lng: 'en', name: user })\n      )\n      return\n    }\n\n    if (!text.startsWith('!')) {\n      return\n    }\n\n    const isBotDisabled = getValueOrDefault(\n      DBSettings.commandDisable,\n      client.settings,\n      client.subscription\n    )\n    if (shouldSkipCommand(isBotDisabled, text)) {\n      logger.debug('Bot is disabled', { channel, text, user })\n      return\n    }\n\n    // Handle the incoming message using the command handler\n    // to address v7 twurple removing #, but my db having # for command stats\n    // add a hashtag to the beginning of the channel name if its not there already\n    const channelName = channel.startsWith('#') ? channel : `#${channel}`\n    const permission = chatPermission(userInfo)\n    await commandMessageIdContext.run(commandMessageId ?? messageId, async () => {\n      await commandHandler.handleMessage({\n        channel: { client, id: channelId, name: channelName, settings: client.settings },\n        content: text,\n        user: { messageId, name: user, permission, userId: userInfo.userId },\n      })\n    })\n  }"
+          }
+        ],
+        "message": "Async function used in a context where a void function is expected.",
         "severity": "error"
       }
     },
@@ -2640,6 +2676,26 @@
         "severity": "error"
       }
     },
+    "1335d2106408bccc72017ee63a00f75660ce67c2e611b7215f82aeb4127c46bc": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(complexity)",
+        "file": "packages/dota/src/db/watcher.ts",
+        "labels": [
+          {
+            "context": [
+              "{ event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },",
+              "async (payload: { new: Tables<'gift_subscriptions'> }) => {",
+              "const newObj = payload.new"
+            ],
+            "message": "",
+            "span": "async (payload: { new: Tables<'gift_subscriptions'> }) => {\n          const newObj = payload.new\n          const { data: subscriptionData, error: subError } = await supabase\n            .from('subscriptions')\n            .select('userId')\n            .eq('id', newObj.subscriptionId)\n            .eq('isGift', true)\n            // Use maybeSingle to handle potential null result gracefully\n            .maybeSingle()\n\n          if (subError || !subscriptionData) {\n            logger.error('Error fetching subscription or subscription not found for gift', {\n              error: subError,\n              giftId: newObj.id,\n              subscriptionId: newObj.subscriptionId,\n            })\n            return\n          }\n\n          const client = findUser(subscriptionData.userId)\n\n          // Only proceed if the client is found and currently considered online\n          if (client === null || client.stream_online !== true) {\n            logger.info('Gift notification skipped: Client not found or not online', {\n              found: client !== null,\n              online: client?.stream_online,\n              userId: subscriptionData.userId,\n            })\n            return\n          }\n\n          try {\n            let durationString = ''\n            const giftQuantityRaw = newObj.giftQuantity\n\n            // Check if giftQuantityRaw is a valid number representation (string or number) and positive\n            const giftQuantityNum = Number(giftQuantityRaw)\n            const isValidQuantity = !Number.isNaN(giftQuantityNum) && giftQuantityNum > 0\n\n            if (isValidQuantity) {\n              const { giftType } = newObj\n\n              if (giftType) {\n                if (giftType === 'monthly') {\n                  durationString =\n                    giftQuantityNum === 1 ? '(1 month)' : `(${giftQuantityNum} months)`\n                } else if (giftType === 'annual') {\n                  durationString = giftQuantityNum === 1 ? '(1 year)' : `(${giftQuantityNum} years)`\n                } else if (giftType === 'lifetime') {\n                  durationString = '(Lifetime)'\n                }\n                // Add more gift types here if necessary\n              } else {\n                logger.warn('Gift type missing, cannot determine duration string', {\n                  giftId: newObj.id,\n                  giftQuantity: giftQuantityNum,\n                })\n              }\n            } else if (giftQuantityRaw !== null && giftQuantityRaw !== undefined) {\n              // Log only if it was provided but invalid\n              logger.warn('Gift quantity is invalid or not positive', {\n                giftId: newObj.id,\n                giftQuantity: giftQuantityRaw,\n              })\n            }\n            // If quantity is null/undefined, we just don't add a duration string silently.\n\n            const baseMessage = newObj.senderName\n              ? t('giftSub', {\n                  lng: client.locale,\n                  senderName: newObj.senderName,\n                })\n              : t('giftSubAnonymous', {\n                  lng: client.locale,\n                })\n\n            const detailsParts: string[] = []\n            if (durationString) {\n              detailsParts.push(durationString)\n            }\n            if (isNonEmptyString(newObj.giftMessage)) {\n              const trimmedMessage = String(newObj.giftMessage).trim()\n              if (trimmedMessage.length > 0) {\n                detailsParts.push(`\"${trimmedMessage}\"`)\n              }\n            }\n\n            let fullMessage = baseMessage\n            if (detailsParts.length > 0) {\n              fullMessage += ` ${detailsParts.join(' ')}`\n            }\n\n            logger.info(`Sending gift notification: ${fullMessage}`)\n            chatClient.say(client.name, fullMessage)\n          } catch (error) {\n            logger.error('Error constructing or sending gift notification to chat', {\n              error,\n              giftId: newObj.id,\n              userId: client.token,\n            })\n          }\n        }"
+          }
+        ],
+        "message": "async function has a complexity of 22. Maximum allowed is 20.",
+        "severity": "error"
+      }
+    },
     "133a997b52f0172e5f8f2ae722cd3c2538db1490647c6f265c1008f915b0c978": {
       "count": 1,
       "diagnostic": {
@@ -3261,6 +3317,26 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
+        "severity": "error"
+      }
+    },
+    "1926701535c44837091f930e587f9fba552cca70fc5ee4337f62e8a95d703481": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(no-non-null-assertion)",
+        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
+        "labels": [
+          {
+            "context": [
+              "try {",
+              "const mongoURL = process.env.MONGO_URL!",
+              "const client = await MongoClient.connect(mongoURL)"
+            ],
+            "message": "",
+            "span": "process.env.MONGO_URL!"
+          }
+        ],
+        "message": "Forbidden non-null assertion.",
         "severity": "error"
       }
     },
@@ -4720,26 +4796,6 @@
         "severity": "error"
       }
     },
-    "25a7b6000c4818f50b8ce8ad7228aea27fac1af8df15641840ebd67ec1503ad0": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-misused-promises)",
-        "file": "packages/dota/src/db/watcher.ts",
-        "labels": [
-          {
-            "context": [
-              "{ event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },",
-              "async (payload: { new: Tables<'gift_subscriptions'> }) => {",
-              "const newObj = payload.new"
-            ],
-            "message": "",
-            "span": "async (payload: { new: Tables<'gift_subscriptions'> }) => {\n          const newObj = payload.new\n          // Fetch the subscription details to get the userId\n          const { data: subscriptionData, error: subError } = await supabase\n            .from('subscriptions')\n            .select('userId')\n            .eq('id', newObj.subscriptionId)\n            .eq('isGift', true)\n            // Use maybeSingle to handle potential null result gracefully\n            .maybeSingle()\n\n          if (subError || !subscriptionData) {\n            logger.error('Error fetching subscription or subscription not found for gift', {\n              error: subError,\n              giftId: newObj.id,\n              subscriptionId: newObj.subscriptionId,\n            })\n            return\n          }\n\n          const client = findUser(subscriptionData.userId)\n\n          // Only proceed if the client is found and currently considered online\n          if (client === null || client.stream_online !== true) {\n            logger.info('Gift notification skipped: Client not found or not online', {\n              found: client !== null,\n              online: client?.stream_online,\n              userId: subscriptionData.userId,\n            })\n            return\n          }\n\n          try {\n            // Calculate duration string\n            let durationString = ''\n            const giftQuantityRaw = newObj.giftQuantity\n\n            // Check if giftQuantityRaw is a valid number representation (string or number) and positive\n            const giftQuantityNum = Number(giftQuantityRaw)\n            const isValidQuantity = !Number.isNaN(giftQuantityNum) && giftQuantityNum > 0\n\n            if (isValidQuantity) {\n              const { giftType } = newObj\n\n              if (giftType) {\n                if (giftType === 'monthly') {\n                  durationString =\n                    giftQuantityNum === 1 ? '(1 month)' : `(${giftQuantityNum} months)`\n                } else if (giftType === 'annual') {\n                  durationString = giftQuantityNum === 1 ? '(1 year)' : `(${giftQuantityNum} years)`\n                } else if (giftType === 'lifetime') {\n                  durationString = '(Lifetime)'\n                }\n                // Add more gift types here if necessary\n              } else {\n                logger.warn('Gift type missing, cannot determine duration string', {\n                  giftId: newObj.id,\n                  giftQuantity: giftQuantityNum,\n                })\n              }\n            } else if (giftQuantityRaw !== null && giftQuantityRaw !== undefined) {\n              // Log only if it was provided but invalid\n              logger.warn('Gift quantity is invalid or not positive', {\n                giftId: newObj.id,\n                giftQuantity: giftQuantityRaw,\n              })\n            }\n            // If quantity is null/undefined, we just don't add a duration string silently.\n\n            // Construct the base message using translation keys\n            const baseMessage = newObj.senderName\n              ? t('giftSub', {\n                  lng: client.locale,\n                  senderName: newObj.senderName,\n                })\n              : t('giftSubAnonymous', {\n                  lng: client.locale,\n                })\n\n            // Prepare optional details parts\n            const detailsParts: string[] = []\n            if (durationString) {\n              detailsParts.push(durationString)\n            }\n            if (isNonEmptyString(newObj.giftMessage)) {\n              // Ensure message is trimmed and quoted\n              const trimmedMessage = String(newObj.giftMessage).trim()\n              if (trimmedMessage.length > 0) {\n                detailsParts.push(`\"${trimmedMessage}\"`)\n              }\n            }\n\n            // Combine base message and details with proper spacing\n            let fullMessage = baseMessage\n            if (detailsParts.length > 0) {\n              fullMessage += ` ${detailsParts.join(' ')}`\n            }\n\n            // Send notification message to chat\n            // Add logging\n            logger.info(`Sending gift notification: ${fullMessage}`)\n            chatClient.say(client.name, fullMessage)\n          } catch (error) {\n            logger.error('Error constructing or sending gift notification to chat', {\n              error,\n              giftId: newObj.id,\n              userId: client.token,\n            })\n          }\n        }"
-          }
-        ],
-        "message": "Promise returned in function argument where a void return was expected.",
-        "severity": "error"
-      }
-    },
     "26049b8ca182eb46b13e23295c0d5d7003b2a5ede86f5aa671dcf4da086d0bbe": {
       "count": 1,
       "diagnostic": {
@@ -4813,26 +4869,6 @@
           }
         ],
         "message": "async method `closeBets` has a complexity of 78. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
-    "26a7ec795ba6487b64f2c9f295a3dfc1b7795257c3d54bccbcd975c5a484fc2f": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(variable-name)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "// Constructs the API URL",
-              "const getApiUrl = (steam_server_id: string) => {",
-              "const apiKey = process.env.STEAM_WEB_API"
-            ],
-            "message": "",
-            "span": "steam_server_id: string"
-          }
-        ],
-        "message": "Rename this parameter \"steam_server_id\" to match the regular expression ^[_$A-Za-z][$A-Za-z0-9]*$|^[_$A-Z][_$A-Z0-9]+$.",
         "severity": "error"
       }
     },
@@ -5094,26 +5130,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "28dcbf5ea2e8e8cc1019bdd022effd785fa9ca34dbaa53362e85089ac8fd0fc3": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(prefer-await-to-callbacks)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "testAPI().catch((error) => {",
-              "console.error('Error running client test:', error)"
-            ],
-            "message": "",
-            "span": "(error) => {\n  console.error('Error running client test:', error)\n}"
-          }
-        ],
-        "message": "Prefer `async`/`await` to the callback pattern",
         "severity": "error"
       }
     },
@@ -5589,26 +5605,6 @@
           }
         ],
         "message": "'error' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
-    "2d457561477eb018c528e432b72a925017f2e8d286e50dca7baed9dc12c2fde2": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              ";(toRemove as unknown as { remove: () => void }).remove()",
-              "removed += 1"
-            ],
-            "message": "",
-            "span": "toRemove as unknown"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -6495,26 +6491,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "343d63e71f1a50642d41d46a39494d358d18ca6fe8aa6a333e3eab97de5bb153": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-non-null-assertion)",
-        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
-        "labels": [
-          {
-            "context": [
-              "// Connect to MongoDB",
-              "const mongoURL = process.env.MONGO_URL!",
-              "const client = await MongoClient.connect(mongoURL)"
-            ],
-            "message": "",
-            "span": "process.env.MONGO_URL!"
-          }
-        ],
-        "message": "Forbidden non-null assertion.",
         "severity": "error"
       }
     },
@@ -9338,22 +9314,6 @@
         "severity": "error"
       }
     },
-    "473c1efe2f100e591e6733583b073ee7d2881e678bd7f63e75412497d9d36712": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(too-many-break-or-continue-in-loop)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": ["", "for (const d of diags) {", "const { offset } = d.labels[0].span"],
-            "message": "",
-            "span": "for"
-          }
-        ],
-        "message": "Reduce the total number of \"break\" and \"continue\" statements in this loop to use one at most.",
-        "severity": "error"
-      }
-    },
     "473f63bb81c0640e29fbfcfbe6b63502363762ed438fd316eac5e2ec59b827e5": {
       "count": 1,
       "diagnostic": {
@@ -9954,26 +9914,6 @@
         "severity": "error"
       }
     },
-    "4b946d6d826995d55544ac5f50f9808d8dd0dd130cc6401d60bbac767fe8608c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-await-in-loop)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "const _response = await axios.post(`${API_URL}/moderate`, {",
-              "text: testCase.text,"
-            ],
-            "message": "",
-            "span": "await"
-          }
-        ],
-        "message": "Unexpected `await` inside a loop.",
-        "severity": "error"
-      }
-    },
     "4bc158c192a4306ed1080f340c9d998f59ac83664b12183c85db2588445a6a77": {
       "count": 1,
       "diagnostic": {
@@ -10106,22 +10046,6 @@
         "severity": "error"
       }
     },
-    "4cc0683acf8cd5ca5dc1a4e9f8326f7db80e54962ea2f239cdb26eb521d67075": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": ["'msg',", "async (", "channel: string,"],
-            "message": "",
-            "span": "async (\n    channel: string,\n    user: string,\n    text: string,\n    {\n      channelId,\n      commandMessageId,\n      userInfo,\n      messageId,\n    }: {\n      channelId: string\n      commandMessageId?: string\n      userInfo: {\n        isMod: boolean\n        isBroadcaster: boolean\n        isSubscriber: boolean\n        userId: string\n      }\n      messageId: string\n    }\n  ) => {\n    if (!channelId) {\n      logger.error('No channelId', { channel, text, user })\n      return\n    }\n\n    // Skip rank check for mods and broadcasters\n    const isStaff = userInfo.isMod || userInfo.isBroadcaster\n\n    // So we can get the users settings cuz some commands are disabled\n    // This runs every command, but its cached so no hit on db\n    const { result: client, reason } = await getDBUser({ twitchId: channelId })\n    if (!client) {\n      warnMissingUser(channel, channelId, user, text, reason)\n      return\n    }\n\n    delete lastMissingUserMessageTimestamps[channel]\n\n    if (text === '!altcheck' && (userInfo.userId === '32474777' || isStaff)) {\n      disableAltAccountCheck = !disableAltAccountCheck\n      return\n    }\n\n    // Looks up the chatter's followage date, and their Twitch account creation date, and if its within 10 days of each other, sends a message replying to them\n    // Only check this for now\n    const shouldCheckAltAccount = !disableAltAccountCheck && channelId === '40754777'\n    if (shouldCheckAltAccount) {\n      await checkAltAccount(channel, user, channelId, userInfo, messageId, client)\n    }\n\n    // Check if rankOnly mode is enabled\n    const rankOnlySettings = getValueOrDefault(\n      DBSettings.rankOnly,\n      client.settings,\n      client.subscription\n    )\n\n    // If rankOnly is enabled and the user isn't staff, check their rank\n    if (rankOnlySettings.enabled && !isStaff) {\n      // Check the user's rank\n      const userRankTier = await getUserRankTier(user)\n\n      // If they don't meet the rank requirement, delete the message\n      if (userRankTier < rankOnlySettings.minimumRankTier) {\n        try {\n          const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)\n\n          // Do this as the bot which should be a moderator in the channel\n          await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {\n            const requiredRank =\n              rankOnlySettings.minimumRank || getRankTitle(rankOnlySettings.minimumRankTier)\n            await ctx.moderation.banUser(channelId, {\n              duration: 30,\n              reason: t('rankOnlyMode', {\n                lng: client.locale || 'en',\n                name: user,\n                requiredRank,\n                url: 'dotabod.com/verify',\n              }),\n              user: userInfo.userId,\n            })\n          })\n        } catch (error) {\n          logger.error('[TWITCH] Failed to delete message or timeout user', {\n            channel,\n            error,\n            messageId,\n            user,\n          })\n        }\n\n        warnForRank(channel, user, userRankTier, rankOnlySettings, client.locale)\n        return\n      }\n    }\n\n    // Letting one pleb in\n    if (plebMode.has(channelId) && !isStaff && !userInfo.isSubscriber) {\n      plebMode.delete(channelId)\n      const api = await getTwitchAPI(process.env.TWITCH_BOT_PROVIDERID)\n      await api.asUser(process.env.TWITCH_BOT_PROVIDERID!, async (ctx) => {\n        await ctx.chat.updateSettings(channelId, {\n          emoteOnlyModeEnabled: false,\n          subscriberOnlyModeEnabled: true,\n        })\n      })\n      chatClient.say(\n        channel,\n        t('pleb', { context: 'off', emote: 'EZ Clap', lng: 'en', name: user })\n      )\n      return\n    }\n\n    if (!text.startsWith('!')) {\n      return\n    }\n\n    const isBotDisabled = getValueOrDefault(\n      DBSettings.commandDisable,\n      client.settings,\n      client.subscription\n    )\n    if (shouldSkipCommand(isBotDisabled, text)) {\n      logger.debug('Bot is disabled', { channel, text, user })\n      return\n    }\n\n    // Handle the incoming message using the command handler\n    // to address v7 twurple removing #, but my db having # for command stats\n    // add a hashtag to the beginning of the channel name if its not there already\n    const channelName = channel.startsWith('#') ? channel : `#${channel}`\n    const permission = chatPermission(userInfo)\n    await commandMessageIdContext.run(commandMessageId ?? messageId, async () => {\n      await commandHandler.handleMessage({\n        channel: { client, id: channelId, name: channelName, settings: client.settings },\n        content: text,\n        user: { messageId, name: user, permission, userId: userInfo.userId },\n      })\n    })\n  }"
-          }
-        ],
-        "message": "Async function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
     "4cc3ec9778a927beb25413cd3d93b1d32918981921b9cdd660b198f07ba51b26": {
       "count": 1,
       "diagnostic": {
@@ -10179,6 +10103,26 @@
           }
         ],
         "message": "Unsafe assignment of an any value.",
+        "severity": "error"
+      }
+    },
+    "4d4f82f2237d95592937ddfee9366a92b11c9ecab341fa5fe8263498b5d5679a": {
+      "count": 1,
+      "diagnostic": {
+        "code": "promise(avoid-new)",
+        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
+        "labels": [
+          {
+            "context": [
+              "",
+              "this.clientPromise = new Promise((resolve, reject) => {",
+              "const operation = retry.operation({"
+            ],
+            "message": "",
+            "span": "new Promise((resolve, reject) => {\n      const operation = retry.operation({\n        // Exponential backoff factor\n        factor: 3,\n        // Maximum retry timeout (60 seconds)\n        maxTimeout: 60 * 1000,\n        // Minimum retry timeout (1 second)\n        minTimeout: 1 * 1000,\n        retries: 5,\n      })\n\n      operation.attempt(async (currentAttempt) => {\n        try {\n          const mongoURL = process.env.MONGO_URL!\n          const client = await MongoClient.connect(mongoURL)\n          // Store the MongoClient object\n          this.mongoClient = client\n\n          resolve(client.db())\n        } catch (error: unknown) {\n          logger.info('Retrying mongo connection', { currentAttempt })\n          // If the retry operation has been exhausted, reject the promise with the error\n          if (operation.retry(error as Error)) {\n            return\n          }\n          reject(error)\n        }\n      })\n    })"
+          }
+        ],
+        "message": "Avoid creating new promises",
         "severity": "error"
       }
     },
@@ -10315,26 +10259,6 @@
           }
         ],
         "message": "Using the spread operator on class instances will lose their class prototype.",
-        "severity": "error"
-      }
-    },
-    "4e90d11bc4fb01ebdfec54c1a4d0a824295d9becfcaa17005cc44fd1947ad798": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-os-command-from-path)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "const result = spawnSync('npx', ['oxlint', '--format=json'], { encoding: 'utf-8' })",
-              "const { diagnostics } = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }"
-            ],
-            "message": "",
-            "span": "'npx'"
-          }
-        ],
-        "message": "Make sure the \"PATH\" variable only contains fixed, unwriteable directories.",
         "severity": "error"
       }
     },
@@ -11074,26 +10998,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "54e9fc679ff6ed15f535fb0eea5f16a97208fef29c0ea81e0cec616420b90d5a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              ";(toRemove as unknown as { remove: () => void }).remove()",
-              "removed += 1"
-            ],
-            "message": "",
-            "span": "toRemove as unknown as { remove: () => void }"
-          }
-        ],
-        "message": "Unsafe type assertion: type '{ remove: () => void; }' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -12952,26 +12856,6 @@
         "severity": "error"
       }
     },
-    "63349693a5361f4aca4a3f5108ad19a453ba5b99b12fb015e76897164c7e0260": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "const result = spawnSync('npx', ['oxlint', '--format=json'], { encoding: 'utf-8' })",
-              "const { diagnostics } = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }",
-              ""
-            ],
-            "message": "",
-            "span": "JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }"
-          }
-        ],
-        "message": "Unsafe assertion from `any` detected: consider using type guards or a safer assertion.",
-        "severity": "error"
-      }
-    },
     "635fb5da38b63b9716122da45ecb0f20261be415108b3f6e916d4387dcf47a4a": {
       "count": 1,
       "diagnostic": {
@@ -13224,6 +13108,35 @@
         "severity": "error"
       }
     },
+    "65804e137eb64ce5d4484d67707b19d4c43e519750eb3ddbfc98eee8dd718a81": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(no-unnecessary-type-conversion)",
+        "file": "packages/dota/src/db/watcher.ts",
+        "labels": [
+          {
+            "context": [
+              "if (isNonEmptyString(newObj.giftMessage)) {",
+              "const trimmedMessage = String(newObj.giftMessage).trim()",
+              "if (trimmedMessage.length > 0) {"
+            ],
+            "message": "",
+            "span": "newObj.giftMessage"
+          },
+          {
+            "context": [
+              "if (isNonEmptyString(newObj.giftMessage)) {",
+              "const trimmedMessage = String(newObj.giftMessage).trim()",
+              "if (trimmedMessage.length > 0) {"
+            ],
+            "message": "",
+            "span": "String"
+          }
+        ],
+        "message": "This type conversion does not change the type or value of the expression.",
+        "severity": "error"
+      }
+    },
     "6587989afab6550a08c39098c28cfa944db9585ec89213ed81429a3492e2e376": {
       "count": 1,
       "diagnostic": {
@@ -13430,6 +13343,22 @@
           }
         ],
         "message": "Unsafe assignment of type any[] to a variable of type Item[].",
+        "severity": "error"
+      }
+    },
+    "673a83df5980f1faf690306b06ba828bd584058eabe20f888dd85a5ea61ed0f4": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(no-misused-promises)",
+        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
+        "labels": [
+          {
+            "context": ["", "operation.attempt(async (currentAttempt) => {", "try {"],
+            "message": "",
+            "span": "async (currentAttempt) => {\n        try {\n          const mongoURL = process.env.MONGO_URL!\n          const client = await MongoClient.connect(mongoURL)\n          // Store the MongoClient object\n          this.mongoClient = client\n\n          resolve(client.db())\n        } catch (error: unknown) {\n          logger.info('Retrying mongo connection', { currentAttempt })\n          // If the retry operation has been exhausted, reject the promise with the error\n          if (operation.retry(error as Error)) {\n            return\n          }\n          reject(error)\n        }\n      }"
+          }
+        ],
+        "message": "Promise returned in function argument where a void return was expected.",
         "severity": "error"
       }
     },
@@ -13758,26 +13687,6 @@
           }
         ],
         "message": "Parameter `options` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
-    "6b3cf47c3fc9120514e2292d647ed3596ab025e1e5d5f9f8cc30b0bb68be3eb6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "console.warn(",
-              "`  failed to remove ${filename}:${d.labels[0].span.line} — ${(error as Error).message}`",
-              ")"
-            ],
-            "message": "",
-            "span": "error as Error"
-          }
-        ],
-        "message": "Unsafe type assertion: type 'Error' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -15002,26 +14911,6 @@
         "severity": "error"
       }
     },
-    "779b5ae032ebd31628769b397c41bbcd104c821ad63121997877cc155f8ee15a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "const requestPromise = new Promise<DelayedGames>((resolve, _reject) => {",
-              "operation.attempt(async (currentAttempt) => {"
-            ],
-            "message": "",
-            "span": "new Promise<DelayedGames>((resolve, _reject) => {\n    operation.attempt(async (currentAttempt) => {\n      let game: DelayedGames\n      try {\n        const apiUrl = getApiUrl(steam_server_id)\n        const response = await fetch(apiUrl)\n\n        // 400 is a bad request, but it's not rate limited and it means the next request after it should work\n        // Handle rate limiting (403/429)\n        if (response.status === 403 || response.status === 429) {\n          logger.warn(`[STEAM] Rate limited with ${response.status} response. Backing off...`)\n          // Exponential backoff with longer delay for rate limiting\n          const backoffDelay = Math.min(30_000, 5000 * 2 ** (currentAttempt - 1))\n\n          // Keep the request in the activeRequests map during the backoff period\n          // to prevent multiple requests to the same rate-limited endpoint\n          const rateLimitError = new Error(`Rate limited with ${response.status}`)\n\n          // Set a timeout to retry after the backoff period\n          setTimeout(() => {\n            operation.retry(rateLimitError)\n          }, backoffDelay)\n\n          // Don't immediately retry, wait for the timeout\n          return\n        }\n\n        if (!response.ok) {\n          throw new Error(`HTTP error! Status: ${response.status}`)\n        }\n        game = (await response.json()) as DelayedGames\n      } catch (error) {\n        if (error instanceof Error && error.message.includes('400')) {\n          // Don't log 400 errors as they're expected and the next request should work\n          return operation.retry(new Error('Match not found'))\n        }\n        logger.error('[STEAM] Failed to fetch game data:', { error })\n        return operation.retry(new Error('Match not found'))\n      }\n      const { hasAccountIds, hasHeroes } = hasSteamData(game)\n      // needs account ids\n      const retryAttempt = hasAccountIds ? undefined : new Error()\n      if (operation.retry(retryAttempt)) {\n        return\n      }\n\n      // needs hero data\n      const retryAttempt2 = waitForHeros && !hasHeroes ? new Error() : undefined\n      if (operation.retry(retryAttempt2)) {\n        return\n      }\n\n      // 2-minute delay gives \"0\" match id, so we use the gsi match id instead\n      game.match.match_id = match_id\n      game.match.server_steam_id = steam_server_id\n      const gamePlusMore = { ...game, createdAt: new Date() }\n\n      if (hasHeroes) {\n        // sort players by team_slot\n        sortPlayersBySlot(game)\n\n        if (process.env.DOTABOD_ENV === 'production') {\n          await saveMatch({ game: gamePlusMore, match_id })\n        }\n\n        if (!forceRefetchAll) {\n          // forward the msg to dota node app\n          getSocketIoServer().to('steam').emit('saveHeroesForMatchId', { matchId: match_id, token })\n        }\n\n        // Remove from active requests before resolving\n        activeRequests.delete(match_id)\n        resolve(gamePlusMore)\n        return\n      }\n\n      if (!waitForHeros) {\n        // sort players by team_slot\n        sortPlayersBySlot(game)\n\n        await saveMatch({ game: gamePlusMore, match_id, refetchCards })\n        waitForHeros = true\n        operation.retry(new Error())\n      }\n\n      // Remove from active requests before resolving\n      activeRequests.delete(match_id)\n      resolve(gamePlusMore)\n    })\n  })"
-          }
-        ],
-        "message": "Avoid creating new promises",
-        "severity": "error"
-      }
-    },
     "77ead290bb68c94971644e496ba217b6c0ecf40666db5c449e5e3be37690ea4f": {
       "count": 1,
       "diagnostic": {
@@ -15055,26 +14944,6 @@
           }
         ],
         "message": "Value returned in a context where a void return is expected.",
-        "severity": "error"
-      }
-    },
-    "7821a8dd8079ab3bc5204c01cd6fcdd7f290c432730d26fc02053cb4f31be855": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-unused-vars)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "const _response = await axios.get(API_URL)",
-              "// console.log('API Info:')"
-            ],
-            "message": "",
-            "span": "_response"
-          }
-        ],
-        "message": "Remove the declaration of the unused '_response' variable.",
         "severity": "error"
       }
     },
@@ -16275,26 +16144,6 @@
         "severity": "error"
       }
     },
-    "8391cd195087d9daf3a7dce62abd82cb23e023e28403500d8f4d6b90a8378411": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "const requestPromise = new Promise<DelayedGames>((resolve, _reject) => {",
-              "operation.attempt(async (currentAttempt) => {",
-              "let game: DelayedGames"
-            ],
-            "message": "",
-            "span": "async (currentAttempt) => {\n      let game: DelayedGames\n      try {\n        const apiUrl = getApiUrl(steam_server_id)\n        const response = await fetch(apiUrl)\n\n        // 400 is a bad request, but it's not rate limited and it means the next request after it should work\n        // Handle rate limiting (403/429)\n        if (response.status === 403 || response.status === 429) {\n          logger.warn(`[STEAM] Rate limited with ${response.status} response. Backing off...`)\n          // Exponential backoff with longer delay for rate limiting\n          const backoffDelay = Math.min(30_000, 5000 * 2 ** (currentAttempt - 1))\n\n          // Keep the request in the activeRequests map during the backoff period\n          // to prevent multiple requests to the same rate-limited endpoint\n          const rateLimitError = new Error(`Rate limited with ${response.status}`)\n\n          // Set a timeout to retry after the backoff period\n          setTimeout(() => {\n            operation.retry(rateLimitError)\n          }, backoffDelay)\n\n          // Don't immediately retry, wait for the timeout\n          return\n        }\n\n        if (!response.ok) {\n          throw new Error(`HTTP error! Status: ${response.status}`)\n        }\n        game = (await response.json()) as DelayedGames\n      } catch (error) {\n        if (error instanceof Error && error.message.includes('400')) {\n          // Don't log 400 errors as they're expected and the next request should work\n          return operation.retry(new Error('Match not found'))\n        }\n        logger.error('[STEAM] Failed to fetch game data:', { error })\n        return operation.retry(new Error('Match not found'))\n      }\n      const { hasAccountIds, hasHeroes } = hasSteamData(game)\n      // needs account ids\n      const retryAttempt = hasAccountIds ? undefined : new Error()\n      if (operation.retry(retryAttempt)) {\n        return\n      }\n\n      // needs hero data\n      const retryAttempt2 = waitForHeros && !hasHeroes ? new Error() : undefined\n      if (operation.retry(retryAttempt2)) {\n        return\n      }\n\n      // 2-minute delay gives \"0\" match id, so we use the gsi match id instead\n      game.match.match_id = match_id\n      game.match.server_steam_id = steam_server_id\n      const gamePlusMore = { ...game, createdAt: new Date() }\n\n      if (hasHeroes) {\n        // sort players by team_slot\n        sortPlayersBySlot(game)\n\n        if (process.env.DOTABOD_ENV === 'production') {\n          await saveMatch({ game: gamePlusMore, match_id })\n        }\n\n        if (!forceRefetchAll) {\n          // forward the msg to dota node app\n          getSocketIoServer().to('steam').emit('saveHeroesForMatchId', { matchId: match_id, token })\n        }\n\n        // Remove from active requests before resolving\n        activeRequests.delete(match_id)\n        resolve(gamePlusMore)\n        return\n      }\n\n      if (!waitForHeros) {\n        // sort players by team_slot\n        sortPlayersBySlot(game)\n\n        await saveMatch({ game: gamePlusMore, match_id, refetchCards })\n        waitForHeros = true\n        operation.retry(new Error())\n      }\n\n      // Remove from active requests before resolving\n      activeRequests.delete(match_id)\n      resolve(gamePlusMore)\n    }"
-          }
-        ],
-        "message": "Async function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
     "83b91ab9463c093772b4a8186493f994595beb9bed82265b2d6f5459007952b9": {
       "count": 1,
       "diagnostic": {
@@ -16431,26 +16280,6 @@
         "severity": "error"
       }
     },
-    "8557ef011606d3c88b5a8564fad7ede7aea6fd052aa8707ae84cfd526f47bee7": {
-      "count": 1,
-      "diagnostic": {
-        "code": "unicorn(no-array-for-each)",
-        "file": "packages/dota/src/dota/events/gsi-events/newdata.ts",
-        "labels": [
-          {
-            "context": [
-              "// Emit events and log if necessary",
-              "newEvents.forEach((event) => {",
-              "const rawData = event.data"
-            ],
-            "message": "",
-            "span": "forEach"
-          }
-        ],
-        "message": "Do not use `Array#forEach`",
-        "severity": "error"
-      }
-    },
     "8560aa2fb3dc0c25548b34ad4e5052a7b87e2fdacde005fc9b705b87b588c89a": {
       "count": 1,
       "diagnostic": {
@@ -16528,26 +16357,6 @@
           }
         ],
         "message": "Unsafe member access .providerAccountId on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "85a3e164eba99f885f9fb4ffe247a22adb55c83a3d97703d35ef5df60f06503b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "const result = spawnSync('npx', ['oxlint', '--format=json'], { encoding: 'utf-8' })",
-              "const { diagnostics } = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }",
-              ""
-            ],
-            "message": "",
-            "span": "JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -17690,6 +17499,26 @@
         "severity": "error"
       }
     },
+    "8e44dac8f01e34f2a135e4ae1872f90241f43f7012f31a6c8591f6b63a3273c6": {
+      "count": 1,
+      "diagnostic": {
+        "code": "sonarjs(variable-name)",
+        "file": "packages/steam/src/steam.ts",
+        "labels": [
+          {
+            "context": [
+              "}",
+              "const getApiUrl = (steam_server_id: string) => {",
+              "const apiKey = process.env.STEAM_WEB_API"
+            ],
+            "message": "",
+            "span": "steam_server_id: string"
+          }
+        ],
+        "message": "Rename this parameter \"steam_server_id\" to match the regular expression ^[_$A-Za-z][$A-Za-z0-9]*$|^[_$A-Z][_$A-Z0-9]+$.",
+        "severity": "error"
+      }
+    },
     "8e53be8774498d7b0123e8eeb2d70b3d2f7d12127123758b9861f13d745bf1b8": {
       "count": 1,
       "diagnostic": {
@@ -18118,26 +17947,6 @@
         "severity": "error"
       }
     },
-    "9150b6b0546bf0e0fb8bb60e82e8851435f40ca2dbe3f00586e6a55521c6d004": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-misused-promises)",
-        "file": "packages/steam/src/steam.ts",
-        "labels": [
-          {
-            "context": [
-              "const requestPromise = new Promise<DelayedGames>((resolve, _reject) => {",
-              "operation.attempt(async (currentAttempt) => {",
-              "let game: DelayedGames"
-            ],
-            "message": "",
-            "span": "async (currentAttempt) => {\n      let game: DelayedGames\n      try {\n        const apiUrl = getApiUrl(steam_server_id)\n        const response = await fetch(apiUrl)\n\n        // 400 is a bad request, but it's not rate limited and it means the next request after it should work\n        // Handle rate limiting (403/429)\n        if (response.status === 403 || response.status === 429) {\n          logger.warn(`[STEAM] Rate limited with ${response.status} response. Backing off...`)\n          // Exponential backoff with longer delay for rate limiting\n          const backoffDelay = Math.min(30_000, 5000 * 2 ** (currentAttempt - 1))\n\n          // Keep the request in the activeRequests map during the backoff period\n          // to prevent multiple requests to the same rate-limited endpoint\n          const rateLimitError = new Error(`Rate limited with ${response.status}`)\n\n          // Set a timeout to retry after the backoff period\n          setTimeout(() => {\n            operation.retry(rateLimitError)\n          }, backoffDelay)\n\n          // Don't immediately retry, wait for the timeout\n          return\n        }\n\n        if (!response.ok) {\n          throw new Error(`HTTP error! Status: ${response.status}`)\n        }\n        game = (await response.json()) as DelayedGames\n      } catch (error) {\n        if (error instanceof Error && error.message.includes('400')) {\n          // Don't log 400 errors as they're expected and the next request should work\n          return operation.retry(new Error('Match not found'))\n        }\n        logger.error('[STEAM] Failed to fetch game data:', { error })\n        return operation.retry(new Error('Match not found'))\n      }\n      const { hasAccountIds, hasHeroes } = hasSteamData(game)\n      // needs account ids\n      const retryAttempt = hasAccountIds ? undefined : new Error()\n      if (operation.retry(retryAttempt)) {\n        return\n      }\n\n      // needs hero data\n      const retryAttempt2 = waitForHeros && !hasHeroes ? new Error() : undefined\n      if (operation.retry(retryAttempt2)) {\n        return\n      }\n\n      // 2-minute delay gives \"0\" match id, so we use the gsi match id instead\n      game.match.match_id = match_id\n      game.match.server_steam_id = steam_server_id\n      const gamePlusMore = { ...game, createdAt: new Date() }\n\n      if (hasHeroes) {\n        // sort players by team_slot\n        sortPlayersBySlot(game)\n\n        if (process.env.DOTABOD_ENV === 'production') {\n          await saveMatch({ game: gamePlusMore, match_id })\n        }\n\n        if (!forceRefetchAll) {\n          // forward the msg to dota node app\n          getSocketIoServer().to('steam').emit('saveHeroesForMatchId', { matchId: match_id, token })\n        }\n\n        // Remove from active requests before resolving\n        activeRequests.delete(match_id)\n        resolve(gamePlusMore)\n        return\n      }\n\n      if (!waitForHeros) {\n        // sort players by team_slot\n        sortPlayersBySlot(game)\n\n        await saveMatch({ game: gamePlusMore, match_id, refetchCards })\n        waitForHeros = true\n        operation.retry(new Error())\n      }\n\n      // Remove from active requests before resolving\n      activeRequests.delete(match_id)\n      resolve(gamePlusMore)\n    }"
-          }
-        ],
-        "message": "Promise returned in function argument where a void return was expected.",
-        "severity": "error"
-      }
-    },
     "91cd757c55825300ca58990b86cbc24b0575f297285bd2e82e5b41b1ad64f817": {
       "count": 1,
       "diagnostic": {
@@ -18443,6 +18252,26 @@
           }
         ],
         "message": "Do not use useless `undefined`.",
+        "severity": "error"
+      }
+    },
+    "94bf44fc3052ccc3cb6e6b10f6fcc20c2f894cb269b5f2837a0d8f862196ddc4": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(no-misused-promises)",
+        "file": "packages/steam/src/steam.ts",
+        "labels": [
+          {
+            "context": [
+              "const requestPromise = new Promise<DelayedGames>((resolve, _reject) => {",
+              "operation.attempt(async (currentAttempt) => {",
+              "let game: DelayedGames"
+            ],
+            "message": "",
+            "span": "async (currentAttempt) => {\n      let game: DelayedGames\n      try {\n        const apiUrl = getApiUrl(steam_server_id)\n        const response = await fetch(apiUrl)\n\n        // 400 is a bad request, but it's not rate limited and it means the next request after it should work\n        // Handle rate limiting (403/429)\n        if (response.status === 403 || response.status === 429) {\n          logger.warn(`[STEAM] Rate limited with ${response.status} response. Backing off...`)\n          // Exponential backoff with longer delay for rate limiting\n          const backoffDelay = Math.min(30_000, 5000 * 2 ** (currentAttempt - 1))\n\n          // Keep the request in the activeRequests map during the backoff period\n          // to prevent multiple requests to the same rate-limited endpoint\n          const rateLimitError = new Error(`Rate limited with ${response.status}`)\n\n          // Set a timeout to retry after the backoff period\n          setTimeout(() => {\n            operation.retry(rateLimitError)\n          }, backoffDelay)\n\n          // Don't immediately retry, wait for the timeout\n          return\n        }\n\n        if (!response.ok) {\n          throw new Error(`HTTP error! Status: ${response.status}`)\n        }\n        game = (await response.json()) as DelayedGames\n      } catch (error) {\n        if (error instanceof Error && error.message.includes('400')) {\n          // Don't log 400 errors as they're expected and the next request should work\n          return operation.retry(new Error('Match not found'))\n        }\n        logger.error('[STEAM] Failed to fetch game data:', { error })\n        return operation.retry(new Error('Match not found'))\n      }\n      const { hasAccountIds, hasHeroes } = hasSteamData(game)\n      // needs account ids\n      const retryAttempt = hasAccountIds ? undefined : new Error()\n      if (operation.retry(retryAttempt)) {\n        return\n      }\n\n      // needs hero data\n      const retryAttempt2 = waitForHeros && !hasHeroes ? new Error() : undefined\n      if (operation.retry(retryAttempt2)) {\n        return\n      }\n\n      // 2-minute delay gives \"0\" match id, so we use the gsi match id instead\n      game.match.match_id = match_id\n      game.match.server_steam_id = steam_server_id\n      const gamePlusMore = { ...game, createdAt: new Date() }\n\n      if (hasHeroes) {\n        sortPlayersBySlot(game)\n\n        if (process.env.DOTABOD_ENV === 'production') {\n          await saveMatch({ game: gamePlusMore, match_id })\n        }\n\n        if (!forceRefetchAll) {\n          // forward the msg to dota node app\n          getSocketIoServer().to('steam').emit('saveHeroesForMatchId', { matchId: match_id, token })\n        }\n\n        // Remove from active requests before resolving\n        activeRequests.delete(match_id)\n        resolve(gamePlusMore)\n        return\n      }\n\n      if (!waitForHeros) {\n        sortPlayersBySlot(game)\n\n        await saveMatch({ game: gamePlusMore, match_id, refetchCards })\n        waitForHeros = true\n        operation.retry(new Error())\n      }\n\n      // Remove from active requests before resolving\n      activeRequests.delete(match_id)\n      resolve(gamePlusMore)\n    }"
+          }
+        ],
+        "message": "Promise returned in function argument where a void return was expected.",
         "severity": "error"
       }
     },
@@ -18839,26 +18668,6 @@
           }
         ],
         "message": "Parameter `steam32Id` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
-        "severity": "error"
-      }
-    },
-    "97f510e1f902c67c4192378b8d0c059555b153c05b38a9e16cf4d4d665e02788": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
-        "labels": [
-          {
-            "context": [
-              "// Attempt to connect to MongoDB with the retry operation",
-              "operation.attempt(async (currentAttempt) => {",
-              "try {"
-            ],
-            "message": "",
-            "span": "async (currentAttempt) => {\n        try {\n          // Connect to MongoDB\n          const mongoURL = process.env.MONGO_URL!\n          const client = await MongoClient.connect(mongoURL)\n          // Store the MongoClient object\n          this.mongoClient = client\n\n          // Resolve the promise with the client\n          resolve(client.db())\n        } catch (error: unknown) {\n          logger.info('Retrying mongo connection', { currentAttempt })\n          // If the retry operation has been exhausted, reject the promise with the error\n          if (operation.retry(error as Error)) {\n            return\n          }\n          reject(error)\n        }\n      }"
-          }
-        ],
-        "message": "Async function used in a context where a void function is expected.",
         "severity": "error"
       }
     },
@@ -19695,26 +19504,6 @@
         "severity": "error"
       }
     },
-    "9e9aa5545155b0af28a95fa4aa573ec787b51581143f2db70d7ce0eb544dc32a": {
-      "count": 1,
-      "diagnostic": {
-        "code": "sonarjs(no-unused-vars)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "const _response = await axios.post(`${API_URL}/moderate`, {",
-              "text: testCase.text,"
-            ],
-            "message": "",
-            "span": "_response"
-          }
-        ],
-        "message": "Remove the declaration of the unused '_response' variable.",
-        "severity": "error"
-      }
-    },
     "9eddd721dd7c5bb57de83e003fa5d780af23c8e0b051a78273c712edfe9f6304": {
       "count": 1,
       "diagnostic": {
@@ -19875,26 +19664,6 @@
         "severity": "error"
       }
     },
-    "a024520d6cf4911b341376fa0ff2f63b21e01330c5a57f53022745a1b5a73a2d": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(complexity)",
-        "file": "packages/dota/src/db/watcher.ts",
-        "labels": [
-          {
-            "context": [
-              "{ event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },",
-              "async (payload: { new: Tables<'gift_subscriptions'> }) => {",
-              "const newObj = payload.new"
-            ],
-            "message": "",
-            "span": "async (payload: { new: Tables<'gift_subscriptions'> }) => {\n          const newObj = payload.new\n          // Fetch the subscription details to get the userId\n          const { data: subscriptionData, error: subError } = await supabase\n            .from('subscriptions')\n            .select('userId')\n            .eq('id', newObj.subscriptionId)\n            .eq('isGift', true)\n            // Use maybeSingle to handle potential null result gracefully\n            .maybeSingle()\n\n          if (subError || !subscriptionData) {\n            logger.error('Error fetching subscription or subscription not found for gift', {\n              error: subError,\n              giftId: newObj.id,\n              subscriptionId: newObj.subscriptionId,\n            })\n            return\n          }\n\n          const client = findUser(subscriptionData.userId)\n\n          // Only proceed if the client is found and currently considered online\n          if (client === null || client.stream_online !== true) {\n            logger.info('Gift notification skipped: Client not found or not online', {\n              found: client !== null,\n              online: client?.stream_online,\n              userId: subscriptionData.userId,\n            })\n            return\n          }\n\n          try {\n            // Calculate duration string\n            let durationString = ''\n            const giftQuantityRaw = newObj.giftQuantity\n\n            // Check if giftQuantityRaw is a valid number representation (string or number) and positive\n            const giftQuantityNum = Number(giftQuantityRaw)\n            const isValidQuantity = !Number.isNaN(giftQuantityNum) && giftQuantityNum > 0\n\n            if (isValidQuantity) {\n              const { giftType } = newObj\n\n              if (giftType) {\n                if (giftType === 'monthly') {\n                  durationString =\n                    giftQuantityNum === 1 ? '(1 month)' : `(${giftQuantityNum} months)`\n                } else if (giftType === 'annual') {\n                  durationString = giftQuantityNum === 1 ? '(1 year)' : `(${giftQuantityNum} years)`\n                } else if (giftType === 'lifetime') {\n                  durationString = '(Lifetime)'\n                }\n                // Add more gift types here if necessary\n              } else {\n                logger.warn('Gift type missing, cannot determine duration string', {\n                  giftId: newObj.id,\n                  giftQuantity: giftQuantityNum,\n                })\n              }\n            } else if (giftQuantityRaw !== null && giftQuantityRaw !== undefined) {\n              // Log only if it was provided but invalid\n              logger.warn('Gift quantity is invalid or not positive', {\n                giftId: newObj.id,\n                giftQuantity: giftQuantityRaw,\n              })\n            }\n            // If quantity is null/undefined, we just don't add a duration string silently.\n\n            // Construct the base message using translation keys\n            const baseMessage = newObj.senderName\n              ? t('giftSub', {\n                  lng: client.locale,\n                  senderName: newObj.senderName,\n                })\n              : t('giftSubAnonymous', {\n                  lng: client.locale,\n                })\n\n            // Prepare optional details parts\n            const detailsParts: string[] = []\n            if (durationString) {\n              detailsParts.push(durationString)\n            }\n            if (isNonEmptyString(newObj.giftMessage)) {\n              // Ensure message is trimmed and quoted\n              const trimmedMessage = String(newObj.giftMessage).trim()\n              if (trimmedMessage.length > 0) {\n                detailsParts.push(`\"${trimmedMessage}\"`)\n              }\n            }\n\n            // Combine base message and details with proper spacing\n            let fullMessage = baseMessage\n            if (detailsParts.length > 0) {\n              fullMessage += ` ${detailsParts.join(' ')}`\n            }\n\n            // Send notification message to chat\n            // Add logging\n            logger.info(`Sending gift notification: ${fullMessage}`)\n            chatClient.say(client.name, fullMessage)\n          } catch (error) {\n            logger.error('Error constructing or sending gift notification to chat', {\n              error,\n              giftId: newObj.id,\n              userId: client.token,\n            })\n          }\n        }"
-          }
-        ],
-        "message": "async function has a complexity of 22. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "a03361b674712046efdabdb9652d6a27c378debc468275bebedef05e82b92d15": {
       "count": 1,
       "diagnostic": {
@@ -19912,6 +19681,26 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
+        "severity": "error"
+      }
+    },
+    "a07649a485f49e333739463584777702a8a3681e3c898643dfc7be5ade5acb22": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(strict-void-return)",
+        "file": "packages/dota/src/db/watcher.ts",
+        "labels": [
+          {
+            "context": [
+              "{ event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },",
+              "async (payload: { new: Tables<'gift_subscriptions'> }) => {",
+              "const newObj = payload.new"
+            ],
+            "message": "",
+            "span": "async (payload: { new: Tables<'gift_subscriptions'> }) => {\n          const newObj = payload.new\n          const { data: subscriptionData, error: subError } = await supabase\n            .from('subscriptions')\n            .select('userId')\n            .eq('id', newObj.subscriptionId)\n            .eq('isGift', true)\n            // Use maybeSingle to handle potential null result gracefully\n            .maybeSingle()\n\n          if (subError || !subscriptionData) {\n            logger.error('Error fetching subscription or subscription not found for gift', {\n              error: subError,\n              giftId: newObj.id,\n              subscriptionId: newObj.subscriptionId,\n            })\n            return\n          }\n\n          const client = findUser(subscriptionData.userId)\n\n          // Only proceed if the client is found and currently considered online\n          if (client === null || client.stream_online !== true) {\n            logger.info('Gift notification skipped: Client not found or not online', {\n              found: client !== null,\n              online: client?.stream_online,\n              userId: subscriptionData.userId,\n            })\n            return\n          }\n\n          try {\n            let durationString = ''\n            const giftQuantityRaw = newObj.giftQuantity\n\n            // Check if giftQuantityRaw is a valid number representation (string or number) and positive\n            const giftQuantityNum = Number(giftQuantityRaw)\n            const isValidQuantity = !Number.isNaN(giftQuantityNum) && giftQuantityNum > 0\n\n            if (isValidQuantity) {\n              const { giftType } = newObj\n\n              if (giftType) {\n                if (giftType === 'monthly') {\n                  durationString =\n                    giftQuantityNum === 1 ? '(1 month)' : `(${giftQuantityNum} months)`\n                } else if (giftType === 'annual') {\n                  durationString = giftQuantityNum === 1 ? '(1 year)' : `(${giftQuantityNum} years)`\n                } else if (giftType === 'lifetime') {\n                  durationString = '(Lifetime)'\n                }\n                // Add more gift types here if necessary\n              } else {\n                logger.warn('Gift type missing, cannot determine duration string', {\n                  giftId: newObj.id,\n                  giftQuantity: giftQuantityNum,\n                })\n              }\n            } else if (giftQuantityRaw !== null && giftQuantityRaw !== undefined) {\n              // Log only if it was provided but invalid\n              logger.warn('Gift quantity is invalid or not positive', {\n                giftId: newObj.id,\n                giftQuantity: giftQuantityRaw,\n              })\n            }\n            // If quantity is null/undefined, we just don't add a duration string silently.\n\n            const baseMessage = newObj.senderName\n              ? t('giftSub', {\n                  lng: client.locale,\n                  senderName: newObj.senderName,\n                })\n              : t('giftSubAnonymous', {\n                  lng: client.locale,\n                })\n\n            const detailsParts: string[] = []\n            if (durationString) {\n              detailsParts.push(durationString)\n            }\n            if (isNonEmptyString(newObj.giftMessage)) {\n              const trimmedMessage = String(newObj.giftMessage).trim()\n              if (trimmedMessage.length > 0) {\n                detailsParts.push(`\"${trimmedMessage}\"`)\n              }\n            }\n\n            let fullMessage = baseMessage\n            if (detailsParts.length > 0) {\n              fullMessage += ` ${detailsParts.join(' ')}`\n            }\n\n            logger.info(`Sending gift notification: ${fullMessage}`)\n            chatClient.say(client.name, fullMessage)\n          } catch (error) {\n            logger.error('Error constructing or sending gift notification to chat', {\n              error,\n              giftId: newObj.id,\n              userId: client.token,\n            })\n          }\n        }"
+          }
+        ],
+        "message": "Async function used in a context where a void function is expected.",
         "severity": "error"
       }
     },
@@ -19968,26 +19757,6 @@
           }
         ],
         "message": "Require test cases and hooks to be inside a `describe` block",
-        "severity": "error"
-      }
-    },
-    "a0fa58d7786a750f2e2b0b6c09749f441a57b9a7f53203365644c68140a69d8c": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(use-unknown-in-catch-callback-variable)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "testAPI().catch((error) => {",
-              "console.error('Error running client test:', error)"
-            ],
-            "message": "",
-            "span": "error"
-          }
-        ],
-        "message": "Prefer the safe `: unknown` for a `catch` callback variable.",
         "severity": "error"
       }
     },
@@ -20398,26 +20167,6 @@
           }
         ],
         "message": "Require test cases and hooks to be inside a `describe` block",
-        "severity": "error"
-      }
-    },
-    "a37007c2d7c2c5d548ab6acb9a43adb0533788c2fae6c2663f6e2038e19388e8": {
-      "count": 1,
-      "diagnostic": {
-        "code": "eslint(no-await-in-loop)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              "const response = await axios.post<CheckResponse>(`${API_URL}/check`, {",
-              "text: testCase.text,"
-            ],
-            "message": "",
-            "span": "await"
-          }
-        ],
-        "message": "Unexpected `await` inside a loop.",
         "severity": "error"
       }
     },
@@ -21602,6 +21351,22 @@
         "severity": "error"
       }
     },
+    "ac93c3fbba659a3b4b515f415fa45515e69564366ad0449951d4d7823cba5496": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(strict-void-return)",
+        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
+        "labels": [
+          {
+            "context": ["", "operation.attempt(async (currentAttempt) => {", "try {"],
+            "message": "",
+            "span": "async (currentAttempt) => {\n        try {\n          const mongoURL = process.env.MONGO_URL!\n          const client = await MongoClient.connect(mongoURL)\n          // Store the MongoClient object\n          this.mongoClient = client\n\n          resolve(client.db())\n        } catch (error: unknown) {\n          logger.info('Retrying mongo connection', { currentAttempt })\n          // If the retry operation has been exhausted, reject the promise with the error\n          if (operation.retry(error as Error)) {\n            return\n          }\n          reject(error)\n        }\n      }"
+          }
+        ],
+        "message": "Async function used in a context where a void function is expected.",
+        "severity": "error"
+      }
+    },
     "aca251400f76180ed6bf32f3456932f14e5a2cbf57e1b4fea5b1e8de5cdbfc79": {
       "count": 1,
       "diagnostic": {
@@ -22427,26 +22192,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "b31da77bebc5abaa847b6a3ff69736d44e426e37c28d2d7acd592ec118a8fa21": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-chained-type-assertions)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              ";(toRemove as unknown as { remove: () => void }).remove()",
-              "removed += 1"
-            ],
-            "message": "",
-            "span": "toRemove as unknown as { remove: () => void }"
-          }
-        ],
-        "message": "This assertion chain discards type evidence. Keep the original precise type, or parse untrusted input at its boundary before narrowing it.",
         "severity": "error"
       }
     },
@@ -24715,6 +24460,26 @@
         "severity": "error"
       }
     },
+    "c78279abf3937caf90489a41f2ef9f5298adbaff047bf93c8c9a9e5eb5ef7589": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(strict-void-return)",
+        "file": "packages/steam/src/steam.ts",
+        "labels": [
+          {
+            "context": [
+              "const requestPromise = new Promise<DelayedGames>((resolve, _reject) => {",
+              "operation.attempt(async (currentAttempt) => {",
+              "let game: DelayedGames"
+            ],
+            "message": "",
+            "span": "async (currentAttempt) => {\n      let game: DelayedGames\n      try {\n        const apiUrl = getApiUrl(steam_server_id)\n        const response = await fetch(apiUrl)\n\n        // 400 is a bad request, but it's not rate limited and it means the next request after it should work\n        // Handle rate limiting (403/429)\n        if (response.status === 403 || response.status === 429) {\n          logger.warn(`[STEAM] Rate limited with ${response.status} response. Backing off...`)\n          // Exponential backoff with longer delay for rate limiting\n          const backoffDelay = Math.min(30_000, 5000 * 2 ** (currentAttempt - 1))\n\n          // Keep the request in the activeRequests map during the backoff period\n          // to prevent multiple requests to the same rate-limited endpoint\n          const rateLimitError = new Error(`Rate limited with ${response.status}`)\n\n          // Set a timeout to retry after the backoff period\n          setTimeout(() => {\n            operation.retry(rateLimitError)\n          }, backoffDelay)\n\n          // Don't immediately retry, wait for the timeout\n          return\n        }\n\n        if (!response.ok) {\n          throw new Error(`HTTP error! Status: ${response.status}`)\n        }\n        game = (await response.json()) as DelayedGames\n      } catch (error) {\n        if (error instanceof Error && error.message.includes('400')) {\n          // Don't log 400 errors as they're expected and the next request should work\n          return operation.retry(new Error('Match not found'))\n        }\n        logger.error('[STEAM] Failed to fetch game data:', { error })\n        return operation.retry(new Error('Match not found'))\n      }\n      const { hasAccountIds, hasHeroes } = hasSteamData(game)\n      // needs account ids\n      const retryAttempt = hasAccountIds ? undefined : new Error()\n      if (operation.retry(retryAttempt)) {\n        return\n      }\n\n      // needs hero data\n      const retryAttempt2 = waitForHeros && !hasHeroes ? new Error() : undefined\n      if (operation.retry(retryAttempt2)) {\n        return\n      }\n\n      // 2-minute delay gives \"0\" match id, so we use the gsi match id instead\n      game.match.match_id = match_id\n      game.match.server_steam_id = steam_server_id\n      const gamePlusMore = { ...game, createdAt: new Date() }\n\n      if (hasHeroes) {\n        sortPlayersBySlot(game)\n\n        if (process.env.DOTABOD_ENV === 'production') {\n          await saveMatch({ game: gamePlusMore, match_id })\n        }\n\n        if (!forceRefetchAll) {\n          // forward the msg to dota node app\n          getSocketIoServer().to('steam').emit('saveHeroesForMatchId', { matchId: match_id, token })\n        }\n\n        // Remove from active requests before resolving\n        activeRequests.delete(match_id)\n        resolve(gamePlusMore)\n        return\n      }\n\n      if (!waitForHeros) {\n        sortPlayersBySlot(game)\n\n        await saveMatch({ game: gamePlusMore, match_id, refetchCards })\n        waitForHeros = true\n        operation.retry(new Error())\n      }\n\n      // Remove from active requests before resolving\n      activeRequests.delete(match_id)\n      resolve(gamePlusMore)\n    }"
+          }
+        ],
+        "message": "Async function used in a context where a void function is expected.",
+        "severity": "error"
+      }
+    },
     "c7ad9faf1c9ce4283ac948c170c395bc8cb98e7bdd64d6364875e79376e461db": {
       "count": 1,
       "diagnostic": {
@@ -25162,26 +24927,6 @@
           }
         ],
         "message": "Unexpected `await` of a non-Promise (non-\"Thenable\") value.",
-        "severity": "error"
-      }
-    },
-    "caa742ad15539b5fe40326bb7f2af1bdbb0ed1bd9f4fdefa4bdb3d31022aa464": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(strict-void-return)",
-        "file": "packages/dota/src/db/watcher.ts",
-        "labels": [
-          {
-            "context": [
-              "{ event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },",
-              "async (payload: { new: Tables<'gift_subscriptions'> }) => {",
-              "const newObj = payload.new"
-            ],
-            "message": "",
-            "span": "async (payload: { new: Tables<'gift_subscriptions'> }) => {\n          const newObj = payload.new\n          // Fetch the subscription details to get the userId\n          const { data: subscriptionData, error: subError } = await supabase\n            .from('subscriptions')\n            .select('userId')\n            .eq('id', newObj.subscriptionId)\n            .eq('isGift', true)\n            // Use maybeSingle to handle potential null result gracefully\n            .maybeSingle()\n\n          if (subError || !subscriptionData) {\n            logger.error('Error fetching subscription or subscription not found for gift', {\n              error: subError,\n              giftId: newObj.id,\n              subscriptionId: newObj.subscriptionId,\n            })\n            return\n          }\n\n          const client = findUser(subscriptionData.userId)\n\n          // Only proceed if the client is found and currently considered online\n          if (client === null || client.stream_online !== true) {\n            logger.info('Gift notification skipped: Client not found or not online', {\n              found: client !== null,\n              online: client?.stream_online,\n              userId: subscriptionData.userId,\n            })\n            return\n          }\n\n          try {\n            // Calculate duration string\n            let durationString = ''\n            const giftQuantityRaw = newObj.giftQuantity\n\n            // Check if giftQuantityRaw is a valid number representation (string or number) and positive\n            const giftQuantityNum = Number(giftQuantityRaw)\n            const isValidQuantity = !Number.isNaN(giftQuantityNum) && giftQuantityNum > 0\n\n            if (isValidQuantity) {\n              const { giftType } = newObj\n\n              if (giftType) {\n                if (giftType === 'monthly') {\n                  durationString =\n                    giftQuantityNum === 1 ? '(1 month)' : `(${giftQuantityNum} months)`\n                } else if (giftType === 'annual') {\n                  durationString = giftQuantityNum === 1 ? '(1 year)' : `(${giftQuantityNum} years)`\n                } else if (giftType === 'lifetime') {\n                  durationString = '(Lifetime)'\n                }\n                // Add more gift types here if necessary\n              } else {\n                logger.warn('Gift type missing, cannot determine duration string', {\n                  giftId: newObj.id,\n                  giftQuantity: giftQuantityNum,\n                })\n              }\n            } else if (giftQuantityRaw !== null && giftQuantityRaw !== undefined) {\n              // Log only if it was provided but invalid\n              logger.warn('Gift quantity is invalid or not positive', {\n                giftId: newObj.id,\n                giftQuantity: giftQuantityRaw,\n              })\n            }\n            // If quantity is null/undefined, we just don't add a duration string silently.\n\n            // Construct the base message using translation keys\n            const baseMessage = newObj.senderName\n              ? t('giftSub', {\n                  lng: client.locale,\n                  senderName: newObj.senderName,\n                })\n              : t('giftSubAnonymous', {\n                  lng: client.locale,\n                })\n\n            // Prepare optional details parts\n            const detailsParts: string[] = []\n            if (durationString) {\n              detailsParts.push(durationString)\n            }\n            if (isNonEmptyString(newObj.giftMessage)) {\n              // Ensure message is trimmed and quoted\n              const trimmedMessage = String(newObj.giftMessage).trim()\n              if (trimmedMessage.length > 0) {\n                detailsParts.push(`\"${trimmedMessage}\"`)\n              }\n            }\n\n            // Combine base message and details with proper spacing\n            let fullMessage = baseMessage\n            if (detailsParts.length > 0) {\n              fullMessage += ` ${detailsParts.join(' ')}`\n            }\n\n            // Send notification message to chat\n            // Add logging\n            logger.info(`Sending gift notification: ${fullMessage}`)\n            chatClient.say(client.name, fullMessage)\n          } catch (error) {\n            logger.error('Error constructing or sending gift notification to chat', {\n              error,\n              giftId: newObj.id,\n              userId: client.token,\n            })\n          }\n        }"
-          }
-        ],
-        "message": "Async function used in a context where a void function is expected.",
         "severity": "error"
       }
     },
@@ -25681,26 +25426,6 @@
         "severity": "error"
       }
     },
-    "ce1244cd23f67125d8e046644a1274932350140e614b0d728cbb9235d930dfb6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(prefer-await-to-then)",
-        "file": "packages/profanity-filter/src/example-client.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "testAPI().catch((error) => {",
-              "console.error('Error running client test:', error)"
-            ],
-            "message": "",
-            "span": "catch"
-          }
-        ],
-        "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
     "ce296422230d3e15a390ac2132b49fe1a7885fb4dc67d31cf621453db3a2478e": {
       "count": 1,
       "diagnostic": {
@@ -25718,26 +25443,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "ce476df5947d6a6c45b62a237374eceaa06915e81908e3f17bdcc4e67eae4a0b": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-misused-promises)",
-        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
-        "labels": [
-          {
-            "context": [
-              "// Attempt to connect to MongoDB with the retry operation",
-              "operation.attempt(async (currentAttempt) => {",
-              "try {"
-            ],
-            "message": "",
-            "span": "async (currentAttempt) => {\n        try {\n          // Connect to MongoDB\n          const mongoURL = process.env.MONGO_URL!\n          const client = await MongoClient.connect(mongoURL)\n          // Store the MongoClient object\n          this.mongoClient = client\n\n          // Resolve the promise with the client\n          resolve(client.db())\n        } catch (error: unknown) {\n          logger.info('Retrying mongo connection', { currentAttempt })\n          // If the retry operation has been exhausted, reject the promise with the error\n          if (operation.retry(error as Error)) {\n            return\n          }\n          reject(error)\n        }\n      }"
-          }
-        ],
-        "message": "Promise returned in function argument where a void return was expected.",
         "severity": "error"
       }
     },
@@ -26461,26 +26166,6 @@
         "severity": "error"
       }
     },
-    "d4fc947b416d73083e583ef920cd50b81a5809c9302cb1fd1f28c4484ccf93bd": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "try {",
-              ";(toRemove as unknown as { remove: () => void }).remove()",
-              "removed += 1"
-            ],
-            "message": "",
-            "span": "toRemove as unknown as { remove: () => void }"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
     "d5000af567519ccf10e56ce4e0f40c68c6f9fcf4eb45b2b16e3452bf6d1fade9": {
       "count": 1,
       "diagnostic": {
@@ -26634,26 +26319,6 @@
           }
         ],
         "message": "Refactor this union type to have less than 3 elements.",
-        "severity": "error"
-      }
-    },
-    "d5f33a06b63f3e231a4512a1ebf4133eb5fbdbcd053dfa3fcfeb662a8b116ea6": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(no-unknown-parameters)",
-        "file": "packages/dota/src/twitch/index.ts",
-        "labels": [
-          {
-            "context": [
-              "",
-              "twitchChat.on('event', (eventName: keyof typeof events, broadcasterId: string, data: unknown) => {",
-              "// Can start doing something with the events"
-            ],
-            "message": "",
-            "span": "unknown"
-          }
-        ],
-        "message": "Parameter `data` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
         "severity": "error"
       }
     },
@@ -26983,6 +26648,26 @@
           }
         ],
         "message": "Either remove this useless object instantiation of \"GSIServer\" or use it.",
+        "severity": "error"
+      }
+    },
+    "d7c4fb6ec9f1f30ce5e0a49b7cf359a1382533a65089cc44510063d2a1bed066": {
+      "count": 1,
+      "diagnostic": {
+        "code": "typescript(no-misused-promises)",
+        "file": "packages/dota/src/db/watcher.ts",
+        "labels": [
+          {
+            "context": [
+              "{ event: 'INSERT', schema: 'public', table: 'gift_subscriptions' },",
+              "async (payload: { new: Tables<'gift_subscriptions'> }) => {",
+              "const newObj = payload.new"
+            ],
+            "message": "",
+            "span": "async (payload: { new: Tables<'gift_subscriptions'> }) => {\n          const newObj = payload.new\n          const { data: subscriptionData, error: subError } = await supabase\n            .from('subscriptions')\n            .select('userId')\n            .eq('id', newObj.subscriptionId)\n            .eq('isGift', true)\n            // Use maybeSingle to handle potential null result gracefully\n            .maybeSingle()\n\n          if (subError || !subscriptionData) {\n            logger.error('Error fetching subscription or subscription not found for gift', {\n              error: subError,\n              giftId: newObj.id,\n              subscriptionId: newObj.subscriptionId,\n            })\n            return\n          }\n\n          const client = findUser(subscriptionData.userId)\n\n          // Only proceed if the client is found and currently considered online\n          if (client === null || client.stream_online !== true) {\n            logger.info('Gift notification skipped: Client not found or not online', {\n              found: client !== null,\n              online: client?.stream_online,\n              userId: subscriptionData.userId,\n            })\n            return\n          }\n\n          try {\n            let durationString = ''\n            const giftQuantityRaw = newObj.giftQuantity\n\n            // Check if giftQuantityRaw is a valid number representation (string or number) and positive\n            const giftQuantityNum = Number(giftQuantityRaw)\n            const isValidQuantity = !Number.isNaN(giftQuantityNum) && giftQuantityNum > 0\n\n            if (isValidQuantity) {\n              const { giftType } = newObj\n\n              if (giftType) {\n                if (giftType === 'monthly') {\n                  durationString =\n                    giftQuantityNum === 1 ? '(1 month)' : `(${giftQuantityNum} months)`\n                } else if (giftType === 'annual') {\n                  durationString = giftQuantityNum === 1 ? '(1 year)' : `(${giftQuantityNum} years)`\n                } else if (giftType === 'lifetime') {\n                  durationString = '(Lifetime)'\n                }\n                // Add more gift types here if necessary\n              } else {\n                logger.warn('Gift type missing, cannot determine duration string', {\n                  giftId: newObj.id,\n                  giftQuantity: giftQuantityNum,\n                })\n              }\n            } else if (giftQuantityRaw !== null && giftQuantityRaw !== undefined) {\n              // Log only if it was provided but invalid\n              logger.warn('Gift quantity is invalid or not positive', {\n                giftId: newObj.id,\n                giftQuantity: giftQuantityRaw,\n              })\n            }\n            // If quantity is null/undefined, we just don't add a duration string silently.\n\n            const baseMessage = newObj.senderName\n              ? t('giftSub', {\n                  lng: client.locale,\n                  senderName: newObj.senderName,\n                })\n              : t('giftSubAnonymous', {\n                  lng: client.locale,\n                })\n\n            const detailsParts: string[] = []\n            if (durationString) {\n              detailsParts.push(durationString)\n            }\n            if (isNonEmptyString(newObj.giftMessage)) {\n              const trimmedMessage = String(newObj.giftMessage).trim()\n              if (trimmedMessage.length > 0) {\n                detailsParts.push(`\"${trimmedMessage}\"`)\n              }\n            }\n\n            let fullMessage = baseMessage\n            if (detailsParts.length > 0) {\n              fullMessage += ` ${detailsParts.join(' ')}`\n            }\n\n            logger.info(`Sending gift notification: ${fullMessage}`)\n            chatClient.say(client.name, fullMessage)\n          } catch (error) {\n            logger.error('Error constructing or sending gift notification to chat', {\n              error,\n              giftId: newObj.id,\n              userId: client.token,\n            })\n          }\n        }"
+          }
+        ],
+        "message": "Promise returned in function argument where a void return was expected.",
         "severity": "error"
       }
     },
@@ -27787,6 +27472,35 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
+        "severity": "error"
+      }
+    },
+    "ded363397f97db06e5ecefb93c17f81a48cb737aa0205e610c2fa8bab2e58290": {
+      "count": 1,
+      "diagnostic": {
+        "code": "eslint(no-use-before-define)",
+        "file": "packages/dota/src/dota/events/gsi-events/send-extension-pub-sub-broadcast-message-if-changed.ts",
+        "labels": [
+          {
+            "context": [
+              "",
+              "await sendExtensionPubSubBroadcastMessage(tooltipsConfig, accountId, currentMessageString)",
+              "await redisClient.client.set(redisKey, currentMessageString)"
+            ],
+            "message": "",
+            "span": "tooltipsConfig"
+          },
+          {
+            "context": [
+              "",
+              "const tooltipsConfig = {",
+              "clientId: process.env.TWITCH_EXT_CLIENT_ID ?? '',"
+            ],
+            "message": "",
+            "span": "tooltipsConfig"
+          }
+        ],
+        "message": "'tooltipsConfig' was used before it was defined.",
         "severity": "error"
       }
     },
@@ -29105,35 +28819,6 @@
         "severity": "error"
       }
     },
-    "e83d457b56c0cc8cffae59fdad7f325515eaa00e659a8d9592b2258b0630a3b3": {
-      "count": 1,
-      "diagnostic": {
-        "code": "typescript(no-unnecessary-type-conversion)",
-        "file": "packages/dota/src/db/watcher.ts",
-        "labels": [
-          {
-            "context": [
-              "// Ensure message is trimmed and quoted",
-              "const trimmedMessage = String(newObj.giftMessage).trim()",
-              "if (trimmedMessage.length > 0) {"
-            ],
-            "message": "",
-            "span": "newObj.giftMessage"
-          },
-          {
-            "context": [
-              "// Ensure message is trimmed and quoted",
-              "const trimmedMessage = String(newObj.giftMessage).trim()",
-              "if (trimmedMessage.length > 0) {"
-            ],
-            "message": "",
-            "span": "String"
-          }
-        ],
-        "message": "This type conversion does not change the type or value of the expression.",
-        "severity": "error"
-      }
-    },
     "e851e992849907ce225fa090ab6292f0d365cb30fb096843c8211954cafc84ff": {
       "count": 1,
       "diagnostic": {
@@ -29286,6 +28971,26 @@
         "severity": "error"
       }
     },
+    "e96fc5269a1094ff85ff07ff23e8db5e9649c48cc775de2296f34ee8013a58ed": {
+      "count": 1,
+      "diagnostic": {
+        "code": "promise(avoid-new)",
+        "file": "packages/steam/src/steam.ts",
+        "labels": [
+          {
+            "context": [
+              "",
+              "const requestPromise = new Promise<DelayedGames>((resolve, _reject) => {",
+              "operation.attempt(async (currentAttempt) => {"
+            ],
+            "message": "",
+            "span": "new Promise<DelayedGames>((resolve, _reject) => {\n    operation.attempt(async (currentAttempt) => {\n      let game: DelayedGames\n      try {\n        const apiUrl = getApiUrl(steam_server_id)\n        const response = await fetch(apiUrl)\n\n        // 400 is a bad request, but it's not rate limited and it means the next request after it should work\n        // Handle rate limiting (403/429)\n        if (response.status === 403 || response.status === 429) {\n          logger.warn(`[STEAM] Rate limited with ${response.status} response. Backing off...`)\n          // Exponential backoff with longer delay for rate limiting\n          const backoffDelay = Math.min(30_000, 5000 * 2 ** (currentAttempt - 1))\n\n          // Keep the request in the activeRequests map during the backoff period\n          // to prevent multiple requests to the same rate-limited endpoint\n          const rateLimitError = new Error(`Rate limited with ${response.status}`)\n\n          // Set a timeout to retry after the backoff period\n          setTimeout(() => {\n            operation.retry(rateLimitError)\n          }, backoffDelay)\n\n          // Don't immediately retry, wait for the timeout\n          return\n        }\n\n        if (!response.ok) {\n          throw new Error(`HTTP error! Status: ${response.status}`)\n        }\n        game = (await response.json()) as DelayedGames\n      } catch (error) {\n        if (error instanceof Error && error.message.includes('400')) {\n          // Don't log 400 errors as they're expected and the next request should work\n          return operation.retry(new Error('Match not found'))\n        }\n        logger.error('[STEAM] Failed to fetch game data:', { error })\n        return operation.retry(new Error('Match not found'))\n      }\n      const { hasAccountIds, hasHeroes } = hasSteamData(game)\n      // needs account ids\n      const retryAttempt = hasAccountIds ? undefined : new Error()\n      if (operation.retry(retryAttempt)) {\n        return\n      }\n\n      // needs hero data\n      const retryAttempt2 = waitForHeros && !hasHeroes ? new Error() : undefined\n      if (operation.retry(retryAttempt2)) {\n        return\n      }\n\n      // 2-minute delay gives \"0\" match id, so we use the gsi match id instead\n      game.match.match_id = match_id\n      game.match.server_steam_id = steam_server_id\n      const gamePlusMore = { ...game, createdAt: new Date() }\n\n      if (hasHeroes) {\n        sortPlayersBySlot(game)\n\n        if (process.env.DOTABOD_ENV === 'production') {\n          await saveMatch({ game: gamePlusMore, match_id })\n        }\n\n        if (!forceRefetchAll) {\n          // forward the msg to dota node app\n          getSocketIoServer().to('steam').emit('saveHeroesForMatchId', { matchId: match_id, token })\n        }\n\n        // Remove from active requests before resolving\n        activeRequests.delete(match_id)\n        resolve(gamePlusMore)\n        return\n      }\n\n      if (!waitForHeros) {\n        sortPlayersBySlot(game)\n\n        await saveMatch({ game: gamePlusMore, match_id, refetchCards })\n        waitForHeros = true\n        operation.retry(new Error())\n      }\n\n      // Remove from active requests before resolving\n      activeRequests.delete(match_id)\n      resolve(gamePlusMore)\n    })\n  })"
+          }
+        ],
+        "message": "Avoid creating new promises",
+        "severity": "error"
+      }
+    },
     "e9b175eef812630db8963326e5df116182945ccaad059c84d8b41a32bd2f847f": {
       "count": 1,
       "diagnostic": {
@@ -29379,26 +29084,6 @@
           }
         ],
         "message": "Forbidden non-null assertion.",
-        "severity": "error"
-      }
-    },
-    "ea36d024a045884e781e24fbe814e90fa58266da145d5cc8b03acc8d71c7f2fb": {
-      "count": 1,
-      "diagnostic": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "scripts/remove-unused-decls.ts",
-        "labels": [
-          {
-            "context": [
-              "console.warn(",
-              "`  failed to remove ${filename}:${d.labels[0].span.line} — ${(error as Error).message}`",
-              ")"
-            ],
-            "message": "",
-            "span": "error as Error"
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -29623,26 +29308,6 @@
           }
         ],
         "message": "The explicit unknown type on binding `mongoDoc` discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
-        "severity": "error"
-      }
-    },
-    "ebbed3f9ab5463b338330af2ed57ad9842211425e1fc2336cf23124b4f94a690": {
-      "count": 1,
-      "diagnostic": {
-        "code": "promise(avoid-new)",
-        "file": "packages/dota/src/steam/mongo-db-singleton.ts",
-        "labels": [
-          {
-            "context": [
-              "// Create a new promise that will be resolved with the MongoDB client",
-              "this.clientPromise = new Promise((resolve, reject) => {",
-              "// Set up the retry operation"
-            ],
-            "message": "",
-            "span": "new Promise((resolve, reject) => {\n      // Set up the retry operation\n      const operation = retry.operation({\n        // Exponential backoff factor\n        factor: 3,\n        // Maximum retry timeout (60 seconds)\n        maxTimeout: 60 * 1000,\n        // Minimum retry timeout (1 second)\n        minTimeout: 1 * 1000,\n        // Number of retries\n        retries: 5,\n      })\n\n      // Attempt to connect to MongoDB with the retry operation\n      operation.attempt(async (currentAttempt) => {\n        try {\n          // Connect to MongoDB\n          const mongoURL = process.env.MONGO_URL!\n          const client = await MongoClient.connect(mongoURL)\n          // Store the MongoClient object\n          this.mongoClient = client\n\n          // Resolve the promise with the client\n          resolve(client.db())\n        } catch (error: unknown) {\n          logger.info('Retrying mongo connection', { currentAttempt })\n          // If the retry operation has been exhausted, reject the promise with the error\n          if (operation.retry(error as Error)) {\n            return\n          }\n          reject(error)\n        }\n      })\n    })"
-          }
-        ],
-        "message": "Avoid creating new promises",
         "severity": "error"
       }
     },
@@ -31642,32 +31307,23 @@
         "severity": "error"
       }
     },
-    "fbd14ec3fbac34378a117de250408e217089a8afe794df026ace7a1f8a09befe": {
+    "fbf51a79c9a3eeb13b4d5a2f36e4f4fb516d713725e5d1e7629d674e84d1c386": {
       "count": 1,
       "diagnostic": {
-        "code": "eslint(no-use-before-define)",
-        "file": "packages/dota/src/dota/events/gsi-events/send-extension-pub-sub-broadcast-message-if-changed.ts",
+        "code": "anti-slop(no-unknown-parameters)",
+        "file": "packages/dota/src/twitch/index.ts",
         "labels": [
           {
             "context": [
-              "// If different, send the message and update Redis",
-              "await sendExtensionPubSubBroadcastMessage(tooltipsConfig, accountId, currentMessageString)",
-              "await redisClient.client.set(redisKey, currentMessageString)"
-            ],
-            "message": "",
-            "span": "tooltipsConfig"
-          },
-          {
-            "context": [
               "",
-              "const tooltipsConfig = {",
-              "clientId: process.env.TWITCH_EXT_CLIENT_ID ?? '',"
+              "twitchChat.on('event', (eventName: keyof typeof events, broadcasterId: string, data: unknown) => {",
+              "const token = getTokenFromTwitchId(broadcasterId)"
             ],
             "message": "",
-            "span": "tooltipsConfig"
+            "span": "unknown"
           }
         ],
-        "message": "'tooltipsConfig' was used before it was defined.",
+        "message": "Parameter `data` leaves input unparsed. Accept a named domain type; run the expected schema or parser at the I/O boundary before calling this function.",
         "severity": "error"
       }
     },

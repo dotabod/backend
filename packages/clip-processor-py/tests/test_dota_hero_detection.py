@@ -45,9 +45,6 @@ def _reset_draft_names_cache():
     dhd._DRAFT_NAMES_CACHE.clear()
 
 
-# --------------------------------------------------------------------------- #
-# PerformanceTimer
-# --------------------------------------------------------------------------- #
 def test_performance_timer_start_stop_summary():
     t = dhd.PerformanceTimer()
     t.start("a")
@@ -77,9 +74,6 @@ def test_performance_timer_stop_unknown_label_returns_zero():
     assert dhd.PerformanceTimer().stop("never-started") == 0
 
 
-# --------------------------------------------------------------------------- #
-# clear_debug_directory / save_debug_image / load_image
-# --------------------------------------------------------------------------- #
 def test_clear_debug_directory_removes_files(tmp_path):
     (tmp_path / "old.jpg").write_bytes(b"x")
     with patch.object(dhd, "DEBUG_DIR", tmp_path):
@@ -123,18 +117,12 @@ def test_load_image_color_correction_path(tmp_path, monkeypatch):
     assert loaded is not None and loaded.shape == (6, 6, 3)
 
 
-# --------------------------------------------------------------------------- #
-# adjust_levels (pure numpy)
-# --------------------------------------------------------------------------- #
 def test_adjust_levels_clips_and_keeps_uint8():
     img = np.array([[0, 64, 128, 192, 255]], np.uint8)
     out = dhd.adjust_levels(img, 0, 255, 1.0)
     assert out.dtype == np.uint8 and out.shape == img.shape
 
 
-# --------------------------------------------------------------------------- #
-# _compute_draft_name_boxes (pure math)
-# --------------------------------------------------------------------------- #
 def test_compute_draft_name_boxes_base_resolution(monkeypatch):
     for k in ("DRAFT_BASE_WIDTH", "DRAFT_BASE_HEIGHT", "DRAFT_Y_START", "DRAFT_Y_END",
               "DRAFT_X_START_1", "DRAFT_GAP", "DRAFT_NUM_NAMES", "DRAFT_NAME_WIDTH"):

@@ -33,14 +33,12 @@ commandHandler.registerCommand('only', {
       channel: { name: channel, client },
     } = message
 
-    // Get current rank only settings
     const rankOnlySettings = getValueOrDefault(
       DBSettings.rankOnly,
       client.settings,
       client.subscription
     )
 
-    // If no args provided, show current status
     if (args.length === 0) {
       if (rankOnlySettings.enabled) {
         const requiredRank = rankOnlySettings.minimumRank || 'Herald'
@@ -68,7 +66,6 @@ commandHandler.registerCommand('only', {
       return
     }
 
-    // Handle disabling the mode
     const rankArg = args[0].toLowerCase().trim()
     if (disableCommands.includes(rankArg)) {
       const userId = message.channel.client.token
@@ -99,7 +96,6 @@ commandHandler.registerCommand('only', {
     let minimumRankTier = 0
     let minimumRank = ''
 
-    // Check if it's a valid rank title
     for (const [title, tier] of Object.entries(rankTitles)) {
       if (rankArg.includes(title)) {
         minimumRankTier = tier
@@ -108,7 +104,6 @@ commandHandler.registerCommand('only', {
       }
     }
 
-    // If no valid rank found
     if (minimumRankTier === 0) {
       const validRanks = Object.keys(rankTitles)
         .map((r) => r.charAt(0).toUpperCase() + r.slice(1))
@@ -125,7 +120,6 @@ commandHandler.registerCommand('only', {
       return
     }
 
-    // Update the settings
     await supabase.from('settings').upsert(
       {
         key: DBSettings.rankOnly,

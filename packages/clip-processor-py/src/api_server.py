@@ -72,7 +72,6 @@ except ImportError as e:
 # Global variable to store preloaded hero data
 heroes_data = None
 
-# Create Flask app
 app = Flask(__name__)
 # Define the API key for authentication
 API_KEY = os.environ.get('VISION_API_KEY')
@@ -372,7 +371,6 @@ def process_queue_worker():
             start_time = time.time()
 
             try:
-                # ... existing processing logic (lines 278-353) remains the same ...
                 if request['request_type'] in ('clip', 'clip_in_game'):
                     in_game = request['request_type'] == 'clip_in_game'
                     match_id = request.get('match_id')
@@ -1163,7 +1161,6 @@ def process_clip_request(clip_url, clip_id, debug=False, force=False, include_im
     logger.info(f"Processing clip URL: {clip_url} (debug={debug}, force={force}, include_image={include_image})")
     start_time = time.time()
 
-    # Process the clip
     result = process_clip_url(
         clip_url=clip_url,
         debug=debug,
@@ -1175,7 +1172,6 @@ def process_clip_request(clip_url, clip_id, debug=False, force=False, include_im
     logger.info(f"Clip processed in {processing_time:.2f} seconds")
 
     if result:
-        # Add processing time to result
         result['processing_time'] = f"{processing_time:.2f}s"
 
         # Add frame image URL if requested and not from worker thread
@@ -1292,7 +1288,6 @@ def process_stream_request(username, num_frames=3, debug=False, include_image=Tr
     logger.info(f"Processing stream for username: {username} (frames={num_frames}, debug={debug}, include_image={include_image})")
     start_time = time.time()
 
-    # Process the stream
     result = process_stream_username(
         username=username,
         debug=debug,
@@ -1303,7 +1298,6 @@ def process_stream_request(username, num_frames=3, debug=False, include_image=Tr
     logger.info(f"Stream processed in {processing_time:.2f} seconds")
 
     if result:
-        # Add processing time to result
         result['processing_time'] = f"{processing_time:.2f}s"
 
         # Add frame image URL if requested and not from worker thread
@@ -1552,7 +1546,6 @@ def detect_heroes_from_stream():
             add_to_queue=use_queue
         )
 
-        # Return the result
         return jsonify(result)
 
     except Exception as e:
@@ -1827,13 +1820,11 @@ def get_match_result(match_id):
 
 def main():
     """Main entry point for the API server."""
-    # Initialize the application
     initialize_app()
 
     # Get port from environment variable or use default
     port = int(os.environ.get('PORT', 5000))
 
-    # Start the server
     logger.info(f"Starting Dota 2 Hero Detection API server on port {port}")
     app.run(host='0.0.0.0', port=port)
 

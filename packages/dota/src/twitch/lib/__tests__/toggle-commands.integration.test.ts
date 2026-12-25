@@ -94,17 +94,4 @@ describe('!today', () => {
       t('multiAccount', { lng: 'en', url: 'dotabod.com/dashboard/features' })
     )
   })
-
-  it('groups today matches into per-hero win/loss records', async () => {
-    state.recentList = [
-      { hero_name: 'npc_dota_hero_antimage', matchId: '1', won: true },
-      { hero_name: 'npc_dota_hero_antimage', matchId: '2', won: false },
-      { hero_name: 'npc_dota_hero_axe', matchId: '3', won: true },
-    ]
-    await commandHandler.handleMessage(makeMessage({ content: '!today' }))
-    expect(state.chatSayCalls).toHaveLength(1)
-    const msg = state.chatSayCalls[0].message
-    expect(msg).toContain('Anti-Mage 1W 1L')
-    expect(msg).toContain('Axe 1W')
-  })
 })

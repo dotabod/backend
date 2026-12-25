@@ -186,9 +186,6 @@ def test_get_hero_data_refreshes_missing_remote_hero_and_missing_variants():
         assert largo["variants"][0]["image_url"] == dota_heroes.steam_hero_image_url("largo")
 
 
-# --------------------------------------------------------------------------- #
-# parse_odota_hero_list / parse_legacy_hero_list
-# --------------------------------------------------------------------------- #
 def test_parse_odota_hero_list_handles_dict_keyed_by_id():
     data = {
         "1": {"id": 1, "name": "npc_dota_hero_antimage", "localized_name": "Anti-Mage"},
@@ -211,9 +208,6 @@ def test_parse_legacy_hero_list_reads_result_heroes():
     assert heroes[0]["tag"] == "crystal_maiden"
 
 
-# --------------------------------------------------------------------------- #
-# merge_hero_metadata
-# --------------------------------------------------------------------------- #
 def test_merge_hero_metadata_merges_alticons_and_aliases():
     base = [dota_heroes.normalize_hero(
         {"id": 5, "name": "npc_dota_hero_crystal_maiden", "name_english_loc": "Crystal Maiden"}
@@ -234,9 +228,6 @@ def test_merge_hero_metadata_keeps_base_when_no_augment_match():
     assert merged[0]["alticons"] == []
 
 
-# --------------------------------------------------------------------------- #
-# hero_roster_signature
-# --------------------------------------------------------------------------- #
 def test_roster_signature_changes_when_variant_path_changes():
     hero = {"id": 5, "name": "npc_dota_hero_crystal_maiden", "tag": "crystal_maiden",
             "localized_name": "Crystal Maiden",
@@ -249,9 +240,6 @@ def test_roster_signature_changes_when_variant_path_changes():
     assert sig_a != sig_b
 
 
-# --------------------------------------------------------------------------- #
-# all_variant_images_exist / get_missing_expected_variants
-# --------------------------------------------------------------------------- #
 def test_all_variant_images_exist_true_then_false(tmp_path):
     img = tmp_path / "5_base.png"
     img.write_bytes(b"x")
@@ -279,9 +267,6 @@ def test_get_missing_expected_variants_skips_unknown_hero():
     assert dota_heroes.get_missing_expected_variants(cached, heroes) == []
 
 
-# --------------------------------------------------------------------------- #
-# spectral_variant_exists / discover_spectral_variants
-# --------------------------------------------------------------------------- #
 def test_spectral_variant_exists_true_for_image_200():
     session = _probe_session({dota_heroes.legacy_hero_image_url("wisp", "alt")})
     assert dota_heroes.spectral_variant_exists(session, "wisp", "alt") is True

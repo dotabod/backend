@@ -27,7 +27,6 @@ export class DelayedQueue {
     payload: T = null as T,
     priority = 0
   ): string {
-    // Clamp delay to maximum allowed
     const clampedDelay = Math.min(delayMs, this.maxDelayMs)
     const taskId = this.generateTaskId()
     const executeAt = Date.now() + clampedDelay
@@ -99,12 +98,10 @@ export class DelayedQueue {
     const now = Date.now()
     const tasksToExecute: DelayedTask[] = []
 
-    // Collect all tasks that are ready to execute
     while (this.tasks.length > 0 && this.tasks[0].executeAt <= now) {
       tasksToExecute.push(this.tasks.shift()!)
     }
 
-    // Execute tasks concurrently
     if (tasksToExecute.length > 0) {
       await Promise.allSettled(
         tasksToExecute.map(async (task) => {
@@ -157,5 +154,4 @@ export class DelayedQueue {
   }
 }
 
-// Singleton instance
 export const delayedQueue = new DelayedQueue()

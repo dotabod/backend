@@ -38,9 +38,6 @@ def _applied_inserts(cursor):
     return names
 
 
-# --------------------------------------------------------------------------- #
-# run_migrations orchestration
-# --------------------------------------------------------------------------- #
 def test_runs_all_migrations_when_none_applied():
     db, conn, cursor = _patched_db()
     cursor.fetchall.return_value = []  # no migrations applied yet
@@ -86,9 +83,6 @@ def test_returns_false_on_connection_failure():
         assert db_migration.run_migrations() is False
 
 
-# --------------------------------------------------------------------------- #
-# Individual migration DDL
-# --------------------------------------------------------------------------- #
 def test_initial_schema_creates_both_tables():
     cursor = MagicMock()
     db_migration.create_initial_schema(cursor)

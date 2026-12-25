@@ -118,7 +118,6 @@ const lookupLeaderRank = async function lookupLeaderRank(
     standing: null,
   }
 
-  // Return default values if steam32Id is undefined or null
   if (steam32Id === null || steam32Id === undefined || steam32Id === 0) {
     return defaultNotFound
   }
@@ -127,7 +126,6 @@ const lookupLeaderRank = async function lookupLeaderRank(
   let result: LeaderRankData
 
   const redisClient = RedisClient.getInstance()
-  // Try to get the cached result first
   const medalCache = skipCache ? null : await redisClient.getJson<LeaderRankData>(cacheKey)
   if (medalCache) {
     result = medalCache
@@ -140,18 +138,14 @@ const lookupLeaderRank = async function lookupLeaderRank(
         10_000
       )
 
-      // If the rank is not available, return default values
       if (standing === null || standing === 0) {
         return defaultNotFound
       }
 
-      // Find the corresponding leaderboard rank for the given standing
       const myRank = leaderRanks.find((rank) => standing <= rank.range[1]) ?? lowestLeaderRank
 
-      // Construct the result object
       result = { mmr, myRank, standing }
 
-      // Cache the result
       await redisClient.setJson(cacheKey, result)
       await redisClient.client.expire(cacheKey, MEDAL_CACHE_TTL_SECONDS)
     } catch {
@@ -323,7 +317,6 @@ export const getDotabodRankProfile = async function getDotabodRankProfile(
   rank_tier: number
   leaderboard_rank: number
 } | null> {
-  // Check if we have a valid cached result
   const cacheKey = twitchUsername.toLowerCase()
   const cachedResult = rankProfileCache.get(cacheKey)
   const now = Date.now()
@@ -340,7 +333,6 @@ export const getDotabodRankProfile = async function getDotabodRankProfile(
   }
 
   try {
-    // Get user by Twitch username
     const { data: userData } = await supabase
       .from('users')
       .select('id, steam32Id')
@@ -383,7 +375,6 @@ export const getDotabodRankProfile = async function getDotabodRankProfile(
       return null
     }
 
-    // Return rank information
     const result = {
       leaderboard_rank: steamAccount.leaderboard_rank ?? 0,
       rank_tier: mmrToRankTier(steamAccount.mmr),
