@@ -59,7 +59,12 @@ failure.
 The Sentry MCP is authenticated. The production frontend data is currently in
 `mgates-llc/dotabod-frontend`. A newer `dotabod/frontend` project exists but had
 no recent events when this workflow was verified; do not silently query the
-empty project. The backend does not currently initialize a Sentry SDK.
+empty project.
+
+Backend services report `logger.error` calls to Sentry when `SENTRY_DSN` is set. Backend
+data starts on 2026-12-23. Each message is sent at most once a minute per process and events
+can be lost, so a missing issue does not prove that an error never happened. `logger.warn`
+lines, such as EventSub page retries, are only in the container logs.
 
 Useful safe pivots:
 

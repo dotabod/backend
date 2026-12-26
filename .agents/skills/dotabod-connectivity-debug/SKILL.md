@@ -80,6 +80,32 @@ reliably reach the live server is strong client-route evidence. Testing the same
 URLs from Oracle proves current server health, not connectivity from the user's
 PC.
 
+## Check EventSub subscriptions
+
+After a twitch-events release, or when online/offline events are missing for many
+streamers, summarize the service logs. The helper reads stdin, changes nothing and
+prints totals without user IDs:
+
+```sh
+sudo -n docker logs --since 30m zwg4g4c 2>&1 |
+  python3 -I .agents/skills/dotabod-connectivity-debug/scripts/eventsub_health.py
+```
+
+Exit code 0 is healthy, 1 needs attention and 2 means the logs do not show enough yet.
+Checks run every 5 minutes, and a startup scan can take several minutes.
+
+| Status | Meaning |
+| --- | --- |
+| `healthy` | The latest check completed without repair errors. `pageRetries` above 0 means a failed page was retried. |
+| `scan_or_check_failed` | The scan or check failed. Later checks try again. |
+| `repairing_from_incomplete_scan` | At least three scans in a row failed. Look at the page errors. |
+| `repair_errors` | Twitch rejected some repairs. With many `tokenRetries`, check Dotabod's own Twitch credentials first. |
+| `repeating_existing_subscriptions` | Two checks in a row asked for subscriptions that Twitch says already exist. The scan missed them. |
+| `scan_unfinished`, `no_completed_check` | Wait for the next check, or use a longer log window. |
+| `unreadable_check` | The log format changed. Update the helper. |
+
+This describes the whole service. One streamer can still lack a subscription.
+
 ## Escalate only when needed
 
 - If the streamer is currently live/in-game and the packet contents themselves
