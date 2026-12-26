@@ -3,6 +3,7 @@ import { checkBotStatus, fetchConduitId, logger } from '@dotabod/shared-utils'
 import { conflictingTypes, eventSubMap, subscriptionScan } from '../chat-sub-ids'
 import { ensureSubscriptionsLoaded } from '../fetch-existing-subscriptions'
 import type { WaitForRetry } from '../fetch-existing-subscriptions'
+import { MissingAuthorizationError } from '../missing-authorization-error'
 import { genericSubscribe } from '../subscribe-chat-messages-for-user'
 import type { TwitchEventTypes } from '../twitch-event-types'
 import { getAccountIds } from '../twitch/lib/get-account-ids'
@@ -72,7 +73,8 @@ const repairCriticalSubscription = async function repairCriticalSubscription(
     const errorMessage = error instanceof Error ? error.message : String(error)
     result.errorCount += 1
     result.userErrors[errorMessage] = (result.userErrors[errorMessage] ?? 0) + 1
-    logger.error('[TWITCHEVENTS] Failed to fix critical subscription', {
+    const log = error instanceof MissingAuthorizationError ? logger.info : logger.error
+    log('[TWITCHEVENTS] Failed to fix critical subscription', {
       error: errorMessage,
       type,
       userId,

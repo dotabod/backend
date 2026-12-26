@@ -98,7 +98,7 @@ export class RateLimiter {
     } catch (error) {
       const taskError =
         error instanceof Error ? error : new Error('Rate limited task failed', { cause: error })
-      logger.error('[RateLimiter] Task failed', { error: taskError.message })
+      logger.warn('[RateLimiter] Task failed', { error: taskError.message })
       throw taskError
     } finally {
       this.logQueueStatus()

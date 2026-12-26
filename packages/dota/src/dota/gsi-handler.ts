@@ -493,6 +493,10 @@ class GSIHandler implements GSIHandlerType {
   }
 
   private async sendBadgeUpdate(request: BadgeRequest): Promise<void> {
+    // During startup no overlay can be connected yet. Each one asks for its medal on connecting.
+    if (!server.isReady) {
+      return
+    }
     try {
       const detail = await getRankDetail(request.mmr, request.steam32Id)
       if (this.badgeRequest !== request) {
@@ -1802,7 +1806,7 @@ class GSIHandler implements GSIHandlerType {
       } catch (error) {
         // Error occurred, retry after delay
         retryCount += 1
-        logger.error('Error in early DC match check, scheduling retry', {
+        logger.warn('Error in early DC match check, scheduling retry', {
           error,
           matchId,
           maxRetries: MAX_RETRIES,

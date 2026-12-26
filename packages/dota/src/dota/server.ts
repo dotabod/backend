@@ -12,6 +12,9 @@ export const server = {
     }
     return _server.io
   },
+  get isReady() {
+    return _server !== null
+  },
   setServer(serverInstance: { io: GsiSocketServer }) {
     _server = serverInstance
   },

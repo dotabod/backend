@@ -6,8 +6,10 @@ import eventHandler from '../event-handler'
 
 // This won’t get triggered if they click disconnect and don’t wait for the ancient to reach 0
 eventHandler.registerEvent('map:win_team', {
-  handler: async (dotaClient, winningTeam: 'radiant' | 'dire') => {
-    if (!isPlayingMatch(dotaClient.client.gsi)) {
+  handler: async (dotaClient, winningTeam: 'radiant' | 'dire' | 'none') => {
+    // Reconnecting to a running match changes win_team to 'none'. Nobody has won yet, and
+    // closing here recorded the match as a loss.
+    if (winningTeam === 'none' || !isPlayingMatch(dotaClient.client.gsi)) {
       return
     }
 

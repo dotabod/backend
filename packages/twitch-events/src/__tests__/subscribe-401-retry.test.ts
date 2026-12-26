@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { genericSubscribe as GenericSubscribe } from '../subscribe-chat-messages-for-user.ts'
-import { fetchState, resetState } from './shared-mocks.ts'
+import { fetchState, resetState, state } from './shared-mocks.ts'
 
 vi.stubEnv('TWITCH_BOT_PROVIDERID', '999')
 const { genericSubscribe } = await vi.importActual<{ genericSubscribe: typeof GenericSubscribe }>(
@@ -73,5 +73,6 @@ describe('genericSubscribe authorization failures', () => {
 
     expect(fetchState.calls).toHaveLength(1)
     expect(vi.getTimerCount()).toBe(1)
+    expect(state.logError).toStrictEqual([])
   })
 })

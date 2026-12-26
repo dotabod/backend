@@ -453,6 +453,16 @@ describe('map:win_team', () => {
     expect(handler.closeBetsCalls).toStrictEqual(['radiant'])
   })
 
+  it('keeps the match open when a reconnect reports no winner', async () => {
+    const handler = makeGsiHandler()
+    registerHandler(handler)
+
+    events.emit('map:win_team', 'none', handler.getToken())
+    await flushAsync()
+
+    expect(handler.closeBetsCalls).toStrictEqual([])
+  })
+
   it('skips closeBets when not in a playable match', async () => {
     const handler = makeGsiHandler()
     handler.client.gsi.player.activity = 'observing'
