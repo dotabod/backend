@@ -58,17 +58,26 @@ export const ensureEventSubInitialized = async function ensureEventSubInitialize
   }
 }
 
-// Set up event handlers for the socket
+// Every twitch-events deploy drops this link for a few seconds and socket.io reconnects by
+// itself. Report it once per outage, and only when it lasts.
+const LINK_OUTAGE_REPORT_MS = 60_000
+let linkDownSince: number | null = null
+let linkOutageReported = false
+
 eventsSocket.on('connect', () => {
+  linkDownSince = null
+  linkOutageReported = false
   logger.info('[TWITCHCHAT] Connected to twitch-events service')
   // Recover EventSub whenever we (re)gain the link to twitch-events.
   void ensureEventSubInitialized('eventsSocket connect')
 })
 
 eventsSocket.on('connect_error', (error) => {
-  logger.error('[TWITCHCHAT] Failed to connect to twitch-events service', {
-    error: error.message,
-  })
+  linkDownSince ??= Date.now()
+  const shouldReport = !linkOutageReported && Date.now() - linkDownSince >= LINK_OUTAGE_REPORT_MS
+  linkOutageReported ||= shouldReport
+  const log = shouldReport ? logger.error : logger.warn
+  log('[TWITCHCHAT] Failed to connect to twitch-events service', { error: error.message })
 })
 
 eventsSocket.on('disconnect', (reason) => {

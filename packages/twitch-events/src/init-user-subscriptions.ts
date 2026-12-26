@@ -10,6 +10,7 @@ import {
 
 import { eventSubMap } from './chat-sub-ids'
 import { ensureBotIsModerator } from './ensure-bot-is-moderator'
+import { MissingAuthorizationError } from './missing-authorization-error'
 import { genericSubscribe } from './subscribe-chat-messages-for-user'
 import type { TwitchEventTypes } from './twitch-event-types'
 
@@ -134,7 +135,8 @@ const subscribeWithRetry = async function subscribeWithRetry(
 
   const errorMessage = outcome.error?.message ?? 'Unknown error'
   if (isCritical) {
-    logger.error('[TWITCHEVENTS] Failed to create critical subscription after retries', {
+    const log = outcome.error instanceof MissingAuthorizationError ? logger.info : logger.error
+    log('[TWITCHEVENTS] Failed to create critical subscription after retries', {
       error: errorMessage,
       errorStack: outcome.error?.stack,
       providerAccountId,

@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { conflictingTypes, recordConflict, recordSubscription } from './chat-sub-ids'
 import { EVENT_SUB_STATUSES } from './interfaces'
+import { MissingAuthorizationError } from './missing-authorization-error'
 import type { TwitchEventTypes } from './twitch-event-types'
 import { revokeEvent } from './twitch/lib/revoke-event'
 import { rateLimiter } from './utils/rate-limiter-core'
@@ -178,12 +179,6 @@ export const genericSubscribe = async function genericSubscribe(
         const responseText = await subscribeReq.text()
         const errorMessage = getTwitchErrorMessage(responseText, 'Unknown error')
 
-        logger.error(`Failed to subscribe ${subscribeReq.status} ${responseText}`, {
-          broadcaster_user_id: broadcasterId,
-          error: errorMessage,
-          type,
-        })
-
         if (
           subscribeReq.status === 403 &&
           AUTHORIZATION_ERROR_TERMS.some((term) => errorMessage.includes(term))
@@ -193,7 +188,15 @@ export const genericSubscribe = async function genericSubscribe(
             status: subscribeReq.status,
           })
           revokeEvent({ providerAccountId: broadcasterId })
+          throw new MissingAuthorizationError(errorMessage)
         }
+
+        logger.error('Failed to subscribe', {
+          broadcaster_user_id: broadcasterId,
+          error: errorMessage,
+          status: subscribeReq.status,
+          type,
+        })
 
         if (subscribeReq.status === 400) {
           logger.error('Subscription configuration error', {

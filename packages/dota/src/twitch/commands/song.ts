@@ -36,15 +36,26 @@ const lastFmResponseSchema = z.object({
   }),
 })
 
+// Last.fm reports a failure as { error, message } in place of the tracks.
+const lastFmErrorSchema = z.object({ error: z.number(), message: z.string() })
+
 type LastFmTrack = z.infer<typeof lastFmTrackSchema>
 
 const getRecentTrack = async function getRecentTrack(
   lastFmUsername: string,
   apiKey: string
-): Promise<LastFmTrack | null> {
+): Promise<LastFmTrack | null | undefined> {
   const url = `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${lastFmUsername}&api_key=${apiKey}&format=json&limit=1`
   const response = await fetch(url)
   const payload: unknown = await response.json()
+  const failure = lastFmErrorSchema.safeParse(payload)
+  if (failure.success) {
+    logger.warn('Last.fm refused the request', {
+      code: failure.data.error,
+      reason: failure.data.message,
+    })
+    return undefined
+  }
   const parsedResponse = lastFmResponseSchema.parse(payload)
   return parsedResponse.recenttracks.track.at(0) ?? null
 }
@@ -103,6 +114,10 @@ commandHandler.registerCommand('song', {
       }
 
       const recentTrack = await getRecentTrack(lastFmUsername, apiKey)
+      if (recentTrack === undefined) {
+        chatClient.say(channel, t('songError', { lng: client.locale }), message.user.messageId)
+        return
+      }
       if (recentTrack === null) {
         chatClient.say(channel, t('songNotPlaying', { lng: client.locale }), message.user.messageId)
         return

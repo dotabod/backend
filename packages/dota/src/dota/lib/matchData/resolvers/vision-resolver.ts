@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 import { logger } from '@dotabod/shared-utils'
 import { z } from 'zod'
 
@@ -34,6 +36,15 @@ type VisionApiResponse = z.infer<typeof visionApiResponseSchema>
 // required). Returns null on any error / non-OK response.
 export type VisionFetcher = (matchId: string) => Promise<VisionApiResponse | null>
 
+// The proxy answers 502-504 for a moment while Vision restarts.
+const GATEWAY_ERRORS = new Set([502, 503, 504])
+const GATEWAY_RETRY_MS = 1000
+
+const requestMatch = async (host: string, matchId: string): Promise<Response> =>
+  await fetch(`https://${host}/match/${matchId}`, {
+    headers: { 'X-API-Key': process.env.VISION_API_KEY ?? '' },
+  })
+
 // Default fetcher: hits `${VISION_API_HOST}/match/${matchId}` with the API key from env.
 const defaultVisionFetcher: VisionFetcher = async (matchId) => {
   const host = process.env.VISION_API_HOST
@@ -41,9 +52,12 @@ const defaultVisionFetcher: VisionFetcher = async (matchId) => {
     return null
   }
   try {
-    const res = await fetch(`https://${host}/match/${matchId}`, {
-      headers: { 'X-API-Key': process.env.VISION_API_KEY ?? '' },
-    })
+    let res = await requestMatch(host, matchId)
+    if (GATEWAY_ERRORS.has(res.status)) {
+      await res.body?.cancel()
+      await delay(GATEWAY_RETRY_MS)
+      res = await requestMatch(host, matchId)
+    }
     if (!res.ok) {
       if (res.status >= 500) {
         logger.error('Vision API request failed', { matchId, status: res.status })

@@ -363,6 +363,17 @@ describe('!song', () => {
     expect(msg).toContain('***')
   })
 
+  it('reports songError when Last.fm answers with an error', async () => {
+    mockLastFm({ error: 6, message: 'User not found' })
+
+    await commandHandler.handleMessage(
+      makeMessage({ clientOverrides: { settings: lastFmSettings }, content: '!song' })
+    )
+
+    expect(state.chatSayCalls).toHaveLength(1)
+    expect(state.chatSayCalls[0].message).toBe(t('songError', { lng: 'en' }))
+  })
+
   it('reports songNotPlaying when Last.fm has no current track', async () => {
     mockLastFm({
       recenttracks: {

@@ -9,6 +9,9 @@ import { say } from './say'
 let latestPatchInfo: { version: string; timestamp: number } | null = null
 // Store the last check timestamp
 let lastCheckTimestamp = 0
+// Dota's site often fails for one check. Only report it once it has been down for a while.
+const FAILURES_BEFORE_REPORT = 6
+let consecutiveFailures = 0
 
 // API endpoints for Dota 2 patch notes
 const DOTA_PATCH_LIST_URL = 'https://www.dota2.com/datafeed/patchnoteslist?language=english'
@@ -27,6 +30,7 @@ const checkForNewDotaPatch = async function checkForNewDotaPatch(): Promise<{
   try {
     // Get the list of patches
     const response = await axios.get<DotaPatchListResponse>(DOTA_PATCH_LIST_URL)
+    consecutiveFailures = 0
 
     if (response.data.patches.length === 0) {
       logger.warn('[DotaPatchChecker] No patch data found in API response')
@@ -75,7 +79,9 @@ const checkForNewDotaPatch = async function checkForNewDotaPatch(): Promise<{
 
     return { isNewPatch: false, version: currentVersion }
   } catch (error) {
-    logger.error('[DotaPatchChecker] Error checking for new Dota 2 patch:', { error })
+    consecutiveFailures += 1
+    const log = consecutiveFailures === FAILURES_BEFORE_REPORT ? logger.error : logger.warn
+    log('[DotaPatchChecker] Error checking for new Dota 2 patch:', { error })
     return { isNewPatch: false, version: null }
   }
 }
