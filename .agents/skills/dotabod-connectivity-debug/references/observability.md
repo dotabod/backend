@@ -56,10 +56,18 @@ failure.
 
 ## Sentry
 
-The Sentry MCP is authenticated. The production frontend data is currently in
-`mgates-llc/dotabod-frontend`. A newer `dotabod/frontend` project exists but had
-no recent events when this workflow was verified; do not silently query the
-empty project.
+The Sentry MCP is authenticated. Use the `mgates-llc` organization for production data:
+
+| Project | Issue IDs |
+| --- | --- |
+| `dotabod-frontend` | `DOTABOD-FRONTEND-*` |
+| `dotabod-backend` (all backend services) | `DOTABOD-BACKEND-*` |
+
+The account can also see an organization named `dotabod`. It has no backend project, and
+its frontend project had no recent events, so searches there succeed and return nothing.
+Before treating an empty search as "no errors", list the project's recent issues without
+a query to confirm you are in the right place. `mgates-llc` also holds unrelated
+projects, so filter by project before listing or resolving issues.
 
 Backend services report `logger.error` calls to Sentry when `SENTRY_DSN` is set. Backend
 data starts on 2026-12-23. Each message is sent at most once a minute per process and events

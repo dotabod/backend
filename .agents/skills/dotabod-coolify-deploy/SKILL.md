@@ -85,6 +85,34 @@ expected revision, startup time, restart count and application traffic. For
 Dota, use the [production checks in AGENTS.md](../../../AGENTS.md#dota-cpu-and-memory-investigations).
 An old container can return HTTP 200 throughout a missed deployment.
 
+### Check for logged errors
+
+A cutover removes the old container and its logs, so summarize the errors before
+merging as well as after the release. The helper reads one service's logs from stdin,
+changes nothing, and groups messages by count with first and last times. It drops log
+details and masks IDs, because user IDs are also tokens.
+
+```sh
+for app in i8gccg8 wsgwk8s zwgkg48 zwg4g4c; do
+  echo "== $app"
+  sudo -n docker logs --since 24h "$app" 2>&1 |
+    python3 -I .agents/skills/dotabod-coolify-deploy/scripts/log_errors.py
+done
+```
+
+Exit code 0 means no errors, 1 means errors were found and 2 means no log lines were
+recognized, which is not a clean result. For Vision, use the running container whose
+name starts with `clip-processor-api-`. From another machine, pipe the output of
+`ssh oracle 'sudo -n docker logs ...'` into the local script.
+
+Compare `last` with the container's start time. Services restart one after another, so
+a connection warning in the first minute can be the next service restarting. Look for
+messages that are new since the release or still repeating. A count above 0 in
+`unformattedErrorLines` means a crash, traceback or `console.error` output, so read
+those lines on the host.
+To find an error's Sentry issue, see the
+[observability notes](../dotabod-connectivity-debug/references/observability.md#sentry).
+
 ## Inspect without redeploying
 
 ```sh
