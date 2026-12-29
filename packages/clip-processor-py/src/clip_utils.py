@@ -10,6 +10,7 @@ from urllib.parse import quote
 import cv2
 import numpy as np
 import time
+import uuid
 
 
 # Configure logging
@@ -21,6 +22,9 @@ logger = logging.getLogger(__name__)
 # Create temp directory
 TEMP_DIR = Path("temp")
 TEMP_DIR.mkdir(exist_ok=True)
+
+# Longest wait to connect, or between two reads. It does not limit the whole download.
+DOWNLOAD_TIMEOUT_SECONDS = 30
 
 
 def extract_clip_id(url):
@@ -250,31 +254,49 @@ def get_clip_details(url, max_retries=10, retry_delay=2, max_retry_delay=15):
     )
 
 
+def _clip_file(clip_id):
+    """Path of a finished clip. The ID can come from a request, so it must stay inside TEMP_DIR."""
+    folder = os.path.realpath(TEMP_DIR)
+    path = os.path.realpath(os.path.join(folder, f"{clip_id}.mp4"))
+    if not path.startswith(folder + os.sep):
+        raise ValueError("Invalid clip ID")
+    return Path(path)
+
+
 def download_clip(clip_details):
-    """Download the clip using the download URL."""
+    """Download the clip, or reuse an earlier complete download.
+
+    Data goes to a temporary name that is renamed at the end. A file at the final
+    path is therefore always complete, even when a download is cut off or another
+    worker is still fetching the same clip.
+    """
     if not clip_details.get("download_url"):
         raise ValueError("No download URL available")
 
     clip_id = clip_details["id"]
-    output_path = TEMP_DIR / f"{clip_id}.mp4"
+    output_path = _clip_file(clip_id)
 
     # Check if the file already exists in temp directory
     if output_path.exists():
         logger.info(f"Clip already exists at {output_path}, skipping download")
         return str(output_path)
 
+    # Keep the .mp4 suffix so the temp sweeper in api_server.py removes files left by a crash.
+    partial_path = TEMP_DIR / f"{uuid.uuid4().hex}.part.mp4"
     try:
         logger.info(f"Downloading clip to {output_path}")
 
         # Stream download with progress bar
-        response = requests.get(clip_details["download_url"], stream=True)
+        response = requests.get(
+            clip_details["download_url"], stream=True, timeout=DOWNLOAD_TIMEOUT_SECONDS
+        )
         response.raise_for_status()
 
         total_size = int(response.headers.get("content-length", 0))
         block_size = 64 * 1024  # Amortize Python and progress updates over 64 KiB.
 
         with (
-            open(output_path, "wb") as f,
+            open(partial_path, "wb") as f,
             tqdm(
                 desc="Downloading",
                 total=total_size,
@@ -287,8 +309,10 @@ def download_clip(clip_details):
                 size = f.write(data)
                 bar.update(size)
 
+        partial_path.replace(output_path)
         return str(output_path)
     except Exception as e:
+        partial_path.unlink(missing_ok=True)
         logger.error(f"Error downloading clip: {e}")
         raise
 
