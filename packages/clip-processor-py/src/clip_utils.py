@@ -254,6 +254,15 @@ def get_clip_details(url, max_retries=10, retry_delay=2, max_retry_delay=15):
     )
 
 
+def _clip_file(clip_id):
+    """Path of a finished clip. The ID can come from a request, so it must stay inside TEMP_DIR."""
+    folder = os.path.realpath(TEMP_DIR)
+    path = os.path.realpath(os.path.join(folder, f"{clip_id}.mp4"))
+    if not path.startswith(folder + os.sep):
+        raise ValueError("Invalid clip ID")
+    return Path(path)
+
+
 def download_clip(clip_details):
     """Download the clip, or reuse an earlier complete download.
 
@@ -265,7 +274,7 @@ def download_clip(clip_details):
         raise ValueError("No download URL available")
 
     clip_id = clip_details["id"]
-    output_path = TEMP_DIR / f"{clip_id}.mp4"
+    output_path = _clip_file(clip_id)
 
     # Check if the file already exists in temp directory
     if output_path.exists():
@@ -273,7 +282,7 @@ def download_clip(clip_details):
         return str(output_path)
 
     # Keep the .mp4 suffix so the temp sweeper in api_server.py removes files left by a crash.
-    partial_path = TEMP_DIR / f"{clip_id}.{uuid.uuid4().hex}.part.mp4"
+    partial_path = TEMP_DIR / f"{uuid.uuid4().hex}.part.mp4"
     try:
         logger.info(f"Downloading clip to {output_path}")
 

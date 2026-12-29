@@ -260,6 +260,16 @@ def test_download_clip_does_not_reuse_a_cut_off_download(tmp_path):
     assert (tmp_path / "c3.mp4").read_bytes() == body
 
 
+@pytest.mark.parametrize("clip_id", ["../outside", "a/../../outside", "/outside"])
+def test_download_clip_refuses_an_id_outside_the_temp_folder(tmp_path, clip_id):
+    with patch.object(clip_utils, "TEMP_DIR", tmp_path / "temp"), \
+         patch("clip_utils.requests") as req:
+        with pytest.raises(ValueError, match="Invalid clip ID"):
+            clip_utils.download_clip({"id": clip_id, "download_url": "http://x"})
+    req.get.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_download_clip_hides_the_file_until_it_is_complete(tmp_path):
     names_during_download = []
 
