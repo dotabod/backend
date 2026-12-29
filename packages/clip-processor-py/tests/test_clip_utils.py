@@ -5,6 +5,8 @@ the retry loop's behavior is pinned before it gets extracted into a shared helpe
 """
 
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
@@ -224,6 +226,61 @@ def test_download_clip_streams_and_writes(tmp_path):
         out = clip_utils.download_clip({"id": "c2", "download_url": "http://x"})
     assert (tmp_path / "c2.mp4").read_bytes() == b"abcdef"
     assert out.endswith("c2.mp4")
+
+
+def test_download_clip_does_not_reuse_a_cut_off_download(tmp_path):
+    body = b"x" * 200_000
+    sent_lengths = [70_000, len(body)]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[: sent_lengths.pop(0)])
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    details = {"id": "c3", "download_url": f"http://127.0.0.1:{server.server_port}/"}
+    try:
+        with patch.object(clip_utils, "TEMP_DIR", tmp_path), \
+             patch.object(clip_utils, "tqdm", MagicMock()):
+            with pytest.raises(clip_utils.requests.RequestException):
+                clip_utils.download_clip(details)
+            assert list(tmp_path.iterdir()) == []
+
+            clip_utils.download_clip(details)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert [f.name for f in tmp_path.iterdir()] == ["c3.mp4"]
+    assert (tmp_path / "c3.mp4").read_bytes() == body
+
+
+def test_download_clip_hides_the_file_until_it_is_complete(tmp_path):
+    names_during_download = []
+
+    def chunks(_size):
+        yield b"abc"
+        names_during_download.extend(f.name for f in tmp_path.glob("*.mp4"))
+        yield b"def"
+
+    resp = MagicMock()
+    resp.headers.get.return_value = 6
+    resp.iter_content.side_effect = chunks
+    with patch.object(clip_utils, "TEMP_DIR", tmp_path), \
+         patch.object(clip_utils, "tqdm", MagicMock()), \
+         patch("clip_utils.requests") as req:
+        req.get.return_value = resp
+        clip_utils.download_clip({"id": "c4", "download_url": "http://x"})
+    # The temp sweeper only finds *.mp4, so a file left by a crash must match it.
+    assert len(names_during_download) == 1
+    assert names_during_download != ["c4.mp4"]
+    assert [f.name for f in tmp_path.iterdir()] == ["c4.mp4"]
+    assert req.get.call_args.kwargs["timeout"] == clip_utils.DOWNLOAD_TIMEOUT_SECONDS
 
 
 # --------------------------------------------------------------------------- #
