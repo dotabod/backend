@@ -1,6 +1,7 @@
-//! The recognition of the Vision service: what `dota_hero_detection.py`, `glyph_matcher.py`
+//! The Vision service. The recognition is what `dota_hero_detection.py`, `glyph_matcher.py`
 //! and the screen check of `stream_utils.py` do with one decoded frame. It opens no sockets,
-//! files or databases, apart from the Tesseract models and the bundled font.
+//! files or databases, apart from the Tesseract models and the bundled font. [`service`] is
+//! the rest.
 
 #[cfg(test)]
 mod cases;
@@ -14,6 +15,7 @@ mod ops;
 mod recognizer;
 mod results;
 mod screens;
+pub mod service;
 mod settings;
 mod strategy;
 mod templates;
