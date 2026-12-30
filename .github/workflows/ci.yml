@@ -81,7 +81,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Test
-        run: cargo test --workspace --all-targets
+        # With --all-targets, cargo would not build the example servers that the socket tests start.
+        run: cargo test --workspace
       - name: Lint
         if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets -- -D warnings
