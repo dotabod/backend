@@ -10,7 +10,8 @@ Only Docker and Bash are needed. On Windows use Git Bash.
 
 ```sh
 cd scripts/service-compare
-bash run.sh images                             # once, and after changes to a Node service
+bash run.sh images all node rust blood         # once, and after changes to a service
+bash run.sh images dota rust                   # only this service and version
 bash run.sh replay twitch-chat node rust       # compare the behavior of two versions
 bash run.sh replay dota node rust --only Roshan --show
 bash run.sh bench dota node rust --rounds 5    # compare the cost of any number of versions
@@ -29,7 +30,7 @@ bash run.sh bench dota node rust --rounds 5    # compare the cost of any number 
 
 ## Adding a version
 
-Add an entry to `versions.json`. `{service}` becomes the name of the service.
+`versions.json` holds the images that `run.sh images` builds. To compare something else, such as a program from a build volume, write a file like this one and pass it with `--versions`. Its entries replace those with the same name. `{service}` becomes the name of the service.
 
 ```json
 {
@@ -72,4 +73,4 @@ Things to know when reading the numbers:
 - Dota's mix of posts is an estimate: 68% live, 23% offline and 9% with a bad token. Latency covers the live ones, because the others are held back for three seconds on purpose.
 - "At least" marks a throughput where the service still had time left, so the load was the limit.
 - Compare only versions from one run. Do not run anything else on the machine at the same time.
-- Production is ARM. The workflow `service-compare.yml` runs the same commands on `ubuntu-24.04-arm`.
+- Production is ARM. The workflow `service-compare.yml` runs the same commands on `ubuntu-24.04-arm`. Start it for a branch with `gh workflow run ci.yml --ref <branch> -f compare_services=true`. A later run of `ci.yml` for the same branch cancels it.

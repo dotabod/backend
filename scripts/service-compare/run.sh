@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compares versions of the services in containers. See README.md.
-#   run.sh images                              build the Node images and the image of this harness
+#   run.sh images [service|all] [version...]   build images, by default those of Node
 #   run.sh replay <service> <version> <version> [--only text] [--slow] [--show] [--logs folder]
 #   run.sh bench <service> <version>... [--rounds 3] [--json file]
 set -euo pipefail
@@ -14,12 +14,29 @@ shift
 
 case $command in
 images)
-  build() { docker build --quiet -f "$root/packages/Dockerfile" "$@" "$root"; }
+  services=${1:-all}
+  [ "$services" != all ] || services="dota steam twitch-chat twitch-events"
+  shift || true
+  [ $# -gt 0 ] || set -- node
+  build() { docker build --quiet --build-arg DOTABOD_ENV=production --build-arg COMMIT_HASH=compare "$@"; }
+  build_version() {
+    local tag=dotabod-compare/$1-$2
+    case $1 in
+    node) build -f "$root/packages/Dockerfile" --build-arg "BUILD_CONTEXT=packages/$2" -t "$tag" "$root" ;;
+    rust) build -f "$root/packages/Dockerfile.rust" --build-arg "SERVICE=$2" -t "$tag" "$root" ;;
+    blood)
+      # Only dota reads its translations from files.
+      locales=()
+      [ "$2" != dota ] || locales=(--build-context "locales=$root/packages/dota/locales")
+      build --build-arg "SERVICE=$2" "${locales[@]}" -t "$tag" "$root/packages/blood"
+      ;;
+    *) echo "No image for version $1" >&2; return 2 ;;
+    esac
+  }
   jobs=()
-  build --target base -t dotabod-compare/harness & jobs+=($!)
-  for service in dota steam twitch-chat twitch-events; do
-    build --build-arg "BUILD_CONTEXT=packages/$service" --build-arg DOTABOD_ENV=production \
-      --build-arg COMMIT_HASH=compare -t "dotabod-compare/node-$service" & jobs+=($!)
+  build -f "$root/packages/Dockerfile" --target base -t dotabod-compare/harness "$root" & jobs+=($!)
+  for version in $(printf '%s\n' "$@" | sort -u); do
+    for service in $services; do build_version "$version" "$service" & jobs+=($!); done
   done
   for image in mongo:8 redis/redis-stack-server:latest; do
     docker pull --quiet "$image" & jobs+=($!)
