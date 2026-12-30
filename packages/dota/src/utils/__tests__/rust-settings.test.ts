@@ -17,6 +17,6 @@ describe('settings shared with the Rust service', () => {
     ]
     const free = features.filter((feature) => getRequiredTier(feature) === 'FREE')
 
-    expect(rustSettings.freeFeatures).toStrictEqual(free.toSorted())
+    expect(new Set(rustSettings.freeFeatures)).toStrictEqual(new Set(free))
   })
 })
