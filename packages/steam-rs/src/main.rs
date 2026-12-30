@@ -2,6 +2,7 @@ use std::net::Ipv6Addr;
 use std::time::Duration;
 use std::{env, process};
 
+use axum::serve::ListenerExt;
 use dotabod_common::{heartbeat, log, report, signal};
 use dotabod_steam::{build, Account, Config, Environment, Link, Stop};
 use serde_json::json;
@@ -56,6 +57,10 @@ async fn run() -> Result<Stop, String> {
             .await
             .map_err(|error| format!("port {PORT}: {error}"))?,
     };
+    // Small answers go out at once, as in Node.
+    let listener = listener.tap_io(|stream| {
+        let _ = stream.set_nodelay(true);
+    });
     tokio::spawn(async move { axum::serve(listener, server).await });
 
     heartbeat::start("uptime heartbeat", variable("KUMA_PUSH_URL"), Duration::ZERO, || async {

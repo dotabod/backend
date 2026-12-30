@@ -11,7 +11,7 @@ use prost::Message;
 use tokio::net::TcpStream;
 use tokio::time::{timeout, timeout_at, Instant};
 use tokio_tungstenite::tungstenite::Message as Frame;
-use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{connect_async_with_config, MaybeTlsStream, WebSocketStream};
 
 use crate::proto::{emsg, Header, Multi, NO_JOB};
 
@@ -94,7 +94,9 @@ pub struct Connection {
 
 impl Connection {
     pub async fn open(address: &str) -> Result<Self, Lost> {
-        let (socket, _) = connect_async(address).await.map_err(|_| Lost)?;
+        // Small messages go out at once, as in Node.
+        let opened = connect_async_with_config(address, None, true).await;
+        let (socket, _) = opened.map_err(|_| Lost)?;
         Ok(Self {
             socket,
             waiting: VecDeque::new(),
