@@ -1,0 +1,205 @@
+/// Translates in-game chat. Port of `prepare-chat-message.ts`, `translate-chat-message.ts` and
+/// `translation-message-format.ts`.
+///
+/// For each chat event call `Translator.prepare`. Collect the lines that it returns, and later pass
+/// them to `merge_lines` and `Translator.translate`.
+namespace dota
+
+/// DeepL reads this for the sense of words, and neither translates nor charges for it. Keep it to
+/// plain content: instructions made DeepL invent text such as "gg" and "push mid".
+priv const CONTEXT: str = "Dota 2 match chat. Roshan, Black King Bar (BKB), Smoke of Deceit, Observer Ward, courier, buyback, mid lane, gank, carry, support."
+/// The library whose requests these are.
+priv const DEEPL_CLIENT: str = "deepl-node/1.27.0"
+priv const RECENT_MESSAGES: u64 = 5
+priv const DEEPL_TIMEOUT_MS: u64 = 5_000
+priv const ATTEMPTS: u64 = 5
+/// Between the parts of one chat message.
+pub const TRANSLATION_SEPARATOR: str = " | "
+
+/// Where translations go. At least one of `in_chat` and `on_overlay` is set.
+@derive(Eq)
+pub struct Target { pub language: str, pub in_chat: bool, pub on_overlay: bool }
+
+/// `None` if the streamer has translations off, or DeepL does not know their language.
+pub fn Target.of(streamer: Streamer) -> Option<Target> {
+    let in_chat = streamer.is_on("autoTranslate")
+    let on_overlay = streamer.is_on("translateOnOverlay")
+    if !in_chat && !on_overlay { return .None }
+    let setting = streamer.settings.get("translationLanguage", streamer.subscription).as_str() ?? ""
+    .Some(Target { language: meaning_of(CHAT_TARGETS, setting) ?? return .None, in_chat, on_overlay })
+}
+
+/// What one player wrote, with the messages before it, oldest first.
+@derive(Eq)
+pub struct ChatMessage { pub player_id: i64, pub text: str, pub recent: Vec<str> }
+
+@derive(Eq)
+pub struct Translation { pub player_id: i64, pub text: str }
+
+/// Joins the lines of each player, because players split one sentence over several lines. The texts of
+/// the result are what later batches need as `earlier`.
+pub fn merge_lines(lines: [(i64, str)], earlier: [str]) -> Vec<ChatMessage> {
+    let messages: Vec<ChatMessage> = []
+    for (player_id, line) in lines {
+        let place = messages.len()
+        for at in 0..messages.len() { if messages[at].player_id == player_id { place = at } }
+        if place < messages.len() { messages[place].text.push(" $line") } else { messages.push(ChatMessage { player_id, text: line.clone(), recent: [] }) }
+    }
+    let history = earlier.to_vec()
+    for at in 0..messages.len() {
+        let from = if history.len() > RECENT_MESSAGES { history.len() - RECENT_MESSAGES } else { 0 }
+        messages[at].recent = history.slice(from, history.len())
+        history.push(messages[at].text.clone())
+    }
+    messages
+}
+
+pub struct TranslatorConfig {
+    /// Without a key nothing is translated.
+    pub key: str,
+    pub url: str,
+}
+
+pub fn TranslatorConfig.from_env() -> TranslatorConfig needs { std.sys.Env } {
+    let key = common.report.env("DEEPL_KEY")
+    let url = common.report.env("DEEPL_URL")
+    // Keys of free accounts end like this.
+    if url.len() == 0 { url = if key.ends_with(":fx") { "https://api-free.deepl.com" } else { "https://api.deepl.com" } }
+    TranslatorConfig { key, url: if url.ends_with("/") { url[0..url.len() - 1].clone() } else { url } }
+}
+
+pub struct Translator { priv config: TranslatorConfig, priv lingo: Lingo }
+
+pub fn Translator.new(move config: TranslatorConfig) -> Translator { Translator { config, lingo: Lingo.new() } }
+
+/// The moderated text of a chat event and where its translation goes. `None` if it is not translated.
+pub fn Translator.prepare(translator: Translator, streamer: Streamer, text: str, moderator: Moderator) -> Option<(str, Target)>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio }
+{
+    if translator.config.key.len() == 0 { return .None }
+    // Moderation may ask OpenAI, so check first that the text is needed.
+    let target = Target.of(streamer) ?? return .None
+    let clean = moderator.moderate(common.text.trim(text))
+    if clean.len() == 0 || clean == REDACTED { .None } else { .Some((clean, target)) }
+}
+
+/// Translates the messages that need it, and moderates the result. Failures are logged and left out.
+/// `hero_names` are the heroes in this match.
+pub fn Translator.translate(translator: Translator, messages: [ChatMessage], hero_names: [str], target: Target, moderator: Moderator) -> Vec<Translation>
+    needs { common.Work, std.sys.Random }
+{
+    let found = std.tasks.par_map(messages, { message => translator.translate_one(message, hero_names, target.language, moderator) })
+    let list: Vec<Translation> = []
+    for one in move found { if move one is .Some(translation) { list.push(translation) } }
+    list
+}
+
+priv fn Translator.translate_one(translator: Translator, message: ChatMessage, hero_names: [str], language: str, moderator: Moderator) -> Option<Translation>
+    needs { common.Work, std.sys.Random }
+{
+    let request = translator.lingo.request(message.text, language) ?? return .None
+    let context: Vec<str> = [CONTEXT.clone()]
+    if hero_names.len() > 0 { context.push("Heroes in this match: ${std.text.join(hero_names.to_vec(), ", ")}.") }
+    for line in message.recent { context.push(line.clone()) }
+    let text = translator.ask(request, language, std.text.join(context, "\n")) catch {
+        DeepLError { why } => {
+            common.log.error("[Translate] Error:", common.json.object([("error", common.json.string(why)), ("message", common.json.string(message.text))]))
+            return .None
+        },
+    }
+    // Leave out what only differs in case and punctuation.
+    let words = translator.lingo.words_of(text)
+    if words.len() == 0 || words == translator.lingo.words_of(message.text) { return .None }
+    .Some(Translation { player_id: message.player_id, text: moderator.moderate(text) })
+}
+
+priv struct DeepLError { why: str }
+
+priv enum DeepLAnswer { Received { status: u16, body: str }, Lost { why: str, temporary: bool } }
+
+/// Tries again after a while if DeepL is busy or cannot be reached. The waits are those of its Node
+/// library.
+priv fn Translator.ask(translator: Translator, request: LingoRequest, language: str, context: str) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Random, std.tasks.Tasks } fails { DeepLError }
+{
+    let fields: Vec<(str, str)> = [("target_lang", language.clone())]
+    if request.source.len() > 0 { fields.push(("source_lang", request.source.clone())) }
+    fields.push(("show_billed_characters", "1"))
+    fields.push(("text", request.text.clone()))
+    fields.push(("context", context.clone()))
+    let body = common.database.query_text(fields)
+    let wait: f64 = 1000.0
+    let retry_at = std.sys.Clock.now() + 1_000_000_000
+    for attempt in 1..=ATTEMPTS {
+        let left_ms = (retry_at - std.num.min(retry_at, std.sys.Clock.now())) / 1_000_000
+        let answer = translator.send(body, std.num.max(DEEPL_TIMEOUT_MS, left_ms))
+        let temporary = match answer { .Received { status, .. } => status == 429 || status >= 500, .Lost { temporary, .. } => temporary }
+        if !temporary || attempt == ATTEMPTS {
+            match move answer { .Received { status, body: text } => return read_answer(status, text)?, .Lost { why, .. } => fail DeepLError { why: "Connection failure: $why" } }
+        }
+        let now = std.sys.Clock.now()
+        if retry_at > now { std.tasks.sleep(std.time.nanos(retry_at - now)) ?? break }
+        wait = wait * 1.6
+        // Between 0.77 and 1.23, so that messages that failed together are not sent together again.
+        let share = common.random.jitter(1_000_000).to_f64() / 500_000.0 - 1.0
+        retry_at = std.sys.Clock.now() + (wait * (0.77 + 0.46 * share) * 1_000_000.0).to_u64()
+    }
+    fail DeepLError { why: "stopped" }
+}
+
+priv fn Translator.send(translator: Translator, body: str, within_ms: u64) -> DeepLAnswer needs { http.Client } {
+    try {
+        let request = http.ClientRequest.post("${translator.config.url}/v2/translate").with_header("Authorization", "DeepL-Auth-Key ${translator.config.key}")?
+            .with_header("User-Agent", DEEPL_CLIENT)?.with_header("Content-Type", "application/x-www-form-urlencoded;charset=utf-8")?
+        request.body = .Text { data: body.clone() }
+        let reply = http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: within_ms }))?
+        .Received { status: reply.status, body: std.text.from_utf8_lossy(reply.bytes()) }
+    } catch {
+        http.ClientError.Request { kind, .. } => .Lost { why: "$kind", temporary: true },
+        http.ClientError.Response { kind, .. } => .Lost { why: "$kind", temporary: true },
+        http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => .Lost { why: "invalid DeepL key", temporary: false },
+    }
+}
+
+priv fn read_answer(status: u16, body: str) -> str fails { DeepLError } {
+    let answer = std.json.Value.parse(body) ?? .Null
+    if status >= 200 && status < 400 {
+        let first = (answer.get("translations") ?? .Null).at(0) ?? .Null
+        return text_at(first, "text") ?? fail DeepLError { why: "Error parsing response JSON" }
+    }
+    let why = match status {
+        400 => "Bad request",
+        403 => "Authorization failure, check auth_key",
+        404 => "Not found",
+        429 => "Too many requests, DeepL servers are currently experiencing high load",
+        456 => "Quota for this billing period has been exceeded",
+        503 => "Service unavailable",
+        _ => "Unexpected status code: $status",
+    }
+    for name in ["message", "detail"] { if text_at(answer, name) is .Some(text) { why.push(", $name: $text") } }
+    fail DeepLError { why }
+}
+
+/// The hero or color of a player, or a neutral label. Never shows the player ID: it starts at 0 and is
+/// shuffled in high-MMR games, so viewers would take it for another player.
+pub fn speaker_label(i18n: common.i18n.I18n, streamer: Streamer, players: [Player], player_id: i64) -> str {
+    let index: Option<u64> = .None
+    if player_id >= 0 {
+        for at in 0..players.len() { if index is .None && players[at].slot == .Some(player_id.to_u64()) { index = .Some(at) } }
+        // For the same reason a guess by position is wrong in high-MMR games.
+        if index is .None && !streamer.is_high_mmr() { index = .Some(player_id.to_u64()) }
+    }
+    if index is .Some(at) {
+        let hero_id = if at < players.len() { players[at].hero_id ?? 0 } else { 0 }
+        if name_or_color(hero_id, .Some(at)) is .Some(name) { return name }
+    }
+    i18n.t(streamer.locale, "chatTranslation.unknownPlayer", .Null)
+}
+
+/// The chat messages for the overlay text, which is `label: translation` joined by
+/// `TRANSLATION_SEPARATOR`.
+pub fn translation_lines(i18n: common.i18n.I18n, locale: str, text: str) -> Vec<str> {
+    split_lines(text.split(TRANSLATION_SEPARATOR), TRANSLATION_SEPARATOR) { part =>
+        i18n.t(locale, "chatTranslation.message", common.json.object([("message", common.json.string(part))]))
+    }
+}

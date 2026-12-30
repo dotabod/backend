@@ -123,9 +123,14 @@ pub fn Moderator.check(moderator: Moderator, text: str) -> Screening {
 priv fn is_known_safe(lower: str) -> bool {
     for word in BAD_SAFE { if lower.contains(word) { return true } }
     if lower == "fakejoker" { return true }
-    // Text of nothing but punctuation. A listed word was found above.
-    let rest = without_chars(lower) { code => is_js_space(code) || (code < 0x80 && ".,?!;:'\"()[]{}".contains(std.text.from_scalar(code))) }
-    rest.len() == 0
+    // Whether nothing but listed words is left without punctuation.
+    for word in split_at(lower, { code => is_js_space(code) }) {
+        let clean = without_chars(word) { code => code < 0x80 && ".,?!;:'\"()[]{}".contains(std.text.from_scalar(code)) }
+        let listed = clean.len() == 0
+        for safe in BAD_SAFE { if clean == safe { listed = true } }
+        if !listed { return false }
+    }
+    true
 }
 
 priv fn Moderator.has_listed_word(moderator: Moderator, forms: Forms) -> bool {

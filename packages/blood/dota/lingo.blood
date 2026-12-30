@@ -1,0 +1,208 @@
+/// Decides what DeepL is asked, and spells out Dota slang that it misreads. Port of
+/// `dota-chat-lingo.ts` and `classifyMessage` in `translate-chat-message.ts`.
+namespace dota
+
+/// Ukrainian, Belarusian, Serbian, Macedonian and Kazakh letters.
+priv const NOT_RUSSIAN: str = "іїєґўјљњћђџѓќѕәғқңөұүһ"
+priv const UKRAINIAN: str = "іїєґ"
+
+/// What to translate. Without a source language DeepL detects it.
+@derive(Eq)
+pub struct LingoRequest { pub source: str, pub text: str }
+
+/// What is known about characters.
+pub struct Lingo {
+    /// Letters, marks and numbers.
+    priv words: Ranges,
+    priv letters: Ranges,
+    priv latin: Ranges,
+    priv cyrillic: Ranges,
+    priv greek: Ranges,
+    priv japanese: [Ranges; 2],
+    priv korean: Ranges,
+    priv chinese: Ranges,
+    priv scripts: ScriptList,
+}
+
+pub fn Lingo.new() -> Lingo {
+    let categories = regex.ucd.decode_gc()
+    let kinds = regex.ucd.gc_mask("L") | regex.ucd.gc_mask("M") | regex.ucd.gc_mask("N")
+    Lingo {
+        words: Ranges.of(regex.ucd.general_ranges_from(categories.view_of(), kinds)),
+        letters: Ranges.of(regex.ucd.general_ranges("L")),
+        latin: Ranges.script("latin"),
+        cyrillic: Ranges.script("cyrillic"),
+        greek: Ranges.script("greek"),
+        japanese: [Ranges.script("hiragana"), Ranges.script("katakana")],
+        korean: Ranges.script("hangul"),
+        chinese: Ranges.script("han"),
+        scripts: ScriptList.new(),
+    }
+}
+
+/// `None` if a message needs no translation into `target`.
+pub fn Lingo.request(lingo: Lingo, message: str, target: str) -> Option<LingoRequest> {
+    match lingo.classify(message) {
+        .Unknown => .None,
+        .English => if target.starts_with("en") { .None } else { .Some(LingoRequest { source: "en", text: message.clone() }) },
+        .Other => lingo.expand(message, target),
+    }
+}
+
+/// Lowercase words without punctuation.
+pub fn Lingo.words_of(lingo: Lingo, text: str) -> Vec<str> {
+    [word.clone() for word in split_at(js_lower(text)) { code => !lingo.words.has(code) } if word.len() > 0]
+}
+
+priv fn has_char_of(text: str, ranges: Ranges) -> bool {
+    for c in text.chars() { if ranges.has(c) { return true } }
+    false
+}
+
+priv fn has_letter_of(text: str, letters: str) -> bool {
+    let wanted = codes_of(letters)
+    for code in codes_of(js_lower(text)) { if wanted.contains(code) { return true } }
+    false
+}
+
+priv fn is_only(word: str, letters: str) -> bool {
+    let known = codes_of(letters)
+    for code in codes_of(word) { if !known.contains(code) { return false } }
+    true
+}
+
+priv fn is_laughter(word: str) -> bool {
+    let codes = codes_of(word)
+    if codes.len() >= 3 {
+        if is_only(word, "aehx") && (word.contains("h") || word.contains("x")) { return true }
+        if is_only(word, "авпх") && word.contains("х") { return true }
+        if is_only(word, "k") { return true }
+    }
+    // A Latin or a Cyrillic x, followed by such letters for d.
+    codes.len() >= 2 && (word.starts_with("x") || word.starts_with("х")) && is_only(word[(if word.starts_with("x") { 1 } else { 2 })..].clone(), "dд")
+}
+
+/// `Unknown` also stands for messages that read the same in every language.
+priv fn Lingo.classify(lingo: Lingo, message: str) -> Language {
+    let all = lingo.words_of(message)
+    let words = [word.clone() for word in all if !is_laughter(word) && !is_only(word, "0123456789")]
+    // Demo and cheat commands such as "-gold 1000".
+    if message.len() > 1 && message.byte(0) == '-' && std.text.is_ascii_alpha(message.byte(1)) { return .Unknown }
+    let everywhere = true
+    let english: u64 = 0
+    for word in words {
+        if !has_word(CHAT_DOTA, word) && !has_word(CHAT_SHARED, word) { everywhere = false }
+        if has_word(CHAT_ENGLISH, word) { english += 1 }
+    }
+    if everywhere { return .Unknown }
+    if has_latin_russian(all) { return .Other }
+    // Letters of another script settle it, even in a one-word message.
+    let ascii = true
+    for c in message.chars() {
+        let code: u32 = c
+        if code >= 0x80 { ascii = false }
+        if lingo.letters.has(code) && !lingo.latin.has(code) { return .Other }
+    }
+    if ascii && english.to_f64() / words.len().to_f64() > 0.3 { return .English }
+    lingo.scripts.detect(message)
+}
+
+/// DeepL takes short Russian and Chinese messages for Bulgarian, Kyrgyz or Japanese, so name the
+/// language when the script or the slang shows it. `None` if the text already is in the target
+/// language, because DeepL charges for that too.
+priv fn Lingo.expand(lingo: Lingo, message: str, target: str) -> Option<LingoRequest> {
+    let japanese = has_char_of(message, lingo.japanese[0]) || has_char_of(message, lingo.japanese[1])
+    let same = match target {
+        "el" => has_char_of(message, lingo.greek),
+        "ja" => japanese,
+        "ko" => has_char_of(message, lingo.korean),
+        "uk" => has_letter_of(message, UKRAINIAN),
+        _ => false,
+    }
+    if same { return .None }
+    let unchanged = LingoRequest { source: "", text: message.clone() }
+    if has_char_of(message, lingo.cyrillic) {
+        return if has_letter_of(message, NOT_RUSSIAN) { .Some(unchanged) } else { unless(target, "ru", lingo.replace_words(message, CHAT_RUSSIAN_SLANG)) }
+    }
+    if has_char_of(message, lingo.chinese) { return if japanese { .Some(unchanged) } else { unless(target, "zh", replace_chinese(message)) } }
+    if has_latin_russian(lingo.words_of(message)) { return unless(target, "ru", lingo.replace_words(to_cyrillic(message), CHAT_RUSSIAN_SLANG)) }
+    let spanish = lingo.replace_words(message, CHAT_SPANISH_SLANG)
+    if spanish != message { return unless(target, "es", spanish) }
+    let portuguese = lingo.replace_words(message, CHAT_PORTUGUESE_SLANG)
+    if portuguese != message { return unless(target, "pt", portuguese) }
+    .Some(unchanged)
+}
+
+priv fn unless(target: str, source: str, text: str) -> Option<LingoRequest> {
+    if target.starts_with(source) { .None } else { .Some(LingoRequest { source: source.clone(), text: text.clone() }) }
+}
+
+/// Russian typed in Latin letters.
+priv fn has_latin_russian(words: [str]) -> bool {
+    for word in words { if has_word(CHAT_LATIN_RUSSIAN, word) { return true } }
+    false
+}
+
+/// What follows the key and a tab in one of the lines.
+priv fn meaning_of(lines: [str], key: str) -> Option<str> {
+    for line in lines { if line.len() > key.len() && line.starts_with(key) && line.byte(key.len()) == '\t' { return .Some(line[key.len() + 1..].clone()) } }
+    .None
+}
+
+/// Replaces every run of characters for which `belongs` holds.
+priv fn replace_runs(text: str, belongs: u32 -> bool, replace: str -> str) -> str {
+    let out = ""
+    let run = ""
+    for c in text.chars() {
+        if belongs(c) { std.text.push_char(mut run, c); continue }
+        if run.len() > 0 { out.push(replace(run)); run = "" }
+        std.text.push_char(mut out, c)
+    }
+    if run.len() > 0 { out.push(replace(run)) }
+    out
+}
+
+priv fn Lingo.replace_words(lingo: Lingo, message: str, slang: [str]) -> str {
+    replace_runs(message, { code => lingo.words.has(code) }, { word => meaning_of(slang, js_lower(word)) ?? word.clone() })
+}
+
+/// Chinese has no spaces. The first term in the list wins, so longer ones come first there.
+priv fn replace_chinese(message: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < message.len() {
+        let next = at + 1
+        while !message.is_char_boundary(next) { next += 1 }
+        for line in CHAT_CHINESE_SLANG {
+            let tab = line.find("\t") ?? continue
+            if !message[at..].starts_with(line[0..tab]) { continue }
+            out.push(line[tab + 1..])
+            at += tab
+            break
+        } else {
+            out.push(message[at..next])
+            at = next
+        }
+    }
+    out
+}
+
+priv fn to_cyrillic(message: str) -> str {
+    replace_runs(js_lower(message), { code => (code >= 'a' && code <= 'z') || code == '\'' }, { word =>
+        if has_word(CHAT_DOTA, word) { word.clone() } else { letters_to_cyrillic(word) }
+    })
+}
+
+priv fn letters_to_cyrillic(word: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < word.len() {
+        // Up to four letters stand for a single one, as in "shch".
+        let length = std.num.min(4, word.len() - at)
+        while length > 1 && meaning_of(CHAT_LATIN_TO_CYRILLIC, word[at..at + length].clone()) is .None { length -= 1 }
+        let letters = word[at..at + length].clone()
+        out.push(meaning_of(CHAT_LATIN_TO_CYRILLIC, letters) ?? letters)
+        at += length
+    }
+    out
+}
