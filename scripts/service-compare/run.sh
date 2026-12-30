@@ -41,7 +41,8 @@ images)
       # Only dota reads its translations from files.
       locales=()
       [ "$2" != dota ] || locales=(--build-context "locales=$root/packages/dota/locales")
-      build --build-arg "SERVICE=$2" "${locales[@]}" -t "$tag" "$root/packages/blood"
+      # Bash 3.2 of macOS takes an empty list for an unset variable.
+      build --build-arg "SERVICE=$2" ${locales[@]+"${locales[@]}"} -t "$tag" "$root/packages/blood"
       ;;
     *) echo "No image for version $1" >&2; return 2 ;;
     esac
