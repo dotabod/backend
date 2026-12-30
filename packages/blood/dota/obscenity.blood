@@ -1,0 +1,98 @@
+/// The `obscenity` package with its English words. Its patterns may start and end with `|` for a word
+/// boundary, and hold `[x]` for something optional and `?` for any character.
+namespace dota
+
+/// A simplified text, and where each of its characters was in the original.
+priv struct Simplified { codes: Vec<u32>, origins: Vec<u64> }
+
+/// `limit` says how often a character may follow itself.
+priv fn simplify(text: str, map: std.text.Char -> u32, limit: u32 -> u64) -> Simplified {
+    let out = Simplified { codes: [], origins: [] }
+    let last: u32 = 0
+    let run: u64 = 0
+    let origin: u64 = 0
+    for c in text.chars() {
+        let code = map(c)
+        run = if origin > 0 && last == code { run + 1 } else { 1 }
+        last = code
+        if run <= limit(code) {
+            out.codes.push(code)
+            out.origins.push(origin)
+        }
+        origin += 1
+    }
+    out
+}
+
+priv fn Simplified.is_word_at(text: Simplified, at: u64) -> bool { at < text.codes.len() && is_word_char(text.codes[at]) }
+priv fn Simplified.is_boundary(text: Simplified, at: u64) -> bool { (at > 0 && text.is_word_at(at - 1)) != text.is_word_at(at) }
+
+/// Where a match of the pattern that starts at `at` ends. Patterns are ASCII.
+priv fn Simplified.find_end(text: Simplified, pattern: [u8], at: u64) -> Option<u64> {
+    if pattern.len() == 0 { return .Some(at) }
+    match pattern[0] {
+        '|' => if text.is_boundary(at) { text.find_end(pattern[1..], at) } else { .None },
+        '[' => {
+            let close = std.bytes.find_byte(pattern, 0, pattern.len(), ']')
+            let rest = pattern[close + 1..]
+            if text.skip(pattern[1..close], at) is .Some(next) { if text.find_end(rest, next) is .Some(end) { return .Some(end) } }
+            text.find_end(rest, at)
+        },
+        _ => {
+            let next = text.skip(pattern[0..1], at) ?? return .None
+            text.find_end(pattern[1..], next)
+        },
+    }
+}
+
+priv fn Simplified.skip(text: Simplified, expected: [u8], at: u64) -> Option<u64> {
+    if at + expected.len() > text.codes.len() { return .None }
+    for step in 0..expected.len() {
+        let code = text.codes[at + step]
+        // JavaScript counts characters outside the basic plane as two.
+        let same = if expected[step] == '?' { code <= 0xffff } else { code == expected[step].to_u32() }
+        if !same { return .None }
+    }
+    .Some(at + expected.len())
+}
+
+priv fn is_obscene(text: str, characters: CharMap) -> bool {
+    let simple = simplify(text, { c => characters.get(c) ?? lower_ascii(c) }, { code =>
+        if code == 'b' || code == 'e' || code == 'o' || code == 'l' || code == 's' || code == 'g' { 2 } else { 1 }
+    })
+    let allowed: Option<Vec<(u64, u64)>> = .None
+    for pattern in BAD_OBSCENITY_PATTERNS {
+        let start: u64 = 0
+        while start < simple.codes.len() {
+            let end = simple.find_end(pattern, start) ?? { start += 1; continue }
+            if allowed.is_none() { allowed = .Some(allowed_spans(text)) }
+            let first = simple.origins[start]
+            let last = simple.origins[end - 1]
+            let harmless = false
+            if allowed is .Some(spans) { for span in spans { if span.0 <= first && last <= span.1 { harmless = true } } }
+            if !harmless { return true }
+            start = end
+        }
+    }
+    false
+}
+
+priv fn lower_ascii(c: std.text.Char) -> u32 {
+    let code: u32 = c
+    if code >= 'A' && code <= 'Z' { code + 32 } else { code }
+}
+
+/// Harmless words that contain an obscene one.
+priv fn allowed_spans(text: str) -> Vec<(u64, u64)> {
+    let simple = simplify(text, { c => lower_ascii(c) }, { code => if code == ' ' { 1 } else { std.u64.MAX } })
+    let spans: Vec<(u64, u64)> = []
+    for word in BAD_OBSCENITY_ALLOWED {
+        let at: u64 = 0
+        while at < simple.codes.len() {
+            let end = simple.skip(word, at) ?? { at += 1; continue }
+            spans.push((simple.origins[at], simple.origins[end - 1]))
+            at = end
+        }
+    }
+    spans
+}

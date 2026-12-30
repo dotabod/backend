@@ -1,0 +1,132 @@
+/// Searches in word lists, and text rules of JavaScript that go beyond ASCII. The lists are constants
+/// in byte order.
+namespace dota
+
+/// The place of the last word that does not come after `text`, plus one. 0 if there is none.
+priv fn up_to(list: [str], text: [u8]) -> u64 {
+    let low: u64 = 0
+    let high = list.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if std.bytes.cmp(list[middle], text) is .Greater { high = middle } else { low = middle + 1 }
+    }
+    low
+}
+
+pub fn has_word(list: [str], word: str) -> bool {
+    let place = up_to(list, word)
+    place > 0 && list[place - 1] == word
+}
+
+/// The lengths of all words that `text` starts with, longest first.
+pub fn words_at_start(list: [str], text: [u8]) -> Vec<u64> {
+    let found: Vec<u64> = []
+    let length = text.len()
+    while length > 0 {
+        let place = up_to(list, text[0..length])
+        if place == 0 { break }
+        let same = std.bytes.common_prefix_len(list[place - 1], text[0..length])
+        // Every other word that `text` starts with is also the start of this one.
+        if same == list[place - 1].len() {
+            found.push(same)
+            length = same - 1
+        } else {
+            length = same
+        }
+    }
+    found
+}
+
+/// What follows `key` in the word that starts with it. Keys end with a tab, which sorts before
+/// everything else in a word.
+pub fn word_after(list: [str], key: str) -> Option<view str> from { list } {
+    let place = up_to(list, "$key\u{10FFFF}")
+    if place == 0 || !list[place - 1].starts_with(key) { return .None }
+    .Some(list[place - 1][key.len()..])
+}
+
+pub fn has_any_word(list: [str], text: str) -> bool {
+    for at in 0..text.len() { if text.is_char_boundary(at) && words_at_start(list, text[at..]).len() > 0 { return true } }
+    false
+}
+
+/// `text.toLowerCase()`
+pub fn js_lower(text: str) -> str {
+    let simple = std.text.lower(text)
+    // The only two characters that need more than the simple mapping.
+    if !text.contains("\u{130}") && !text.contains("\u{3A3}") { return simple }
+    let all = [c for c in text.chars()]
+    let out = ""
+    for at in 0..all.len() {
+        let code: u32 = all[at]
+        if code == 0x130 { out.push("i\u{307}") }
+        else if code == 0x3a3 && ends_word(all, at) { out.push("\u{3C2}") }
+        else { std.text.push_char(mut out, std.text.lower_char(all[at])) }
+    }
+    out
+}
+
+/// Whether a sigma is the last letter of a word, where it has its own form.
+priv fn ends_word(all: [std.text.Char], at: u64) -> bool {
+    let before = at
+    while before > 0 && is_ignored(all[before - 1]) { before -= 1 }
+    if before == 0 || !is_cased(all[before - 1]) { return false }
+    let after = at + 1
+    while after < all.len() && is_ignored(all[after]) { after += 1 }
+    after == all.len() || !is_cased(all[after])
+}
+
+priv fn is_cased(c: std.text.Char) -> bool {
+    let code: u32 = c
+    let lower: u32 = std.text.lower_char(c)
+    let upper: u32 = std.text.upper_char(c)
+    lower != code || upper != code
+}
+
+priv fn is_ignored(c: std.text.Char) -> bool {
+    let code: u32 = c
+    code == '\'' || code == '.' || code == ':' || code == 0xad || code == 0xb7 || code == 0x2019 || code == 0x200b || std.text.mark_kind(c) is .Some(_)
+}
+
+/// `c.toUpperCase()` where that is a single character, and `c` itself elsewhere.
+pub fn js_upper_char(c: std.text.Char) -> u32 {
+    let code: u32 = c
+    // These become two letters in JavaScript, but have a simple mapping as well.
+    if (code >= 0x1f80 && code <= 0x1faf) || code == 0x1fb3 || code == 0x1fc3 || code == 0x1ff3 { return c }
+    std.text.upper_char(c)
+}
+
+pub fn is_js_space(code: u32) -> bool { code <= 0xffff && common.text.is_space(code.to_u16()) }
+
+/// What `\w` matches.
+pub fn is_word_char(code: u32) -> bool {
+    (code >= 'a' && code <= 'z') || (code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9') || code == '_'
+}
+
+/// What `.` does not match.
+pub fn ends_js_line(code: u32) -> bool { code == '\n' || code == '\r' || code == 0x2028 || code == 0x2029 }
+
+/// The text with every character replaced by what `change` returns.
+pub fn map_chars(text: str, change: std.text.Char -> u32) -> str {
+    let out = ""
+    for c in text.chars() { std.text.push_scalar(mut out, change(c)) }
+    out
+}
+
+/// The text without the characters for which `drop` holds.
+pub fn without_chars(text: str, drop: u32 -> bool) -> str {
+    let out = ""
+    for c in text.chars() { if !drop(c) { std.text.push_char(mut out, c) } }
+    out
+}
+
+/// The parts between characters for which `between` holds. Two in a row have an empty part between.
+pub fn split_at(text: str, between: u32 -> bool) -> Vec<str> {
+    let parts: Vec<str> = []
+    let part = ""
+    for c in text.chars() {
+        if between(c) { parts.push(part); part = "" } else { std.text.push_char(mut part, c) }
+    }
+    parts.push(part)
+    parts
+}
