@@ -29,3 +29,4 @@ pub mod streamer;
 pub mod telemetry;
 pub mod unresolved;
 pub mod verification;
+pub mod watcher;

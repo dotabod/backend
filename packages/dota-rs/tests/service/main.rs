@@ -5,3 +5,4 @@ mod database;
 mod redis;
 mod server;
 mod verification;
+mod watcher;
