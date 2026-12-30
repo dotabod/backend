@@ -7,12 +7,16 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Already part of rustls.
+aws-lc-rs = { version = "1", default-features = false }
+base64 = "0.23"
 bytes = "1"
 fixed_decimal = "0.7"
 futures-util.workspace = true
 icu_locale_core = "2"
 icu_plurals = "2"
-jiff.workspace = true
+jiff = { workspace = true, features = ["serde"] }
+regex-lite = "0.1"
 reqwest.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
@@ -21,6 +25,7 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 
 [dev-dependencies]
 axum.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

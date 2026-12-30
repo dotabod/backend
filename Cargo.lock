@@ -294,13 +294,16 @@ dependencies = [
 name = "dotabod-common"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "axum",
+ "base64 0.23.1",
  "bytes",
  "fixed_decimal",
  "futures-util",
  "icu_locale_core",
  "icu_plurals",
  "jiff",
+ "regex-lite",
  "reqwest",
  "serde",
  "serde_json",
@@ -391,7 +394,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1156,6 +1159,12 @@ dependencies = [
  "url",
  "xxhash-rust",
 ]
+
+[[package]]
+name = "regex-lite"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "reqwest"
