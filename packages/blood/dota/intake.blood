@@ -47,8 +47,9 @@ pub fn App.accept_packet(app: App, token: str, move json: str) -> PacketReply ne
     let packet = Packet.new(move json)
     let _ = app.edit(token) { mut channel =>
         changed = channel.session.receive(std.mem.replace<Packet>(mut packet, Packet.new("")), now, is_dev)
-        // Ignored packets need no copy.
-        if changed is .Some(_) && !channel.disabled { view = .Some(channel.view()) }
+        // While the bot is off, only an account that belonged to someone else is checked again.
+        let is_ignored = channel.disabled && channel.game.multi_account is .None
+        if changed is .Some(_) && !is_ignored { view = .Some(channel.view()) }
     }
     let .Some(events) = move changed else { return .Offline }
     if move view is .Some(seen) { app.start(.Core { job: .Packet { view: seen, events } }) }
