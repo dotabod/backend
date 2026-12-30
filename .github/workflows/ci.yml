@@ -92,10 +92,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: git diff --exit-code Cargo.lock
       - uses: ./.github/actions/setup
+      - name: Build the servers and clients for the socket tests
+        run: cargo build --workspace --examples
       - name: Test sockets against the JavaScript Socket.IO client and server
         run: pnpm exec vitest run rust-overlay rust-socket-client
         env:
-          # Built by cargo test.
           RUST_OVERLAY_SERVER: ${{ github.workspace }}/target/debug/examples/overlay_server
           RUST_SOCKET_PROBE: ${{ github.workspace }}/target/debug/examples/socket_probe
 
