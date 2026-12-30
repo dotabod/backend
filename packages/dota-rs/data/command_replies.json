@@ -1,0 +1,4442 @@
+[
+  {
+    "text": "!ping",
+    "replies": {
+      "af-ZA": [["Pong EZ Clap", true]],
+      "ar-SA": [["Pong EZ Clap", true]],
+      "ca-ES": [["Pong EZ Clap", true]],
+      "cs-CZ": [["Pong EZ Clap", true]],
+      "da-DK": [["Pong EZ Clap", true]],
+      "de-DE": [["Pong EZ Clap", true]],
+      "el-GR": [["Pong EZ Clap", true]],
+      "en": [["Pong EZ Clap", true]],
+      "es-ES": [["Pong EZ Clap", true]],
+      "fa-IR": [["اوووی EZ Clap", true]],
+      "fi-FI": [["Pong EZ Clap", true]],
+      "fr-FR": [["Pong EZ Clap", true]],
+      "he-IL": [["Pong EZ Clap", true]],
+      "hu-HU": [["Pong EZ Clap", true]],
+      "it-IT": [["Pong EZ Clap", true]],
+      "ja-JP": [["Pong EZ Clap", true]],
+      "ko-KR": [["Pong EZ Clap", true]],
+      "nl-NL": [["Pong EZ Clap", true]],
+      "no-NO": [["Pong EZ Clap", true]],
+      "pl-PL": [["Pong EZ Clap", true]],
+      "pt-BR": [["Pong EZ Clap", true]],
+      "pt-PT": [["Pong EZ Clap", true]],
+      "ro-RO": [["EZ Clap Pong", true]],
+      "ru-RU": [["Pong EZ Clap", true]],
+      "sr-SP": [["Pong EZ Clap", true]],
+      "sv-SE": [["Pong EZ Clap", true]],
+      "th-TH": [["Pong EZ Clap", true]],
+      "tl-PH": [["Pong EZ Clap", true]],
+      "tr-TR": [["Pong EZ Clap", true]],
+      "uk-UA": [["Pong EZ Clap", true]],
+      "vi-VN": [["Pong EZ Clap", true]],
+      "zh-CN": [["Pong EZ Clap", true]],
+      "zh-TW": [["Pong EZ Clap", true]]
+    }
+  },
+  {
+    "text": "!dotabod",
+    "replies": {
+      "en": [
+        [
+          "I'm an open source bot made by @techleed . Get Dotabod for your stream: dotabod.com",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "I'm an open source bot made by @techleed . Get Dotabod for your stream: dotabod.com",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "I'm an open source bot made by @techleed . Get Dotabod for your stream: dotabod.com",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "I'm an open source bot made by @techleed . Get Dotabod for your stream: dotabod.com",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!commands",
+    "replies": {
+      "en": [["To view streamer's commands, visit dotabod.com/streamer", true]],
+      "ru-RU": [["Для просмотра команд streamer зайдите в раздел dotabod.com/streamer", true]],
+      "pt-BR": [["Para ver os comandos de streamer, clique aqui dotabod.com/streamer", true]],
+      "tr-TR": [["To view streamer's commands, visit dotabod.com/streamer", true]]
+    }
+  },
+  {
+    "text": "!locale",
+    "replies": {
+      "af-ZA": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Dotabod is translated by matt100893 · Poody. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Dotabod is translated by Ostfreeze. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Dotabod is translated by @techleed. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Dotabod está traducido por @SirShirou. ¿Quieres ayudar a traducir o ver un error? Únete a nuestro canal de #traducciones de Discord crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Dotabod is translated by @RSaber. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Dotabod is translated by @poecco. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Dotabod is translated by @slinkyone · ggeeli. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Dotabod è tradotto da OmniXen · @helle_xxx. Vuoi aiutare a tradurre o vedi un errore? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Dotabod przetłumaczyli PoliG^ · @ProximusPL. Chcesz pomóc w tłumaczeniu lub zgłosić błąd? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Dotabod é traduzido por KenjiMomose · ! Eldo. Quer ajudar a traduzir, ou corrigir um erro? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Dotabod is translated by BDN · chefinhu. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Dotabod переведён MorTal · nikkkolai · azverin7 Хотите помочь с переводом или увидели ошибку? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Dotabod är översatt av @poecco. Vill du hjälpa till att översätta eller ser ett misstag? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Dotabod has no translator listed for this language. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Dotabod, Bedirhan tarafından çevrilmiştir. Çeviriye yardım etmek veya bir hatayı düzeltmek isterseniz: crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Dotabod перекладений на українську мову завдяки @dankYbat. Хочете допомогти з перекладом або помітили помилку? Приєднуйтесь до нашого Discord каналу: #🌎translations crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Dotabod is translated by {{- translators}}. Want to help translate or see a mistake? crowdin.com/project/dotabod",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!match",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Match ID: 7777777777", true]],
+      "ar-SA": [["Match ID: 7777777777", true]],
+      "ca-ES": [["Match ID: 7777777777", true]],
+      "cs-CZ": [["ID zápasu: 7777777777", true]],
+      "da-DK": [["Match ID: 7777777777", true]],
+      "de-DE": [["Spiel-ID: 7777777777", true]],
+      "el-GR": [["Match ID: 7777777777", true]],
+      "en": [["Match ID: 7777777777", true]],
+      "es-ES": [["ID de Mecha: 7777777777", true]],
+      "fa-IR": [["ایدی مچ: 7777777777", true]],
+      "fi-FI": [["Ottelutunnus: 7777777777", true]],
+      "fr-FR": [["Match ID: 7777777777", true]],
+      "he-IL": [["Match ID: 7777777777", true]],
+      "hu-HU": [["Meccs ID: 7777777777", true]],
+      "it-IT": [["Match ID: 7777777777", true]],
+      "ja-JP": [["Match ID: 7777777777", true]],
+      "ko-KR": [["Match ID: 7777777777", true]],
+      "nl-NL": [["Match ID: 7777777777", true]],
+      "no-NO": [["Match ID: 7777777777", true]],
+      "pl-PL": [["Identyfikator meczu:  7777777777", true]],
+      "pt-BR": [["ID da partida: 7777777777", true]],
+      "pt-PT": [["ID da partida: 7777777777", true]],
+      "ro-RO": [["Match ID: 7777777777", true]],
+      "ru-RU": [["ID матча: 7777777777", true]],
+      "sr-SP": [["Match ID: 7777777777", true]],
+      "sv-SE": [["Match ID: 7777777777", true]],
+      "th-TH": [["Match ID: 7777777777", true]],
+      "tl-PH": [["Match ID: 7777777777", true]],
+      "tr-TR": [["Maç ID: 7777777777", true]],
+      "uk-UA": [["ID матчу: 7777777777", true]],
+      "vi-VN": [["Match ID: 7777777777", true]],
+      "zh-CN": [["Match ID: 7777777777", true]],
+      "zh-TW": [["Match ID: 7777777777", true]]
+    }
+  },
+  {
+    "text": "!match",
+    "replies": {
+      "en": [["No current match ID was found.", true]],
+      "ru-RU": [["No current match ID was found.", true]],
+      "pt-BR": [["No current match ID was found.", true]],
+      "tr-TR": [["No current match ID was found.", true]]
+    }
+  },
+  {
+    "text": "!match",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "customgamename": "hero_demo",
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Hero Demo and custom games do not have a public match ID.", true]],
+      "ru-RU": [["Hero Demo and custom games do not have a public match ID.", true]],
+      "pt-BR": [["Hero Demo and custom games do not have a public match ID.", true]],
+      "tr-TR": [["Hero Demo and custom games do not have a public match ID.", true]]
+    }
+  },
+  {
+    "text": "!delay",
+    "replies": {
+      "af-ZA": [["There is no stream delay on this channel", true]],
+      "ar-SA": [["There is no stream delay on this channel", true]],
+      "ca-ES": [["There is no stream delay on this channel", true]],
+      "cs-CZ": [["Na tomto kanálu není žádné zpoždění vysílání", true]],
+      "da-DK": [["There is no stream delay on this channel", true]],
+      "de-DE": [["Es gibt keine Streamverzögerung auf diesem Kanal", true]],
+      "el-GR": [["There is no stream delay on this channel", true]],
+      "en": [["There is no stream delay on this channel", true]],
+      "es-ES": [["No hay delay de stream en este canal", true]],
+      "fa-IR": [["استریم تاخیر نداره", true]],
+      "fi-FI": [["Kanavalla ei ole striimin viivettä", true]],
+      "fr-FR": [["Il n'y a pas de délai de diffusion sur cette chaîne", true]],
+      "he-IL": [["There is no stream delay on this channel", true]],
+      "hu-HU": [["Nincs beállítva stream delay a csatornán", true]],
+      "it-IT": [["Non c'è nessun delay su questo canale", true]],
+      "ja-JP": [["There is no stream delay on this channel", true]],
+      "ko-KR": [["There is no stream delay on this channel", true]],
+      "nl-NL": [["There is no stream delay on this channel", true]],
+      "no-NO": [["There is no stream delay on this channel", true]],
+      "pl-PL": [["Na tym kanale nie ma opóźnienia transmisji", true]],
+      "pt-BR": [["Não há delay de transmissão neste canal", true]],
+      "pt-PT": [["Não há atraso de transmissão nesse canal", true]],
+      "ro-RO": [["There is no stream delay on this channel", true]],
+      "ru-RU": [["На этом канале нет задержки стрима", true]],
+      "sr-SP": [["There is no stream delay on this channel", true]],
+      "sv-SE": [["Det finns ingen stream fördröjning på denna kanal", true]],
+      "th-TH": [["There is no stream delay on this channel", true]],
+      "tl-PH": [["There is no stream delay on this channel", true]],
+      "tr-TR": [["Bu kanalda gecikme yoktur", true]],
+      "uk-UA": [["Немає затримки на стрімі", true]],
+      "vi-VN": [["There is no stream delay on this channel", true]],
+      "zh-CN": [["There is no stream delay on this channel", true]],
+      "zh-TW": [["There is no stream delay on this channel", true]]
+    }
+  },
+  {
+    "text": "!delay",
+    "settings": { "streamDelay": 5000 },
+    "replies": {
+      "af-ZA": [["Stream delay: 5 seconds", true]],
+      "ar-SA": [["Stream delay: 5 seconds", true]],
+      "ca-ES": [["Stream delay: 5 seconds", true]],
+      "cs-CZ": [["Zpoždění vysílání: 5 vteřin", true]],
+      "da-DK": [["Stream delay: 5 seconds", true]],
+      "de-DE": [["Streamverzögerung: 5 Sekunden", true]],
+      "el-GR": [["Stream delay: 5 seconds", true]],
+      "en": [["Stream delay: 5 seconds", true]],
+      "es-ES": [["Stream delay: 5 Segundos", true]],
+      "fa-IR": [["Stream delay: 5 ثانیه", true]],
+      "fi-FI": [["Striimin viive: 5 sekuntia", true]],
+      "fr-FR": [["Délai de diffusion : 5 secondes", true]],
+      "he-IL": [["Stream delay: 5 seconds", true]],
+      "hu-HU": [["Stream delay: 5 másodperc", true]],
+      "it-IT": [["Delay dello stream: 5 secondi", true]],
+      "ja-JP": [["Stream delay: 5 seconds", true]],
+      "ko-KR": [["Stream delay: 5 seconds", true]],
+      "nl-NL": [["Stream delay: 5 seconds", true]],
+      "no-NO": [["Stream delay: 5 seconds", true]],
+      "pl-PL": [["Aktualnie opóźnienie transmisji: 5 sekund", true]],
+      "pt-BR": [["Delay de transmissão: 5 segundos", true]],
+      "pt-PT": [["Atraso da transmissão: 5 segundos", true]],
+      "ro-RO": [["Stream delay: 5 seconds", true]],
+      "ru-RU": [["Задержка стрима: 5 секунд", true]],
+      "sr-SP": [["Stream delay: 5 seconds", true]],
+      "sv-SE": [["Stream fördröjning: 5 sekunder", true]],
+      "th-TH": [["Stream delay: 5 seconds", true]],
+      "tl-PH": [["Stream delay: 5 seconds", true]],
+      "tr-TR": [["Yayın gecikmesi: 5 saniye", true]],
+      "uk-UA": [["Затримка потоку: секунди с", true]],
+      "vi-VN": [["Stream delay: 5 seconds", true]],
+      "zh-CN": [["Stream delay: 5 seconds", true]],
+      "zh-TW": [["Stream delay: 5 seconds", true]]
+    }
+  },
+  {
+    "text": "!delay",
+    "settings": { "streamDelay": 1500 },
+    "replies": {
+      "en": [["Stream delay: 1.5 seconds", true]],
+      "ru-RU": [["Задержка стрима: 1.5 секунд", true]],
+      "pt-BR": [["Delay de transmissão: 1.5 segundo", true]],
+      "tr-TR": [["Yayın gecikmesi: 1.5 saniye", true]]
+    }
+  },
+  {
+    "text": "!steam",
+    "replies": {
+      "en": [["steamid.xyz/99999", true]],
+      "ru-RU": [["steamid.xyz/99999", true]],
+      "pt-BR": [["steamid.xyz/99999", true]],
+      "tr-TR": [["steamid.xyz/99999", true]]
+    }
+  },
+  {
+    "text": "!steam",
+    "steamId": false,
+    "replies": {
+      "af-ZA": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Nenalezen steam účet. Postupuj podle kroku 2, odehraj zápas s boty a zkus to znovu.",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Konnte kein Steam-Account finden. Folge Schritt 2 des Setups, spiele ein Bot-Spiel und versuche es erneut.",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "No se ha podido encontrar la cuenta de steam. Intenta jugar primero una partida de práctica para guardar tu cuenta en Dotabod",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Steam-tiliä ei löytynyt. Noudata asennuksen 2-vaihetta, pelaa bottipeli ja yritä uudelleen.",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Steam felhasználó nem található. Próbálj egy bot mérkőzést játszani, hogy hozzáadjam az accountod a Dotabodhoz.",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Impossibile trovare l'account Steam. Prova a giocare una partita di prova contro i bot per salvare il tuo account su Dotabod!",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Nie można odnaleźć konta Steam. Postępuj zgodnie z Krokiem 2 konfiguracji, zagraj z botami i spróbuj ponownie.",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "pt-PT": [
+        ["Conta steam não encontrado. Jogar contra bot para salvar sua conta em Dotabod!", true]
+      ],
+      "ro-RO": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Kunde inte hitta Steam-kontot. Följ steg 2 i konfigurationen, spela en bot match, och försök igen.",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Неможливо знайти обліковий запис Steam. Виконайте Крок 2, зіграйте в матчі з ботами та спробуйте ще раз.",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!steam",
+    "steamId": false,
+    "multiAccount": true,
+    "replies": {
+      "af-ZA": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Dieser Stream Account ist bereits verbunden mit einem anderen Dotabod-Nutzer. Überprüfen Sie Ihr Dashboard für mehr Informationen: dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Esta cuenta de Steam ya está conectada a otro usuario de Dotabod. Comprueba el panel de control para más información dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Tämä Steam-tili on jo yhdistetty toiseen Dotabod-käyttäjään. Tarkista hallintapaneeli saadaksesi lisätietoja dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Ce compte steam est déja connecté a un autre utilisateur Dotabod. Vérifier le dashboard pour plus d'informations dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Ehhez a steam accounthoz már van hozzárendelve Dotabod felhasználó. Nézd meg a kezelőfelületet további inromációkért: dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Questo account Steam è già connesso a un altro utente Dotabod. Controlla la dashboard per maggiori informazioni dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "To konto Steam jest już połączone z innym użytkownikiem Dotaboda. Sprawdź panel nawigacyjny, aby uzyskać więcej informacji dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Esta conta steam já está conectada a outro usuário do Dotabod. Confira o painel de controle para mais informações: dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Esta conta Steam já está conectada a outro usuário do Dotabod. Cheque o painel de controle para mais informações dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Эта учетная запись Steam уже подключена к другому пользователю Dotabod. Проверьте панель инструментов для получения дополнительной информации dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Detta Steam-konto är redan anslutet till en annan Dotabod användare. Kontrollera instrumentpanelen för mer information dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Bu Steam kullanıcısı zaten başka bir Dotabod kullanıcısıyla bağlantılı. Daha fazla bilgi için dotabod.com/dashboard/features ziyaret edin",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Цей аккаунт steam вже підключений до іншого користувача Dotabod. Перевірте головну панель для більш детальної інформації: dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!winprobability",
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!wp",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ar-SA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ca-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "cs-CZ": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "da-DK": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "de-DE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "el-GR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "en": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "es-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fa-IR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fi-FI": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fr-FR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "he-IL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "hu-HU": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "it-IT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ja-JP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ko-KR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "nl-NL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "no-NO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pl-PL": [
+        [
+          "Z dniem 9. października 2025, firma Valve zablokowała dostęp do danych graczy w meczach na żywo.",
+          true
+        ]
+      ],
+      "pt-BR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pt-PT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ro-RO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ru-RU": [["9 октября 2025 года Valve отключила данные игроков в текущих матчах.", true]],
+      "sr-SP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "sv-SE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "th-TH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tl-PH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tr-TR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "uk-UA": [[" З 9 жовтня 2025 року, Valve вимкнула дані гравців в прямому етері.", true]],
+      "vi-VN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-CN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-TW": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]]
+    }
+  },
+  {
+    "text": "!friends",
+    "replies": {
+      "en": [["No hero found", true]],
+      "ru-RU": [["Герой не найден", true]],
+      "pt-BR": [["Nenhum herói encontrado", true]],
+      "tr-TR": [["Kahraman bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!friends",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Match ID: 7777777777", true]],
+      "ru-RU": [["ID матча: 7777777777", true]],
+      "pt-BR": [["ID da partida: 7777777777", true]],
+      "tr-TR": [["Maç ID: 7777777777", true]]
+    }
+  },
+  {
+    "text": "!friends",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["No hero found", true]],
+      "ru-RU": [["Герой не найден", true]],
+      "pt-BR": [["Nenhum herói encontrado", true]],
+      "tr-TR": [["Kahraman bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!aghs",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 1 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Anti-Mage: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 53 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Nature's Prophet: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 76 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Outworld Devourer aghs: Objurgation · Increases max mana to barrier. Damage that would bring Outworld Destroyer below 20% health is prevented. When that happens, Outworld Destroyer receives a strong dispel and gains an undispellable instance of Objurgation. This effect cannot occur more than once every 80 seconds. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Outworld Devourer aghs: Objurgation · Increases max mana to barrier. Damage that would bring Outworld Destroyer below 20% health is prevented. When that happens, Outworld Destroyer receives a strong dispel and gains an undispellable instance of Objurgation. This effect cannot occur more than once every 80 seconds. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Outworld Devourer: Objurgation · Increases max mana to barrier. Damage that would bring Outworld Destroyer below 20% health is prevented. When that happens, Outworld Destroyer receives a strong dispel and gains an undispellable instance of Objurgation. This effect cannot occur more than once every 80 seconds. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Outworld Devourer aghs: Objurgation · Increases max mana to barrier. Damage that would bring Outworld Destroyer below 20% health is prevented. When that happens, Outworld Destroyer receives a strong dispel and gains an undispellable instance of Objurgation. This effect cannot occur more than once every 80 seconds. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 96 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Centaur Warrunner aghs: Work Horse · Centaur hitches a cart behind him. While active, Centaur gains the benefit of Stampede for the current level of Stampede, and can cast Hitch a Ride on a target ally. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Centaur Warrunner aghs: Work Horse · Centaur hitches a cart behind him. While active, Centaur gains the benefit of Stampede for the current level of Stampede, and can cast Hitch a Ride on a target ally. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Centaur Warrunner: Work Horse · Centaur hitches a cart behind him. While active, Centaur gains the benefit of Stampede for the current level of Stampede, and can cast Hitch a Ride on a target ally. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Centaur Warrunner aghs: Work Horse · Centaur hitches a cart behind him. While active, Centaur gains the benefit of Stampede for the current level of Stampede, and can cast Hitch a Ride on a target ally. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 111 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Oracle has no aghs upgrade. · dota2.com/hero/oracle", true]],
+      "ru-RU": [["Oracle не имеет аганима. · dota2.com/hero/oracle", true]],
+      "pt-BR": [
+        ["Não há aprimoramento de cetro de Aghanim para Oracle. · dota2.com/hero/oracle", true]
+      ],
+      "tr-TR": [["Oracle has no aghs upgrade. · dota2.com/hero/oracle", true]]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 0 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 999 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Anti-Mageعصا أغانيم :Blink.After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Anti-Mage aghanimi: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Anti-Mage Aghanim: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Aghanim dla Anti-Mage: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Anti-Mage: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Аганім Anti-Mage : Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "customgamename": "hero_demo",
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Anti-Mage: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage aghs: Blink · After casting Blink, your next Mana Break within 5s burns an additional 20% max mana and prevents the target from regenerating or gaining mana for a short duration. This debuff is undispellable. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Nature's Prophet: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs np",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Cetro de Aghanim de Nature's Prophet: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet aghs: Wrath of Nature · Entangles all enemies it hits. Duration scales from 1.5s up to 3.0s seconds at max bounce. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!aghs 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!shard",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 1 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Anti-Mage шард: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Anti-Mage: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 53 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet shard: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Nature's Prophet шард: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Nature's Prophet: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet shard: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 76 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Outworld Devourer shard: Astral Imprisonment · Astral Imprisonment now deals damage in an area. Also allows allies to move at 70% movement speed during Astral Imprisonment (they are visible, but untargettable and can't perform any other actions). · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Outworld Devourer шард: Astral Imprisonment · Astral Imprisonment now deals damage in an area. Also allows allies to move at 70% movement speed during Astral Imprisonment (they are visible, but untargettable and can't perform any other actions). · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Outworld Devourer: Astral Imprisonment · Astral Imprisonment now deals damage in an area. Also allows allies to move at 70% movement speed during Astral Imprisonment (they are visible, but untargettable and can't perform any other actions). · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Outworld Devourer shard: Astral Imprisonment · Astral Imprisonment now deals damage in an area. Also allows allies to move at 70% movement speed during Astral Imprisonment (they are visible, but untargettable and can't perform any other actions). · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 96 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Centaur Warrunner shard: Double Edge · Causes Double Edge to slow enemy heroes and increase Centaur's strength per hero hit for a short time. Duration refreshes per stack, up to a max of 5 stacks. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Centaur Warrunner шард: Double Edge · Causes Double Edge to slow enemy heroes and increase Centaur's strength per hero hit for a short time. Duration refreshes per stack, up to a max of 5 stacks. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Centaur Warrunner: Double Edge · Causes Double Edge to slow enemy heroes and increase Centaur's strength per hero hit for a short time. Duration refreshes per stack, up to a max of 5 stacks. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Centaur Warrunner shard: Double Edge · Causes Double Edge to slow enemy heroes and increase Centaur's strength per hero hit for a short time. Duration refreshes per stack, up to a max of 5 stacks. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 111 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Oracle shard: Rain of Destiny · Brings forth rain to the target area. Enemies standing in the area receive damage and have reduced Heal Amplification. Allies in the area heal and have increased incoming Heal Amplification. · dota2.com/hero/oracle",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Oracle шард: Rain of Destiny · Brings forth rain to the target area. Enemies standing in the area receive damage and have reduced Heal Amplification. Allies in the area heal and have increased incoming Heal Amplification. · dota2.com/hero/oracle",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Oracle: Rain of Destiny · Brings forth rain to the target area. Enemies standing in the area receive damage and have reduced Heal Amplification. Allies in the area heal and have increased incoming Heal Amplification. · dota2.com/hero/oracle",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Oracle shard: Rain of Destiny · Brings forth rain to the target area. Enemies standing in the area receive damage and have reduced Heal Amplification. Allies in the area heal and have increased incoming Heal Amplification. · dota2.com/hero/oracle",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 0 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 999 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Anti-Mage Fragmento: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Anti-Mage shard : Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Odłamek aghanima dla Anti-Mage: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Anti-Mage: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Anti-Mage шард: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Аганім Шард Anti-Mage : Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "customgamename": "hero_demo",
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Anti-Mage шард: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Anti-Mage: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage shard: Counterspell · Creates a blinked fragment of Anti-Mage next to the enemy caster upon reflecting their unit-targeted spell while active. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet shard: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Nature's Prophet шард: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Nature's Prophet: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet shard: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard np",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet shard: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Nature's Prophet шард: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Fragmento de Aghanim de Nature's Prophet: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet shard: Curse of the Oldgrowth · Nature's Prophet and his treants curse enemies they attack, slowing them and dealing damage per second. Curses from different attackers stack. Each attacker's curse has an independent duration that can be refreshed by further attacks from the same unit that applied it. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!shard 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!innate",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 1 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Anti-Mage - это Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Anti-Mage: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 53 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet innate: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Nature's Prophet - это Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Nature's Prophet: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet innate: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 76 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Outworld Devourer innate: Essence Flux · Passively grants a chance to restore a percentage of your max mana each time you cast an ability. Restores less mana from spells that modify attacks. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Outworld Devourer - это Essence Flux · Passively grants a chance to restore a percentage of your max mana each time you cast an ability. Restores less mana from spells that modify attacks. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Outworld Devourer: Essence Flux · Passively grants a chance to restore a percentage of your max mana each time you cast an ability. Restores less mana from spells that modify attacks. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Outworld Devourer innate: Essence Flux · Passively grants a chance to restore a percentage of your max mana each time you cast an ability. Restores less mana from spells that modify attacks. · dota2.com/hero/outworlddestroyer",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 96 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Centaur Warrunner innate: Horsepower · Centaur Warrunner gains 40% of his strength as bonus movement speed.\n\n This Movement speed bonus does not stack with bonuses from boots. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Centaur Warrunner - это Horsepower · Centaur Warrunner gains 40% of his strength as bonus movement speed.\n\n This Movement speed bonus does not stack with bonuses from boots. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Centaur Warrunner: Horsepower · Centaur Warrunner gains 40% of his strength as bonus movement speed.\n\n This Movement speed bonus does not stack with bonuses from boots. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Centaur Warrunner innate: Horsepower · Centaur Warrunner gains 40% of his strength as bonus movement speed.\n\n This Movement speed bonus does not stack with bonuses from boots. · dota2.com/hero/centaurwarrunner",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 111 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 0 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 999 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Anti-Mage Innata: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Anti-Mage innée : Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Asepkt Anti-Mage: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Anti-Mage: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Anti-Mage - это Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Вроджена грань у Anti-Mage : Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "customgamename": "hero_demo",
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Anti-Mage - это Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Anti-Mage: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Anti-Mage innate: Persecutor · Attacks slow enemies based on how much mana they are missing. Min slow at 60% mana, up to max slow at 0% mana. No effect if enemy is above 60% mana. · dota2.com/hero/anti-mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet innate: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Nature's Prophet - это Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Nature's Prophet: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet innate: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate np",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        [
+          "Nature's Prophet innate: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Врожденная способность Nature's Prophet - это Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Inata de Nature's Prophet: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Nature's Prophet innate: Spirit of the Forest · Nature's Prophet's attacks gain 2% bonus base damage for each tree near the target, including Sprout trees. Treants near the target also provide this bonus with multiplied values. Treants also possess this ability. · dota2.com/hero/nature'sprophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!innate 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!xpm",
+    "replies": {
+      "en": [["Live XPM for Unknown: 0", true]],
+      "ru-RU": [["Текущий XPM у Unknown: 0 опыта", true]],
+      "pt-BR": [["XPM ao vivo de Unknown: 0", true]],
+      "tr-TR": [["Unknown için anlık XPM: 0", true]]
+    }
+  },
+  {
+    "text": "!xpm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Live XPM for Anti-Mage: 742", true]],
+      "ar-SA": [["Live XPM for Anti-Mage: 742", true]],
+      "ca-ES": [["Live XPM for Anti-Mage: 742", true]],
+      "cs-CZ": [["Aktuální XPM za Anti-Mage: 742", true]],
+      "da-DK": [["Live XPM for Anti-Mage: 742", true]],
+      "de-DE": [["Live EPM für Anti-Mage: 742", true]],
+      "el-GR": [["Live XPM for Anti-Mage: 742", true]],
+      "en": [["Live XPM for Anti-Mage: 742", true]],
+      "es-ES": [["Actual XPM para Anti-Mage: 742", true]],
+      "fa-IR": [["Live XPM for Anti-Mage: 742", true]],
+      "fi-FI": [["Live XPM for Anti-Mage: 742", true]],
+      "fr-FR": [["Live XPM for Anti-Mage: 742", true]],
+      "he-IL": [["Live XPM for Anti-Mage: 742", true]],
+      "hu-HU": [["Live XPM for Anti-Mage: 742", true]],
+      "it-IT": [["XPM live per Anti-Mage: 742", true]],
+      "ja-JP": [["Live XPM for Anti-Mage: 742", true]],
+      "ko-KR": [["Live XPM for Anti-Mage: 742", true]],
+      "nl-NL": [["Live XPM for Anti-Mage: 742", true]],
+      "no-NO": [["Live XPM for Anti-Mage: 742", true]],
+      "pl-PL": [["Aktualny XPM dla Anti-Mage: 742", true]],
+      "pt-BR": [["XPM ao vivo de Anti-Mage: 742", true]],
+      "pt-PT": [["Live XPM for Anti-Mage: 742", true]],
+      "ro-RO": [["Live XPM for Anti-Mage: 742", true]],
+      "ru-RU": [["Текущий XPM у Anti-Mage: 742 опыта", true]],
+      "sr-SP": [["Live XPM for Anti-Mage: 742", true]],
+      "sv-SE": [["Live XPM för Anti-Mage: 742", true]],
+      "th-TH": [["Live XPM for Anti-Mage: 742", true]],
+      "tl-PH": [["Live XPM for Anti-Mage: 742", true]],
+      "tr-TR": [["Anti-Mage için anlık XPM: 742", true]],
+      "uk-UA": [["Поточний XPM для Anti-Mage: 742", true]],
+      "vi-VN": [["Live XPM for Anti-Mage: 742", true]],
+      "zh-CN": [["Live XPM for Anti-Mage: 742", true]],
+      "zh-TW": [["Live XPM for Anti-Mage: 742", true]]
+    }
+  },
+  {
+    "text": "!xpm",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["Live XPM for Nature's Prophet: 500", true]],
+      "ru-RU": [["Текущий XPM у Nature's Prophet: 500 опыта", true]],
+      "pt-BR": [["XPM ao vivo de Nature's Prophet: 500", true]],
+      "tr-TR": [["Nature's Prophet için anlık XPM: 500", true]]
+    }
+  },
+  {
+    "text": "!xpm",
+    "packet": {
+      "hero": { "id": 2 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Live XPM for Axe: 742", true]],
+      "ru-RU": [["Текущий XPM у Axe: 742 опыта", true]],
+      "pt-BR": [["XPM ao vivo de Axe: 742", true]],
+      "tr-TR": [["Axe için anlık XPM: 742", true]]
+    }
+  },
+  {
+    "text": "!xpm axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Live XPM for Anti-Mage: 742", true]],
+      "ru-RU": [["Текущий XPM у Anti-Mage: 742 опыта", true]],
+      "pt-BR": [["XPM ao vivo de Anti-Mage: 742", true]],
+      "tr-TR": [["Anti-Mage için anlık XPM: 742", true]]
+    }
+  },
+  {
+    "text": "!xpm pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["Invalid hero specified. Try `!xpm x` from Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "ru-RU": [
+        ["Такого героя нет. Попробуйте \"!xpm x\" из Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "pt-BR": [["Herói inválido. Tente `!xpm x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!xpm x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!xpm pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Invalid hero specified. Try `!xpm x` from Anti-Mage", true]],
+      "ru-RU": [["Такого героя нет. Попробуйте \"!xpm x\" из Anti-Mage", true]],
+      "pt-BR": [["Herói inválido. Tente `!xpm x` de Anti-Mage", true]],
+      "tr-TR": [["Geçersiz kahraman belirtildi. Anti-Mage'tan `!xpm x` komutunu deneyin", true]]
+    }
+  },
+  {
+    "text": "!xpm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": { "activity": "playing", "commands_issued": 1, "gpm": 0 }
+    },
+    "replies": {
+      "en": [["Live XPM for Anti-Mage: 0", true]],
+      "ru-RU": [["Текущий XPM у Anti-Mage: 0 опыта", true]],
+      "pt-BR": [["XPM ao vivo de Anti-Mage: 0", true]],
+      "tr-TR": [["Anti-Mage için anlık XPM: 0", true]]
+    }
+  },
+  {
+    "text": "!gpm",
+    "replies": {
+      "en": [["Live GPM for Unknown: 0", true]],
+      "ru-RU": [["Live GPM for Unknown: 0", true]],
+      "pt-BR": [["Live GPM for Unknown: 0", true]],
+      "tr-TR": [["Live GPM for Unknown: 0", true]]
+    }
+  },
+  {
+    "text": "!gpm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ar-SA": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ca-ES": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "cs-CZ": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "da-DK": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "de-DE": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "el-GR": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "en": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "es-ES": [[".", true]],
+      "fa-IR": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "fi-FI": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "fr-FR": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "he-IL": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "hu-HU": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "it-IT": [["GPM live per Anti-Mage: 650. 100 da eroi, 500 da creep.", true]],
+      "ja-JP": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ko-KR": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "nl-NL": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "no-NO": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "pl-PL": [
+        [
+          "Aktualne złoto na minutę (GPM) dla Anti-Mage: 650. Z 100 zabójstw bohaterów, z 500 zabójstw creepów.",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["GPM ao vivo de Anti-Mage: 650. 100 de abates de heróis, 500 de abates de creep.", true]
+      ],
+      "pt-PT": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ro-RO": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ru-RU": [
+        [
+          "Текущий GPM у Anti-Mage: 650 золотых. 100 от убийства героев, 500 от убийства крипов.",
+          true
+        ]
+      ],
+      "sr-SP": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "sv-SE": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "th-TH": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "tl-PH": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "tr-TR": [["Anti-Mage için anlık GPM: 650. Kahramanlardan 100, yaratıklardan 500.", true]],
+      "uk-UA": [
+        [
+          "Поточний GPM: 650. Отримано 100 золота від вбивства героїв та 500 золота від вбивства кріпочків.",
+          true
+        ]
+      ],
+      "vi-VN": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "zh-CN": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "zh-TW": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]]
+    }
+  },
+  {
+    "text": "!gpm",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["Live GPM for Nature's Prophet: 400. 7 from hero kills, 0 from creep kills.", true]],
+      "ru-RU": [
+        [
+          "Текущий GPM у Nature's Prophet: 400 золотых. 7 от убийства героев, 0 от убийства крипов.",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["GPM ao vivo de Nature's Prophet: 400. 7 de abates de heróis, 0 de abates de creep.", true]
+      ],
+      "tr-TR": [["Nature's Prophet için anlık GPM: 400. Kahramanlardan 7, yaratıklardan 0.", true]]
+    }
+  },
+  {
+    "text": "!gpm",
+    "packet": {
+      "hero": { "id": 2 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Live GPM for Axe: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ru-RU": [
+        ["Текущий GPM у Axe: 650 золотых. 100 от убийства героев, 500 от убийства крипов.", true]
+      ],
+      "pt-BR": [
+        ["GPM ao vivo de Axe: 650. 100 de abates de heróis, 500 de abates de creep.", true]
+      ],
+      "tr-TR": [["Axe için anlık GPM: 650. Kahramanlardan 100, yaratıklardan 500.", true]]
+    }
+  },
+  {
+    "text": "!gpm axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Live GPM for Anti-Mage: 650. 100 from hero kills, 500 from creep kills.", true]],
+      "ru-RU": [
+        [
+          "Текущий GPM у Anti-Mage: 650 золотых. 100 от убийства героев, 500 от убийства крипов.",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["GPM ao vivo de Anti-Mage: 650. 100 de abates de heróis, 500 de abates de creep.", true]
+      ],
+      "tr-TR": [["Anti-Mage için anlık GPM: 650. Kahramanlardan 100, yaratıklardan 500.", true]]
+    }
+  },
+  {
+    "text": "!gpm pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["Invalid hero specified. Try `!gpm x` from Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "ru-RU": [
+        ["Такого героя нет. Попробуйте \"!gpm x\" из Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "pt-BR": [["Herói inválido. Tente `!gpm x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!gpm x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gpm pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Invalid hero specified. Try `!gpm x` from Anti-Mage", true]],
+      "ru-RU": [["Такого героя нет. Попробуйте \"!gpm x\" из Anti-Mage", true]],
+      "pt-BR": [["Herói inválido. Tente `!gpm x` de Anti-Mage", true]],
+      "tr-TR": [["Geçersiz kahraman belirtildi. Anti-Mage'tan `!gpm x` komutunu deneyin", true]]
+    }
+  },
+  {
+    "text": "!gpm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": { "activity": "playing", "commands_issued": 1, "gpm": 0 }
+    },
+    "replies": {
+      "en": [["Live GPM for Anti-Mage: 0", true]],
+      "ru-RU": [["Live GPM for Anti-Mage: 0", true]],
+      "pt-BR": [["Live GPM for Anti-Mage: 0", true]],
+      "tr-TR": [["Live GPM for Anti-Mage: 0", true]]
+    }
+  },
+  {
+    "text": "!apm",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!apm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "ar-SA": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "ca-ES": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "cs-CZ": [["Aktuální APM za Anti-Mage: 300 Chatting", true]],
+      "da-DK": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "de-DE": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "el-GR": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "en": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "es-ES": [["Actual APM para Anti-Mage: 300 Chatting", true]],
+      "fa-IR": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "fi-FI": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "fr-FR": [["APM en direct pour Anti-Mage: 300 Chatting", true]],
+      "he-IL": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "hu-HU": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "it-IT": [["APM live per Anti-Mage: 300 Chatting", true]],
+      "ja-JP": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "ko-KR": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "nl-NL": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "no-NO": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "pl-PL": [["Aktualny APM dla Anti-Mage: 300 Chatting", true]],
+      "pt-BR": [["APM ao vivo de Anti-Mage: 300 Chatting", true]],
+      "pt-PT": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "ro-RO": [["APM in timp real pentru", true]],
+      "ru-RU": [["Текущий APM у Anti-Mage: 300 Chatting", true]],
+      "sr-SP": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "sv-SE": [["Live APM för Anti-Mage: 300 Chatting", true]],
+      "th-TH": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "tl-PH": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "tr-TR": [["Anti-Mage için anlık APM: 300 Chatting", true]],
+      "uk-UA": [["Поточний APM для Anti-Mage: 300 Chatting", true]],
+      "vi-VN": [["Anti-Mage: 300 Chatting", true]],
+      "zh-CN": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "zh-TW": [["Live APM for Anti-Mage: 300 Chatting", true]]
+    }
+  },
+  {
+    "text": "!apm",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["Live APM for Nature's Prophet: 123 Chatting", true]],
+      "ru-RU": [["Текущий APM у Nature's Prophet: 123 Chatting", true]],
+      "pt-BR": [["APM ao vivo de Nature's Prophet: 123 Chatting", true]],
+      "tr-TR": [["Nature's Prophet için anlık APM: 123 Chatting", true]]
+    }
+  },
+  {
+    "text": "!apm",
+    "packet": {
+      "hero": { "id": 2 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Live APM for Axe: 300 Chatting", true]],
+      "ru-RU": [["Текущий APM у Axe: 300 Chatting", true]],
+      "pt-BR": [["APM ao vivo de Axe: 300 Chatting", true]],
+      "tr-TR": [["Axe için anlık APM: 300 Chatting", true]]
+    }
+  },
+  {
+    "text": "!apm axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Live APM for Anti-Mage: 300 Chatting", true]],
+      "ru-RU": [["Текущий APM у Anti-Mage: 300 Chatting", true]],
+      "pt-BR": [["APM ao vivo de Anti-Mage: 300 Chatting", true]],
+      "tr-TR": [["Anti-Mage için anlık APM: 300 Chatting", true]]
+    }
+  },
+  {
+    "text": "!apm pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["Invalid hero specified. Try `!apm x` from Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "ru-RU": [
+        ["Такого героя нет. Попробуйте \"!apm x\" из Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "pt-BR": [["Herói inválido. Tente `!apm x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!apm x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!apm pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Invalid hero specified. Try `!apm x` from Anti-Mage", true]],
+      "ru-RU": [["Такого героя нет. Попробуйте \"!apm x\" из Anti-Mage", true]],
+      "pt-BR": [["Herói inválido. Tente `!apm x` de Anti-Mage", true]],
+      "tr-TR": [["Geçersiz kahraman belirtildi. Anti-Mage'tan `!apm x` komutunu deneyin", true]]
+    }
+  },
+  {
+    "text": "!apm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": { "activity": "playing", "commands_issued": 1, "gpm": 0 }
+    },
+    "replies": {
+      "en": [["Live APM for Anti-Mage: 0 Chatting", true]],
+      "ru-RU": [["Текущий APM у Anti-Mage: 0 Chatting", true]],
+      "pt-BR": [["APM ao vivo de Anti-Mage: 0 Chatting", true]],
+      "tr-TR": [["Anti-Mage için anlık APM: 0 Chatting", true]]
+    }
+  },
+  {
+    "text": "!apm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "customgamename": "hero_demo",
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!d2pt",
+    "packet": {
+      "hero": { "id": 1 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Anti-Mage? Посмотри здесь dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Anti-Mage ? Dê uma olhada aqui dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Anti-Mage? Buraya tıkla dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!d2pt",
+    "packet": {
+      "hero": { "id": 53 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Need pro build ideas for Nature's Prophet? Check here dota2protracker.com/hero/Nature%27s%20Prophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Nature's Prophet? Посмотри здесь dota2protracker.com/hero/Nature%27s%20Prophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Nature's Prophet ? Dê uma olhada aqui dota2protracker.com/hero/Nature%27s%20Prophet",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Nature's Prophet? Buraya tıkla dota2protracker.com/hero/Nature%27s%20Prophet",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!d2pt",
+    "packet": {
+      "hero": { "id": 7 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        [
+          "Need pro build ideas for Earthshaker? Check here dota2protracker.com/hero/Earthshaker",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Earthshaker? Посмотри здесь dota2protracker.com/hero/Earthshaker",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Earthshaker ? Dê uma olhada aqui dota2protracker.com/hero/Earthshaker",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Earthshaker? Buraya tıkla dota2protracker.com/hero/Earthshaker",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!d2pt",
+    "packet": {
+      "hero": { "id": 0 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        ["Need pro build ideas for Unknown? Check here dota2protracker.com/hero/Unknown", true]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Unknown? Посмотри здесь dota2protracker.com/hero/Unknown",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Unknown ? Dê uma olhada aqui dota2protracker.com/hero/Unknown",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Unknown? Buraya tıkla dota2protracker.com/hero/Unknown",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!build",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ar-SA": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ca-ES": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "cs-CZ": [
+        [
+          "Potřebuješ poradit co kupovat na Anti-Mage? Nápady najdeš zde dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "da-DK": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "de-DE": [
+        [
+          "Benötigen Sie Profi-Build-Ideen für Anti-Mage? Sieh hier dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "el-GR": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "en": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "es-ES": [
+        [
+          "Necesitas builds para Anti-Mage? Encuéntralas aquí dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "میخوای چیز جدید واسه قهرمان Anti-Mage یاد بگیری؟ این اینک رو چک کن dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Tarvitsetko ammattilaisen build-ideoita sankarille Anti-Mage? Tarkista osoitteessa dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Besoin d'idées de pro build pour Anti-Mage? C'est ici dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "he-IL": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "hu-HU": [
+        [
+          "Profi Anti-Mage buildeket keresel? Itt találsz párat: dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "it-IT": [
+        ["Hai bisogno di build pro per Anti-Mage? Vai qui dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ja-JP": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ko-KR": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "nl-NL": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "no-NO": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "pl-PL": [
+        [
+          "Potrzebujesz profesjonalnych porad odnośnie Anti-Mage? Sprawdź tutaj dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Anti-Mage ? Dê uma olhada aqui dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Precisa de builds profissionais para Anti-Mage? Cheque aqui dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "ro-RO": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Anti-Mage? Посмотри здесь dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "sr-SP": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "sv-SE": [
+        [
+          "Behöver du build-idéer av proffs för Anti-Mage? Kolla här dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "th-TH": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "tl-PH": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Anti-Mage? Buraya tıkla dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Ти не знаєш що купити на Anti-Mage?  Подивись тут dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "vi-VN": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "zh-CN": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "zh-TW": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ]
+    }
+  },
+  {
+    "text": "!builds teal",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Anti-Mage? Посмотри здесь dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Anti-Mage ? Dê uma olhada aqui dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Anti-Mage? Buraya tıkla dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!getbuild Blue",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [
+        ["Need pro build ideas for Anti-Mage? Check here dota2protracker.com/hero/Anti-Mage", true]
+      ],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Anti-Mage? Посмотри здесь dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Anti-Mage ? Dê uma olhada aqui dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Anti-Mage? Buraya tıkla dota2protracker.com/hero/Anti-Mage",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!d2pt 10",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Need pro build ideas for Brown? Check here dota2protracker.com/hero/Brown", true]],
+      "ru-RU": [
+        [
+          "Нужны сборки от про-игроков для  Brown? Посмотри здесь dota2protracker.com/hero/Brown",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Precisa de builds profissionais para Brown ? Dê uma olhada aqui dota2protracker.com/hero/Brown",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Daha iyi item tavsiyelerine mi ihtiyacın var Brown? Buraya tıkla dota2protracker.com/hero/Brown",
+          true
+        ]
+      ]
+    }
+  }
+]

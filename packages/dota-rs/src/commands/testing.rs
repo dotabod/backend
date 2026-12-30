@@ -1,8 +1,13 @@
 //! What the command tests share.
 
+use std::convert::Infallible;
+
 use dotabod_common::i18n::I18n;
 use serde_json::{json, Value};
 
+use super::parse::{parse, Parsed};
+use crate::packet::Object;
+use crate::roster::{resolve, Lookup, Roster};
 use crate::settings::{Settings, Subscription};
 use crate::streamer::Streamer;
 
@@ -26,5 +31,88 @@ pub fn pro(settings: &[(&str, Value)]) -> Streamer {
             tier: "PRO".to_owned(),
         }),
         ..Streamer::default()
+    }
+}
+
+/// Every language the service ships with.
+pub fn all_languages() -> I18n {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../dota/locales");
+    let mut resources = Object::new();
+    for entry in std::fs::read_dir(folder).expect("the locale folder") {
+        let entry = entry.expect("a language");
+        let text = std::fs::read_to_string(entry.path().join("translation.json"));
+        let messages = serde_json::from_str(&text.expect("a file")).expect("valid translations");
+        resources.insert(entry.file_name().into_string().expect("a name"), messages);
+    }
+    I18n::new(&resources)
+}
+
+/// One chat message and what Node answers in each language.
+pub struct Replay(Value);
+
+pub struct Case {
+    pub streamer: Streamer,
+    pub packet: Option<Object>,
+    pub roster: Roster,
+    pub parsed: Parsed,
+    pub multi_account: bool,
+}
+
+pub fn replay() -> Vec<Replay> {
+    let cases = include_str!("../../data/command_replies.json");
+    let cases: Vec<Value> = serde_json::from_str(cases).expect("valid cases");
+    cases.into_iter().map(Replay).collect()
+}
+
+struct Game(Option<Value>);
+
+impl Lookup for Game {
+    type Error = Infallible;
+
+    async fn game(&self, _match_id: &str) -> Result<Option<Value>, Infallible> {
+        Ok(self.0.clone())
+    }
+
+    async fn vision(&self, _match_id: &str) -> Option<Value> {
+        None
+    }
+}
+
+impl Replay {
+    pub fn text(&self) -> &str {
+        self.0["text"].as_str().expect("a message")
+    }
+
+    /// Lists of `[text, whether it replies to the viewer]` by language.
+    pub fn replies(&self) -> &Object {
+        self.0["replies"].as_object().expect("replies")
+    }
+
+    pub async fn load(&self) -> Case {
+        let packet = self.0["packet"].as_object().cloned();
+        let game = Game(self.0.get("game").cloned());
+        let roster = match &packet {
+            Some(packet) => {
+                let Ok(roster) = resolve(packet, &game).await;
+                roster
+            }
+            None => Roster::default(),
+        };
+        let settings = self.0["settings"].as_object().cloned().unwrap_or_default();
+        let settings: Vec<_> =
+            settings.iter().map(|(key, value)| (&**key, value.clone())).collect();
+        let mut streamer = pro(&settings);
+        streamer.name = "streamer".to_owned();
+        streamer.steam_id = match &self.0["steamId"] {
+            Value::Bool(false) => None,
+            _ => Some(99_999),
+        };
+        Case {
+            streamer,
+            packet,
+            roster,
+            parsed: parse(self.text()).expect("a command"),
+            multi_account: self.0["multiAccount"] == true,
+        }
     }
 }
