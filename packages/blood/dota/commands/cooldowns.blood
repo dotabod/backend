@@ -1,0 +1,28 @@
+/// How often a command may be used in each channel. Times are those of `std.sys.Clock.now`.
+namespace dota.commands
+
+pub struct Cooldowns {
+    /// When each one ends, by channel and command.
+    priv ends: Map<(str, str), u64> = Map.new(),
+}
+
+/// Whether a command has to wait. If not, this starts the cooldown. Node does so before it checks
+/// permissions, so a viewer who may not use a command still blocks it for everyone.
+pub fn Cooldowns.must_wait(mut cooldowns: Cooldowns, channel_id: str, command: Command, now: u64) -> bool {
+    if command.cooldown_ms == 0 { return false }
+    if cooldowns.ends.get_view((channel_id.clone(), command.name.clone())) is .Some(end) { if end > now { return true } }
+    cooldowns.restart(channel_id, command, now)
+    false
+}
+
+/// Starts the cooldown again, even if it is running.
+pub fn Cooldowns.restart(mut cooldowns: Cooldowns, channel_id: str, command: Command, now: u64) {
+    if command.cooldown_ms > 0 { cooldowns.ends.insert((channel_id.clone(), command.name.clone()), now + command.cooldown_ms * 1_000_000) }
+}
+
+/// Frees the cooldowns that have ended.
+pub fn Cooldowns.clean(mut cooldowns: Cooldowns, now: u64) {
+    let running: Map<(str, str), u64> = Map.new()
+    cooldowns.ends.for_each { key, end => if end > now { running.insert(key.clone(), end) } }
+    cooldowns.ends = running
+}

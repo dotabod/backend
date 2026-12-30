@@ -1,0 +1,45 @@
+/// Now and then adds "Also try !x" to an answer. Port of `suggest-command.ts`.
+namespace dota.commands
+
+/// Commands that suggest each other. These are the names viewers see, so a few are aliases.
+priv const CLUSTERS: [str; 6] = [
+    "today lgs wl", "np gm avg smurfs ranked", "mmr profile opendota dotabuff",
+    "hero items aghs shard innate builds", "gpm xpm apm", "rosh spectators winprobability",
+]
+priv const EVERY: u64 = 4
+priv const REPEAT_AFTER_NS: u64 = 1_800_000_000_000
+
+priv struct Suggested { uses: u64 = 0, last: str = "", at: u64 = 0 }
+
+pub struct Suggestions { priv channels: Map<str, Suggested> = Map.new() }
+
+/// The command to suggest after this use of `command`, which is mostly none. `is_on` tells whether
+/// the streamer has a setting on.
+pub fn Suggestions.next(mut suggestions: Suggestions, channel_id: str, command: str, now: u64, is_on: str -> bool) -> Option<str> {
+    let related: Vec<str> = []
+    for cluster in CLUSTERS {
+        let names = cluster.split(" ")
+        if names.contains(command) { for name in names { if name != command { related.push(name.clone()) } } }
+    }
+    if related.len() == 0 || !is_on("commandSuggestions") { return .None }
+    let channel = suggestions.channels.get_cloned(channel_id) ?? Suggested {}
+    channel.uses = (channel.uses + 1) % EVERY
+    let found: Option<str> = .None
+    if channel.uses == 0 {
+        for name in related {
+            if (name == channel.last && now - channel.at < REPEAT_AFTER_NS) || !is_enabled(name, is_on) { continue }
+            channel.last = name.clone()
+            channel.at = now
+            found = .Some(name.clone())
+            break
+        }
+    }
+    suggestions.channels.insert(channel_id.clone(), channel)
+    found
+}
+
+/// Node looks up the name only, so a suggested alias always counts as enabled.
+priv fn is_enabled(name: str, is_on: str -> bool) -> bool {
+    let .Some(command) = find(name) else { return true }
+    command.name != name || command.setting.len() == 0 || is_on(command.setting)
+}

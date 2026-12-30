@@ -1,0 +1,11 @@
+/// Follows the matches of the streamers, and talks to their chat and overlays.
+Package {
+    name: "dota"
+    entry: "dota.main"
+    deps: [
+        Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "redis", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+    ]
+}
