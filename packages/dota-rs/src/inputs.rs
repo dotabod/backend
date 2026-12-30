@@ -9,9 +9,12 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::accounts::Who;
 use crate::app::App;
+use crate::commands::run::Commands;
+use crate::commands::song::Moderator;
 
-pub fn listen(
+pub fn listen<M: Moderator + Send + 'static>(
     app: &Arc<App>,
+    commands: Arc<Commands<M>>,
     mut steam: UnboundedReceiver<Incoming>,
     mut chat: UnboundedReceiver<Incoming>,
     mut events: UnboundedReceiver<Incoming>,
@@ -41,6 +44,11 @@ pub fn listen(
                 }
                 Incoming::Event { name, args } if name == "event" => {
                     forward_poll(&app_for_chat, &args);
+                }
+                Incoming::Event { name, args } if name == "msg" => {
+                    let commands = Arc::clone(&commands);
+                    // A slow command must not hold up the chat of other channels.
+                    tokio::spawn(async move { commands.message(args).await });
                 }
                 Incoming::Event { .. } => {}
             }
