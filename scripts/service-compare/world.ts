@@ -193,8 +193,12 @@ export const startWorld = async (options: WorldOptions) => {
       start: async (isReady: () => Promise<boolean>): Promise<number> => {
         await startService()
         await until(`${service} to answer`, async () => {
-          if (await isReady()) {
-            return true
+          try {
+            if (await isReady()) {
+              return true
+            }
+          } catch {
+            // Not listening yet.
           }
           const { ExitCode, Running } = await containerState(serviceName)
           if (!Running) {

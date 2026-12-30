@@ -17,6 +17,13 @@ export const twitchError = (status: number, message: string): Reply => ({
   status,
 })
 
+// Twitch sends these with every reply, and clients stop sending requests without them.
+const rateLimit = () => ({
+  'Ratelimit-Limit': '800',
+  'Ratelimit-Remaining': '799',
+  'Ratelimit-Reset': String(Math.ceil(Date.now() / 1000) + 1),
+})
+
 const readBody = (call: Call): Row =>
   call.body.startsWith('{')
     ? rowSchema.parse(JSON.parse(call.body))
@@ -78,7 +85,8 @@ export class Twitch {
     const bearer = (call.headers.authorization ?? '').replace('Bearer ', '')
     this.recorder.add('helix', `${call.method} ${route}`, { bearer, body, query }, [channel])
     const planned = this.planned.get(`${call.method} ${route} ${channel}`)?.shift()
-    return planned ?? this.usualReply(`${call.method} ${route}`, channel, body, query)
+    const reply = planned ?? this.usualReply(`${call.method} ${route}`, channel, body, query)
+    return { ...reply, headers: { ...rateLimit(), ...reply.headers } }
   }
 
   private next(name: string): number {

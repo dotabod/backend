@@ -10,7 +10,7 @@ import type {
 } from './library-types.js'
 
 export { createClient as createRedis } from '../../packages/dota/node_modules/redis/dist/index.js'
-export { io as connectSocket } from '../../packages/dota/node_modules/socket.io-client/build/cjs/index.js'
+export { io as connectSocket } from '../../packages/dota/node_modules/socket.io-client/build/esm/index.js'
 export { Server as SocketServer } from '../../packages/dota/node_modules/socket.io/dist/index.js'
 
 const loadFrom = (service: string): NodeJS.Require =>
