@@ -19,9 +19,12 @@ const versionSchema = z.strictObject({
 })
 export type Version = z.infer<typeof versionSchema>
 
-/** Reads one entry and fills in the service name wherever `{service}` stands. */
+/**
+ * Reads one entry and fills in the service name wherever `{service}` stands. The given files come
+ * first, so they can replace an entry of `versions.json`.
+ */
 export const readVersion = (name: string, service: Service, files: string[]): Version => {
-  const paths = [new URL('versions.json', import.meta.url), ...files]
+  const paths = [...files, new URL('versions.json', import.meta.url)]
   for (const path of paths) {
     const text = readFileSync(path, 'utf-8').replaceAll('{service}', service)
     const versions = z.record(z.string(), versionSchema).parse(JSON.parse(text))

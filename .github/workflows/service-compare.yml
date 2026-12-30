@@ -1,18 +1,25 @@
 name: Service comparison
 
+# GitHub only starts a workflow by hand once it is on the default branch. Until then, and for any
+# branch, use `gh workflow run ci.yml --ref <branch> -f compare_services=true`.
 on:
+  workflow_call:
+    inputs:
+      rounds:
+        type: string
+        default: '5'
   workflow_dispatch:
     inputs:
       rounds:
         description: Benchmark rounds for each service
-        default: '3'
+        default: '5'
 
 permissions:
   contents: read
 
 jobs:
-  node:
-    name: Node ${{ matrix.service }}
+  replay:
+    name: Replay ${{ matrix.service }} in Node and ${{ matrix.version }}
     # Production runs on ARM.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
@@ -20,19 +27,45 @@ jobs:
       fail-fast: false
       matrix:
         service: [dota, steam, twitch-chat, twitch-events]
+        version: [node, rust, blood]
+    env:
+      SERVICE: ${{ matrix.service }}
+      VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: bash scripts/service-compare/run.sh images
-      - name: Compare Node with itself
-        run: bash scripts/service-compare/run.sh replay "$SERVICE" node node
-        env:
-          SERVICE: ${{ matrix.service }}
+      - run: bash scripts/service-compare/run.sh images "$SERVICE" node "$VERSION"
+      - name: Compare the behavior
+        # Some differences are intended, so they are listed here and do not fail the run.
+        run: |
+          code=0
+          bash scripts/service-compare/run.sh replay "$SERVICE" node "$VERSION" > replay.txt || code=$?
+          cat replay.txt
+          tail -n 1 replay.txt >> "$GITHUB_STEP_SUMMARY"
+          # Without this line the comparison itself broke.
+          grep -qE '^[0-9]+ differences between ' replay.txt
+          [ "$VERSION" != node ] || exit "$code"
+
+  bench:
+    name: Measure ${{ matrix.service }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [dota, steam, twitch-chat, twitch-events]
+    env:
+      ROUNDS: ${{ inputs.rounds }}
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash scripts/service-compare/run.sh images "$SERVICE" node rust blood
+      # All versions on the same machine, because hosted machines differ.
       - name: Measure the cost
         run: |
-          bash scripts/service-compare/run.sh bench "$SERVICE" node --rounds "$ROUNDS" |
+          set -o pipefail
+          bash scripts/service-compare/run.sh bench "$SERVICE" node rust blood --rounds "$ROUNDS" |
             tee -a "$GITHUB_STEP_SUMMARY"
-        env:
-          ROUNDS: ${{ inputs.rounds }}
-          SERVICE: ${{ matrix.service }}

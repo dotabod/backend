@@ -11,6 +11,10 @@ on:
         description: Compare the Node and Rust dota packet paths on ARM
         type: boolean
         default: false
+      compare_services:
+        description: Compare whole services in Node, Rust and Blood on ARM
+        type: boolean
+        default: false
       compare_resources:
         description: Compare isolated service workloads with master on ARM
         type: boolean
@@ -126,6 +130,10 @@ jobs:
         run: cargo build --release -p dotabod-dota --example resource_workload
       - name: Send both versions the same packets
         run: python3 .github/scripts/compare_dota_rust.py
+
+  service-comparison:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_services
+    uses: ./.github/workflows/service-compare.yml
 
   # Branch protection, image builds and Dependabot automerge depend on this one check, so jobs
   # can be split or renamed without touching repository settings. Add every new job to `needs`.
