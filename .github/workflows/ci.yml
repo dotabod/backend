@@ -95,9 +95,10 @@ jobs:
       - name: Build the servers and clients for the socket tests
         run: cargo build --workspace --examples
       - name: Test sockets against the JavaScript Socket.IO client and server
-        run: pnpm exec vitest run rust-overlay rust-socket-client
+        run: pnpm exec vitest run rust-overlay rust-socket-client rust-events-server
         env:
           RUST_OVERLAY_SERVER: ${{ github.workspace }}/target/debug/examples/overlay_server
+          RUST_EVENTS_SERVER: ${{ github.workspace }}/target/debug/examples/events_server
           RUST_SOCKET_PROBE: ${{ github.workspace }}/target/debug/examples/socket_probe
 
   # Only checks that the images build. Nothing is published or deployed.

@@ -563,6 +563,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "dotabod-twitch-events"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dotabod-common",
+ "futures-util",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "socketioxide",
+ "tokio",
+ "tower-http 0.6.11",
+ "uuid",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
