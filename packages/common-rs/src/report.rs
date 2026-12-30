@@ -4,12 +4,13 @@
 //! scrubbed, because user IDs double as overlay and GSI tokens.
 
 use std::collections::HashMap;
-use std::sync::{mpsc as blocking, Mutex, OnceLock, PoisonError};
+use std::sync::{mpsc as blocking, LazyLock, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use std::{env, io, panic, process, thread};
 
 use aws_lc_rs::rand;
 use jiff::Timestamp;
+use regex_lite::Regex;
 use reqwest::header::RETRY_AFTER;
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
@@ -72,6 +73,21 @@ pub fn exit_after_reporting(code: i32) -> ! {
 }
 
 pub(crate) fn error(message: &str, fields: &Value) {
+    if let Some(reporter) = reporter() {
+        reporter.report(message, fields);
+    }
+}
+
+/// An error of a service whose Node or Python version groups by the logger that wrote it, and
+/// by the message without its numbers, so that worker names and attempt counts do not split one
+/// problem into many issues.
+pub fn grouped(service: &str, logger: &str, message: &str) {
+    if let Some(reporter) = reporter() {
+        reporter.report_grouped(service, logger, message);
+    }
+}
+
+fn reporter() -> Option<&'static Reporter> {
     let from_env = || {
         let read = |name| env::var(name).ok().filter(|value| !value.is_empty());
         // The image sets this to the package path, such as packages/dota.
@@ -79,16 +95,15 @@ pub(crate) fn error(message: &str, fields: &Value) {
         let service = service.as_deref().and_then(|path| path.rsplit('/').next());
         let source = Source {
             environment: read("DOTABOD_ENV").unwrap_or_else(|| "production".to_owned()),
-            release: read("COMMIT_HASH"),
+            // Coolify sets the second where it builds the image itself.
+            release: read("COMMIT_HASH").or_else(|| read("SOURCE_COMMIT")),
             service: service.unwrap_or("unknown").to_owned(),
         };
         Reporter::new(&read("SENTRY_DSN")?, source)
             .inspect_err(|error| eprintln!("Could not start reporting errors: {error}"))
             .ok()
     };
-    if let Some(reporter) = REPORTER.get_or_init(from_env) {
-        reporter.report(message, fields);
-    }
+    REPORTER.get_or_init(from_env).as_ref()
 }
 
 struct Source {
@@ -127,10 +142,33 @@ impl Reporter {
 
     fn report(&self, message: &str, fields: &Value) {
         let operation = scrub::text(message);
-        if let Some(skipped) = self.count_skipped(&operation) {
-            // Full only if Sentry is down, and then the container logs have to do.
-            let _ = self.jobs.try_send(Job::Send(self.envelope(&operation, fields, skipped)));
-        }
+        let Some(skipped) = self.count_skipped(&operation) else { return };
+        let mut extra = safe_fields(fields);
+        extra.insert("error".to_owned(), failure(fields).into());
+        extra.insert("skipped".to_owned(), skipped.into());
+        let service = &self.source.service;
+        self.send(json!({
+            "extra": extra,
+            "fingerprint": [service, operation],
+            "message": operation,
+            "server_name": service,
+            "tags": { "operation": shortened(&operation), "service": service }
+        }));
+    }
+
+    fn report_grouped(&self, service: &str, logger: &str, message: &str) {
+        static NUMBERS: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new("[0-9]+").expect("the pattern is valid"));
+        let operation = scrub::text(message);
+        let group = NUMBERS.replace_all(&operation, "N");
+        let Some(skipped) = self.count_skipped(&group) else { return };
+        self.send(json!({
+            "extra": { "message": operation, "skipped": skipped },
+            "fingerprint": [service, logger, group],
+            "message": operation,
+            "server_name": service,
+            "tags": { "operation": shortened(&group), "service": service }
+        }));
     }
 
     /// An outage can log the same failure thousands of times. One report a minute is enough, with
@@ -149,36 +187,25 @@ impl Reporter {
         Some(recent.insert(operation.to_owned(), next).map_or(0, |previous| previous.skipped))
     }
 
-    /// Three lines of JSON: the header, the header of the only item, and that item.
-    fn envelope(&self, operation: &str, fields: &Value, skipped: u32) -> String {
-        let Source { environment, release, service } = &self.source;
+    /// Sends an event as three lines of JSON: the header, the header of the only item, and
+    /// that item.
+    fn send(&self, mut event: Value) {
         let mut id = [0; 16];
         // Without an ID, Sentry picks one.
         let _ = rand::fill(&mut id);
         let id = format!("{:032x}", u128::from_be_bytes(id));
         let now = Timestamp::now();
-        let mut extra = safe_fields(fields);
-        extra.insert("error".to_owned(), failure(fields).into());
-        extra.insert("skipped".to_owned(), skipped.into());
-        let event = json!({
-            "contexts": { "runtime": { "name": "rust" } },
-            "environment": environment,
-            "event_id": id,
-            "extra": extra,
-            "fingerprint": [service, operation],
-            "level": "error",
-            "message": operation,
-            "platform": "native",
-            "release": release,
-            "server_name": service,
-            "tags": {
-                "operation": operation.chars().take(200).collect::<String>(),
-                "service": service
-            },
-            "timestamp": now.as_millisecond() as f64 / 1000.0
-        });
+        event["contexts"] = json!({ "runtime": { "name": "rust" } });
+        event["environment"] = self.source.environment.as_str().into();
+        event["event_id"] = id.as_str().into();
+        event["level"] = "error".into();
+        event["platform"] = "native".into();
+        event["release"] = self.source.release.as_deref().into();
+        event["timestamp"] = (now.as_millisecond() as f64 / 1000.0).into();
         let header = json!({ "event_id": id, "sent_at": time::iso(now) });
-        format!("{header}\n{{\"type\":\"event\"}}\n{event}")
+        let envelope = format!("{header}\n{{\"type\":\"event\"}}\n{event}");
+        // Full only if Sentry is down, and then the container logs have to do.
+        let _ = self.jobs.try_send(Job::Send(envelope));
     }
 
     fn flush(&self, within: Duration) {
@@ -187,6 +214,11 @@ impl Reporter {
             let _ = wait.recv_timeout(within);
         }
     }
+}
+
+/// Sentry limits the length of a tag.
+fn shortened(operation: &str) -> String {
+    operation.chars().take(200).collect()
 }
 
 async fn deliver(address: Url, mut jobs: mpsc::Receiver<Job>) {
@@ -369,6 +401,30 @@ mod tests {
                 (&json!("Something else"), &json!(0)),
                 (&json!("Supabase is down"), &json!(49))
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn groups_by_logger_and_message_without_numbers() {
+        let (reporter, received) = sentry(StatusCode::OK).await;
+        reporter.report_grouped("clip-processor", "api_server", "Worker-1 failed after 2 tries");
+        reporter.report_grouped("clip-processor", "api_server", "Worker-3 failed after 9 tries");
+        let events = sent(reporter, &received).await;
+        assert_eq!(events.len(), 1);
+        let event = &events[0];
+        assert_eq!(event["message"], "Worker-1 failed after 2 tries");
+        assert_eq!(
+            event["fingerprint"],
+            json!(["clip-processor", "api_server", "Worker-N failed after N tries"])
+        );
+        assert_eq!(
+            event["tags"],
+            json!({ "operation": "Worker-N failed after N tries", "service": "clip-processor" })
+        );
+        assert_eq!(event["server_name"], "clip-processor");
+        assert_eq!(
+            event["extra"],
+            json!({ "message": "Worker-1 failed after 2 tries", "skipped": 0 })
         );
     }
 
