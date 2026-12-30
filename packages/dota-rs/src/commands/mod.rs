@@ -1,5 +1,6 @@
 //! Chat commands. Port of `packages/dota/src/twitch`.
 
+pub mod alt_accounts;
 pub mod answers;
 pub mod control;
 pub mod cooldowns;
@@ -10,6 +11,8 @@ pub mod live;
 pub mod number;
 pub mod parse;
 pub mod player;
+pub mod services;
+pub mod song;
 pub mod suggest;
 pub mod table;
 #[cfg(test)]

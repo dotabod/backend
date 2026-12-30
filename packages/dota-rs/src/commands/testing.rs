@@ -51,17 +51,25 @@ pub fn all_languages() -> I18n {
     I18n::new(&resources)
 }
 
-/// A database that gives every query the same rows and records what it was asked.
-pub async fn database(rows: Value) -> (Database, Arc<Mutex<Vec<String>>>) {
-    let sent = Arc::<Mutex<Vec<String>>>::default();
+type Sent = Arc<Mutex<Vec<String>>>;
+
+/// A server that gives every request the same answer and records what it was asked.
+pub async fn serve(answer: Value) -> (String, Sent) {
+    let sent = Sent::default();
     let record = Arc::clone(&sent);
     let app = Router::new().fallback(move |uri: Uri| async move {
         record.lock().expect("the log").push(uri.to_string());
-        rows.to_string()
+        answer.to_string()
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a free port");
     let url = format!("http://{}", listener.local_addr().expect("an address"));
     tokio::spawn(async move { axum::serve(listener, app).await });
+    (url, sent)
+}
+
+/// A database with the same rows for every query.
+pub async fn database(rows: Value) -> (Database, Sent) {
+    let (url, sent) = serve(rows).await;
     (Database::new(&url, "secret").expect("a client"), sent)
 }
 
