@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 import { compareRecordings } from './compare.js'
@@ -9,11 +10,14 @@ import { Stage } from './stage.js'
 import type { Scenario } from './stage.js'
 import { readVersion, SERVICES } from './versions.js'
 import type { Service, Version } from './versions.js'
-import { startWorld, until } from './world.js'
+import { closeWorldsOnExit, startWorld, until } from './world.js'
 
 const SETTLED_MS = 700
 // Most of a scenario is waiting, so several fit on a few cores.
-const WORLDS_AT_ONCE = 8
+const WORLDS_AT_ONCE = 12
+/** Keeps the scenarios of one service from all acting in the same moment. */
+const START_GAP_MS = 120
+const SCENARIOS_PER_WORLD = 20
 
 interface Group {
   name: string
@@ -61,6 +65,8 @@ const runGroup = async (
     version,
   })
   try {
+    await suite.prepare?.(world)
+    await Promise.all(scenarios.map(async ({ name, prepare }) => await prepare?.(world, name)))
     await world.start(async () => await suite.isReady(world.host))
     // Startup work goes on after the service first answers.
     const { recorder } = world.fakes
@@ -69,8 +75,13 @@ const runGroup = async (
       return isSettled && Date.now() - recorder.lastAnyAt() > SETTLED_MS ? true : null
     })
     await Promise.all(
-      scenarios.map(async (scenario) => {
-        const stage = new Stage(world, scenario.name, suite.snapshot)
+      scenarios.map(async (scenario, place) => {
+        await sleep(place * START_GAP_MS)
+        const stage = new Stage(
+          world,
+          scenario.name,
+          scenario.isStateless === true ? undefined : suite.snapshot
+        )
         try {
           await scenario.run(stage)
         } catch (error) {
@@ -89,7 +100,10 @@ const runGroup = async (
       await writeFile(`${logFolder}/${group.name}-${index}.log`, logs)
     }
     const refused = logs.match(/^Refused a connection.*$/gmu) ?? []
-    return { entries: [...world.fakes.recorder.entries], failures: [...failures, ...refused] }
+    return {
+      entries: [...world.fakes.recorder.entries],
+      failures: [...failures, ...refused, ...world.fakes.failures],
+    }
   } finally {
     await world.close()
   }
@@ -112,7 +126,13 @@ export const replay = async (
     .filter(({ alone }) => alone === true)
     .map((scenario) => ({ name: scenario.name, scenarios: [scenario] }))
   if (shared.length > 0) {
-    groups.push({ name: 'shared', scenarios: shared })
+    // Many scenarios fit in one service. A few services at once take less time.
+    const count = Math.ceil(shared.length / SCENARIOS_PER_WORLD)
+    const parts = Array.from({ length: count }, (_, part) => ({
+      name: `shared ${part + 1}`,
+      scenarios: shared.filter((_scenario, index) => index % count === part),
+    }))
+    groups.unshift(...parts)
   }
   const runs: Run[] = versions.map(() => ({ entries: [], failures: [] }))
   // Both versions of a group run side by side, so they see the same machine.
@@ -181,27 +201,31 @@ const main = async (): Promise<void> => {
       console.log(`${owner} › ${step} +${time} ${channel} ${output} ${JSON.stringify(data)}`)
     }
   }
-  const differences = compareRecordings(runs[0].entries, runs[1].entries)
-  for (const { details, place } of differences) {
-    console.log(`${place}\n    ${details.join('\n    ')}`)
-  }
   for (const [index, { entries, failures }] of runs.entries()) {
     console.log(`${versionNames[index]}: ${entries.length} outputs recorded`)
     for (const failure of failures) {
       console.log(`  failed: ${failure}`)
     }
   }
+  // Without all scenarios on both sides, most differences would only repeat the failure.
+  const isComplete = runs.every(({ failures }) => failures.length === 0)
+  const differences = isComplete ? compareRecordings(runs[0].entries, runs[1].entries) : []
+  for (const { details, place } of differences) {
+    console.log(`${place}\n    ${details.join('\n    ')}`)
+  }
   const seconds = Math.round((Date.now() - startedAt) / 1000)
-  console.log(
-    `${differences.length} differences between ${versionNames.join(' and ')} in ${seconds} s`
-  )
-  if (differences.length > 0 || runs.some(({ failures }) => failures.length > 0)) {
+  const outcome = isComplete ? `${differences.length} differences` : 'No comparison'
+  console.log(`${outcome} between ${versionNames.join(' and ')} in ${seconds} s`)
+  if (differences.length > 0 || !isComplete) {
     process.exitCode = 1
   }
 }
 
 if (process.argv[1]?.endsWith('replay.ts')) {
+  closeWorldsOnExit()
   await main()
   // Sockets to the stopped services may still be closing.
-  process.exit()
+  process.stdout.write('', () => {
+    process.exit()
+  })
 }

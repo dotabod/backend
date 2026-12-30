@@ -29,6 +29,8 @@ export class Upstreams {
   patches: Json[] = [{ patch_name: '7.40', patch_number: '7.40', patch_timestamp: 1_765_000_000 }]
   /** What Steam reports about a live match, by server ID. */
   readonly realtimeStats = new Map<string, Reply[]>()
+  /** The reply to a request for Steam's servers, or null to leave it unanswered. */
+  steamDirectory: Reply | null = { status: 503 }
   /** Last.fm replies by user name. */
   readonly tracks = new Map<string, Json>()
   /** Vision replies by match ID. */
@@ -38,7 +40,7 @@ export class Upstreams {
     this.recorder = recorder
   }
 
-  /** Returns null for a path that belongs to another fake. */
+  /** Returns null for a request that stays unanswered. */
   answer(call: Call): Reply | null {
     const [, service, ...rest] = call.path.split('/')
     const path = rest.join('/')
@@ -85,12 +87,13 @@ export class Upstreams {
         return ok({ patches: this.patches, success: true })
       }
       default: {
-        return null
+        this.recorder.add('unexpected', `${call.method} ${call.path}`, call.body)
+        return { status: 404 }
       }
     }
   }
 
-  private answerSteam(path: string, query: Record<string, string>): Reply {
+  private answerSteam(path: string, query: Record<string, string>): Reply | null {
     this.recorder.add('steam-api', path, query, [query.server_steam_id])
     if (path.startsWith('ISteamUser/GetPlayerSummaries')) {
       const players = query.steamids.split(',').map((steamid) => ({
@@ -104,6 +107,6 @@ export class Upstreams {
       return takeReply(this.realtimeStats.get(query.server_steam_id)) ?? { status: 400 }
     }
     // Without a server list the Steam client cannot log in.
-    return { status: 503 }
+    return this.steamDirectory
   }
 }

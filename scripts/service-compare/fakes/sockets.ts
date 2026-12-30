@@ -16,6 +16,10 @@ const acknowledgeSchema = z.custom<Acknowledge>(
   (value) => value instanceof Object && 'call' in value
 )
 
+/** Every text and number in the arguments, because any of them can be an ID. */
+const collectIds = (value: Json): string[] =>
+  value instanceof Object ? Object.values(value).flatMap(collectIds) : [String(value)]
+
 /** A Socket.IO server in the place of another service. It records and answers what it gets. */
 export const serveSocket = (name: string, recorder: Recorder, answers: Map<string, Answer>) => {
   const http: Server = createServer()
@@ -29,7 +33,7 @@ export const serveSocket = (name: string, recorder: Recorder, answers: Map<strin
       const acknowledge = acknowledgeSchema.safeParse(args.at(-1)).data
       const values = z.array(z.json()).parse(acknowledge === undefined ? args : args.slice(0, -1))
       if (event !== 'getVersion') {
-        recorder.add(name, event, values, values.flat().map(String))
+        recorder.add(name, event, values, collectIds(values))
       }
       const answer = answers.get(event)?.(values) ?? null
       if (acknowledge !== undefined && answer !== null) {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
-import type { Row } from '../json.js'
+import { asText } from '../json.js'
+import type { Json, Row } from '../json.js'
 
 export interface Change {
   kind: 'DELETE' | 'INSERT' | 'UPDATE'
@@ -31,6 +32,10 @@ const ownedByUser = (table: string, one = false): Relation => ({
 export const RELATIONS = new Map<string, Map<string, Relation>>([
   [
     'admin',
+    new Map([['users', { column: 'id', one: true, parentColumn: 'userId', table: 'users' }]]),
+  ],
+  [
+    'steam_accounts',
     new Map([['users', { column: 'id', one: true, parentColumn: 'userId', table: 'users' }]]),
   ],
   [
@@ -183,8 +188,16 @@ const DEFAULTS = new Map<string, () => Row>([
 
 type Listener = (change: Change) => void
 
+const addToIndex = (index: Map<string, Set<Row>>, value: Json | undefined, row: Row): void => {
+  const text = asText(value ?? null)
+  const rows = index.get(text) ?? new Set()
+  index.set(text, rows.add(row))
+}
+
 /** Tables in memory with the defaults and unique columns the services depend on. */
 export class Database {
+  /** Rows by the text of a column, for each table and column that was searched before. */
+  private readonly indexes = new Map<string, Map<string, Map<string, Set<Row>>>>()
   private readonly listeners: Listener[] = []
   private readonly tables = new Map<string, Set<Row>>()
 
@@ -206,7 +219,25 @@ export class Database {
     const row: Row = { ...DEFAULTS.get(table)?.(), ...values }
     row.id ??= this.createId(table, row)
     this.rows(table).add(row)
+    for (const [column, index] of this.indexes.get(table) ?? []) {
+      addToIndex(index, row[column], row)
+    }
     return row
+  }
+
+  /** Rows with this text in a column. */
+  find(table: string, column: string, text: string): Row[] {
+    const tableIndexes = this.indexes.get(table) ?? new Map<string, Map<string, Set<Row>>>()
+    this.indexes.set(table, tableIndexes)
+    let index = tableIndexes.get(column)
+    if (index === undefined) {
+      index = new Map()
+      tableIndexes.set(column, index)
+      for (const row of this.rows(table)) {
+        addToIndex(index, row[column], row)
+      }
+    }
+    return [...(index.get(text) ?? [])]
   }
 
   /** Returns null if the row breaks a unique constraint. */
@@ -222,11 +253,20 @@ export class Database {
   update(table: string, row: Row, values: Row): void {
     const old = { ...row }
     Object.assign(row, values)
+    for (const [column, index] of this.indexes.get(table) ?? []) {
+      if (old[column] !== row[column]) {
+        index.get(asText(old[column] ?? null))?.delete(row)
+        addToIndex(index, row[column], row)
+      }
+    }
     this.publish({ kind: 'UPDATE', old, record: { ...row }, set: values, table })
   }
 
   delete(table: string, row: Row): void {
     this.rows(table).delete(row)
+    for (const [column, index] of this.indexes.get(table) ?? []) {
+      index.get(asText(row[column] ?? null))?.delete(row)
+    }
     this.publish({ kind: 'DELETE', old: { ...row }, record: {}, set: {}, table })
   }
 
@@ -234,12 +274,10 @@ export class Database {
     if (columns.length === 0) {
       return undefined
     }
-    for (const row of this.rows(table)) {
-      if (columns.every((column) => row[column] === values[column])) {
-        return row
-      }
-    }
-    return undefined
+    const [first] = columns
+    return this.find(table, first, asText(values[first] ?? null)).find((row) =>
+      columns.every((column) => row[column] === values[column])
+    )
   }
 
   private publish(change: Change): void {
@@ -253,8 +291,7 @@ export class Database {
     const owner = row.userId ?? row.user_id ?? null
     const identity = UNIQUE.get(table)?.map((column) => row[column]) ?? [
       owner,
-      [...this.rows(table)].filter((other) => (other.userId ?? other.user_id ?? null) === owner)
-        .length,
+      this.find(table, row.user_id === undefined ? 'userId' : 'user_id', asText(owner)).length,
     ]
     const digest = createHash('sha1')
       .update(JSON.stringify([table, identity]))

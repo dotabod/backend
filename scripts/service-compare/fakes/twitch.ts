@@ -1,9 +1,13 @@
+import { createHmac, randomBytes } from 'node:crypto'
+
 import { z } from 'zod'
 
 import { asText, rowSchema } from '../json.js'
 import type { Json, Row } from '../json.js'
 import type { Recorder } from '../recorder.js'
 import type { Call, Reply } from './http.js'
+
+export const EXTENSION_SECRET = randomBytes(24).toString('hex')
 
 interface Prediction {
   [key: string]: Json
@@ -16,6 +20,23 @@ export const twitchError = (status: number, message: string): Reply => ({
   body: { error: 'Error', message, status },
   status,
 })
+
+const decode = (part: string): Json =>
+  z.json().parse(JSON.parse(Buffer.from(part, 'base64url').toString()))
+
+/** Extension calls carry a signed token, whose contents matter more than its text. */
+const readToken = (token: string): Json => {
+  const [header, claims, signature] = token.split('.')
+  if (signature === undefined) {
+    return token
+  }
+  const expected = createHmac('sha256', EXTENSION_SECRET).update(`${header}.${claims}`)
+  return {
+    claims: decode(claims),
+    header: decode(header),
+    isSigned: signature === expected.digest('base64url'),
+  }
+}
 
 // Twitch sends these with every reply, and clients stop sending requests without them.
 const rateLimit = () => ({
@@ -38,6 +59,8 @@ export class Twitch {
   private readonly recorder: Recorder
   conduits: Row[] = [{ id: 'conduit-000000000001', shard_count: 1 }]
   readonly live = new Map<string, string>()
+  /** Called for every request, for example to measure how long a service takes. */
+  onCall: ((route: string, channel: string) => void) | null = null
   pageSize = 100
   readonly subscriberMode = new Set<string>()
   subscriptions: Row[] = []
@@ -82,8 +105,9 @@ export class Twitch {
       query.id,
     ]
     const channel = asText(ids.find((id) => id !== undefined) ?? '')
-    const bearer = (call.headers.authorization ?? '').replace('Bearer ', '')
+    const bearer = readToken((call.headers.authorization ?? '').replace('Bearer ', ''))
     this.recorder.add('helix', `${call.method} ${route}`, { bearer, body, query }, [channel])
+    this.onCall?.(`${call.method} ${route}`, channel)
     const planned = this.planned.get(`${call.method} ${route} ${channel}`)?.shift()
     const reply = planned ?? this.usualReply(`${call.method} ${route}`, channel, body, query)
     return { ...reply, headers: { ...rateLimit(), ...reply.headers } }

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { rowSchema } from './json.js'
+import { asText, rowSchema } from './json.js'
 import type { Json, Row } from './json.js'
 import type { Entry } from './recorder.js'
 
@@ -8,6 +8,8 @@ import type { Entry } from './recorder.js'
 const TIME_TOLERANCE_MS = 1700
 /** Requests closer together than this may have been sent at the same time. */
 const SEQUENCE_GAP_MS = 100
+/** dota looks at its delayed messages once a second, so close ones can change places. */
+const QUEUE_GAP_MS = 1100
 /** Channels where one connection keeps events of the same name in order. */
 const SOCKETS = new Set(['client', 'overlay', 'steam', 'twitch-chat', 'twitch-events'])
 const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|\+00:00)$/u
@@ -41,6 +43,10 @@ const readTime = (value: Json): number | null => {
   }
   return z.string().safeParse(value).success && !ISO_TIME.test(text) ? null : time
 }
+
+/** Whole seconds until a moment, which can turn over between two versions. */
+const COUNTDOWNS = new Set(['expireS', 'maxS', 'minS'])
+const BACKGROUND_SETTING = /_(?:first|last)_seen_at$/u
 
 interface Side {
   at: number
@@ -94,6 +100,10 @@ export const findDifferences = (left: Side, right: Side, path = ''): string[] =>
   }
   return [...new Set([...Object.keys(leftRow), ...Object.keys(rightRow)])].flatMap((key) => {
     const place = path === '' ? key : `${path}.${key}`
+    const seconds = Math.abs(Number(leftRow[key]) - Number(rightRow[key]))
+    if (COUNTDOWNS.has(key) && seconds <= 1) {
+      return []
+    }
     if (!Object.hasOwn(leftRow, key) || !Object.hasOwn(rightRow, key)) {
       return [`${place}: ${show(leftRow[key])} became ${show(rightRow[key])}`]
     }
@@ -127,6 +137,10 @@ const entryDifferences = (left: Entry, right: Entry): string[] => {
 
 const describe = (entry: Entry): string => `${entry.name} ${show(entry.data)}`
 
+/** A message by dota that answers no command, and so may have waited in its queue. */
+const isQueued = ({ channel, data, name }: Entry): boolean =>
+  channel === 'twitch-chat' && name === 'say' && Array.isArray(data) && data.length < 4
+
 interface Match {
   left: Entry
   right: Entry
@@ -140,9 +154,11 @@ const findSwap = (matches: Match[]): string | null => {
       if (later.rightIndex > first.rightIndex) {
         return false
       }
-      const isSameStream = first.left.name === later.left.name && SOCKETS.has(first.left.channel)
+      const isDelayed = isQueued(first.left) || isQueued(later.left)
+      const isSameStream =
+        !isDelayed && first.left.name === later.left.name && SOCKETS.has(first.left.channel)
       const gap = Math.min(later.left.at - first.left.at, first.right.at - later.right.at)
-      return isSameStream || gap > SEQUENCE_GAP_MS
+      return isSameStream || gap > (isDelayed ? QUEUE_GAP_MS : SEQUENCE_GAP_MS)
     })
     if (second !== undefined) {
       return `other order: ${describe(second.left)} came before ${describe(first.left)}`
@@ -183,11 +199,22 @@ const compareStreams = (left: Entry[], right: Entry[], ordered: boolean): string
   return swap === null ? details : [...details, swap]
 }
 
-const groupEntries = (entries: Entry[]): Map<string, Entry[]> =>
+// The service writes these for all streamers together, whenever a shared timer fires.
+const isBackground = ({ channel, data }: Entry): boolean => {
+  const { row } = rowSchema.safeParse(data).data ?? {}
+  const key = rowSchema.safeParse(row).data?.key ?? ''
+  return channel === 'database' && BACKGROUND_SETTING.test(asText(key))
+}
+
+const groupEntries = (entries: Entry[]): Map<string, Entry[]> => {
+  const moved = entries.map((entry) =>
+    isBackground(entry) ? { ...entry, step: 'any time', time: null } : entry
+  )
   // Writes to different tables, and entries without a scenario, have no order between them.
-  Map.groupBy(entries, ({ channel, name, owner, step }) =>
+  return Map.groupBy(moved, ({ channel, name, owner, step }) =>
     [owner === '' ? 'shared' : owner, step, channel === 'database' ? name : channel].join(' › ')
   )
+}
 
 /** Requests that repeat for as long as a run lasts. The first of each kind counts. */
 const REPEATING = new Set(['heartbeat', 'steam-api'])

@@ -22,7 +22,10 @@ export interface Reply {
 }
 
 /** Serves JSON replies. A handler that returns null leaves the request unanswered. */
-export const serveJson = (handle: (call: Call) => Promise<Reply | null> | Reply | null): Server =>
+export const serveJson = (
+  handle: (call: Call) => Promise<Reply | null> | Reply | null,
+  onFailure: (failure: string) => void = console.error
+): Server =>
   createServer((request, response) => {
     const answer = async (): Promise<void> => {
       try {
@@ -45,7 +48,7 @@ export const serveJson = (handle: (call: Call) => Promise<Reply | null> | Reply 
         })
         response.end(request.method === 'HEAD' ? undefined : body)
       } catch (error) {
-        console.error('A fake failed to answer', request.method, request.url, error)
+        onFailure(`A fake failed to answer ${request.method} ${request.url}: ${String(error)}`)
         response.writeHead(500).end()
       }
     }

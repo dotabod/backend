@@ -60,8 +60,9 @@ const project = (database: Database, table: string, row: Row, columns: Column[])
       if (relation === undefined) {
         throw new Error(`No relation from ${table} to ${name}`)
       }
-      const rows = [...database.rows(relation.table)]
-        .filter((other) => other[relation.column] === row[relation.parentColumn])
+      const parent = asText(row[relation.parentColumn] ?? null)
+      const rows = database
+        .find(relation.table, relation.column, parent)
         .map((other) => project(database, relation.table, other, embed))
       projected[alias] = relation.one ? (rows[0] ?? null) : rows
     }
@@ -134,7 +135,12 @@ const matches = (value: Json, filter: string): boolean => {
 
 const findRows = (database: Database, table: string, query: URLSearchParams): Row[] => {
   const filters = [...query].filter(([key]) => !OPTIONS.has(key))
-  let rows = [...database.rows(table)].filter((row) =>
+  const exact = filters.find(([, filter]) => filter.startsWith('eq.'))
+  const candidates =
+    exact === undefined
+      ? [...database.rows(table)]
+      : database.find(table, exact[0], exact[1].slice(3))
+  let rows = candidates.filter((row) =>
     filters.every(([column, filter]) => matches(row[column] ?? null, filter))
   )
   const order = query.get('order')
@@ -160,10 +166,10 @@ const groupBets = (database: Database, { channel_id, start_date }: Row): Row[] =
     'providerAccountId',
   ])
   const groups = new Map<string, Row>()
-  for (const match of database.rows('matches')) {
+  for (const match of database.find('matches', 'userId', asText(account?.userId ?? null))) {
     const isResult = match.won !== null && [0, 7].includes(Number(match.lobby_type ?? -1))
     const isRecent = compare(match.created_at, asText(start_date)) >= 0
-    if (match.userId !== account?.userId || !isResult || !isRecent) {
+    if (!isResult || !isRecent) {
       continue
     }
     const { is_doubledown, is_party, lobby_type, won } = match

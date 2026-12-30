@@ -11,7 +11,11 @@ export interface Scenario {
   /** Needs a service of its own, because it disturbs the other scenarios. */
   alone?: boolean
   env?: Record<string, string>
+  /** Leaves out what is stored after each step, for long lists of questions. */
+  isStateless?: boolean
   name: string
+  /** Fills Redis and MongoDB before the service starts. */
+  prepare?: (world: World, owner: string) => Promise<void>
   run: (stage: Stage) => Promise<void>
   /** Data that exists before the service starts. */
   seed?: (fakes: Fakes, owner: string) => void

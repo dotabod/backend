@@ -55,15 +55,13 @@ export const startFakes = async (address: string) => {
       recorder.add('heartbeat', call.path, { msg, status })
       return { body: { ok: true }, status: 200 }
     }
-    const reply = upstreams.answer(call)
-    if (reply === null) {
-      recorder.add('unexpected', `${call.method} ${call.path}`, call.body)
-      return { status: 404 }
-    }
-    return reply
+    return upstreams.answer(call)
   }
 
-  const http = serveJson(answer)
+  const failures: string[] = []
+  const http = serveJson(answer, (failure) => {
+    failures.push(failure)
+  })
   const realtime = serveRealtime(http, database)
   const eventsub = serveEventSub(http, recorder, `ws://fakes:${HTTP_PORT}/eventsub`)
   const version: [string, Answer] = ['getVersion', () => [VERSION]]
@@ -102,6 +100,8 @@ export const startFakes = async (address: string) => {
     failDatabase: (reply: Reply | null): void => {
       databaseOutage = reply
     },
+    /** Requests that a fake could not answer. Any of them makes a comparison worthless. */
+    failures,
     realtime,
     recorder,
     /** Replies of the steam service by event name. */

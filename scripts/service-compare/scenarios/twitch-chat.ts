@@ -14,6 +14,8 @@ const COMMAND = '!np'
 const CHAT = 'channel.chat.message'
 const QUESTION = 'Win?'
 const YES = 'Yes'
+const ONLINE = 'stream.online'
+const OFFLINE = 'stream.offline'
 const PARENT = 'parent-1'
 const POLL_END = 'channel.poll.end'
 const PREDICTION_END = 'channel.prediction.end'
@@ -144,19 +146,19 @@ const incoming: Scenario[] = [
     const { id } = channelOf(stage.owner)
     const online = { broadcaster_user_id: id, started_at: new Date().toISOString(), type: 'live' }
     await stage.step('online', () => {
-      notify(stage, 'stream.online', online)
+      notify(stage, ONLINE, online)
     })
     await stage.step(
       'offline right after online',
       () => {
-        notify(stage, 'stream.offline', { broadcaster_user_id: id })
+        notify(stage, OFFLINE, { broadcaster_user_id: id })
       },
       { wait: 10_500 }
     )
     await stage.step(
       'offline',
       () => {
-        notify(stage, 'stream.offline', { broadcaster_user_id: id })
+        notify(stage, OFFLINE, { broadcaster_user_id: id })
       },
       { wait: 10_500 }
     )
@@ -173,7 +175,7 @@ const incoming: Scenario[] = [
     })
     await stage.step('unknown channel', () => {
       notify(stage, UPDATE, { user_id: '999', user_login: 'nobody', user_name: 'Nobody' })
-      notify(stage, 'stream.online', { broadcaster_user_id: '999', started_at: '2026-01-01' })
+      notify(stage, ONLINE, { broadcaster_user_id: '999', started_at: '2026-01-01' })
     })
     await stage.step('grant and revoke', () => {
       const client = { client_id: 'client-id', user_id: id }
@@ -186,8 +188,8 @@ const incoming: Scenario[] = [
     const { id } = channelOf(stage.owner)
     const { eventsub } = stage.fakes
     await stage.step('several at once', () => {
-      eventsub.revoke('stream.online', { broadcaster_user_id: id })
-      eventsub.revoke('stream.offline', { broadcaster_user_id: id })
+      eventsub.revoke(ONLINE, { broadcaster_user_id: id })
+      eventsub.revoke(OFFLINE, { broadcaster_user_id: id })
       eventsub.revoke(UPDATE, { user_id: id })
       eventsub.revoke(UPDATE, {})
     })

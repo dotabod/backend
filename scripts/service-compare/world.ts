@@ -12,11 +12,14 @@ import {
   leaveNetwork,
   removeContainer,
   removeNetwork,
+  resumeContainer,
   startContainer,
+  stopContainer,
 } from './docker.js'
 import type { ContainerOptions } from './docker.js'
 import { startFakes } from './fakes/index.js'
 import type { Fakes } from './fakes/index.js'
+import { EXTENSION_SECRET } from './fakes/twitch.js'
 import { createRedis, MongoClient } from './packages.js'
 import type { Service, Version } from './versions.js'
 
@@ -29,6 +32,7 @@ const HEARTBEATS = ['', '_EVENTSUB', '_GC', '_REDIS', '_STEAM', '_SUPABASE']
 
 // Every address is a container beside the service and every credential is made up.
 const ENVIRONMENT = {
+  COMMIT_HASH: 'compare',
   DB_SECRET: 'database-secret',
   DB_URL: FAKES,
   DEEPL_KEY: 'deepl-key:fx',
@@ -56,7 +60,7 @@ const ENVIRONMENT = {
   TWITCH_CLIENT_ID: 'client-id',
   TWITCH_CLIENT_SECRET: 'client-secret',
   TWITCH_EXT_CLIENT_ID: 'extension-id',
-  TWITCH_EXT_SECRET: Buffer.from('extension-secret').toString('base64'),
+  TWITCH_EXT_SECRET: Buffer.from(EXTENSION_SECRET).toString('base64'),
   TWITCH_GQL_URL: `${FAKES}/gql`,
   VISION_API_HOST: 'vision.invalid',
   VISION_API_KEY: 'vision-key',
@@ -94,6 +98,25 @@ export const until = async <T>(
   return await attempt()
 }
 
+const openWorlds = new Set<() => Promise<void>>()
+
+/** Removes the containers and networks of every world when the process is told to stop. */
+export const closeWorldsOnExit = (): void => {
+  const stop = async (): Promise<void> => {
+    await Promise.allSettled(
+      [...openWorlds].map(async (close) => {
+        await close()
+      })
+    )
+    process.exit(1)
+  }
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      void stop()
+    })
+  }
+}
+
 export interface WorldOptions {
   cpus?: number
   env?: Record<string, string>
@@ -114,7 +137,7 @@ export const startWorld = async (options: WorldOptions) => {
   const closers: (() => Promise<void> | void)[] = []
   const serviceName = `${prefix}-service`
 
-  const close = async (): Promise<void> => {
+  const removeAll = async (): Promise<void> => {
     await Promise.allSettled(
       closers.map(async (closer) => {
         await closer()
@@ -123,6 +146,13 @@ export const startWorld = async (options: WorldOptions) => {
     await Promise.all(containers.map(removeContainer))
     await leaveNetwork(prefix, hostname())
     await removeNetwork(prefix)
+  }
+  let closing: Promise<void> | null = null
+  // The end of a run and a signal to stop can both ask for this.
+  const close = async (): Promise<void> => {
+    closing ??= removeAll()
+    await closing
+    openWorlds.delete(close)
   }
 
   const start = async (
@@ -160,6 +190,7 @@ export const startWorld = async (options: WorldOptions) => {
     return mongo.db()
   }
 
+  openWorlds.add(close)
   await createNetwork(prefix)
   try {
     const address = await joinNetwork(prefix, hostname(), 'fakes')
@@ -179,6 +210,24 @@ export const startWorld = async (options: WorldOptions) => {
       await start('service', { command, cpus, env, image, memoryMb, volumes })
     }
 
+    const waitUntilReady = async (isReady: () => Promise<boolean>): Promise<void> => {
+      await until(`${service} to answer`, async () => {
+        try {
+          if (await isReady()) {
+            return true
+          }
+        } catch {
+          // Not listening yet.
+        }
+        const { ExitCode, Running } = await containerState(serviceName)
+        if (!Running) {
+          const logs = await containerLogs(serviceName)
+          throw new Error(`${service} stopped with code ${ExitCode}\n${logs}`)
+        }
+        return null
+      })
+    }
+
     return {
       address: `${serviceName}:${PORTS[service]}`,
       close,
@@ -189,25 +238,16 @@ export const startWorld = async (options: WorldOptions) => {
       name: serviceName,
       redis,
       redisName: `${prefix}-redis`,
+      /** Stops the service as a new release would, and starts it again. */
+      restart: async (isReady: () => Promise<boolean>): Promise<void> => {
+        await stopContainer(serviceName)
+        await resumeContainer(serviceName)
+        await waitUntilReady(isReady)
+      },
       /** Starts the service and returns how many milliseconds it took to answer. */
       start: async (isReady: () => Promise<boolean>): Promise<number> => {
         await startService()
-        await until(`${service} to answer`, async () => {
-          try {
-            if (await isReady()) {
-              return true
-            }
-          } catch {
-            // Not listening yet.
-          }
-          const { ExitCode, Running } = await containerState(serviceName)
-          if (!Running) {
-            throw new Error(
-              `${service} stopped with code ${ExitCode}\n${await containerLogs(serviceName)}`
-            )
-          }
-          return null
-        })
+        await waitUntilReady(isReady)
         const readyAt = Date.now()
         const { StartedAt } = await containerState(serviceName)
         return readyAt - Date.parse(StartedAt)

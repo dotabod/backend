@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { request } from 'node:http'
 import type { IncomingMessage } from 'node:http'
 import { buffer } from 'node:stream/consumers'
@@ -77,9 +78,26 @@ export interface ContainerOptions {
   volumes?: string[]
 }
 
-/** Creates a network without a route to the outside. */
-export const createNetwork = async (name: string): Promise<void> => {
-  await run('POST', '/networks/create', { Driver: 'bridge', Internal: true, Name: name })
+/**
+ * Creates a network without a route to the outside. Docker only has about thirty networks of
+ * its usual size, and several comparisons can run at once, so each gets a small one.
+ */
+export const createNetwork = async (name: string, attempts = 5): Promise<void> => {
+  const subnet = `10.213.${randomInt(256)}.${randomInt(16) * 16}/28`
+  try {
+    await run('POST', '/networks/create', {
+      Driver: 'bridge',
+      IPAM: { Config: [{ Subnet: subnet }] },
+      Internal: true,
+      Name: name,
+    })
+  } catch (error) {
+    // Another comparison may have the same one.
+    if (attempts <= 1) {
+      throw error
+    }
+    await createNetwork(name, attempts - 1)
+  }
 }
 
 export const removeNetwork = async (name: string): Promise<void> => {
@@ -167,11 +185,36 @@ export const containerLogs = async (name: string): Promise<string> => {
   return parts.join('')
 }
 
-/** Reads one file from a container. Works in images without a shell. */
-export const readFileInContainer = async (name: string, path: string): Promise<string> => {
+const TAR_BLOCK = 512
+
+/** Reads the files under a path in a container. Works in images without a shell. */
+const readFiles = async (name: string, path: string): Promise<Map<string, Buffer>> => {
   const response = await send('GET', `/containers/${name}/archive?path=${encodeURIComponent(path)}`)
-  // A tar archive with one file: a header of 512 bytes with an octal size, then the contents.
   const archive = await buffer(response)
-  const size = Number.parseInt(archive.toString('latin1', 124, 135), 8)
-  return archive.toString('utf-8', 512, 512 + size)
+  const files = new Map<string, Buffer>()
+  // Each entry is a header with an octal size, then the contents in whole blocks.
+  let at = 0
+  while (at + TAR_BLOCK <= archive.length && archive[at] !== 0) {
+    const file = archive.toString('utf-8', at, at + 100).replace(/\0.*$/su, '')
+    const size = Number.parseInt(archive.toString('latin1', at + 124, at + 135), 8)
+    at += TAR_BLOCK
+    files.set(file, archive.subarray(at, at + size))
+    at += Math.ceil(size / TAR_BLOCK) * TAR_BLOCK
+  }
+  return files
+}
+
+export const readFileInContainer = async (name: string, path: string): Promise<string> => {
+  const files = await readFiles(name, path)
+  const [contents] = files.values()
+  return contents.toString()
+}
+
+/** Bytes of a program or a folder of scripts, without source maps. */
+export const programSize = async (name: string, path: string): Promise<number> => {
+  let bytes = 0
+  for (const [file, contents] of await readFiles(name, path)) {
+    bytes += file.endsWith('.map') ? 0 : contents.length
+  }
+  return bytes
 }

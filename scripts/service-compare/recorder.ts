@@ -70,7 +70,7 @@ export class Recorder {
       name,
       owner,
       step: step.name,
-      time: step.isTimed ? at - step.at : null,
+      time: step.isTimed && owner !== '' ? at - step.at : null,
     })
   }
 }
