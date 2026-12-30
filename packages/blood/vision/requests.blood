@@ -267,7 +267,7 @@ fn App.recognize(app: App, wanted: vision.process.Wanted) -> Option<std.json.Val
     needs { vision.app.Io }
     fails { vision.clips.Failed }
 {
-    let .Some(media) = app.media() else { return .None }
+    let media = app.media()
     let result = media.with { held => try vision.process.run(held, wanted) }
     media.release()
     match move result {

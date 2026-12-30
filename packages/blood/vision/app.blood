@@ -143,7 +143,7 @@ priv fn App.initialize_now(app: App) -> bool needs { vision.app.Io } {
             vision.log.error(NAME, "Failed to load hero templates", "")
             return false
         }
-        if app.build_media(move templates) is .Some(made) { app.keep_media(move made) } else { return false }
+        app.keep_media(app.build_media(move templates))
     }
     vision.log.info(NAME, "Successfully loaded templates for ${heroes.len()} heroes")
 
@@ -186,32 +186,26 @@ priv fn App.keep_media(app: App, move made: std.sync.Shared<vision.process.Media
     }
 }
 
-priv fn App.build_media(app: App, move templates: vision.recognition.Templates) -> Option<std.sync.Shared<vision.process.Media>>
+priv fn App.build_media(app: App, move templates: vision.recognition.Templates) -> std.sync.Shared<vision.process.Media>
     needs { vision.app.Io }
 {
-    let built = try vision.recognition.Recognizer.new(app.config.font, app.config.settings.clone(), move templates)
-    match move built {
-        .Ok(recognizer) => .Some(std.sync.Shared.new(vision.process.Media {
-            clips: app.config.clips.clone(),
-            live: app.config.live.clone(),
-            recognizer,
-        })),
-        .Err(bad) => {
-            vision.log.error(NAME, "Could not load the rank font", bad.path)
-            .None
-        },
-    }
+    let recognizer = vision.recognition.Recognizer.new(app.config.font, app.config.settings.clone(), move templates)
+    std.sync.Shared.new(vision.process.Media {
+        clips: app.config.clips.clone(),
+        live: app.config.live.clone(),
+        recognizer,
+    })
 }
 
 /// What processing needs. Without portraits it still reads drafts and names, and tries to load
 /// them again the next time.
-pub fn App.media(app: App) -> Option<std.sync.Shared<vision.process.Media>> needs { vision.app.Io } {
-    if app.held_media() is .Some(held) { return .Some(move held) }
+pub fn App.media(app: App) -> std.sync.Shared<vision.process.Media> needs { vision.app.Io } {
+    if app.held_media() is .Some(held) { return move held }
     let built = vision.heroes.templates(app.config.heroes, app.config.settings)
     if move built is .Some(templates) {
-        let .Some(made) = app.build_media(move templates) else { return .None }
+        let made = app.build_media(move templates)
         app.keep_media(made.share())
-        return .Some(move made)
+        return move made
     }
     app.build_media(vision.recognition.Templates.new(app.config.settings))
 }
@@ -255,7 +249,7 @@ pub fn App.reset_stuck(app: App) -> u64 needs { vision.app.Io } {
     ids.len()
 }
 
-priv fn pause(ms: u64) -> bool needs { std.sys.Clock, std.tasks.Tasks } {
+priv fn pause(ms: u64) -> bool needs { std.tasks.Tasks } {
     std.tasks.sleep(std.time.nanos(ms * 1_000_000)) ?? return false
     true
 }
