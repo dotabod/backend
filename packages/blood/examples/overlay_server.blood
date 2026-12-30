@@ -1,0 +1,99 @@
+/// An overlay server with one made-up streamer, for `rust-overlay.test.ts`. Prints its port.
+namespace examples.overlay_server
+
+priv const RECORD_ROOM: str = "profile-wl:7"
+
+priv enum Kind { Overlay, Diagnostic, Preview, Profile }
+
+priv fn text_of(auth: std.json.Value, key: str) -> str {
+    if auth.get_view(key) is .Some(field) { field.as_str() ?? "" } else { "" }
+}
+
+priv fn kind_of(auth: std.json.Value) -> Kind {
+    match text_of(auth, "client") {
+        "setup-diagnostic" => .Diagnostic,
+        "win-loss" => .Preview,
+        "profile-wl" => .Profile,
+        _ => .Overlay,
+    }
+}
+
+priv fn may_join(auth: std.json.Value) -> bool {
+    text_of(auth, "token") == "token" || (kind_of(auth) is .Profile && text_of(auth, "twitchId") == "7")
+}
+
+priv fn json(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+
+priv fn answer_record(may_preview: bool, request: std.json.Value, seen: u64) -> std.json.Value {
+    let days = if request.get_view("statsDays") is .Some(days) { days.encode() } else { "null" }
+    if days != "null" && !may_preview {
+        return json(r#"{"error":"Stats window overrides are only available in settings"}"#)
+    }
+    json("{\"days\":$days,\"seen\":$seen}")
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let listener = common.web.listen(0)?
+        let port = std.sys.Net.local_port(listener) ?? 0
+        let waker = common.web.Waker.new()
+        defer waker.release()
+        let hub = common.web.Hub.open(move listener, waker, common.web.Options {})?
+        defer hub.close_all()
+        let sockets = common.sockets.Server.new(common.sockets.Options {
+            ping_interval_ms: 15_000,
+            ping_timeout_ms: 60_000,
+            origins: ["https://dotabod.com"],
+        })?
+        let previews: Map<common.sockets.Socket, bool> = Map.new()
+        let seen: u64 = 0
+        std.sys.Stdio.write_out("$port\n")?
+        while true {
+            let event = hub.next()?
+            if !common.sockets.Server.wants(event) {
+                if event is .Request { conn, .. } { hub.reply(conn, common.web.Reply { status: 404 }) }
+                continue
+            }
+            sockets.handle(mut hub, move event)
+            while sockets.next() is .Some(next) {
+                match move next {
+                    .Joining { socket, auth } => {
+                        if !may_join(auth) {
+                            sockets.refuse(mut hub, socket, "Invalid token")
+                            continue
+                        }
+                        sockets.accept(mut hub, socket)
+                        let kind = kind_of(auth)
+                        match kind {
+                            .Diagnostic => {
+                                sockets.emit_to(mut hub, "token", "diagnostic-overlay-probe", [])
+                                sockets.emit(mut hub, socket, "diagnostic-ready", [json(r#"{"status":"ok"}"#)])
+                            },
+                            .Preview | .Profile => {
+                                sockets.join(socket, RECORD_ROOM)
+                                previews.insert(socket, kind is .Preview)
+                            },
+                            .Overlay => {
+                                sockets.join(socket, "token")
+                                seen += 1
+                                let record = [json(r#"[{"win":1}]"#), .Null, json("30")]
+                                sockets.emit_to(mut hub, "token", "block", [json(r#"{"type":"playing"}"#)])
+                                sockets.emit_to(mut hub, "token", "notable-players", [json("[]")])
+                                sockets.emit_to(mut hub, "token", "update-wl", record)
+                                sockets.emit_to(mut hub, RECORD_ROOM, "update-wl", record)
+                            },
+                        }
+                    },
+                    .Message { socket, name, args, ack } => {
+                        if name == "diagnostic-heartbeat" { seen += 1 }
+                        if name == "request-wl" && ack is .Some(id) {
+                            let request = if args.len() > 0 { args[0].clone() } else { std.json.Value.Null }
+                            sockets.answer(mut hub, socket, id, [answer_record(previews.lookup(socket) ?? false, request, seen)])
+                        }
+                    },
+                    .Left { socket, .. } => { let _ = previews.remove(socket) },
+                }
+            }
+        }
+    }
+}

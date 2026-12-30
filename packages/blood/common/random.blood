@@ -1,0 +1,10 @@
+/// Unguessable names.
+namespace common.random
+
+/// 20 characters that are safe in a URL.
+pub fn id() -> str needs { std.sys.Random } {
+    let bytes = std.sys.Random.bytes(15) ?? []
+    // Without randomness, sessions could be guessed. Better to stop.
+    assert bytes.len() == 15
+    std.enc.base64_str(bytes, .UrlNoPad)
+}

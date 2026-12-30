@@ -1,0 +1,9 @@
+/// Small programs that the Vitest files run against the real JavaScript Socket.IO.
+Package {
+    name: "examples"
+    entry: "examples.overlay_server.main"
+    deps: [
+        Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}
