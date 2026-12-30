@@ -248,6 +248,9 @@ async fn applies_settings_but_not_setup_signals() {
     assert_eq!(on, ["clear a", "toggle a false", "refresh a commandDisable"]);
     let not_loaded = set("b", "commandDisable", json!(true)).await;
     assert_eq!(not_loaded, ["toggle b true"]);
+    for (value, disabled) in [(json!("true"), true), (json!(1), true), (Value::Null, false)] {
+        assert_eq!(set("b", "commandDisable", value).await, [format!("toggle b {disabled}")]);
+    }
     let row = json!({ "user_id": "a" });
     let corrected = bench.fire(Kind::Insert, "win_loss_adjustments", row, Value::Null).await;
     assert_eq!(corrected, ["record a true"]);

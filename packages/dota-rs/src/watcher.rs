@@ -91,6 +91,17 @@ fn is_set(row: &Object, key: &str, expected: bool) -> bool {
     row.get(key).and_then(Value::as_bool) == Some(expected)
 }
 
+/// As JavaScript decides it. Older rows hold more than `true` and `false`.
+fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
 fn read_subscription(row: &Object) -> Subscription {
     Subscription {
         id: text(row, "id").to_owned(),
@@ -274,7 +285,7 @@ impl<S: Streamers> Watcher<S> {
                 self.streamers.clear_disabled(token);
             }
             // After a restart a streamer who switched the bot off is not loaded.
-            self.streamers.toggle(token, value == json!(true)).await;
+            self.streamers.toggle(token, is_truthy(&value)).await;
         }
         if !is_loaded {
             return;
