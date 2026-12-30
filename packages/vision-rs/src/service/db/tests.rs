@@ -142,7 +142,7 @@ async fn resets_requests_that_are_stuck() {
     db.update_status(&row.request_id, "processing", None, None).await;
     let minutes = |minutes| now().checked_add(SignedDuration::from_mins(minutes)).unwrap();
     assert!(db.reset_stuck(minutes(-2)).await.unwrap().is_empty());
-    assert_eq!(db.reset_stuck(minutes(2)).await.unwrap(), [row.request_id.clone()]);
+    assert_eq!(db.reset_stuck(minutes(2)).await.unwrap(), std::slice::from_ref(&row.request_id));
     assert_eq!(db.queue_row(&row.request_id).await.unwrap().status, "failed");
 }
 
