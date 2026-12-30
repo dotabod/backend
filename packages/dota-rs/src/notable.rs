@@ -49,9 +49,8 @@ impl App {
                 (roster.players.clone(), format!("[{note}]: "))
             }
             None => {
-                let found = self
-                    .match_players(&streamer.locale, view.match_id(), &roster.players)
-                    .await?;
+                let found =
+                    self.match_players(&streamer.locale, view.match_id(), &roster.players).await?;
                 let mode = match found.game_mode.filter(|mode| *mode != 0) {
                     Some(mode) => {
                         let mode = self.mongo.find_one("gameModes", json!({ "id": mode })).await;

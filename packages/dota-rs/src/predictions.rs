@@ -66,9 +66,14 @@ impl App {
                 });
                 let reason = disable::Reason::ApiError;
                 // A failure is already logged.
-                let _ =
-                    disable::disable_setting(&self.database, &streamer.token, "bets", reason, metadata)
-                        .await;
+                let _ = disable::disable_setting(
+                    &self.database,
+                    &streamer.token,
+                    "bets",
+                    reason,
+                    metadata,
+                )
+                .await;
                 log::info("[PREDICT] [BETS] Channel points not enabled for", fields);
                 Ok(None)
             }
@@ -152,8 +157,7 @@ impl App {
         match self.pay_out(streamer, &prediction, match_id, won).await {
             Ok(()) => {
                 fields["won"] = won.into();
-                let message =
-                    "[BETS] Retroactive resolution - prediction resolved successfully";
+                let message = "[BETS] Retroactive resolution - prediction resolved successfully";
                 log::info(message, fields);
                 true
             }
@@ -183,8 +187,7 @@ impl App {
                 "lossOutcomeUsers": loss.users, "matchId": match_id, "twitchId": id,
                 "wonOutcomeUsers": win.users
             });
-            let message =
-                "[PREDICT] [BETS] Refunding prediction - zero predictions on one side";
+            let message = "[PREDICT] [BETS] Refunding prediction - zero predictions on one side";
             log::info(message, fields);
             return self.twitch.cancel_prediction(id, &prediction.id).await;
         }
@@ -203,8 +206,7 @@ impl App {
                 return Ok(false);
             };
             if !found.is_open() {
-                let message =
-                    "[PREDICT] Cannot refund prediction - already resolved or canceled";
+                let message = "[PREDICT] Cannot refund prediction - already resolved or canceled";
                 log::info(message, fields.clone());
                 return Ok(false);
             }

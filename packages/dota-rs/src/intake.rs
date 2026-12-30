@@ -2,11 +2,13 @@
 //! `newdata.ts` and the overlay half of `gsi-handler.ts`.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::{disable, log, time};
 use jiff::Timestamp;
 use serde_json::{json, Value};
+
+use tokio::time::Instant;
 
 use crate::accounts::Who;
 use crate::app::{App, Lookup};
@@ -19,9 +21,7 @@ use crate::http::Reply;
 use crate::objectives::{Aegis, Roshan};
 use crate::overlay::{blocker, minimap_status, Blocker, MINIMAP_LISTS};
 use crate::packet::{get, is_arcade, is_playing_match, is_spectator, Object};
-use crate::reminders::{
-    find_items, has_scroll, is_past_opening, scroll_message, Idle, Notice,
-};
+use crate::reminders::{find_items, has_scroll, is_past_opening, scroll_message, Idle, Notice};
 use crate::streamer::Gate;
 
 const OK: Reply = Reply { body: r#"{"status":"ok"}"#, hold: false };
@@ -224,12 +224,10 @@ impl App {
             return Ok(());
         }
         let key = |name: &str| format!("{match_id}:{}:{name}", channel.token);
-        let [server, lobby] =
-            self.store.get_two(&[key("steamServerId"), key("lobbyType")]).await?;
+        let [server, lobby] = self.store.get_two(&[key("steamServerId"), key("lobbyType")]).await?;
         let server = server.filter(|server| !server.is_empty());
         // Nothing stores the server while Dotabod does not add streamers as friends.
-        if let (Some(server), None, false) =
-            (server, lobby, channel.view().streamer.is_high_mmr())
+        if let (Some(server), None, false) = (server, lobby, channel.view().streamer.is_high_mmr())
         {
             let request = json!({
                 "match_id": match_id, "refetchCards": true, "steam_server_id": server,
@@ -303,8 +301,7 @@ impl App {
             });
             let reason = disable::Reason::AccountSharing;
             disable::notify(&self.database, &channel.token, reason, metadata).await;
-            let text =
-                self.t(streamer, "accountSharing.blocked", json!({ "accountName": name }));
+            let text = self.t(streamer, "accountSharing.blocked", json!({ "accountName": name }));
             self.say(streamer, Gate::None, text);
         }
         true
@@ -315,10 +312,10 @@ impl App {
         let has_treads = !find_items(packet, &["item_power_treads"], false).is_empty();
         let treads = channel.update(|state| {
             let is_counted = has_treads
-                && state.streamer().settings.chatter_is_on(
-                    "powerTreads",
-                    state.streamer().subscription.as_ref(),
-                );
+                && state
+                    .streamer()
+                    .settings
+                    .chatter_is_on("powerTreads", state.streamer().subscription.as_ref());
             let game = &mut state.game;
             let is_changed = is_counted && game.treads.update(packet);
             (is_changed || game.treads_unsaved).then_some(game.treads)
@@ -382,8 +379,7 @@ impl App {
                 self.t(&streamer, "chatters.noTp", options)
             }
             Some(Notice::Resolved(seconds)) => {
-                let options =
-                    json!({ "channel": name, "emote": "Okayeg 👍", "seconds": seconds });
+                let options = json!({ "channel": name, "emote": "Okayeg 👍", "seconds": seconds });
                 self.t(&streamer, scroll_message(packet), options)
             }
             None => return Ok(()),
@@ -441,9 +437,8 @@ impl App {
         }
         let is_turbo = self.is_turbo(channel).await?;
         let clock = get(packet, &["map", "clock_time"]).and_then(Value::as_f64);
-        let tiers = channel.update(|state| {
-            state.game.neutral_items.take(clock.unwrap_or_default(), is_turbo)
-        });
+        let tiers = channel
+            .update(|state| state.game.neutral_items.take(clock.unwrap_or_default(), is_turbo));
         for tier in tiers {
             let text = self.t(&streamer, "neutralItems.tierAvailable", json!({ "tier": tier }));
             self.say(&streamer, gate, text);

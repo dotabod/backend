@@ -141,7 +141,7 @@ impl watcher::Streamers for Service {
 
     fn set_online(&self, token: &str, online: bool) {
         if let Some(channel) = self.channel(token) {
-            channel.update(|state| state.set_online(online, std::time::Instant::now()));
+            channel.update(|state| state.set_online(online, Instant::now()));
         }
     }
 

@@ -101,10 +101,7 @@ impl Store {
     }
 
     /// Stores all of the values or none of them.
-    pub async fn set_all(
-        &self,
-        values: &[(String, impl AsRef<str>)],
-    ) -> RedisResult<()> {
+    pub async fn set_all(&self, values: &[(String, impl AsRef<str>)]) -> RedisResult<()> {
         let mut transaction = pipe();
         transaction.atomic();
         for (key, value) in values {

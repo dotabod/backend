@@ -2,12 +2,12 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::log;
 use jiff::Timestamp;
 use serde_json::{json, Value};
-use tokio::time::sleep;
+use tokio::time::{sleep, Instant};
 
 use crate::app::App;
 use crate::bets::Team;
@@ -134,7 +134,8 @@ impl App {
             "hero:name" => self.on_hero(channel, &view, data).await,
             "hero:smoked" if data == true => {
                 let hero = self.hero_name(channel, &view).await?;
-                let options = json!({ "emote": "Shush", "heroName": hero.as_deref().unwrap_or("We") });
+                let options =
+                    json!({ "emote": "Shush", "heroName": hero.as_deref().unwrap_or("We") });
                 let text = self.t(&view.streamer, "chatters.smoked", options);
                 self.say(&view.streamer, Gate::Chatter("smoke"), text);
                 Ok(())
@@ -412,8 +413,7 @@ impl App {
             return Ok(());
         }
         let app = Arc::clone(self);
-        let task =
-            self.queue.add(COLLECT_FOR, async move { app.say(&streamer, gate, text) });
+        let task = self.queue.add(COLLECT_FOR, async move { app.say(&streamer, gate, text) });
         channel.update(|state| state.game.tasks.kill_streak = Some(task));
         Ok(())
     }
@@ -545,9 +545,7 @@ impl App {
                 continue;
             }
             let text = match roster.event_hero(other, streamer.is_high_mmr()) {
-                Some(hero) => {
-                    self.t(streamer, key, json!({ "emote": emote, "heroName": hero }))
-                }
+                Some(hero) => self.t(streamer, key, json!({ "emote": emote, "heroName": hero })),
                 None => self.t(streamer, &format!("{key}Unknown"), json!({ "emote": emote })),
             };
             self.say(streamer, Gate::Chatter("tip"), text);
@@ -575,8 +573,8 @@ impl App {
         let index = roster.event_index(player);
         let hero = roster.players.get(index).and_then(|player| player.hero_id);
         // Without the hero there is only the slot, which can belong to someone else.
-        let is_known = hero.is_some()
-            && roster.event_hero(player, view.streamer.is_high_mmr()).is_some();
+        let is_known =
+            hero.is_some() && roster.event_hero(player, view.streamer.is_high_mmr()).is_some();
         let Some(hero) = hero.filter(|_| is_known).and_then(|id| name_or_color(id, Some(index)))
         else {
             return Ok(());
@@ -618,9 +616,8 @@ impl App {
     ) -> Result<(), Error> {
         let data: Value =
             event["data"].as_str().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
-        let Some(player) = data["playerid1"]
-            .as_i64()
-            .filter(|_| data["type"] == "CHAT_MESSAGE_SMOKE_ACTIVATED")
+        let Some(player) =
+            data["playerid1"].as_i64().filter(|_| data["type"] == "CHAT_MESSAGE_SMOKE_ACTIVATED")
         else {
             return Ok(());
         };

@@ -304,7 +304,7 @@ async fn reads_the_timers_from_redis() {
         "map": { "customgamename": "", "matchid": "77" }, "player": { "activity": "playing" }
     });
     let packet = packet.as_object().unwrap().clone();
-    bench.channel().await.update(|state| state.session.receive(packet, Instant::now(), true));
+    bench.channel().await.update(|state| state.session.receive(packet, tokio::time::Instant::now(), true));
     bench.write("viewer", "", "!rosh").await;
     assert_eq!(bench.said(1).await, [reply("Roshan is currently alive Happi")]);
 

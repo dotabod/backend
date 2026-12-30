@@ -1,9 +1,11 @@
 //! A line of totals every five minutes, to compare releases and find leaks. Port of
 //! `retention-telemetry.ts`. `.github/scripts/compare_resources.py` reads it.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{json, Value};
+
+use tokio::time::Instant;
 
 use crate::ingress_health::IngressHealth;
 use crate::process;

@@ -51,7 +51,10 @@ fn worn_items(wearables: &Value) -> Vec<Value> {
             .is_some_and(|n| !n.is_empty() && n.bytes().all(|digit| digit.is_ascii_digit()))
     };
     let wearables = wearables.as_object().into_iter().flatten();
-    wearables.filter(|(key, _)| is_item(key)).filter_map(|(_, id)| find_item(id.as_u64()?)).collect()
+    wearables
+        .filter(|(key, _)| is_item(key))
+        .filter_map(|(_, id)| find_item(id.as_u64()?))
+        .collect()
 }
 
 /// Whether a new feature is on. Streamers can choose for each one, or for all of them at once.
@@ -118,10 +121,7 @@ impl App {
 
     /// Tells a streamer once that the bot posts cosmetics now. The database remembers it, so that
     /// it survives the loss of Redis.
-    pub(crate) async fn announce_feature(
-        self: &Arc<Self>,
-        channel: &Channel,
-    ) -> Result<(), Error> {
+    pub(crate) async fn announce_feature(self: &Arc<Self>, channel: &Channel) -> Result<(), Error> {
         let view = channel.view();
         let streamer = &view.streamer;
         let Some(match_id) = view.match_id().filter(|_| view.is_playing(self.config.is_dev)) else {
@@ -165,7 +165,10 @@ mod tests {
         let items = worn_items(&worn);
         let ids: Vec<_> = items.iter().map(|item| item["defindex"].clone()).collect();
         assert_eq!(ids, [5867, 23_683, 4289, 6079]);
-        assert_eq!((&items[0]["name"], &items[0]["slot"]), (&json!("Iceforged Hair"), &json!("head")));
+        assert_eq!(
+            (&items[0]["name"], &items[0]["slot"]),
+            (&json!("Iceforged Hair"), &json!("head"))
+        );
         assert!(worn_items(&Value::Null).is_empty());
     }
 

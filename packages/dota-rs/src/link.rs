@@ -2,11 +2,13 @@
 //! half of `gsi-handler.ts`.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::{database, log, time};
 use jiff::Timestamp;
 use serde_json::{json, Value};
+
+use tokio::time::Instant;
 
 use crate::app::App;
 use crate::channel::Channel;
@@ -74,7 +76,8 @@ impl App {
             channel.update(|state| state.game.multi_account = Some(blocked));
         };
         let account_is = format!("eq.{steam_id}");
-        let query = [("steam32Id", account_is.as_str()), ("select", "id,userId,mmr,connectedUserIds")];
+        let query =
+            [("steam32Id", account_is.as_str()), ("select", "id,userId,mmr,connectedUserIds")];
         let found = match self.database.select("steam_accounts", &query).await {
             Ok(rows) => rows.into_iter().next(),
             Err(error) => {

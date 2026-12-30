@@ -139,9 +139,8 @@ impl App {
         if accounts.is_empty() {
             return HashMap::new();
         }
-        let text = |value: &Value| {
-            value.as_str().filter(|text| !text.is_empty()).map(str::to_owned)
-        };
+        let text =
+            |value: &Value| value.as_str().filter(|text| !text.is_empty()).map(str::to_owned);
         let answer = self.steam.summaries(&accounts).await;
         let read = |summary: &Value| {
             let account = u32::try_from(summary["account_id"].as_u64()?).ok()?;

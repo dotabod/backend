@@ -2,7 +2,8 @@
 //! part in Redis.
 
 use std::collections::HashSet;
-use std::time::Instant;
+
+use tokio::time::Instant;
 
 use crate::queue::{Queue, TaskId};
 use crate::ranks::MedalRequest;

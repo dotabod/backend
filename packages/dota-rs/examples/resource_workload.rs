@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use tokio::time::Instant;
 
 use axum::routing::get;
 use dotabod_dota::changes::EventIndex;
@@ -117,7 +119,13 @@ async fn main() {
     let pending = {
         let (bench, result) = (Arc::clone(&bench), Arc::clone(&result));
         get(move || async move {
-            let held = bench.sessions.lock().unwrap().values().filter(|session| session.has_pending()).count();
+            let held = bench
+                .sessions
+                .lock()
+                .unwrap()
+                .values()
+                .filter(|session| session.has_pending())
+                .count();
             assert_eq!(held, 255);
             assert_eq!(bench.reset().0, 145);
             result.lock().unwrap()["pending"] = json!(resident_bytes());

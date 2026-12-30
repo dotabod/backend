@@ -64,8 +64,7 @@ impl App {
         let context = if won { "won" } else { "lost" };
         let previous = row["won"].as_bool();
         if previous == Some(won) {
-            let options =
-                json!({ "context": context, "emote": "PauseChamp", "matchId": match_id });
+            let options = json!({ "context": context, "emote": "PauseChamp", "matchId": match_id });
             return Ok(self.t(streamer, "bets.retroactiveAlreadyMatches", options));
         }
         let is_correction = previous.is_some();
@@ -86,7 +85,8 @@ impl App {
         self.database.update("matches", &query, &changes).await?;
 
         let steam_id = row["steam32Id"].as_u64().and_then(|id| u32::try_from(id).ok());
-        if let Some(steam_id) = steam_id.filter(|id| *id != 0 && lobby_type.unwrap_or(RANKED) == RANKED)
+        if let Some(steam_id) =
+            steam_id.filter(|id| *id != 0 && lobby_type.unwrap_or(RANKED) == RANKED)
         {
             let size = if row["is_party"] == true { PARTY_MMR } else { SOLO_MMR };
             // The opposite result was already counted.

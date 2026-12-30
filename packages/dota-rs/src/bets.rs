@@ -158,8 +158,7 @@ impl App {
         if self.track_match(channel, &view, &opening).await {
             let (app, own) = (Arc::clone(self), Arc::clone(channel));
             let delay = view.streamer.chat_delay(self.config.is_dev);
-            let task =
-                self.queue.add(delay, async move { app.open_bet(&own, &opening).await });
+            let task = self.queue.add(delay, async move { app.open_bet(&own, &opening).await });
             channel.update(|state| state.game.tasks.open_bet = Some(task));
         } else {
             channel.update(|state| state.game.opening = false);
@@ -224,8 +223,7 @@ impl App {
             let mut fields = fields.clone();
             fields["heroName"] = json!(hero);
             fields["fallbackName"] = json!(hero_name);
-            let message =
-                "[BETS] Hero not found in dotaconstants; using fallback display name";
+            let message = "[BETS] Hero not found in dotaconstants; using fallback display name";
             log::warn(message, fields);
         }
         let wants_bets = streamer.is_on("bets");
@@ -237,8 +235,7 @@ impl App {
         match &opened {
             Ok(_) => {}
             Err(twitch::Error::PredictionActive) => {
-                let message =
-                    "[BETS] Twitch prediction already active; tracking match only";
+                let message = "[BETS] Twitch prediction already active; tracking match only";
                 log::info(message, fields);
             }
             Err(error) => {
@@ -370,17 +367,16 @@ impl App {
         let streamer = &view.streamer;
         let is_current = view.match_id() == Some(match_id.as_str());
         // Dota can lose the packet in which the winner appears. Later ones still have it.
-        let from_packet = || {
-            view.text(&["map", "win_team"]).filter(|_| is_current).and_then(Team::parse)
-        };
+        let from_packet =
+            || view.text(&["map", "win_team"]).filter(|_| is_current).and_then(Team::parse);
         let Some(winner) = winner.or_else(from_packet) else {
             self.start_exit_check(channel, match_id);
             return Ok(());
         };
 
-        let account = view.get(&["player", "accountid"]).and_then(|id| {
-            id.as_f64().or_else(|| id.as_str()?.parse().ok())
-        });
+        let account = view
+            .get(&["player", "accountid"])
+            .and_then(|id| id.as_f64().or_else(|| id.as_str()?.parse().ok()));
         let players = valve["players"].as_array().map(Vec::as_slice).unwrap_or_default();
         let player = players
             .iter()
@@ -400,8 +396,7 @@ impl App {
         };
         let Some(team) = team else {
             let fields = json!({ "channel": streamer.name, "matchId": match_id });
-            let message =
-                "[BETS] trying to end bets but did not find localWinner or myTeam";
+            let message = "[BETS] trying to end bets but did not find localWinner or myTeam";
             log::error(message, fields);
             return Ok(());
         };
@@ -568,8 +563,7 @@ impl App {
         if id.is_none() {
             let error = found.err().map(|error| error.to_string());
             let fields = json!({ "error": error, "matchId": match_id });
-            let message =
-                "[BETS] Skipping Twitch closure because predictionId is unavailable";
+            let message = "[BETS] Skipping Twitch closure because predictionId is unavailable";
             log::info(message, fields);
         }
         id
@@ -606,8 +600,7 @@ impl App {
         new: Option<&str>,
         hero: Option<&str>,
     ) {
-        let mut changes =
-            json!({ "predictionId": new, "updated_at": time::iso(Timestamp::now()) });
+        let mut changes = json!({ "predictionId": new, "updated_at": time::iso(Timestamp::now()) });
         if let Some(hero) = hero {
             changes["hero_name"] = hero.into();
         }
@@ -627,10 +620,8 @@ impl App {
                 channel.update(|state| std::mem::replace(&mut state.game.checking_exit, true))
             };
             if is_running(&channel) {
-                let fields =
-                    json!({ "matchId": match_id, "name": channel.view().streamer.name });
-                let message =
-                    "[BETS] Already checking early DC winner, skipping duplicate call";
+                let fields = json!({ "matchId": match_id, "name": channel.view().streamer.name });
+                let message = "[BETS] Already checking early DC winner, skipping duplicate call";
                 log::info(message, fields);
                 return;
             }
@@ -651,7 +642,8 @@ impl App {
         let view = channel.view();
         let fields = json!({ "matchId": match_id, "name": view.streamer.name });
         if !self.has_no_result(channel, match_id).await {
-            let message = "[BETS] Match already closed or not found, skipping early DC winner check";
+            let message =
+                "[BETS] Match already closed or not found, skipping early DC winner check";
             log::info(message, fields);
             return;
         }
@@ -669,8 +661,7 @@ impl App {
         let mut checks = 0;
         loop {
             if is_back(&channel.view(), match_id) {
-                let message =
-                    "[BETS] Streamer rejoined the match, skipping early DC winner check";
+                let message = "[BETS] Streamer rejoined the match, skipping early DC winner check";
                 log::info(message, fields);
                 return;
             }
@@ -717,12 +708,7 @@ impl App {
     }
 
     /// Stores what is known about a match that the streamer left, for the messages about it.
-    async fn store_snapshot(
-        &self,
-        channel: &Channel,
-        view: &View,
-        match_id: &str,
-    ) -> Unresolved {
+    async fn store_snapshot(&self, channel: &Channel, view: &View, match_id: &str) -> Unresolved {
         let known = channel.update(|state| state.game.snapshot.clone());
         let known = if known.match_id == match_id { known } else { Snapshot::default() };
         let known = match &view.packet {
@@ -835,8 +821,7 @@ impl App {
             let count = self.other_streamers(Some(match_id), &players, &channel.token).await;
             if count > 0 {
                 self.store.set(&key, match_id).await?;
-                let text =
-                    self.t(streamer, "streamersInMatchAnnounce", json!({ "count": count }));
+                let text = self.t(streamer, "streamersInMatchAnnounce", json!({ "count": count }));
                 self.say(streamer, Gate::Setting("streamersAnnounce"), text);
             }
             Ok::<_, Error>(())
