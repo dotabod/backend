@@ -3,7 +3,7 @@ import { cpus, loadavg, release } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
-import { containerState, containerUsage, inspectImage, programSize } from './docker.js'
+import { containerState, cpuNanoseconds, inspectImage, programSize } from './docker.js'
 import { dotaLoad } from './loads/dota.js'
 import type { Load, Work } from './loads/load.js'
 import { chatLoad, eventsLoad, steamLoad } from './loads/twitch.js'
@@ -94,12 +94,12 @@ const median = (values: number[]): number => {
 
 /** Runs some work and returns its CPU time in microseconds and as a share of one core. */
 const measureCpu = async <T>({ name }: World, act: () => Promise<T>) => {
-  const before = await containerUsage(name)
+  const before = await cpuNanoseconds(name)
   const startedAt = performance.now()
   const result = await act()
-  const { cpuNanoseconds } = await containerUsage(name)
+  const after = await cpuNanoseconds(name)
   const seconds = (performance.now() - startedAt) / 1000
-  const micros = (cpuNanoseconds - before.cpuNanoseconds) / 1000
+  const micros = (after - before) / 1000
   return { micros, percent: micros / seconds / 1e4, result, seconds }
 }
 
@@ -171,6 +171,9 @@ const measureRound = async (
 
 const row = (title: string, cells: string[]): string => `| ${title} | ${cells.join(' | ')} |`
 
+/** Below this the clients or the fakes were the limit, and the service could have done more. */
+const SATURATED_PERCENT = 90
+
 const describe = (values: number[], digits: number): string => {
   const middle = median(values).toFixed(digits)
   const lowest = Math.min(...values).toFixed(digits)
@@ -234,12 +237,14 @@ const main = async (): Promise<void> => {
     ...ROWS.map(([metric, title, digits]) =>
       row(
         title,
-        contestants.map(({ rounds }) =>
-          describe(
+        contestants.map(({ rounds }) => {
+          const text = describe(
             rounds.map((round) => round[metric]),
             digits
           )
-        )
+          const isLimited = median(rounds.map(({ busyCpu }) => busyCpu)) < SATURATED_PERCENT
+          return metric === 'throughput' && isLimited ? `at least ${text}` : text
+        })
       )
     ),
     row('Image, MiB', sizes),

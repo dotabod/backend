@@ -19,6 +19,7 @@ import {
 import type { ContainerOptions } from './docker.js'
 import { startFakes } from './fakes/index.js'
 import type { Fakes } from './fakes/index.js'
+import { BOT_STEAM_ID } from './fakes/steam.js'
 import { EXTENSION_SECRET } from './fakes/twitch.js'
 import { createRedis, MongoClient } from './packages.js'
 import type { Service, Version } from './versions.js'
@@ -51,6 +52,19 @@ const ENVIRONMENT = {
   OPENAI_URL: `${FAKES}/openai`,
   STEAM_API_URL: `${FAKES}/steam`,
   STEAM_PASS: 'steam-password',
+  // Made up, and only checked by the client itself.
+  STEAM_REFRESH_TOKEN: [
+    { alg: 'EdDSA', typ: 'JWT' },
+    {
+      aud: ['client', 'web', 'renew', 'derive'],
+      exp: 2_000_000_000,
+      iss: 'steam',
+      sub: BOT_STEAM_ID,
+    },
+    {},
+  ]
+    .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+    .join('.'),
   STEAM_USER: 'steam-user',
   STEAM_WEB_API: 'steam-key',
   TWITCH_API_URL: `${FAKES}/helix`,
@@ -100,7 +114,7 @@ export const until = async <T>(
 
 const openWorlds = new Set<() => Promise<void>>()
 
-/** Removes the containers and networks of every world when the process is told to stop. */
+/** Removes the containers and networks of every world when the process stops early. */
 export const closeWorldsOnExit = (): void => {
   const stop = async (): Promise<void> => {
     await Promise.allSettled(
@@ -110,6 +124,10 @@ export const closeWorldsOnExit = (): void => {
     )
     process.exit(1)
   }
+  process.once('uncaughtException', (error) => {
+    console.error(error)
+    void stop()
+  })
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
       void stop()

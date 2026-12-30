@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
@@ -194,6 +194,9 @@ const main = async (): Promise<void> => {
   const versions = versionNames.map((version) =>
     readVersion(version, service, values.versions ?? [])
   )
+  if (values.logs !== undefined) {
+    await mkdir(values.logs, { recursive: true })
+  }
   const startedAt = Date.now()
   const runs = await replay(service, versions, isWanted, values.logs)
   if (values.show === true) {

@@ -304,6 +304,7 @@ const questions = states.map(({ enter = nothing, name, prepare, seed, ...streame
   name: `commands ${name}`,
   prepare,
   run: async (stage) => {
+    await connectOverlay(stage)
     await enter(stage)
     await inTurn(
       QUESTIONS.map((question) => async () => {
@@ -404,6 +405,19 @@ const changes: Scenario[] = [
     },
     seed: (fakes, owner) => {
       seedStreamer(fakes, owner)
+    },
+  },
+  {
+    name: 'one viewer in a subscriber chat',
+    run: async (stage) => {
+      await say(stage, '!pleb', 'mod')
+      await say(stage, 'hello', 'subscriber')
+      await say(stage, 'hello', 'viewer')
+      await say(stage, 'hello again', 'viewer')
+    },
+    seed: (fakes, owner) => {
+      seedStreamer(fakes, owner)
+      fakes.twitch.subscriberMode.add(channelOf(owner).id)
     },
   },
   {

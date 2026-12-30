@@ -36,7 +36,8 @@ const seed = (fakes: Fakes): void => {
     const account = { leaderboard_rank: null, mmr: 3000 + (index % 3000), name: 'Main' }
     fakes.database.seed('steam_accounts', { ...account, steam32Id: steam32, userId })
     fakes.database.seed('subscriptions', { tier: 'PRO', userId })
-    const settings = { chatter: true, minimapRight: index % 2 === 0, streamDelay: 5000 }
+    // Without a stream delay all bets are open before anything is measured.
+    const settings = { chatter: true, minimapRight: index % 2 === 0, streamDelay: 0 }
     for (const [key, value] of Object.entries(settings)) {
       fakes.database.seed('settings', { key, userId, value })
     }
@@ -82,7 +83,11 @@ const connect: Load['connect'] = async ({ address, host }: World) => {
       offline: take(LIVE, CLIENTS.offline, thread),
       port: PORT,
     }
-    return new Worker(new URL('dota-worker.ts', import.meta.url), { workerData: clients })
+    const worker = new Worker(new URL('dota-worker.ts', import.meta.url), { workerData: clients })
+    worker.on('error', (error) => {
+      throw error
+    })
+    return worker
   })
   await Promise.all(
     workers.map(async (worker) => {

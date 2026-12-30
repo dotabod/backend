@@ -1,5 +1,5 @@
 import type { Fakes } from '../fakes/index.js'
-import { EMPTY, item, STATE } from '../game.js'
+import { EMPTY, item, STATE, steam64 } from '../game.js'
 import type { Game } from '../game.js'
 import { asText, rowSchema } from '../json.js'
 import type { Json, Row } from '../json.js'
@@ -169,6 +169,28 @@ const results: Scenario[] = [
     },
     { settings: { onlyParty: true } }
   ),
+  {
+    name: 'new Steam account',
+    run: async (stage) => {
+      await connectOverlay(stage)
+      const game = startGame(stage.owner)
+      const send = async (packet: Row): Promise<void> => {
+        await post(stage, packet)
+      }
+      await enter(stage, game, send)
+      await say(stage, '!mmr')
+      const [, second] = numbersOf(stage.owner).accounts
+      await stage.step('second account', async () => {
+        const account = { accountid: String(second), steamid: steam64(second) }
+        await send(game.next({ player: account }))
+        await send(game.next())
+      })
+      await say(stage, '!mmr')
+    },
+    seed: (fakes, owner) => {
+      seedStreamer(fakes, owner, { mmr: null, user: { mmr: 2500 } })
+    },
+  },
   playing('match without scores', async (stage, game, send) => {
     await enter(stage, game, send)
     await stage.step(

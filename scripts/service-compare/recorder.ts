@@ -8,6 +8,8 @@ export interface Entry {
   name: string
   /** The scenario it belongs to, or an empty string. */
   owner: string
+  /** When the run began and its data was written. */
+  startedAt: number
   step: string
   /** Milliseconds since that step began, or null if the service may choose the time. */
   time: number | null
@@ -25,6 +27,7 @@ export class Recorder {
   /** Off during benchmarks, where only the load itself should take time. */
   enabled = true
   private readonly lastAt = new Map<string, number>()
+  private readonly startedAt = Date.now()
   private readonly owners = new Map<string, string>()
   private readonly steps = new Map<string, Step>()
 
@@ -69,6 +72,7 @@ export class Recorder {
       data,
       name,
       owner,
+      startedAt: this.startedAt,
       step: step.name,
       time: step.isTimed && owner !== '' ? at - step.at : null,
     })

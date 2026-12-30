@@ -33,25 +33,40 @@ const { host, invalid, live, offline, port } = clientsSchema.parse(workerData)
 /** One connection that sends a request, waits for the reply and only then sends the next. */
 class Client {
   private finish: (() => void) | null = null
+  private readonly expected: string
   private next = 0
   private readonly requests: Buffer[]
-  private readonly socket: Socket
+  private socket: Socket
 
-  constructor(requests: Buffer[]) {
+  /** `expected` is part of the reply that a service gives when it handled the packet. */
+  constructor(requests: Buffer[], expected: string) {
+    this.expected = expected
     this.requests = requests
-    this.socket = createConnection({ host, noDelay: true, port })
+    this.socket = this.open()
+  }
+
+  private open(): Socket {
+    const socket = createConnection({ host, noDelay: true, port })
     let received = ''
-    this.socket.on('data', (data) => {
+    socket.on('data', (data) => {
       received += data.toString('latin1')
       const end = received.indexOf('\r\n\r\n')
       const length = Number(/content-length: (?<length>\d+)/iu.exec(received)?.groups?.length)
       if (end !== -1 && received.length >= end + 4 + length) {
+        if (!received.includes(this.expected)) {
+          throw new Error(`Expected ${this.expected} in the reply ${received}`)
+        }
         received = ''
         const { finish } = this
         this.finish = null
         finish?.()
       }
     })
+    // Servers close connections that were idle for some seconds. The next packet opens another.
+    socket.on('error', () => {
+      socket.destroy()
+    })
+    return socket
   }
 
   async connected(): Promise<void> {
@@ -68,6 +83,9 @@ class Client {
       resolve(null)
     }
     const startedAt = performance.now()
+    if (this.socket.destroyed || this.socket.readableEnded) {
+      this.socket = this.open()
+    }
     this.socket.write(this.requests[this.next])
     this.next = (this.next + 1) % this.requests.length
     await promise
@@ -113,9 +131,9 @@ const playMatch = (player: Player): Buffer[] => {
 }
 
 const groups = {
-  invalid: invalid.map((player) => new Client(playMatch(player))),
-  live: live.map((player) => new Client(playMatch(player))),
-  offline: offline.map((player) => new Client(playMatch(player))),
+  invalid: invalid.map((player) => new Client(playMatch(player), 'Invalid token')),
+  live: live.map((player) => new Client(playMatch(player), '"status":"ok"')),
+  offline: offline.map((player) => new Client(playMatch(player), 'Stream offline')),
 }
 const everyone = Object.values(groups).flat()
 

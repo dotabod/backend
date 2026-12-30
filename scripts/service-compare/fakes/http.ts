@@ -19,6 +19,8 @@ export interface Reply {
   delay?: number
   headers?: Record<string, string>
   status: number
+  /** Sent as it is, in place of a JSON body. */
+  text?: string
 }
 
 /** Serves JSON replies. A handler that returns null leaves the request unanswered. */
@@ -41,7 +43,7 @@ export const serveJson = (
           return
         }
         await sleep(reply.delay ?? 0)
-        const body = reply.body === undefined ? '' : JSON.stringify(reply.body)
+        const body = reply.text ?? (reply.body === undefined ? '' : JSON.stringify(reply.body))
         response.writeHead(reply.status, {
           'Content-Type': 'application/json; charset=utf-8',
           ...reply.headers,

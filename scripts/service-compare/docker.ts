@@ -62,7 +62,6 @@ const stateSchema = z.object({
 const imageSchema = z.object({ Architecture: z.string(), Id: z.string(), Size: z.number() })
 const statsSchema = z.object({
   cpu_stats: z.object({ cpu_usage: z.object({ total_usage: z.number() }) }),
-  memory_stats: z.object({ stats: z.object({ anon: z.number() }).optional() }),
 })
 
 export interface ContainerOptions {
@@ -157,17 +156,14 @@ export const containerState = async (name: string) => {
   return State
 }
 
-/** CPU time used so far and memory that belongs to the container alone. */
-export const containerUsage = async (name: string) => {
+/** CPU time the container has used so far. */
+export const cpuNanoseconds = async (name: string): Promise<number> => {
   const stats = await call(
     statsSchema,
     'GET',
     `/containers/${name}/stats?stream=false&one-shot=true`
   )
-  return {
-    anonymousBytes: stats.memory_stats.stats?.anon ?? 0,
-    cpuNanoseconds: stats.cpu_stats.cpu_usage.total_usage,
-  }
+  return stats.cpu_stats.cpu_usage.total_usage
 }
 
 export const inspectImage = async (image: string) =>

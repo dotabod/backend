@@ -4,7 +4,8 @@ import type { Fakes } from '../fakes/index.js'
 import type { Row } from '../json.js'
 import { WebSocket } from '../packages.js'
 import { seedBot, seedChannel } from '../scenarios/accounts.js'
-import { BOT_ID } from '../world.js'
+import { seedSteam } from '../scenarios/steam.js'
+import { BOT_ID, until } from '../world.js'
 import { keepBusy, pace } from './load.js'
 import type { Driver, Load, Work } from './load.js'
 
@@ -209,25 +210,36 @@ export const eventsLoad: Load = {
 
 const connectSteam: Load['connect'] = async ({ address }) => {
   const { drive, finish } = track()
+  let isConnected = false
   const socket = await connectRaw(address, (text) => {
+    isConnected ||= text.startsWith('430[null')
     finish(Number(/^43(?<id>\d+)/u.exec(text)?.groups?.id))
   })
+  await until(
+    'the Steam connection',
+    () => {
+      socket.send('420["getPlayerSummaries",[]]')
+      return isConnected ? true : null
+    },
+    { every: 200 }
+  )
   const send = (id: number): void => {
     // Socket.IO acknowledges with the number after the packet type.
-    socket.send(`42${id}["getCard",${1000 + (id % 500)}]`)
+    const player = 1000 + (id % 500)
+    const call = id % 10 === 0 ? ['getPlayerSummaries', [player]] : ['getCard', player]
+    socket.send(`42${id}${JSON.stringify(call)}`)
   }
   return drive(send, () => {
     socket.close()
   })
 }
 
-/** Without a Steam login every call gets an error, so this only measures the socket side. */
+/** Calls by dota, next to the poll for live games every thirty seconds. The rate is an estimate. */
 export const steamLoad: Load = {
   connect: connectSteam,
   rate: 5,
-  seed: ({ upstreams }) => {
-    // An unanswered request for the server list keeps the client from trying all the time.
-    upstreams.steamDirectory = null
+  seed: (fakes) => {
+    seedSteam(fakes, 'load')
   },
   unit: 'socket call',
 }

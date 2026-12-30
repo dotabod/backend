@@ -14,6 +14,7 @@ const QUEUE_GAP_MS = 1100
 const SOCKETS = new Set(['client', 'overlay', 'steam', 'twitch-chat', 'twitch-events'])
 const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|\+00:00)$/u
 const RANDOM_ID = /[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}/gu
+const MONGO_ID = /^[\da-f]{24}$/u
 
 const listSchema = z.array(z.json())
 const parseJson = (text: string): Json | null => {
@@ -50,6 +51,7 @@ const BACKGROUND_SETTING = /_(?:first|last)_seen_at$/u
 
 interface Side {
   at: number
+  startedAt: number
   value: Json
 }
 
@@ -66,14 +68,16 @@ const keysOf = (value: Json): Row | null => {
 }
 
 /** Lists what differs. Times count relative to the moment they were seen. */
-export const findDifferences = (left: Side, right: Side, path = ''): string[] => {
+const findDifferences = (left: Side, right: Side, path = ''): string[] => {
   if (left.value === right.value) {
     return []
   }
   const times = [readTime(left.value), readTime(right.value)]
   if (times[0] !== null && times[1] !== null) {
     const difference = times[1] - right.at - (times[0] - left.at)
-    return Math.abs(difference) <= TIME_TOLERANCE_MS
+    // Rows from before the start keep their time, however long the service took to start.
+    const sinceStart = times[1] - right.startedAt - (times[0] - left.startedAt)
+    return Math.min(Math.abs(difference), Math.abs(sinceStart)) <= TIME_TOLERANCE_MS
       ? []
       : [`${path}: the time differs by ${Math.round(difference / 100) / 10} s`]
   }
@@ -87,6 +91,9 @@ export const findDifferences = (left: Side, right: Side, path = ''): string[] =>
         { ...right, value: parsed[1] },
         `${path} (as JSON)`
       )
+    }
+    if (MONGO_ID.test(leftText) && MONGO_ID.test(rightText)) {
+      return []
     }
     if (leftText.replaceAll(RANDOM_ID, '') === rightText.replaceAll(RANDOM_ID, '')) {
       return []
@@ -126,8 +133,8 @@ const entryDifferences = (left: Entry, right: Entry): string[] => {
     return [`${left.name} became ${right.name}`]
   }
   const differences = findDifferences(
-    { at: left.at, value: left.data },
-    { at: right.at, value: right.data }
+    { at: left.at, startedAt: left.startedAt, value: left.data },
+    { at: right.at, startedAt: right.startedAt, value: right.data }
   )
   const later = left.time === null || right.time === null ? 0 : right.time - left.time
   return Math.abs(later) <= TIME_TOLERANCE_MS

@@ -12,6 +12,7 @@ import { answerRest } from './postgrest.js'
 import { serveRealtime } from './realtime.js'
 import { serveSocket } from './sockets.js'
 import type { Answer } from './sockets.js'
+import { serveSteam } from './steam.js'
 import { Twitch } from './twitch.js'
 import { Upstreams } from './upstreams.js'
 
@@ -64,6 +65,7 @@ export const startFakes = async (address: string) => {
   })
   const realtime = serveRealtime(http, database)
   const eventsub = serveEventSub(http, recorder, `ws://fakes:${HTTP_PORT}/eventsub`)
+  const steamNetwork = serveSteam(http, recorder, `fakes:${HTTP_PORT}`)
   const version: [string, Answer] = ['getVersion', () => [VERSION]]
   const chat = serveSocket('twitch-chat', recorder, new Map([version]))
   const eventAnswers = new Map([version])
@@ -91,6 +93,7 @@ export const startFakes = async (address: string) => {
       }
       realtime.drop()
       eventsub.close(1000)
+      steamNetwork.disconnect()
       http.close()
       http.closeAllConnections()
     },
@@ -106,6 +109,7 @@ export const startFakes = async (address: string) => {
     recorder,
     /** Replies of the steam service by event name. */
     steam: Object.assign(steam, { answers: steamAnswers }),
+    steamNetwork,
     twitch,
     upstreams,
   }

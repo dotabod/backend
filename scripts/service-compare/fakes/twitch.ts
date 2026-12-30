@@ -134,6 +134,8 @@ export class Twitch {
       case 'PATCH chat/settings': {
         if (body.subscriber_mode === true) {
           this.subscriberMode.add(channel)
+        } else if (body.subscriber_mode === false) {
+          this.subscriberMode.delete(channel)
         }
         return accepted({
           broadcaster_id: channel,

@@ -114,7 +114,7 @@ export const change = ({ fakes, owner }: Stage, table: string, values: Row, key?
 type Role = 'admin' | 'broadcaster' | 'mod' | 'subscriber' | 'viewer'
 
 /** Writes in the chat of the scenario. */
-export const speak = ({ fakes, owner }: Stage, text: string, role: Role = 'admin'): void => {
+const speak = ({ fakes, owner }: Stage, text: string, role: Role = 'admin'): void => {
   const { id, name } = channelOf(owner)
   const { chatter } = numbersOf(owner)
   const messageId = `message-${id}-${text}`
