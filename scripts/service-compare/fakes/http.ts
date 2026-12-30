@@ -15,6 +15,8 @@ export interface Call {
 
 export interface Reply {
   body?: Json
+  /** A file, sent in place of a JSON body. */
+  bytes?: Buffer
   /** Milliseconds to wait before answering. */
   delay?: number
   headers?: Record<string, string>
@@ -43,7 +45,8 @@ export const serveJson = (
           return
         }
         await sleep(reply.delay ?? 0)
-        const body = reply.text ?? (reply.body === undefined ? '' : JSON.stringify(reply.body))
+        const json = reply.body === undefined ? '' : JSON.stringify(reply.body)
+        const body = reply.bytes ?? reply.text ?? json
         response.writeHead(reply.status, {
           'Content-Type': 'application/json; charset=utf-8',
           ...reply.headers,

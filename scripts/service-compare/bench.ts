@@ -4,10 +4,12 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
-import { containerState, cpuNanoseconds, inspectImage, programSize } from './docker.js'
+import { containerState, inspectImage, programSize } from './docker.js'
 import { dotaLoad } from './loads/dota.js'
-import type { Load, Work } from './loads/load.js'
+import { measureCpu, median } from './loads/load.js'
+import type { Load, Plan, Work } from './loads/load.js'
 import { chatLoad, eventsLoad, steamLoad } from './loads/twitch.js'
+import { visionPlan } from './loads/vision.js'
 import { suites } from './scenarios/index.js'
 import type { Suite } from './scenarios/index.js'
 import { readVersion, SERVICES } from './versions.js'
@@ -28,23 +30,7 @@ const LOADS = new Map<Service, Load>([
   ['twitch-events', eventsLoad],
 ])
 
-interface Round {
-  afterAnonymous: number
-  afterRss: number
-  busyCpu: number
-  busyCpuPerUnit: number
-  idleCpu: number
-  p50: number
-  p99: number
-  startAnonymous: number
-  startMs: number
-  startRss: number
-  throughput: number
-  usualAnonymous: number
-  usualCpu: number
-  usualCpuPerUnit: number
-  usualRss: number
-}
+type Round = Record<string, number>
 
 interface Contestant {
   name: string
@@ -54,8 +40,7 @@ interface Contestant {
   version: Version
 }
 
-/** The rows of the table: what they show, their title and how many digits matter. */
-const ROWS: [keyof Round, string, number][] = [
+const ROWS: Plan['rows'] = [
   ['startMs', 'Start until it answers, ms', 0],
   ['idleCpu', 'Idle CPU, % of a core', 2],
   ['usualCpu', 'CPU at production load, % of a core', 2],
@@ -87,40 +72,13 @@ const percentile = (values: number[], share: number): number =>
   values.toSorted((left, right) => left - right)[
     Math.min(values.length - 1, Math.floor(values.length * share))
   ]
-const median = (values: number[]): number => {
-  const sorted = values.toSorted((left, right) => left - right)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
-
-/** Runs some work and returns its CPU time in microseconds and as a share of one core. */
-const measureCpu = async <T>({ name }: World, act: () => Promise<T>) => {
-  const before = await cpuNanoseconds(name)
-  const startedAt = performance.now()
-  const result = await act()
-  const after = await cpuNanoseconds(name)
-  const seconds = (performance.now() - startedAt) / 1000
-  const micros = (after - before) / 1000
-  return { micros, percent: micros / seconds / 1e4, result, seconds }
-}
-
-const measureRound = async (
-  service: Service,
-  version: Version,
-  suite: Suite,
-  load: Load
-): Promise<{ program: number | null; round: Round }> => {
-  const world = await startWorld({ ...LIMITS, seed: load.seed, service, version })
-  try {
-    world.fakes.recorder.enabled = false
-    await suite.prepare?.(world)
-    const startMs = await world.start(async () => await suite.isReady(world.host))
-    await until('the service to settle', () => (suite.isSettled(world.fakes) ? true : null))
+/** Measures a service under a steady load of many small units. */
+const planLoad = (load: Load): Plan => ({
+  about: `One unit is one ${load.unit}. Production load is ${load.rate} a second.`,
+  limits: LIMITS,
+  measure: async (world, startMs) => {
     await sleep(SECONDS.settle * 1000)
     const start = await readMemory(world)
-    const program =
-      version.binary === undefined ? null : await programSize(world.name, version.binary)
-
     const driver = await load.connect(world)
     await driver.pace(load.rate * WARM_UP_FACTOR, SECONDS.warmUp)
     await sleep(SECONDS.settle * 1000)
@@ -147,7 +105,7 @@ const measureRound = async (
     await driver.close()
     await sleep(SECONDS.afterLoad * 1000)
     const after = await readMemory(world)
-    const round = {
+    return {
       afterAnonymous: after.anonymous,
       afterRss: after.rss,
       busyCpu: busy.percent,
@@ -164,7 +122,35 @@ const measureRound = async (
       usualCpuPerUnit: usual.micros / usual.result.units,
       usualRss: median(memory.map(({ rss }) => rss)),
     }
-    return { program, round }
+  },
+  rows: ROWS,
+  seed: load.seed,
+  throughput: 'throughput',
+})
+
+const planOf = (service: Service): Plan | null => {
+  if (service === 'vision') {
+    return visionPlan
+  }
+  const load = LOADS.get(service)
+  return load === undefined ? null : planLoad(load)
+}
+
+const measureRound = async (
+  service: Service,
+  version: Version,
+  suite: Suite,
+  plan: Plan
+): Promise<{ program: number | null; round: Round }> => {
+  const world = await startWorld({ ...plan.limits, seed: plan.seed, service, version })
+  try {
+    world.fakes.recorder.enabled = false
+    await suite.prepare?.(world)
+    const startMs = await world.start(async () => await suite.isReady(world.host))
+    await until('the service to settle', () => (suite.isSettled(world.fakes) ? true : null))
+    const program =
+      version.binary === undefined ? null : await programSize(world.name, version.binary)
+    return { program, round: await plan.measure(world, startMs) }
   } finally {
     await world.close()
   }
@@ -194,8 +180,8 @@ const main = async (): Promise<void> => {
   const [name, ...versionNames] = positionals
   const service = SERVICES.find((candidate) => candidate === name)
   const suite = service === undefined ? undefined : suites.get(service)
-  const load = service === undefined ? undefined : LOADS.get(service)
-  if (service === undefined || suite === undefined || load === undefined) {
+  const plan = service === undefined ? null : planOf(service)
+  if (service === undefined || suite === undefined || plan === null) {
     throw new Error('Usage: bench.ts <service> <version>... [--rounds 3] [--json file]')
   }
 
@@ -211,7 +197,7 @@ const main = async (): Promise<void> => {
     for (const contestant of order) {
       const busyness = loadavg()[0].toFixed(1)
       // oxlint-disable-next-line no-await-in-loop -- Two versions at once would disturb each other.
-      const measured = await measureRound(service, contestant.version, suite, load)
+      const measured = await measureRound(service, contestant.version, suite, plan)
       contestant.rounds.push(measured.round)
       contestant.program = measured.program
       console.error(`Round ${round + 1}, ${contestant.name}, load average ${busyness} before it`)
@@ -227,15 +213,15 @@ const main = async (): Promise<void> => {
   const lines = [
     `### ${service}`,
     '',
-    `One unit is one ${load.unit}. Production load is ${load.rate} a second. Medians of ${values.rounds} rounds, with the lowest and highest.`,
-    `${cpus()[0].model}, ${cpus().length} threads, ${process.arch}, kernel ${release()}. Each version had ${LIMITS.cpus} CPU and ${LIMITS.memoryMb} MiB.`,
+    `${plan.about} Medians of ${values.rounds} rounds, with the lowest and highest.`,
+    `${cpus()[0].model}, ${cpus().length} threads, ${process.arch}, kernel ${release()}. Each version had ${plan.limits.cpus} CPU and ${plan.limits.memoryMb} MiB.`,
     '',
     row('', versionNames),
     row(
       '---',
       versionNames.map(() => '---:')
     ),
-    ...ROWS.map(([metric, title, digits]) =>
+    ...plan.rows.map(([metric, title, digits]) =>
       row(
         title,
         contestants.map(({ rounds }) => {
@@ -244,7 +230,7 @@ const main = async (): Promise<void> => {
             digits
           )
           const isLimited = median(rounds.map(({ busyCpu }) => busyCpu)) < SATURATED_PERCENT
-          return metric === 'throughput' && isLimited ? `at least ${text}` : text
+          return metric === plan.throughput && isLimited ? `at least ${text}` : text
         })
       )
     ),

@@ -7,11 +7,15 @@ import { z } from 'zod'
 
 type Body = boolean | number | string | undefined | Body[] | { [key: string]: Body }
 
-const send = async (method: string, path: string, body?: Body): Promise<IncomingMessage> => {
+const send = async (
+  method: string,
+  path: string,
+  body?: Body | Buffer
+): Promise<IncomingMessage> => {
   const { promise, reject, resolve } = Promise.withResolvers<IncomingMessage>()
   const outgoing = request(
     {
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': Buffer.isBuffer(body) ? 'application/x-tar' : 'application/json' },
       method,
       path,
       socketPath: '/var/run/docker.sock',
@@ -19,7 +23,8 @@ const send = async (method: string, path: string, body?: Body): Promise<Incoming
     resolve
   )
   outgoing.on('error', reject)
-  outgoing.end(body === undefined ? undefined : JSON.stringify(body))
+  const isRaw = body === undefined || Buffer.isBuffer(body)
+  outgoing.end(isRaw ? body : JSON.stringify(body))
   const response = await promise
   const status = response.statusCode ?? 0
   // 304: already started or stopped.
@@ -41,7 +46,7 @@ const call = async <T>(
   return schema.parse(JSON.parse(text.toString()))
 }
 
-const run = async (method: string, path: string, body?: Body): Promise<void> => {
+const run = async (method: string, path: string, body?: Body | Buffer): Promise<void> => {
   const response = await send(method, path, body)
   await buffer(response)
 }
@@ -69,12 +74,45 @@ export interface ContainerOptions {
   command?: string[]
   cpus?: number
   env?: Record<string, string>
+  /** Files to put in place before the container starts, by their path. */
+  files?: Record<string, string>
   image: string
   memoryMb?: number
   name: string
   network: string
   tmpfs?: string[]
   volumes?: string[]
+}
+
+const TAR_BLOCK = 512
+
+/** A tar archive of small text files, for Docker to unpack. */
+const makeArchive = (files: Record<string, string>): Buffer => {
+  const parts = Object.entries(files).flatMap(([path, text]) => {
+    const contents = Buffer.from(text)
+    const header = Buffer.alloc(TAR_BLOCK)
+    const octal = (value: number, at: number, length: number): void => {
+      header.write(value.toString(8).padStart(length - 1, '0'), at)
+    }
+    header.write(path.replace(/^\//u, ''), 0)
+    octal(0o644, 100, 8)
+    octal(0, 108, 8)
+    octal(0, 116, 8)
+    octal(contents.length, 124, 12)
+    octal(0, 136, 12)
+    header.write('0', 156)
+    header.write('ustar\u000000', 257)
+    // The checksum counts its own field as spaces.
+    header.fill(' ', 148, 156)
+    octal(
+      header.reduce((sum, byte) => sum + byte, 0),
+      148,
+      7
+    )
+    const padding = Buffer.alloc((TAR_BLOCK - (contents.length % TAR_BLOCK)) % TAR_BLOCK)
+    return [header, contents, padding]
+  })
+  return Buffer.concat([...parts, Buffer.alloc(2 * TAR_BLOCK)])
 }
 
 /**
@@ -136,6 +174,9 @@ export const startContainer = async (options: ContainerOptions): Promise<void> =
     Image: options.image,
     NetworkingConfig: { EndpointsConfig: { [options.network]: { Aliases: [options.alias] } } },
   })
+  if (options.files !== undefined) {
+    await run('PUT', `/containers/${options.name}/archive?path=/`, makeArchive(options.files))
+  }
   await run('POST', `/containers/${options.name}/start`)
 }
 
@@ -169,19 +210,36 @@ export const cpuNanoseconds = async (name: string): Promise<number> => {
 export const inspectImage = async (image: string) =>
   await call(imageSchema, 'GET', `/images/${encodeURIComponent(image)}/json`)
 
-/** Everything the container wrote to stdout and stderr. */
-export const containerLogs = async (name: string): Promise<string> => {
-  const response = await send('GET', `/containers/${name}/logs?stdout=true&stderr=true`)
-  const bytes = await buffer(response)
+/** Joins output in which each piece has an eight byte header that ends with its length. */
+const readOutput = (bytes: Buffer): string => {
   const parts: string[] = []
-  // Each piece has an eight byte header that ends with its length.
   for (let at = 0; at + 8 <= bytes.length; at += 8 + bytes.readUInt32BE(at + 4)) {
     parts.push(bytes.toString('utf-8', at + 8, at + 8 + bytes.readUInt32BE(at + 4)))
   }
   return parts.join('')
 }
 
-const TAR_BLOCK = 512
+/** Everything the container wrote to stdout and stderr. */
+export const containerLogs = async (name: string): Promise<string> => {
+  const response = await send('GET', `/containers/${name}/logs?stdout=true&stderr=true`)
+  return readOutput(await buffer(response))
+}
+
+/** Runs a program in a running container and returns what it wrote. */
+export const execInContainer = async (
+  name: string,
+  command: string[]
+): Promise<{ code: number; output: string }> => {
+  const { Id } = await call(z.object({ Id: z.string() }), 'POST', `/containers/${name}/exec`, {
+    AttachStderr: true,
+    AttachStdout: true,
+    Cmd: command,
+  })
+  const response = await send('POST', `/exec/${Id}/start`, { Detach: false, Tty: false })
+  const output = readOutput(await buffer(response))
+  const { ExitCode } = await call(z.object({ ExitCode: z.number() }), 'GET', `/exec/${Id}/json`)
+  return { code: ExitCode, output }
+}
 
 /** Reads the files under a path in a container. Works in images without a shell. */
 const readFiles = async (name: string, path: string): Promise<Map<string, Buffer>> => {
@@ -198,6 +256,21 @@ const readFiles = async (name: string, path: string): Promise<Map<string, Buffer
     at += Math.ceil(size / TAR_BLOCK) * TAR_BLOCK
   }
   return files
+}
+
+/** Reads the files under a path in an image, without running it. */
+export const readImageFiles = async (image: string, path: string): Promise<Map<string, Buffer>> => {
+  const { Id } = await call(z.object({ Id: z.string() }), 'POST', '/containers/create', {
+    Cmd: ['true'],
+    Image: image,
+  })
+  try {
+    const files = await readFiles(Id, path)
+    // The archive names everything from the folder that was asked for.
+    return new Map([...files].map(([name, bytes]) => [name.replace(/^[^/]*\//u, ''), bytes]))
+  } finally {
+    await removeContainer(Id)
+  }
 }
 
 export const readFileInContainer = async (name: string, path: string): Promise<string> => {

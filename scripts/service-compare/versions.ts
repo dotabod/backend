@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { z } from 'zod'
 
-export const SERVICES = ['dota', 'steam', 'twitch-chat', 'twitch-events'] as const
+export const SERVICES = ['dota', 'steam', 'twitch-chat', 'twitch-events', 'vision'] as const
 export type Service = (typeof SERVICES)[number]
 
 const versionSchema = z.strictObject({
@@ -12,7 +12,7 @@ const versionSchema = z.strictObject({
   command: z.array(z.string()).optional(),
   env: z.record(z.string(), z.string()).optional(),
   image: z.string(),
-  /** Set for Node, which has fixed addresses. The preload sends those to the fakes. */
+  /** Set for Node and Python, which have fixed addresses. A preload sends those to the fakes. */
   redirect: z.boolean().default(false),
   /** Docker volumes or host paths, as in `docker run -v`. */
   volumes: z.array(z.string()).optional(),
