@@ -1,9 +1,9 @@
 /// An HTTP/1.1 and websocket server that runs on one thread.
 ///
-/// `serve` owns every connection and calls one function for each event. That function answers
-/// through the `Hub` it gets, at once or during a later event, so thousands of delayed replies
-/// cost no threads. It must not block. Other threads queue their answers and call `Waker.wake`,
-/// which arrives as `Event.Woken`.
+/// A `Hub` owns every connection. Its owner calls `Hub.next` for one event after another and
+/// answers through the hub, at once or during a later event, so thousands of delayed replies cost
+/// no threads. It must not block in between. Other threads queue their answers and call
+/// `Waker.wake`, which arrives as `Event.Woken`.
 namespace common.web
 
 priv const READ_BYTES: u64 = 16_384
@@ -34,9 +34,13 @@ pub enum Event {
     /// A websocket closed, or a client left before its answer.
     Closed { conn: Conn },
     /// A deadline that `Hub.set_timer` set has passed.
-    Timer { key: u64 },
+    Timer { owner: Owner, key: u64 },
     Woken,
 }
+
+/// Whose timer it is, so that both can number theirs from zero.
+@derive(Copy, Eq, Show)
+pub enum Owner { Sockets, Service }
 
 pub struct Request {
     priv bytes: std.bytes.Bytes,
@@ -108,6 +112,8 @@ priv struct Link {
 pub struct Hub {
     priv poller: std.sys.Poller,
     priv timers: std.sys.TimerHeap,
+    priv ready: Vec<std.sys.PollEvent>,
+    priv listener: std.os.Fd,
     priv fds: Vec<Option<std.os.Fd>>,
     priv links: Vec<Link>,
     priv free: Vec<u64>,
@@ -115,17 +121,16 @@ pub struct Hub {
     priv events: std.VecDeque<Event>,
     priv dates: http.DateCache,
     priv options: Options,
-    priv stopped: bool = false,
 }
-
-pub fn Hub.stop(mut hub: Hub) { hub.stopped = true }
 
 /// The number of open connections.
 pub fn Hub.len(hub: Hub) -> u64 { hub.links.len() - hub.free.len() }
 
-/// Sends `Event.Timer` with `key` at `due`, a time of `std.sys.Clock.now`. A key has one deadline,
-/// and `None` clears it. Use small keys.
-pub fn Hub.set_timer(mut hub: Hub, key: u64, due: Option<u64>) { hub.timers.set(key * 2 + 1, due) }
+/// Sends `Event.Timer` at `due`, a time of `std.sys.Clock.now`. A key has one deadline, and `None`
+/// clears it. Use small keys, because the table grows to the largest one.
+pub fn Hub.set_timer(mut hub: Hub, owner: Owner, key: u64, due: Option<u64>) {
+    hub.timers.set(key * 3 + (if owner is .Sockets { 1 } else { 2 }), due)
+}
 
 /// Whether `conn` is still open.
 pub fn Hub.is_open(hub: Hub, conn: Conn) -> bool {
@@ -180,7 +185,7 @@ pub fn Hub.upgrade(mut hub: Hub, conn: Conn, request: Request) -> bool needs { s
         return false
     }
     hub.links[slot].mode = .WebSocket
-    hub.timers.set(slot * 2, .None)
+    hub.timers.set(slot * 3, .None)
     hub.flush(slot)
     hub.read_frames(slot)
     true
@@ -222,7 +227,7 @@ pub fn Hub.close(mut hub: Hub, conn: Conn, code: u16) needs { std.sys.Net, std.s
 priv fn Hub.conn(hub: Hub, slot: u64) -> Conn { Conn { slot: slot.to_u32(), gen: hub.links[slot].gen } }
 
 priv fn Hub.set_deadline(mut hub: Hub, slot: u64, ms: u64) needs { std.sys.Clock } {
-    hub.timers.set(slot * 2, .Some(std.sys.Clock.now() + ms * 1_000_000))
+    hub.timers.set(slot * 3, .Some(std.sys.Clock.now() + ms * 1_000_000))
 }
 
 /// Closes the socket. Tells the caller if it was still waiting on it.
@@ -232,7 +237,7 @@ priv fn Hub.drop(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll } {
         if !(hub.links[slot].mode is .Reading) { hub.events.push_back(.Closed { conn: hub.conn(slot) }) }
         std.sys.Poll.deregister_fd(mut hub.poller, fd.borrow()) ?? ()
         std.sys.Net.close_quiet(move fd)
-        hub.timers.set(slot * 2, .None)
+        hub.timers.set(slot * 3, .None)
         hub.links[slot] = Link { gen: hub.links[slot].gen.wrapping_add(1) }
         hub.free.push(slot)
     }
@@ -271,9 +276,9 @@ priv fn Hub.flush(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll } {
     }
 }
 
-priv fn Hub.accept(mut hub: Hub, listener: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+priv fn Hub.accept(mut hub: Hub) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     while true {
-        let accepted = try std.sys.Net.accept_nonblocking(listener)
+        let accepted = try std.sys.Net.accept_nonblocking(hub.listener)
         let fd = match move accepted {
             .Ok(peer) => move peer,
             // A client that already left, or no more clients.
@@ -379,7 +384,7 @@ priv fn Hub.read_requests(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.
     hub.links[slot].continued = false
     let head_only = request.head.method is .Head
     hub.links[slot].mode = .Answering { keep_alive: request.head.keep_alive, head_only }
-    hub.timers.set(slot * 2, .None)
+    hub.timers.set(slot * 3, .None)
     hub.events.push_back(.Request { conn: hub.conn(slot), request })
 }
 
@@ -450,8 +455,8 @@ priv fn Hub.fail_socket(mut hub: Hub, slot: u64, code: u16) needs { std.sys.Net,
     hub.close(conn, code)
 }
 
-/// Lets other threads wake a running `serve`. Orders queued before it runs are not lost, because
-/// it starts with one `Event.Woken`.
+/// Lets other threads wake a hub. Orders queued before the hub opens are not lost, because its
+/// first event is `Event.Woken`.
 pub struct Waker { priv inner: std.sync.Mutex<Option<std.sys.Waker>> }
 
 pub fn Waker.new() -> Waker { Waker { inner: std.sync.Mutex.new<Option<std.sys.Waker>>(.None) } }
@@ -481,13 +486,18 @@ pub fn listen(port: u16) -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoEr
     listener
 }
 
-/// Serves `listener` until `Hub.stop`.
-pub fn serve(listener: std.os.Fd, waker: Waker, options: Options, on: (mut Hub, move Event) -> ())
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+/// Serves `listener`. Close the hub when done.
+pub fn Hub.open(move listener: std.os.Fd, waker: Waker, options: Options) -> Hub
+    needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError }
 {
+    let poller = std.sys.Poll.open() catch {
+        error => { std.sys.Net.close_quiet(move listener); fail error },
+    }
     let hub = Hub {
-        poller: std.sys.Poll.open()?,
+        poller,
         timers: std.sys.TimerHeap.new(),
+        ready: [],
+        listener,
         fds: Vec.new_linear<Option<std.os.Fd>>(),
         links: [],
         free: [],
@@ -495,24 +505,31 @@ pub fn serve(listener: std.os.Fd, waker: Waker, options: Options, on: (mut Hub, 
         dates: http.DateCache.new(),
         options,
     }
-    defer hub.shut()
+    errdefer hub.close_all()
     waker.set(.Some(hub.poller.waker(std.sys.WAKE_TOKEN)?))
-    defer waker.set(.None)
-    std.sys.Poll.register_fd(mut hub.poller, listener.borrow(), std.sys.Token { raw: LISTENER }, std.sys.Interest.of(.Readable))?
-    let ready: Vec<std.sys.PollEvent> = []
+    std.sys.Poll.register_fd(mut hub.poller, hub.listener.borrow(), std.sys.Token { raw: LISTENER }, std.sys.Interest.of(.Readable))?
     hub.events.push_back(.Woken)
-    while !hub.stopped {
-        while hub.events.pop_front() is .Some(event) { on(mut hub, move event) }
-        if hub.stopped { break }
-        let _ = std.sys.Poll.wait_timers(mut hub.poller, mut hub.timers, mut ready, .None)?
-        for event in ready {
+    hub
+}
+
+/// Waits for the next event.
+pub fn Hub.next(mut hub: Hub) -> Event needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    while true {
+        if hub.events.pop_front() is .Some(event) { return event }
+        let _ = std.sys.Poll.wait_timers(mut hub.poller, mut hub.timers, mut hub.ready, .None)?
+        for at in 0..hub.ready.len() {
+            let event = hub.ready[at]
             if event.token.timer_slot() is .Some(slot) {
                 if !hub.timers.take_fired(slot) { continue }
-                if slot % 2 == 1 { hub.events.push_back(.Timer { key: slot / 2 }) } else { hub.drop(slot / 2) }
+                match slot % 3 {
+                    0 => hub.drop(slot / 3),
+                    1 => hub.events.push_back(.Timer { owner: .Sockets, key: slot / 3 }),
+                    _ => hub.events.push_back(.Timer { owner: .Service, key: slot / 3 }),
+                }
             } else if event.token == std.sys.WAKE_TOKEN {
                 hub.events.push_back(.Woken)
             } else if event.token.raw == LISTENER {
-                hub.accept(listener)?
+                hub.accept()
             } else {
                 let slot = event.token.raw
                 if event.writable { hub.flush(slot) }
@@ -520,10 +537,13 @@ pub fn serve(listener: std.os.Fd, waker: Waker, options: Options, on: (mut Hub, 
             }
         }
     }
+    .Woken
 }
 
-priv fn Hub.shut(move hub: Hub) needs { std.sys.Net, std.sys.Poll } {
-    let Hub { poller, fds, .. } = move hub
+/// Closes the port and every connection.
+pub fn Hub.close_all(move hub: Hub) needs { std.sys.Net, std.sys.Poll } {
+    let Hub { poller, listener, fds, .. } = move hub
+    std.sys.Net.close_quiet(move listener)
     Vec.drain_with<Option<std.os.Fd>>(move fds) { move held =>
         if move held is .Some(fd) { std.sys.Net.close_quiet(move fd) }
     }
