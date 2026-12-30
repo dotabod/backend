@@ -15,7 +15,7 @@ use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{sleep, timeout};
 use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
-use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{connect_async_with_config, MaybeTlsStream, WebSocketStream};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const RETRY_AFTER: Duration = Duration::from_secs(1);
@@ -214,7 +214,7 @@ impl Runner {
                     let _ = self.events.send(Incoming::Event { name, args });
                 }
             }
-        } else if let Some(answer) = text.strip_prefix("43") {
+        } else if let Some(answer) = text.strip_prefix("43").or_else(|| without_bytes(text)) {
             if let Some((Some(id), args)) = split_id(answer) {
                 if let Some(waiting) = answers.remove(&id) {
                     let _ = waiting.send(args);
@@ -229,7 +229,8 @@ impl Runner {
 
 /// Connects and joins the default namespace. Also returns how long the server may stay silent.
 async fn open(address: &str) -> Result<(Connection, Duration), Ended> {
-    let (mut socket, _) = connect_async(address).await?;
+    // Small messages go out at once, as in Node.
+    let (mut socket, _) = connect_async_with_config(address, None, true).await?;
     let mut silence = Duration::MAX;
     while let Some(message) = socket.next().await {
         let Message::Text(text) = message? else { continue };
@@ -247,6 +248,12 @@ async fn open(address: &str) -> Result<(Connection, Duration), Ended> {
         }
     }
     Err(Ended::Lost)
+}
+
+/// Bytes in an answer follow in messages of their own. Nobody reads them, so a placeholder stays
+/// where they belong. The answer starts with their number, as in `461-12[null]`.
+fn without_bytes(text: &str) -> Option<&str> {
+    Some(text.strip_prefix("46")?.split_once('-')?.1)
 }
 
 /// Splits `12["name",1]` into the ID and the content.

@@ -53,9 +53,14 @@ describe.skipIf(binary === '')('rust socket client', () => {
     const socket = await connection()
     socket.on(
       'question',
-      (kind: string, reply: (error: string | null, data?: { rank: number }) => void) => {
+      (
+        kind: string,
+        reply: (error: string | null, data?: { item?: Buffer; rank: number }) => void
+      ) => {
         if (kind === 'good') {
           reply(null, { rank: 5 })
+        } else if (kind === 'bytes') {
+          reply(null, { item: Buffer.from('ab-c'), rank: 5 })
         } else if (kind === 'bad') {
           reply('Steam not connected')
         }
@@ -68,6 +73,7 @@ describe.skipIf(binary === '')('rust socket client', () => {
     }
 
     await expect(ask('good')).resolves.toStrictEqual([{ rank: 5 }])
+    await expect(ask('bytes')).resolves.toMatchObject([{ rank: 5 }])
     await expect(ask('bad')).resolves.toStrictEqual([{ error: 'Steam not connected' }])
     await expect(ask('silent')).resolves.toStrictEqual([{ error: 'timed out' }])
   })
