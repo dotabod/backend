@@ -1,0 +1,51 @@
+/// The top bar during the match: smaller, slanted portraits and no names.
+namespace vision.recognition
+
+priv const SLOT_WIDTH: u64 = 60
+priv const SLOT_HEIGHT: u64 = 35
+priv const SLOT_TOP: u64 = 5
+/// How far a portrait leans over its height.
+priv const LEAN: i64 = 5
+priv const SLOT_PITCH: u64 = 62
+priv const HALF_CLOCK: u64 = 102
+/// Ten portraits and the clock between them.
+priv const LIVE_WIDTH: u64 = 824
+priv const LIVE_HEIGHT: u64 = 40
+
+/// The portrait of a slot, straightened (`extract_in_game_hero_icons`).
+priv fn live_icon(frame: Image, slot: u64) -> Image {
+    let center = frame.width / 2
+    let left = if slot < 5 { center - HALF_CLOCK - (5 - slot) * SLOT_PITCH } else { center + HALF_CLOCK + (slot - 5) * SLOT_PITCH }
+    let x = left.to_f64()
+    let lean = (if slot < 5 { LEAN } else { 0 - LEAN }).to_f64()
+    let top = SLOT_TOP.to_f64()
+    let bottom = (SLOT_TOP + SLOT_HEIGHT).to_f64()
+    let wide = SLOT_WIDTH.to_f64()
+    let quad = [
+        Point.new(x, top), Point.new(x + wide, top),
+        Point.new(x + wide + lean, bottom), Point.new(x + lean, bottom),
+    ]
+    let corners = [
+        Point.new(0.0, 0.0), Point.new(wide, 0.0),
+        Point.new(wide, SLOT_HEIGHT.to_f64()), Point.new(0.0, SLOT_HEIGHT.to_f64()),
+    ]
+    frame.warp(perspective_transform(quad, corners), SLOT_WIDTH, SLOT_HEIGHT)
+}
+
+/// `process_frame_for_in_game_heroes` on a loaded frame.
+pub fn live_heroes(templates: Templates, frame: Image) -> Vec<Hero> needs { std.tasks.Tasks } {
+    if templates.portraits.is_empty() || frame.width < LIVE_WIDTH || frame.height < LIVE_HEIGHT { return [] }
+    let candidates: Vec<Vec<Candidate>> = []
+    for slot in 0..10u64 {
+        let icon = Icon.new(live_icon(frame, slot).resize(ICON_WIDTH, ICON_HEIGHT, .Linear))
+        candidates.push(best_portraits(templates.portraits, icon, true, -2.0, 3))
+    }
+    let chosen = resolve_duplicates(templates, templates.portraits, candidates)
+    let heroes: Vec<Hero> = []
+    for slot in 0..10u64 {
+        if chosen[slot] is .Some(candidate) {
+            heroes.push(matched_hero(templates, templates.portraits, slot, candidate))
+        }
+    }
+    heroes
+}

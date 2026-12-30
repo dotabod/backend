@@ -1,0 +1,202 @@
+/// Runs recognition on the recorded screens and compares what it returns with what Python did.
+namespace vision.recognition
+
+const RADIANCE: str = "../clip-processor-py/src/radiance-regular.otf"
+
+/// The ways `got` differs from `want`. Scores may differ by 0.0005, confidences by 0.1.
+fn differences(got: std.json.Value, want: std.json.Value, at: str, mut found: Vec<str>) {
+    if want.is_number() {
+        let tolerance = if at.contains("confidence") { 0.1 } else { 0.0005 }
+        if !got.is_number() || std.f64.abs(number_of(got) - number_of(want)) > tolerance {
+            found.push("$at: ${std.json.encode(got)} != ${std.json.encode(want)}")
+        }
+        return
+    }
+    if want.is_array() {
+        if !got.is_array() || got.len() != want.len() {
+            found.push("$at: ${std.json.encode(got)} != ${std.json.encode(want)}")
+            return
+        }
+        for index in 0..want.len() { differences(item(got, index), item(want, index), "$at[$index]", mut found) }
+        return
+    }
+    if want is .Object { keys, values } {
+        if !got.is_object() || got.len() != keys.len() {
+            found.push("$at: ${std.json.encode(got)} != ${std.json.encode(want)}")
+            return
+        }
+        for index in 0..keys.len() {
+            differences(member(got, keys[index]), values[index], "$at.${keys[index]}", mut found)
+        }
+        return
+    }
+    if std.json.encode(got) != std.json.encode(want) {
+        found.push("$at: ${std.json.encode(got)} != ${std.json.encode(want)}")
+    }
+}
+
+/// The recogniser with the made-up heroes. Every portrait file also serves the live bar, in the
+/// order of the hero list, which is the order Python takes.
+fn made_up() -> Recognizer needs { std.sys.Fs, Native } fails { BadFont } {
+    let settings = Settings.default()
+    let templates = Templates.new(settings)
+    let heroes = member(case_json("screens.json"), "heroes")
+    for index in 0..heroes.len() {
+        let hero = item(heroes, index)
+        templates.add_hero(integer_of(member(hero, "id")), text_of(member(hero, "name")),
+            text_of(member(hero, "localized_name")))
+        let variants = member(hero, "variants")
+        for at in 0..variants.len() {
+            let variant = item(variants, at)
+            templates.add_variant(text_of(member(variant, "variant")), case_image(text_of(member(variant, "file"))))
+        }
+        // "alt1" sorts before "base" in the file names.
+        for back in 0..variants.len() {
+            let variant = item(variants, variants.len() - 1 - back)
+            templates.add_portrait(case_image(text_of(member(variant, "file"))))
+        }
+    }
+    Recognizer.new(RADIANCE, settings, templates)?
+}
+
+/// A recorded screen at the size the service reads it.
+fn screen(name: str) -> Image needs { std.sys.Fs } {
+    let frame = case_image("screens/$name.png")
+    if name.ends_with("_720p") { return frame.resize(1920, 1080, .Lanczos4) }
+    frame
+}
+
+fn heroes_json(heroes: [Hero]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for at in 0..heroes.len() { out.push(heroes[at].json()) }
+    common.json.list(out)
+}
+
+/// What the service replies with for a list of slots, or `null` if there is none.
+fn optional_heroes(heroes: Option<Vec<Hero>>) -> std.json.Value {
+    if heroes is .Some(found) { heroes_json(found) } else { std.json.Value.Null }
+}
+
+fn captains_json(captains: Option<Captains>) -> std.json.Value {
+    if captains is .Some(found) { found.json() } else { common.json.object([]) }
+}
+
+/// Compares one screen and returns what differs.
+fn check_screen(r: Recognizer, case: std.json.Value) -> Vec<str>
+    needs { std.sys.Fs, Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+{
+    let name = text_of(member(case, "name"))
+    let frame = screen(name)
+    let found: Vec<str> = []
+
+    let bars = r.color_bars(frame)
+    let score = if bars is .Some(colors) { colors.score() } else { 0.0 }
+    let colors = member(case, "color_bars")
+    differences(std.json.Value.from_f64(score), member(colors, "match_score"), "color_bars.match_score", mut found)
+    let detected = if bars is .Some(colors) { colors.json() } else { std.json.Value.Null }
+    differences(detected, member(colors, "colors"), "color_bars.colors", mut found)
+
+    let heroes = r.heroes(frame, [], false)
+    differences(heroes_json(heroes), member(case, "heroes"), "heroes", mut found)
+    differences(players_json(heroes), member(case, "players"), "players", mut found)
+    let valid = is_valid_hud(heroes, r.settings.hero_threshold, r.settings.min_valid_slots)
+    differences(common.json.boolean(valid), member(case, "valid_hud"), "valid_hud", mut found)
+
+    differences(captains_json(r.captains(frame)), member(case, "captains"), "captains", mut found)
+
+    let draft = r.draft(frame)
+    let got = if draft is .Some(read) { read.json() } else { std.json.Value.Null }
+    differences(got, member(case, "draft"), "draft", mut found)
+
+    differences(optional_heroes(r.pick_screen(frame)), member(case, "pick_screen"), "pick_screen", mut found)
+    differences(heroes_json(r.in_game_heroes(frame)), member(case, "in_game"), "in_game", mut found)
+    differences(common.json.boolean(is_preparing_screen(frame)), member(case, "preparing"), "preparing", mut found)
+    found
+}
+
+fn report(where: str, found: [str]) needs { std.sys.Stdio } {
+    let shown = if found.len() > 6 { 6 } else { found.len() }
+    for at in 0..shown {
+        let _ = std.sys.Stdio.write_out("$where ${found[at]}\n") ?? ()
+    }
+}
+
+@timeout(ms: 400000)
+test "the recorded screens are read as Python reads them" {
+    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_screens()? }
+}
+
+fn check_screens()
+    needs { std.sys.Fs, Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio, std.test.Asserts }
+    fails { BadFont }
+{
+    let r = made_up()?
+    let cases = member(case_json("screens.json"), "screens")
+    assert cases.len() >= 21
+    let failed: u64 = 0
+    for index in 0..cases.len() {
+        let case = item(cases, index)
+        let found = check_screen(r, case)
+        if !found.is_empty() {
+            report(text_of(member(case, "name")), found)
+            failed += 1
+        }
+    }
+    assert failed == 0
+}
+
+test "debug reads, the best frame and rescans are those of Python" {
+    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_sequences()? }
+}
+
+fn check_sequences()
+    needs { std.sys.Fs, Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio, std.test.Asserts }
+    fails { BadFont }
+{
+    let r = made_up()?
+    let recorded = case_json("screens.json")
+    let found: Vec<str> = []
+
+    let debug = member(recorded, "debug")
+    for index in 0..debug.len() {
+        let case = item(debug, index)
+        let heroes = r.heroes(screen(text_of(member(case, "screen"))), [], true)
+        differences(heroes_json(heroes), member(case, "heroes"), "debug[$index]", mut found)
+    }
+
+    let best = member(recorded, "best_frame")
+    for index in 0..best.len() {
+        let case = item(best, index)
+        let names = member(case, "screens")
+        let chosen = BestFrame.new()
+        for back in 0..names.len() {
+            let at = names.len() - 1 - back
+            if chosen.offer(at, r.color_bars(screen(text_of(item(names, at))))) { break }
+        }
+        let frame_index = if chosen.index is .Some(at) { at.to_f64() } else { -1.0 }
+        differences(std.json.Value.from_f64(frame_index), member(case, "frame_index"), "best[$index].frame_index", mut found)
+        differences(std.json.Value.from_f64(chosen.score), member(case, "match_score"), "best[$index].match_score", mut found)
+        let colors = if chosen.bars is .Some(bars) { bars.json() } else { std.json.Value.Null }
+        differences(colors, member(case, "colors"), "best[$index].colors", mut found)
+        let count: u64 = 0
+        if chosen.usable() && chosen.index is .Some(at) {
+            count = r.heroes(screen(text_of(item(names, at))), [], false).len()
+        }
+        differences(common.json.number(count), member(case, "heroes"), "best[$index].heroes", mut found)
+    }
+
+    let rescans = member(recorded, "rescan")
+    for index in 0..rescans.len() {
+        let case = item(rescans, index)
+        let debug_flag = member(case, "debug").as_bool() ?? false
+        let heroes = r.heroes(screen(text_of(member(case, "screen"))), [], debug_flag)
+        let extra = member(case, "extra")
+        for at in 0..extra.len() {
+            if r.rescan(mut heroes, screen(text_of(item(extra, at))), debug_flag) { break }
+        }
+        differences(heroes_json(heroes), member(case, "heroes"), "rescan[$index]", mut found)
+    }
+
+    report("", found)
+    assert found.is_empty()
+}

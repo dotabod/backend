@@ -1,0 +1,193 @@
+/// What is made of the text that Tesseract reads. The patterns are those of
+/// `dota_hero_detection.py`, written out.
+namespace vision.recognition
+
+fn chars_of(text: str) -> Vec<std.text.Char> {
+    let out: Vec<std.text.Char> = []
+    for c in std.text.chars(text) { out.push(c) }
+    out
+}
+
+fn from_chars(chars: [std.text.Char]) -> str {
+    let out = ""
+    for c in chars { std.text.push_char(mut out, c) }
+    out
+}
+
+priv fn in_set(set: [std.text.Char], c: std.text.Char) -> bool {
+    for at in 0..set.len() {
+        if set[at] == c { return true }
+    }
+    false
+}
+
+/// `str.strip`.
+pub fn strip(text: str) -> str {
+    let chars = chars_of(text)
+    let first: u64 = 0
+    while first < chars.len() && std.text.is_whitespace(chars[first]) { first += 1 }
+    let end = chars.len()
+    while end > first && std.text.is_whitespace(chars[end - 1]) { end -= 1 }
+    from_chars(chars[first..end])
+}
+
+/// A character of `\w`.
+priv fn is_word(c: std.text.Char) -> bool { std.text.is_alphanumeric(c) || from_chars([c]) == "_" }
+
+/// The characters of `text` that are in `allowed`.
+pub fn only(text: str, allowed: str) -> str {
+    let kept = chars_of(allowed)
+    let out = ""
+    for c in std.text.chars(text) {
+        if in_set(kept, c) { std.text.push_char(mut out, c) }
+    }
+    out
+}
+
+/// A name without what names do not have: `re.sub(r"[^\w\s\-.]", "", text).strip()`.
+pub fn clean_name(text: str) -> str {
+    let marks = chars_of("-.")
+    let out = ""
+    for c in std.text.chars(text) {
+        if is_word(c) || std.text.is_whitespace(c) || in_set(marks, c) { std.text.push_char(mut out, c) }
+    }
+    strip(out)
+}
+
+/// `_is_plausible_name`: at least two characters, one of them a Latin or Cyrillic letter.
+pub fn is_plausible_name(name: str) -> bool {
+    if chars_of(strip(name)).len() < 2 { return false }
+    for c in std.text.chars(name) {
+        // A to Z, a to z, and U+0410 to U+044F.
+        if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 1040 && c <= 1103) { return true }
+    }
+    false
+}
+
+/// `_looks_like_ocr_noise`: faint edges of an empty slot read as short repeated glyphs.
+pub fn is_noise(name: str) -> bool {
+    let text = strip(name)
+    let lower = chars_of(std.text.lower(text))
+    if chars_of(text).len() <= 2 { return true }
+    for c in lower {
+        if c != lower[0] { return false }
+    }
+    true
+}
+
+priv fn is_one_of(chars: [std.text.Char], at: u64, set: str) -> bool {
+    at < chars.len() && in_set(chars_of(set), std.text.lower_char(chars[at]))
+}
+
+priv fn is_digit_at(chars: [std.text.Char], at: u64) -> bool { at < chars.len() && chars[at] >= 48 && chars[at] <= 57 }
+
+priv fn past_spaces(chars: [std.text.Char], from: u64) -> u64 {
+    let at = from
+    while at < chars.len() && std.text.is_whitespace(chars[at]) { at += 1 }
+    at
+}
+
+/// The digits after the word "Rank" starting at `start`, without the spaces inside them.
+priv fn labelled_digits(chars: [std.text.Char], start: u64) -> Option<Vec<std.text.Char>> {
+    let at = start
+    if is_one_of(chars, at, "rр") { at += 1 }
+    at = past_spaces(chars, at)
+    if !is_one_of(chars, at, "aаoо") { return .None }
+    at = past_spaces(chars, at + 1)
+    if !is_one_of(chars, at, "nн") { return .None }
+    while is_one_of(chars, at, "nн") { at += 1 }
+    at = past_spaces(chars, at)
+    if is_one_of(chars, at, "kкgг") { at += 1 }
+    at = past_spaces(chars, at)
+    if !is_digit_at(chars, at) { return .None }
+    let digits: Vec<std.text.Char> = [chars[at]]
+    // Four digits are drawn as "2 726".
+    if at + 1 < chars.len() && std.text.is_whitespace(chars[at + 1]) && is_digit_at(chars, at + 2)
+        && is_digit_at(chars, at + 3) && is_digit_at(chars, at + 4) {
+        for next in at + 2..at + 5 { digits.push(chars[next]) }
+        return .Some(digits)
+    }
+    let next = at + 1
+    while is_digit_at(chars, next) {
+        digits.push(chars[next])
+        next += 1
+    }
+    .Some(digits)
+}
+
+/// The rank of a badge on the All Pick screen (`_parse_top_bar_rank`). The text must have the word
+/// "Rank", or the digits could be the leaderboard number on the medal.
+pub fn top_bar_rank(text: str, confidence: f64, minimum: f64) -> Option<u64> {
+    if confidence < minimum { return .None }
+    let chars = chars_of(text)
+    for start in 0..chars.len() {
+        if labelled_digits(chars, start) is .Some(digits) {
+            if digits.len() > 4 { return .None }
+            let rank = value_of(digits)
+            return if rank >= 1 && rank <= 5000 { .Some(rank) } else { .None }
+        }
+    }
+    .None
+}
+
+priv fn value_of(digits: [std.text.Char]) -> u64 {
+    let value: u64 = 0
+    for digit in digits { value = value * 10 + (digit - 48).to_u64() }
+    value
+}
+
+/// A run of digits, from `start` up to `end`.
+@derive(Copy)
+priv struct DigitRun {
+    start: u64,
+    end: u64,
+}
+
+/// The number of `extract_rank_text`. Digits are dropped from the end until it is a possible rank.
+pub fn banner_rank(text: str) -> Option<u64> {
+    let chars = chars_of(text)
+    let runs: Vec<DigitRun> = []
+    let at: u64 = 0
+    while at < chars.len() {
+        if !is_digit_at(chars, at) {
+            at += 1
+            continue
+        }
+        let start = at
+        while is_digit_at(chars, at) { at += 1 }
+        runs.push(DigitRun { start, end: at })
+    }
+    if runs.is_empty() { return .None }
+    let digits = chars[runs[0].start..runs[0].end].to_vec()
+    // Without the word, several numbers are taken as one number with spaces.
+    if !text.contains("Rank") && runs.len() > 1 {
+        if spaced_number(chars, runs) is .Some(joined) { digits = joined }
+    }
+    let zeros: u64 = 0
+    while zeros < digits.len() && digits[zeros] == 48 { zeros += 1 }
+    let kept = digits[zeros..digits.len()]
+    let four = value_of(kept[0..if kept.len() < 4 { kept.len() } else { 4 }])
+    if four <= 5000 { .Some(four) } else { .Some(value_of(kept[0..3])) }
+}
+
+/// The digits of the first match of `\b\d+(\s+\d+)+\b`.
+priv fn spaced_number(chars: [std.text.Char], runs: [DigitRun]) -> Option<Vec<std.text.Char>> {
+    for first in 0..runs.len() {
+        if runs[first].start > 0 && is_word(chars[runs[first].start - 1]) { continue }
+        let last: u64 = first
+        let ending: Option<u64> = .None
+        while last + 1 < runs.len() && past_spaces(chars, runs[last].end) == runs[last + 1].start {
+            last += 1
+            let end = runs[last].end
+            if end == chars.len() || !is_word(chars[end]) { ending = .Some(last) }
+        }
+        if ending is .Some(final) {
+            let joined: Vec<std.text.Char> = []
+            for index in first..final + 1 {
+                for at in runs[index].start..runs[index].end { joined.push(chars[at]) }
+            }
+            return .Some(joined)
+        }
+    }
+    .None
+}

@@ -1,0 +1,181 @@
+/// The strategy panel, the one screen with heroes, names and ranks together, and the colour bars
+/// that tell it apart.
+namespace vision.recognition
+
+/// Ten portraits and the clock between them need this width.
+priv const BAR_WIDTH: u64 = 1512
+priv const BAR_HEIGHT: u64 = 118
+priv const PITCH: u64 = 123
+priv const MIN_SCORE: f64 = 0.4
+priv const RANK_ALLOWED: str = "RankАНГ0123456789 "
+
+/// The colour of each slot as red, green and blue, Radiant first.
+priv const SLOT_COLORS: [(u64, u64, u64); 10] = [
+    (23, 120, 248), (20, 255, 182), (190, 2, 201), (246, 254, 12), (236, 64, 0),
+    (241, 90, 192), (157, 198, 9), (38, 240, 252), (4, 161, 0), (166, 98, 8),
+]
+
+/// The middle of a frame that is large enough for the top bar (`extract_hero_bar`).
+pub fn bar_center(frame: Image) -> Option<u64> {
+    if frame.width < BAR_WIDTH || frame.height < BAR_HEIGHT { return .None }
+    .Some(frame.width / 2)
+}
+
+/// Where the portrait of a slot starts along the top edge.
+priv fn slot_left(center: u64, slot: u64) -> u64 {
+    if slot < 5 { center - 134 - (5 - slot) * PITCH } else { center + 148 + (slot - 5) * PITCH }
+}
+
+/// `detect_hero_color_bars`.
+pub fn bar_colors(frame: Image) -> Option<ColorBars> {
+    let center = bar_center(frame)?
+    let colors: Vec<(u64, u64, u64)> = []
+    let similarities: Vec<f64> = []
+    for slot in 0..10u64 {
+        let left = slot_left(center, slot) + 44
+        let sums = [0u64, 0u64, 0u64]
+        for y in 0..6u64 {
+            for x in left..left + 20 {
+                for c in 0..3u64 { sums[c] = sums[c] + frame.data[(y * frame.width + x) * 3 + c].to_u64() }
+            }
+        }
+        // `cv2.mean` multiplies by the inverse of the count, which can fall just short.
+        let scale = 1.0 / 120.0
+        let color = ((sums[2].to_f64() * scale).to_u64(), (sums[1].to_f64() * scale).to_u64(),
+            (sums[0].to_f64() * scale).to_u64())
+        let (red, green, blue) = SLOT_COLORS[slot]
+        let distance = squared(color.0, red) + squared(color.1, green) + squared(color.2, blue)
+        colors.push(color)
+        similarities.push(1.0 - std.f64.sqrt(distance.to_f64()) / 442.0)
+    }
+    .Some(ColorBars { colors, similarities })
+}
+
+priv fn squared(a: u64, b: u64) -> u64 {
+    let difference = if a > b { a - b } else { b - a }
+    difference * difference
+}
+
+/// The best portraits for the face in a slot.
+priv fn slot_matches(r: Recognizer, frame: Image, center: u64, slot: u64) -> Vec<Candidate>
+    needs { std.tasks.Tasks }
+{
+    // Python masks the slanted portrait, which changes nothing inside the face.
+    let left = slot_left(center, slot) + if slot < 5 { 28 } else { 18 }
+    let face = frame.crop(left, 6, 50, 40).resize(ICON_WIDTH, ICON_HEIGHT, .Linear).blur5()
+    best_portraits(r.templates.variants, Icon.new(face), false, MIN_SCORE, 5)
+}
+
+/// The score to beat in a slot, if it is one to improve.
+priv fn wanted_score(improve_over: [WeakSlot], slot: u64) -> Option<f64> {
+    for at in 0..improve_over.len() {
+        let weak = improve_over[at]
+        if weak.team == team_of(slot) && weak.position == slot % 5 { return .Some(weak.score) }
+    }
+    .None
+}
+
+/// `process_frame_for_heroes` on a loaded frame.
+pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], debug: bool) -> Vec<Hero>
+    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+{
+    let .Some(center) = bar_center(frame) else { return [] }
+    let candidates: Vec<Vec<Candidate>> = []
+    for _ in 0..10u64 { candidates.push([]) }
+    let matched = Vec.filled(10, false)
+    if !improve_over.is_empty() && !debug {
+        let any_better = false
+        for slot in 0..10u64 {
+            let .Some(score) = wanted_score(improve_over, slot) else { continue }
+            candidates[slot] = slot_matches(r, frame, center, slot)
+            matched[slot] = true
+            if !candidates[slot].is_empty() && candidates[slot][0].score > score { any_better = true }
+        }
+        if !any_better { return [] }
+    }
+    for slot in 0..10u64 {
+        if !matched[slot] { candidates[slot] = slot_matches(r, frame, center, slot) }
+    }
+    let chosen = resolve_duplicates(r.templates, r.templates.variants, candidates)
+
+    let heroes: Vec<Hero> = []
+    let slots: Vec<u64> = []
+    for slot in 0..10u64 {
+        let .Some(candidate) = chosen[slot] else { continue }
+        if !improve_over.is_empty() {
+            let .Some(score) = wanted_score(improve_over, slot) else { continue }
+            if candidate.score <= score { continue }
+        }
+        heroes.push(matched_hero(r.templates, r.templates.variants, slot, candidate))
+        slots.push(slot)
+    }
+    if heroes.is_empty() { return heroes }
+
+    let names = player_names(frame, center, slots)
+    let boxes = rank_boxes(r.settings, frame.width, frame.height)
+    let engine: Option<Engine> = .None
+    for at in 0..heroes.len() {
+        let slot = slots[at]
+        if names[at] is .Some(name) { heroes[at].player_name = .Some(name.clone()) }
+        let left = slot_left(center, slot) + if slot < 5 { 25 } else { 15 }
+        let banner = frame.crop(left, 51, 73, 15)
+        heroes[at].rank_banner_shape = .Some((banner.height, banner.width))
+        let area = boxes[slot]
+        if r.font.read(frame, area.left, area.top, area.right, area.bottom) is .Some(rank) {
+            heroes[at].rank = .Some(rank)
+            heroes[at].rank_text = .Some("Rank $rank")
+            continue
+        }
+        if engine.is_none() {
+            engine = Engine.open("eng", RANK_ALLOWED, ":;,./\\|", PAGE_LINE)
+        }
+        if engine is .Some(open) {
+            let (rank, text) = read_banner(open, banner)
+            // A request with `debug=1` drops a rank of 0.
+            if rank is .Some(value) && !(debug && value == 0) {
+                heroes[at].rank = .Some(value)
+                heroes[at].rank_text = .Some(text)
+            }
+        }
+    }
+    if engine is .Some(open) { Native.ocr_close(open.handle) }
+    heroes
+}
+
+/// `extract_rank_text`: the rank of a badge that the font does not prove, and the text it was
+/// taken from.
+priv fn read_banner(engine: Engine, banner: Image) -> (Option<u64>, str) needs { Native } {
+    let gray = banner.gray()
+    let first = strip(engine.text(gray.adjust_levels(80.0f32, 220.0f32, 3.0f32)) ?? "")
+    let text = only(first, RANK_ALLOWED)
+    if text == "" { text = strip(engine.text(gray) ?? "") }
+    (banner_rank(text), text)
+}
+
+/// `redetect_low_confidence_slots` for one frame.
+pub fn rescan_weak(r: Recognizer, mut heroes: Vec<Hero>, frame: Image, debug: bool) -> bool
+    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+{
+    let threshold = r.settings.hero_threshold
+    let weak: Vec<WeakSlot> = []
+    for at in 0..heroes.len() {
+        if is_low_confidence(heroes[at], threshold) {
+            weak.push(WeakSlot { team: heroes[at].team, position: heroes[at].position, score: heroes[at].match_score })
+        }
+    }
+    if weak.is_empty() { return true }
+    let better = strategy_heroes(r, frame, weak, debug)
+    for found in move better {
+        for at in 0..heroes.len() {
+            if heroes[at].team != found.team || heroes[at].position != found.position { continue }
+            if found.match_score > heroes[at].match_score {
+                common.log.info(
+                    "Re-scan improved ${found.team.label()} pos ${found.position + 1}: ${heroes[at].hero_localized_name ?? ""} (${heroes[at].match_score}) -> ${found.hero_localized_name ?? ""} (${found.match_score})",
+                    .Null)
+                heroes[at] = found.clone()
+            }
+            break
+        }
+    }
+    strong_slots(heroes, threshold) == heroes.len()
+}

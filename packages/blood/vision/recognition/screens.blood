@@ -1,0 +1,396 @@
+/// The screens that are read by their text: the names under the top bar, the Team Draft, the All
+/// Pick screen, and the screens that Twitch shows instead of the game.
+namespace vision.recognition
+
+/// A box in a frame. It may reach outside it.
+@derive(Copy)
+pub struct Area {
+    pub left: i64,
+    pub top: i64,
+    pub right: i64,
+    pub bottom: i64,
+}
+
+priv fn scaled(value: i64, scale: f64) -> i64 {
+    std.f64.round_ties_even(value.to_f64() * scale).to_i64()
+}
+
+/// `_compute_draft_name_boxes`: the names on the player cards of a draft.
+pub fn card_boxes(settings: Settings, width: u64, height: u64) -> Vec<Area> {
+    let across = width.to_f64() / settings.base_width.to_f64()
+    let down = height.to_f64() / settings.base_height.to_f64()
+    let top = scaled(settings.card_names.y_start, down)
+    let bottom = scaled(settings.card_names.y_end, down)
+    let gap = scaled(settings.card_gap, across)
+    let wide = scaled(settings.card_width, across)
+    let left = scaled(settings.card_x_start, across)
+    let out: Vec<Area> = []
+    for _ in 0..settings.card_count {
+        out.push(Area { left, top, right: left + wide, bottom })
+        left += wide + gap
+    }
+    out
+}
+
+/// Ten boxes of the All Pick top bar, Radiant first, narrowed by `inset_left` and `inset_right`.
+priv fn top_bar_boxes(settings: Settings, width: u64, height: u64, rows: Band, inset_left: i64, inset_right: i64) -> Vec<Area> {
+    let across = width.to_f64() / settings.base_width.to_f64()
+    let down = height.to_f64() / settings.base_height.to_f64()
+    let top = scaled(rows.y_start, down)
+    let bottom = scaled(rows.y_end, down)
+    let out: Vec<Area> = []
+    for start in [settings.top_x_left, settings.top_x_right] {
+        for index in 0..5i64 {
+            let x = start + index * settings.top_pitch
+            out.push(Area {
+                left: scaled(x + inset_left, across),
+                top,
+                right: scaled(x + settings.top_width - inset_right, across),
+                bottom,
+            })
+        }
+    }
+    out
+}
+
+/// `_compute_top_bar_name_boxes`.
+pub fn name_boxes(settings: Settings, width: u64, height: u64) -> Vec<Area> {
+    top_bar_boxes(settings, width, height, settings.top_names, 0, 0)
+}
+
+/// `_compute_top_bar_rank_boxes`.
+pub fn rank_boxes(settings: Settings, width: u64, height: u64) -> Vec<Area> {
+    top_bar_boxes(settings, width, height, settings.top_ranks, settings.rank_inset_left, settings.rank_inset_right)
+}
+
+/// The part of a box that is inside the frame, if any.
+priv fn inside_frame(frame: Image, area: Area) -> Option<Image> {
+    let left = if area.left < 0 { 0 } else { area.left }
+    let top = if area.top < 0 { 0 } else { area.top }
+    let right = if area.right > frame.width.to_i64() { frame.width.to_i64() } else { area.right }
+    let bottom = if area.bottom > frame.height.to_i64() { frame.height.to_i64() } else { area.bottom }
+    if right <= left || bottom <= top { return .None }
+    .Some(frame.crop(left.to_u64(), top.to_u64(), (right - left).to_u64(), (bottom - top).to_u64()))
+}
+
+/// The text of a box and how sure Tesseract is of it.
+struct Reading {
+    text: Option<str>,
+    confidence: f64,
+}
+
+/// The words of one picture as `_best_ocr_read` joins them.
+priv struct Line {
+    text: str,
+    confidence: f64,
+}
+
+priv fn line_of(words: [Word]) -> Line {
+    let text = ""
+    let total: i64 = 0
+    let sure: u64 = 0
+    for at in 0..words.len() {
+        if at > 0 { text.push(" ") }
+        text.push(words[at].text)
+        if words[at].confidence > 0 {
+            total += words[at].confidence
+            sure += 1
+        }
+    }
+    let confidence = if sure == 0 { 0.0 } else { total.to_f64() / sure.to_f64() }
+    Line { text: strip(text), confidence }
+}
+
+/// Reads each box as black on white and as white on black, all with one engine, and keeps the
+/// surer read, then the longer one (`_ocr_regions`). Missing for a box outside the frame.
+priv fn read_regions(frame: Image, boxes: [Area], allowed: str, upscale: u64) -> Vec<Option<Reading>>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    let out: Vec<Option<Reading>> = []
+    let engine = Engine.open("eng+rus", allowed, "", PAGE_LINE)
+    if engine.is_none() { common.log.warn("OCR is not available", .Null) }
+    for at in 0..boxes.len() {
+        let .Some(crop) = inside_frame(frame, boxes[at]) else {
+            out.push(.None)
+            continue
+        }
+        if upscale != 1 { crop = crop.resize(crop.width * upscale, crop.height * upscale, .Cubic) }
+        if engine is .Some(open) {
+            let binary = crop.gray().adjust_levels(80.0f32, 220.0f32, 3.0f32).threshold(150, false)
+            let first = line_of(open.words(binary))
+            let second = line_of(open.words(binary.invert()))
+            let longer = chars_of(second.text).len() > chars_of(first.text).len()
+            let better = second.confidence > first.confidence
+                || (second.confidence == first.confidence && longer)
+            let best = if better { second } else { first }
+            let cleaned = clean_name(best.text)
+            out.push(.Some(Reading {
+                text: if cleaned == "" { .None } else { .Some(cleaned) },
+                confidence: best.confidence,
+            }))
+        } else {
+            out.push(.None)
+        }
+    }
+    if engine is .Some(open) { Native.ocr_close(open.handle) }
+    out
+}
+
+priv fn read_name_boxes(frame: Image, boxes: [Area]) -> Vec<Option<str>>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    let readings = read_regions(frame, boxes, "", 1)
+    let out: Vec<Option<str>> = []
+    for at in 0..readings.len() {
+        let name: Option<str> = .None
+        if readings[at] is .Some(reading) && reading.text is .Some(text) { name = .Some(text.clone()) }
+        out.push(name)
+    }
+    out
+}
+
+/// How many names are neither unreadable nor the noise of empty slots (`_score_names`).
+priv fn score_names(names: [Option<str>]) -> u64 {
+    let count: u64 = 0
+    for at in 0..names.len() {
+        if names[at] is .Some(name) && is_plausible_name(name) && !is_noise(name) { count += 1 }
+    }
+    count
+}
+
+/// The names of whichever draft layout reads better (`_read_draft_names`).
+pub fn draft_names(r: Recognizer, frame: Image) -> (Vec<Option<str>>, Layout)
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    let cards = read_name_boxes(frame, card_boxes(r.settings, frame.width, frame.height))
+    let card_score = score_names(cards)
+    if card_score >= 8 { return (cards, .Cards) }
+    let top = read_name_boxes(frame, name_boxes(r.settings, frame.width, frame.height))
+    if score_names(top) > card_score { (top, .TopBar) } else { (cards, .Cards) }
+}
+
+/// The part of the top bar with the name of a slot, black on white (`_player_name_image`).
+priv fn name_picture(frame: Image, center: u64, slot: u64) -> Gray {
+    let left = if slot < 5 {
+        center - 134 - (5 - slot) * 123 + 14
+    } else {
+        center + 148 + (slot - 5) * 123 - 14
+    }
+    frame.crop(left, 77, 108, 26).gray().adjust_levels(80.0f32, 220.0f32, 3.0f32).threshold(150, true)
+}
+
+priv struct NameRead {
+    name: str,
+    confidence: f64,
+}
+
+priv fn any(flags: [bool]) -> bool {
+    for at in 0..flags.len() {
+        if flags[at] { return true }
+    }
+    false
+}
+
+/// Reads the wanted pictures in one language with one engine (`_name_reads`).
+priv fn name_reads(pictures: [Gray], wanted: [bool], language: str) -> Vec<Option<NameRead>>
+    needs { Native }
+{
+    let out: Vec<Option<NameRead>> = []
+    let engine: Option<Engine> = .None
+    if any(wanted) { engine = Engine.open(language, "", "", PAGE_LINE) }
+    for at in 0..pictures.len() {
+        let read: Option<NameRead> = .None
+        if wanted[at] && engine is .Some(open) {
+            let words = open.words(pictures[at])
+            if !words.is_empty() {
+                let name = ""
+                let total: i64 = 0
+                for index in 0..words.len() {
+                    total += words[index].confidence
+                    if words[index].confidence <= 0 { continue }
+                    if name != "" { name.push(" ") }
+                    name.push(words[index].text)
+                }
+                read = .Some(NameRead { name: strip(name), confidence: total.to_f64() / words.len().to_f64() })
+            }
+        }
+        out.push(read)
+    }
+    if engine is .Some(open) { Native.ocr_close(open.handle) }
+    out
+}
+
+/// The player names of some slots of the top bar (`_player_names`): English first, then Russian
+/// where English is unsure.
+pub fn player_names(frame: Image, center: u64, slots: [u64]) -> Vec<Option<str>>
+    needs { Native }
+{
+    let pictures: Vec<Gray> = []
+    let every: Vec<bool> = []
+    for at in 0..slots.len() {
+        pictures.push(name_picture(frame, center, slots[at]))
+        every.push(true)
+    }
+    let english = name_reads(pictures, every, "eng")
+    let unsure: Vec<bool> = []
+    for at in 0..english.len() {
+        unsure.push(if english[at] is .Some(read) { read.confidence < 60.0 } else { true })
+    }
+    let russian = name_reads(pictures, unsure, "rus")
+
+    let out: Vec<Option<str>> = []
+    for at in 0..pictures.len() {
+        let name = ""
+        let confidence = 0.0
+        let has_english = english[at].is_some()
+        if english[at] is .Some(read) {
+            name = read.name.clone()
+            confidence = read.confidence
+        }
+        if russian[at] is .Some(read) && (!has_english || read.confidence > confidence) {
+            name = read.name.clone()
+        }
+        if name == "" {
+            if Engine.open("eng+rus", "", "", PAGE_LINE) is .Some(open) {
+                name = open.text(pictures[at]) ?? ""
+                Native.ocr_close(open.handle)
+            }
+        }
+        let cleaned = clean_name(name)
+        out.push(if chars_of(cleaned).len() >= 2 { .Some(cleaned) } else { .None })
+    }
+    out
+}
+
+/// `extract_team_captains_from_frame`: the first player of each team, each read on its own.
+pub fn read_captains(frame: Image, center: u64) -> Captains needs { Native } {
+    let radiant = player_names(frame, center, [0])
+    let dire = player_names(frame, center, [5])
+    Captains { radiant: radiant[0].clone(), dire: dire[0].clone() }
+}
+
+/// `isFrameDraft` and `processDraft` on a loaded frame.
+pub fn read_draft(r: Recognizer, frame: Image) -> Option<Draft>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    let (found, layout) = draft_names(r, frame)
+    let boxes = if layout == .TopBar { 10 } else { r.settings.card_count }
+    let names: Vec<Option<str>> = []
+    let named: u64 = 0
+    for at in 0..found.len() {
+        let name: Option<str> = .None
+        if found[at] is .Some(text) && is_plausible_name(text) {
+            name = .Some(text.clone())
+            named += 1
+        }
+        names.push(name)
+    }
+    let needed = if boxes / 2 > 3 { boxes / 2 } else { 3 }
+    if named < needed { return .None }
+    let .Some(center) = bar_center(frame) else {
+        return .Some(Draft { captains: Captains { radiant: .None, dire: .None }, names: .None })
+    }
+    let captains = read_captains(frame, center)
+    // The top bar has all ten by slot. The cards lack the captains.
+    let order: Vec<Option<str>> = []
+    if layout == .Cards {
+        order.push(captains.radiant.clone())
+        order.push(captains.dire.clone())
+    }
+    for at in 0..names.len() {
+        if order.len() < 10 { order.push(names[at].clone()) }
+    }
+    while order.len() < 10 { order.push(.None) }
+    .Some(Draft { captains, names: .Some(DraftNames { layout, lane_names: names, player_order: order }) })
+}
+
+/// `_read_top_bar_ranks`: the font first, and Tesseract for the badges it cannot prove.
+priv fn top_bar_ranks(r: Recognizer, frame: Image) -> Vec<Option<u64>>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    let boxes = rank_boxes(r.settings, frame.width, frame.height)
+    let ranks: Vec<Option<u64>> = []
+    let missing: Vec<Area> = []
+    let missing_at: Vec<u64> = []
+    for at in 0..boxes.len() {
+        let area = boxes[at]
+        let rank: Option<u64> = .None
+        if inside_frame(frame, area).is_some() {
+            rank = r.font.read(frame, area.left, area.top, area.right, area.bottom)
+            if rank.is_none() {
+                missing.push(area)
+                missing_at.push(at)
+            }
+        }
+        ranks.push(rank)
+    }
+    if missing.is_empty() { return ranks }
+    // The text is small, so it is enlarged for Tesseract.
+    let readings = read_regions(frame, missing, "RankРрАаНнГг0123456789 ", 4)
+    for index in 0..readings.len() {
+        if readings[index] is .Some(reading) && reading.text is .Some(text) {
+            ranks[missing_at[index]] = top_bar_rank(text, reading.confidence, r.settings.rank_min_confidence)
+        }
+    }
+    ranks
+}
+
+/// `_read_pick_screen_roster` on a loaded frame.
+pub fn read_pick_screen(r: Recognizer, frame: Image) -> Option<Vec<Hero>>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    let (names, layout) = draft_names(r, frame)
+    if layout != .TopBar { return .None }
+    let named: u64 = 0
+    for at in 0..names.len() {
+        if names[at].is_some() { named += 1 }
+    }
+    if named < r.settings.min_pick_screen_slots { return .None }
+    let ranks = top_bar_ranks(r, frame)
+    let heroes: Vec<Hero> = []
+    for slot in 0..10u64 {
+        let name: Option<str> = if slot < names.len() { names[slot].clone() } else { .None }
+        let rank: Option<u64> = if slot < ranks.len() { ranks[slot] } else { .None }
+        if name.is_none() && rank.is_none() { continue }
+        let hero = Hero.unknown(slot)
+        hero.player_name = name
+        hero.rank = rank
+        hero.pick_screen = true
+        heroes.push(hero)
+    }
+    .Some(heroes)
+}
+
+/// `is_preparing_screen`.
+pub fn preparing_screen(frame: Image) -> bool needs { Native, std.sys.Clock, std.sys.Stdio } {
+    let gray = frame.gray()
+    let count = gray.data.len().to_f64()
+    let total = 0.0
+    for value in gray.data { total += value.to_f64() }
+    let mean = total / count
+    let spread = 0.0
+    for value in gray.data { spread += (value.to_f64() - mean) * (value.to_f64() - mean) }
+    if mean < 30.0 || std.f64.sqrt(spread / count) < 25.0 { return true }
+
+    let brighter = Image { width: frame.width, height: frame.height, data: brighten(frame.data) }
+    if Engine.open("eng", "", "", PAGE_AUTO) is .Some(open) {
+        let text = std.text.lower(open.text(brighter.gray().threshold(150, false)) ?? "")
+        Native.ocr_close(open.handle)
+        let phrases = ["preparing", "stream will begin", "about to begin", "starting soon", "ad break",
+            "advertisement"]
+        for at in 0..phrases.len() {
+            if text.contains(phrases[at]) { return true }
+        }
+    } else {
+        common.log.warn("OCR is not available", .Null)
+    }
+
+    // A screen in Twitch's purple is also one of theirs.
+    let hsv = frame.hsv()
+    let purple: u64 = 0
+    for at in 0..frame.width * frame.height {
+        let hue = hsv[at * 3]
+        if hue >= 120 && hue <= 150 && hsv[at * 3 + 1] >= 50 && hsv[at * 3 + 2] >= 50 { purple += 1 }
+    }
+    purple.to_f64() / (frame.width * frame.height).to_f64() * 100.0 > 15.0
+}
