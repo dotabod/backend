@@ -52,6 +52,8 @@ pub struct Game {
     /// From the first check for a bet until it is open.
     pub opening: bool,
     pub ending: bool,
+    /// Redis failed while the match was being closed. The next packet tries again.
+    pub retry_ending: bool,
     /// Steam is being asked how a match ended that the streamer left.
     pub checking_exit: bool,
     /// Redis forgets a closed match only later. If that fails, a later packet must not close the
@@ -94,6 +96,7 @@ impl Game {
         self.snapshot = Snapshot::default();
         self.opening = false;
         self.ending = false;
+        self.retry_ending = false;
         self.checking_exit = false;
         self.treads = Treads::default();
         self.treads_unsaved = false;

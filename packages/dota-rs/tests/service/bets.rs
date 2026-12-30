@@ -158,6 +158,23 @@ async fn closes_a_match_later_if_redis_fails_halfway() {
 }
 
 #[tokio::test]
+async fn closes_a_match_from_the_menu_if_redis_failed_halfway() {
+    let stage = Stage::new().await;
+    stage.play("129", json!({})).await;
+    stage.steam.lock().unwrap().matches = vec![valve(2)];
+    // Read last, once Steam has named the winner.
+    stage.redis.rejected.lock().unwrap().push(":lobbyType");
+    stage.play("", menu()).await;
+    stage.play("", menu()).await;
+    assert_eq!(stage.row("129")["won"], Value::Null);
+    stage.redis.rejected.lock().unwrap().clear();
+    stage.play("", menu()).await;
+    stage.play("", menu()).await;
+    assert_eq!(stage.twitch_calls(), [OPEN, "end prediction-1 won"]);
+    assert_eq!(stage.mmr(), 3025);
+}
+
+#[tokio::test]
 async fn does_not_give_a_missed_match_the_result_of_the_next_one() {
     let stage = Stage::new().await;
     stage.play("105", json!({})).await;
@@ -183,6 +200,19 @@ async fn a_restart_neither_opens_nor_closes_a_bet_twice() {
     stage.play("107", json!({ "map": { "game_state": POST_GAME, "win_team": "radiant" } })).await;
     assert_eq!(stage.twitch_calls(), NOTHING);
     assert_eq!(stage.mmr(), 3025);
+}
+
+#[tokio::test]
+async fn a_restart_before_the_payout_neither_loses_it_nor_changes_mmr_again() {
+    let mut stage = Stage::new().await;
+    stage.play("128", json!({})).await;
+    stage.win("128", "radiant").await;
+    assert_eq!((stage.row("128")["won"].clone(), stage.mmr()), (json!(true), json!(3025)));
+    stage.restart().await;
+    stage.play("128", json!({ "map": { "game_state": POST_GAME, "win_team": "radiant" } })).await;
+    assert_eq!(stage.twitch_calls(), [OPEN, "end prediction-1 won"]);
+    assert_eq!(stage.mmr(), 3025);
+    assert_eq!(stage.redis.get("a:matchId"), None);
 }
 
 #[tokio::test]

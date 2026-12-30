@@ -339,15 +339,18 @@ impl App {
         winner: Option<Team>,
         valve: Option<&Value>,
     ) {
-        if channel.update(|state| std::mem::replace(&mut state.game.ending, true)) {
+        let is_running = channel.update(|state| {
+            state.game.retry_ending = false;
+            std::mem::replace(&mut state.game.ending, true)
+        });
+        if is_running {
             return;
         }
         if let Err(error) = self.close_match(channel, winner, valve).await {
             let name = &channel.view().streamer.name;
             let fields = json!({ "error": error.to_string(), "name": name });
             log::error("Error closing bets", fields);
-            // Nothing is stored yet. The next packet then ends the match again.
-            channel.update(|state| state.game.block = None);
+            channel.update(|state| state.game.retry_ending = true);
         }
         channel.update(|state| state.game.ending = false);
     }
@@ -503,12 +506,25 @@ impl App {
             "won": finished.won
         });
         let row = Row::new(channel, finished.match_id);
-        let query = row.with(&[("select", "id")]);
-        if let Err(error) = self.database.update("matches", &query, &changes).await {
-            let fields = json!({ "error": error.to_string(), "matchId": finished.match_id });
-            log::error("[BETS] Could not store the result", fields);
-        }
+        let query = row.with(&[("won", "is.null"), ("select", "id")]);
+        let is_stored = match self.database.update("matches", &query, &changes).await {
+            Ok(rows) => !rows.is_empty(),
+            Err(error) => {
+                let fields = json!({ "error": error.to_string(), "matchId": finished.match_id });
+                log::error("[BETS] Could not store the result", fields);
+                false
+            }
+        };
         self.send_record(channel, false);
+        // Whoever stored a result before also changed MMR. That can be this service, if it was
+        // restarted before the prediction was paid out.
+        if !is_stored {
+            let query = row.with(&[("won", "not.is.null"), ("select", "id")]);
+            let rows = self.database.select("matches", &query).await.unwrap_or_default();
+            if !rows.is_empty() {
+                return;
+            }
+        }
 
         let fields = json!({ "matchId": finished.match_id, "name": streamer.name });
         if finished.lobby_type != RANKED as f64 {

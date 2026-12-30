@@ -75,12 +75,12 @@ impl App {
             self.dispatch(&channel, &event.name, event.data.into_owned());
         }
         let app = Arc::clone(self);
-        tokio::spawn(async move { app.on_packet(&channel, was_blocked).await });
+        tokio::spawn(async move { app.on_packet(&channel, &tick.packet, was_blocked).await });
         OK
     }
 
     /// Dota does not wait for this, so two packets of a streamer can overlap.
-    async fn on_packet(self: &Arc<Self>, channel: &Arc<Channel>, is_linked: bool) {
+    async fn on_packet(self: &Arc<Self>, channel: &Arc<Channel>, packet: &Object, is_linked: bool) {
         let view = channel.view();
         if view.disabled || !view.online || view.multi_account {
             return;
@@ -91,7 +91,7 @@ impl App {
             }
         };
         let ((), blockers, play) =
-            tokio::join!(link, self.update_blocker(channel), self.play(channel));
+            tokio::join!(link, self.update_blocker(channel), self.play(channel, packet));
         self.check(channel, "setupOBSBlockers", blockers);
         self.check(channel, "newdata", play);
     }
@@ -108,11 +108,8 @@ impl App {
         }
     }
 
-    async fn play(self: &Arc<Self>, channel: &Arc<Channel>) -> Result<(), Error> {
+    async fn play(self: &Arc<Self>, channel: &Arc<Channel>, packet: &Object) -> Result<(), Error> {
         let view = channel.view();
-        let Some(packet) = &view.packet else {
-            return Ok(());
-        };
         let is_dev = self.config.is_dev;
         // The first packet of a match does not list its state as changed.
         let is_draft = view.text(&["map", "game_state"]) == Some(DRAFT);
@@ -148,7 +145,8 @@ impl App {
                 self.load_match_data(channel, tracked.as_deref(), active.as_deref()),
                 self.open_bets(channel, tracked.as_deref()),
             );
-            data.and(bets)
+            self.check(channel, "newdata", data);
+            bets
         };
         let (treads, bets, midas, scroll, neutral) = tokio::join!(
             self.count_treads(channel, packet),
@@ -462,11 +460,11 @@ impl App {
             return Ok(());
         };
         let state = view.text(&["map", "game_state"]).unwrap_or_default();
-        let last = channel.update(|state| state.game.block);
+        let (last, retries) = channel.update(|state| (state.game.block, state.game.retry_ending));
         let next = match blocker(packet, state) {
             Blocker::Type(next) => next,
             // The overlay hides nothing already.
-            Blocker::LeftMatch if last.flatten().is_none() => return Ok(()),
+            Blocker::LeftMatch if last.flatten().is_none() && !retries => return Ok(()),
             Blocker::LeftMatch => {
                 self.send_block(channel, packet, state, None);
                 // Without Redis the match cannot be closed. Come back here with the next packet.
@@ -487,7 +485,7 @@ impl App {
                 channel.update(|state| state.game.snapshot.record(match_id, packet));
             }
         }
-        if last == Some(next) {
+        if last == Some(next) && !(retries && next.is_none()) {
             return Ok(());
         }
         let is_watching = is_spectator(packet) || is_arcade(packet);
@@ -587,7 +585,9 @@ impl App {
         self.send_minimap(&channel);
         self.send_medal(&channel);
         self.send_record(&channel, false);
-        channel.update(|state| state.game.block = None);
+        // After a restart overlays come back before the first packet. That packet can be the last of a
+        // match, which is only closed if nothing was sent yet.
+        channel.update(|state| state.game.block = state.game.block.map(|_| None));
         if self.is_fresh(&view) {
             let result = self.update_blocker(&channel).await;
             self.check(&channel, "setupOBSBlockers", result);
