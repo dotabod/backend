@@ -53,6 +53,12 @@ impl Image {
         &mut self.data[y * stride..(y + 1) * stride]
     }
 
+    /// `cv2.resize` with `INTER_LANCZOS4`, which brings the frames of smaller streams to
+    /// 1920x1080 before they are read.
+    pub fn resize_lanczos4(&self, width: usize, height: usize) -> Self {
+        crate::ops::resize::lanczos4(self, width, height)
+    }
+
     /// A copy of a rectangle, cut off at the edges of the image like a NumPy slice.
     pub fn crop(&self, x: usize, y: usize, width: usize, height: usize) -> Self {
         let x = x.min(self.width);
