@@ -1,0 +1,8933 @@
+=== targets
+cs-CZ	cs
+da-DK	da
+de-DE	de
+el-GR	el
+en	en-US
+en-US	en-US
+es-ES	es
+fi-FI	fi
+fr-FR	fr
+hu-HU	hu
+it-IT	it
+ja-JP	ja
+ko-KR	ko
+nl-NL	nl
+no-NO	nb
+pl-PL	pl
+pt-BR	pt-BR
+pt-PT	pt-PT
+ro-RO	ro
+ru-RU	ru
+sv-SE	sv
+tr-TR	tr
+uk-UA	uk
+zh-CN	zh
+zh-TW	zh
+=== dota
+aa
+aba
+abaddon
+abba
+afk
+alch
+alchemist
+am
+ancient
+anti
+apparition
+arc
+assassin
+axe
+ayaya
+b
+bane
+bara
+base
+bat
+batrider
+bb
+beast
+beastmaster
+bex
+bexandbogg
+bh
+bkb
+bloodseeker
+bm
+bogg
+bot
+bounty
+breaker
+brew
+brewmaster
+bristle
+bristleback
+brood
+broodmother
+bs
+carry
+cd
+cent
+centaur
+chaos
+chen
+ck
+clinkz
+clock
+clockwerk
+cm
+commander
+cores
+crystal
+cw
+dark
+dawn
+dawnbreaker
+dazzle
+db
+death
+def
+demon
+devourer
+diff
+dis
+disruptor
+dk
+doc
+doctor
+doom
+dp
+dragon
+drow
+druid
+ds
+dusa
+dussy
+dw
+earth
+earthshaker
+elder
+ember
+ench
+enchantress
+enigma
+es
+et
+ez
+ezalor
+faceless
+farm
+feed
+feeder
+feeding
+fiend
+furion
+fv
+gank
+gg
+ggwp
+gl
+glhf
+go
+grandma
+granny
+grim
+grimstroke
+gyro
+gyrocopter
+hf
+hg
+hoodwink
+hoodwinkle
+hunter
+husk
+huskar
+hw
+invo
+invoker
+io
+jak
+jakiro
+jug
+juggernaut
+jungle
+keeper
+kez
+king
+knight
+kotl
+ks
+kunkka
+lanaya
+lancer
+largo
+lc
+ld
+legion
+lesh
+leshrac
+lich
+lifestealer
+light
+lina
+lion
+lol
+lone
+ls
+luna
+lycan
+mag
+mage
+magi
+magnus
+maiden
+marci
+mars
+master
+medusa
+meepo
+megas
+mid
+mirana
+miss
+mk
+mmr
+monkey
+morph
+morphling
+mortimer
+muerta
+naga
+naix
+nature
+natures
+necro
+necrolyte
+necrophos
+night
+nigma
+noob
+noobs
+nortrom
+np
+ns
+nw
+nyx
+od
+of
+offlane
+ogre
+omni
+omniknight
+oracle
+outworld
+pa
+pain
+panda
+pango
+pangolier
+pb
+phantom
+phoenix
+pitlord
+pl
+potm
+primal
+prophet
+protector
+puck
+pudge
+pugna
+push
+qop
+queen
+ranger
+razor
+report
+rhasta
+riki
+ring
+rosh
+roshan
+rs
+rub
+rubi
+rubick
+rubik
+rylai
+s
+sand
+sb
+sd
+seer
+sf
+shadow
+shaker
+shaman
+silencer
+siren
+sk
+sky
+skywrath
+slardar
+slark
+smoke
+snap
+snapfire
+sniper
+solo
+spec
+spectre
+spirit
+ss
+stalker
+storm
+support
+sups
+sven
+ta
+tb
+team
+tech
+techies
+templar
+terror
+terrorblade
+the
+thrall
+tide
+tidehunter
+timber
+timbersaw
+tink
+tinker
+tiny
+titan
+tmt
+top
+tp
+treant
+tree
+troll
+tusk
+tuskarr
+ul
+ult
+ulti
+und
+under
+underlord
+undy
+undying
+ursa
+venge
+vengeful
+veno
+venomancer
+viper
+visage
+void
+voker
+vs
+ward
+warden
+wards
+warlock
+warlord
+warrunner
+wd
+weaver
+willow
+windranger
+winter
+wisp
+witch
+wk
+wl
+wp
+wr
+wraith
+wtf
+ww
+wyvern
+xd
+zeus
+=== english
+about
+above
+after
+always
+and
+any
+anyone
+anything
+are
+at
+back
+bad
+badly
+be
+been
+before
+being
+below
+best
+better
+big
+boy
+but
+buy
+by
+call
+can
+cant
+carefully
+close
+cold
+could
+did
+does
+dog
+dont
+down
+dying
+easy
+empty
+enemy
+every
+everyone
+everything
+false
+fast
+few
+fight
+first
+focus
+for
+front
+full
+game
+get
+going
+good
+guys
+had
+hard
+have
+he
+help
+her
+here
+hero
+high
+his
+hot
+how
+i
+inside
+is
+it
+just
+kill
+lane
+last
+later
+least
+left
+less
+let
+lets
+like
+literally
+little
+long
+low
+many
+may
+might
+more
+most
+much
+must
+my
+need
+new
+next
+none
+not
+nothing
+now
+of
+off
+old
+open
+or
+our
+out
+outside
+over
+pick
+play
+played
+quick
+quickly
+release
+right
+say
+shall
+she
+short
+should
+slow
+slowly
+small
+some
+someone
+something
+soon
+stop
+than
+that
+thats
+the
+their
+them
+then
+there
+these
+they
+think
+this
+those
+to
+too
+tower
+true
+try
+under
+up
+us
+wait
+we
+well
+were
+what
+when
+where
+which
+who
+why
+win
+with
+work
+worse
+worst
+would
+wrong
+yes
+you
+your
+=== shared
+a
+all
+an
+bro
+bye
+come
+die
+do
+even
+free
+has
+hello
+hey
+hi
+him
+if
+im
+in
+man
+map
+min
+nice
+no
+ok
+okay
+on
+please
+pls
+plz
+sad
+so
+time
+was
+will
+wow
+=== latin-russian
+bratan
+budet
+chto
+davai
+davay
+dumayu
+ebat
+esche
+eshe
+esli
+etot
+horosho
+igraem
+igraet
+kogda
+konechno
+krasava
+legko
+luchshe
+lutshe
+menya
+nahui
+nahuy
+nichego
+ochen
+pochemu
+poigrat
+ponyal
+posmotri
+posmotrim
+privet
+ruinit
+ruinj
+seichas
+seychas
+smotri
+spasibo
+tebya
+togda
+tolko
+tozhe
+ubjem
+voobshe
+vozmi
+zachem
+=== latin-to-cyrillic
+'	ь
+a	а
+b	б
+c	ц
+ch	ч
+d	д
+e	е
+f	ф
+g	г
+h	х
+i	и
+j	й
+ja	я
+ju	ю
+k	к
+kh	х
+l	л
+m	м
+n	н
+o	о
+p	п
+q	к
+r	р
+s	с
+sch	щ
+sh	ш
+shch	щ
+t	т
+ts	ц
+u	у
+v	в
+w	в
+x	х
+y	ы
+ya	я
+yo	ё
+yu	ю
+z	з
+zh	ж
+=== russian-slang
+аган	Aghanim's Scepter
+аега	аегис
+аегой	аегисом
+аегу	аегис
+акс	Axe
+ам	Anti-Mage
+анлак	не повезло
+бара	Spirit Breaker
+башер	Skull Basher
+бф	Battle Fury
+веник	Venomancer
+вивер	Weaver
+вокер	Invoker
+вокера	Invoker
+вр	Windranger
+гем	Gem of True Sight
+го	давай
+гоу	давай
+гуль	Ghoul
+дасты	Dust of Appearance
+дезоль	Desolator
+дровка	Drow Ranger
+еул	Eul's Scepter
+кура	курьер
+куре	курьеру
+куру	курьера
+лега	Legion Commander
+ливнул	вышел из игры
+ливнула	вышла из игры
+ливнули	вышли из игры
+линка	Linken's Sphere
+линку	Linken's Sphere
+манту	Manta Style
+мисс	пропал
+мкб	Monkey King Bar
+мом	Mask of Madness
+нага	Naga Siren
+пл	Phantom Lancer
+радик	Radiance
+реп	репорт
+репел	Repel
+са	Riki
+сап	саппорт
+саппы	саппорты
+сапы	саппорты
+сейв	помощь
+сильвер	Silver Edge
+ск	Sand King
+сс	пропал
+сф	Shadow Fiend
+тб	Terrorblade
+торма	Tormentor
+тракса	Drow Ranger
+фура	Nature's Prophet
+хг	хайграунд
+цм	Crystal Maiden
+=== chinese-slang
+买鸡	买信使
+假眼	Observer Ward
+冰女	Crystal Maiden
+剑圣	Juggernaut
+小强	Nyx Assassin
+小牛	Earthshaker
+小鱼人	Slark
+小鱼	Slark
+小黑	Drow Ranger
+屠夫	Pudge
+开雾	使用诡计之雾
+拍拍	Ursa
+敌法	Anti-Mage
+水人	Morphling
+火女	Lina
+火枪	Sniper
+电魂	Razor
+白牛	Spirit Breaker
+真眼	Sentry Ward
+羊刀	Scythe of Vyse
+老鹿	Leshrac
+船长	Kunkka
+蓝猫	Storm Spirit
+蚂蚁	Weaver
+骷髅王	Wraith King
+黑鸟	Outworld Destroyer
+=== spanish-slang
+feedea	muere mucho
+feedeando	muriendo mucho
+feedear	morir
+feedees	mueras
+gankeen	hagan gank
+manco	noob
+mancos	noobs
+pusheen	hagan push
+smokeen	usen smoke
+tepea	usa tp
+tepeen	usen tp
+=== portuguese-slang
+bora	vamos
+cade	cadê
+nao	não
+vc	você
+vcs	vocês
+=== scripts
+cmn 2e80-2e99 2e9b-2ef3 2f00-2fd5 3007-3007 3021-3029 3038-303a 16fe2-16fe2 16ff0-16ff1
+Latin 41-5a 61-7a aa-aa ba-ba c0-d6 d8-f6 f8-2b8 2e0-2e4 1d00-1d25 1d2c-1d5c 1d62-1d65 1d6b-1d77 1d79-1dbe 1e00-1eff 2071-2071 207f-207f 2090-209c 212a-212b 2132-2132 214e-214e 2160-2188 2c60-2c7f a722-a787 a78b-a7ca a7d0-a7d1 a7d3-a7d3 a7d5-a7d9 a7f2-a7ff ab30-ab5a ab5c-ab64 ab66-ab69 fb00-fb06 ff21-ff3a ff41-ff5a 10780-10785 10787-107b0 107b2-107ba 1df00-1df1e 1df25-1df2a
+Cyrillic 482-484 487-489 2de0-2dff a66f-a67e a69e-a69f fe2e-fe2f 1e08f-1e08f
+Arabic 600-604 606-60b 60d-61a 61c-61e 656-66d 6d4-6d4 6d6-6dc 6de-6e4 6e7-6ed 6f0-6f9 6fd-6fe 888-888 890-891 898-89f 8ca-8e1 8e3-8ff fbb2-fbc2 fd40-fd4f fdcf-fdcf fdfc-fdff 10e60-10e7e 10efd-10eff 1eef0-1eef1
+ben 981-983 9bc-9bc 9be-9c4 9c7-9c8 9cb-9cd 9d7-9d7 9e2-9e3 9e6-9ef 9f2-9fb 9fd-9fe
+Devanagari 900-903 93a-93c 93e-94f 955-957 962-963 966-970 a8e0-a8f1 a8f8-a8fa a8fc-a8fc a8ff-a8ff 11b00-11b09
+jpn 32d0-32fe 3300-3357 1f200-1f200
+jav a980-a983 a9b3-a9cd a9d0-a9d9 a9de-a9df
+kor 302e-302f 3200-321e 3260-327e
+tel c00-c04 c3c-c3c c3e-c44 c46-c48 c4a-c4d c55-c56 c62-c63 c66-c6f c77-c7f
+tam b82-b82 bbe-bc2 bc6-bc8 bca-bcd bd7-bd7 be6-bfa 11fc0-11ff1 11fff-11fff
+guj a81-a83 abc-abc abe-ac5 ac7-ac9 acb-acd ae2-ae3 ae6-af1 afa-aff
+kan c81-c84 cbc-cbc cbe-cc4 cc6-cc8 cca-ccd cd5-cd6 ce2-ce3 ce6-cef cf3-cf3
+mal d00-d03 d3b-d3c d3e-d44 d46-d48 d4a-d4d d4f-d4f d57-d5e d62-d63 d66-d79
+Myanmar 102b-103e 1040-104f 1056-1059 105e-1060 1062-1064 1067-106d 1071-1074 1082-108d 108f-109f a9e5-a9e5 a9f0-a9f9 aa77-aa79 aa7b-aa7d
+pan a01-a03 a3c-a3c a3e-a42 a47-a48 a4b-a4d a51-a51 a66-a71 a75-a76
+Ethiopic 135d-137c 1390-1399
+tha e31-e31 e34-e3a e47-e5b
+sin d81-d83 dca-dca dcf-dd4 dd6-dd6 dd8-ddf de6-def df2-df4 111e1-111f4
+ell 375-375 384-384 3f6-3f6 1fbd-1fbd 1fbf-1fc1 1fcd-1fcf 1fdd-1fdf 1fed-1fef 1ffd-1ffe 10140-1018e 101a0-101a0 1d200-1d245
+khm 17b4-17d6 17d8-17db 17dd-17dd 17e0-17e9 17f0-17f9 19e0-19ff
+hye 55a-55f 589-58a 58d-58f
+sat 1c50-1c59 1c7e-1c7f
+bod f01-f3f f71-f87 f8d-f97 f99-fbc fbe-fcc fce-fd4 fd9-fda
+Hebrew 591-5c7 5f3-5f4 fb1e-fb1e fb29-fb29
+kat
+lao eb1-eb1 eb4-ebc ec8-ece ed0-ed9
+zgh 2d70-2d70 2d7f-2d7f
+iii a490-a4c6
+aii 700-70d 70f-70f 711-711 730-74a
+=== languages
+spa
+eng
+por
+ind
+fra
+deu
+jav
+vie
+ita
+tur
+pol
+swh
+sun
+ron
+hau
+fuv
+bos
+hrv
+nld
+srp
+ckb
+yor
+uzn
+zlm
+ibo
+ceb
+tgl
+hun
+azj
+ces
+run
+plt
+qug
+mad
+nya
+zyb
+kin
+zul
+swe
+lin
+som
+hms
+hnj
+ilo
+uig
+hat
+hil
+sna
+xho
+min
+afr
+lua
+fin
+slk
+tuk
+dan
+nob
+suk
+als
+sag
+nno
+mos
+cat
+sot
+bcl
+glg
+lit
+umb
+tsn
+vec
+nso
+ban
+bug
+knc
+kng
+ibb
+lug
+ace
+bam
+tzm
+kmb
+lun
+war
+dyu
+wol
+nds
+fuf
+vmw
+ewe
+slv
+ayr
+bem
+emk
+bci
+bum
+epo
+pam
+tiv
+tpi
+ven
+ssw
+nyn
+yao
+lvs
+quz
+src
+rup
+sco
+tso
+men
+fon
+nhn
+dip
+kde
+kbp
+tem
+toi
+ekk
+snk
+cjk
+ada
+quy
+rmn
+bin
+gaa
+ndo
+=== trigrams
+ a 	0040bf0h50ys1xi31g3904vt5l16936pq7so7zj9ynagtbw4c9pe4decqemsf1sfslfzsg88gwei6pipzirajcmkakkzblarljqlshm8umgimycob6ojiou5p08p90qn3rbdrs9sj4t2x
+ aa	3o548a68z9cobmfc0dji4q2wr2v
+ ab	3bv6v56zz8cq8owb8tcf8dchgzdhjjhm5kftl61lrlncgnfmqznr8csoystw
+ ac	0590cm0oh12w326b14eigf65onloykpi0pzf
+ ad	1y03bn5df5ud81c9j6a0ha7hbkac0pcikd9gdv8gqwgxtiakk2nkislg4lvbrzq
+ ae	89jore
+ af	8jxcs9duhkjal7wlozsu8
+ ag	0fp5ps7nr8daa0mgnrhqwi0sidkkifm6ymfxsvv
+ ah	5s074b99yjvhk8png8ssn
+ ai	3cplrqnginxssmp
+ aj	an5jjhl12m2po7zsai
+ ak	3fw5mr6gh70n7l28dx8oc97rafrazrb9dcgrfpmhhbichiuvjg8k7ukk0l8mlovlrsnmgpsuq3uq8jqvwrnksbmspg
+ al	0450cr1811v92qp32i3gy3op49b5p467c6b87hp7qe7vj8k98vpabfauebprc8ycaecsyd1sd7tdohdwjeejfkzg54gt5h49hqyjufkf1kn0l3ilcilvtm0dma2mofnpvo7tolrphapyaqbxqv9rabrvbs4usmdsqs
+ am	2n33f46do70f77081r8e79b7a55bb4dqbgcthnwibcjg9kdjkvsl6lnkkpqpqxjs00s5ysrj
+ an	08e17j1ep2972kk2sh3ei4cz4nm5i75ml5st61578d7q87xl8v8a1aahranqawibj1buycskd1ndyjetqg4xgvfhi9i1ui4gitbizojkmjpok2uk9pkhtlf1lm5lrvmc3n2go8dorsqboqfiqvyreprmhs9jsst
+ ao	0o47cd9vz
+ ap	5g0ahwfbxl1hnwnonm
+ aq	ei6
+ ar	0b91b931a4eb50c6yw77p8zwa4za9zcnxcw4d3cdire1nekmfbcg6pgqzibwjugkv6m6tmcznhonvhokgozfske
+ as	04c0bn0jt15k2lt34158c6m971m7b08gw98laamanabp4di6dtwekeetvf5lfh0gq5h02hhyid6jnfjw5kydlspml3mwxo8eoglonyov4sfmst5
+ at	0eh0li0pn22r2tm5d55za6186zi7d98i58u295xbducrsdele1afemgtjh81hoyhvhiz6k72kiql9xlkrlu3m87nvro4codqoyfssp
+ au	0yf16a2le36jgy1q83
+ av	8uic9ed0mdyrq70sax
+ aw	a1nh45hs8k7akkolmpntlos9q2nsvp
+ ax	pw9
+ ay	29l3go63o7jk82i9g5dq3h2sjkxkz6lsvo7bpm4sn6st8
+ az	4pl6a16j578e92scknplqsmu
+ aŋ	qmu
+ aŭ	m0f
+ aɖ	ke9
+ a’	g5m
+ b 	e53lnm
+ ba	0rc1fe1o32622rv2sf3963lp55n5dd5vc61d6zp7n982w8548d28ok91w9cm9km9uba0ka8painarub8sbcsbtqcmmd7ndhae77elgevwfs3g8jglpgsxgxlh52hnphuii39j1fjk8l39lchloilw7m8pmu2n6mngxoqbpevpoaq1sqn9qvxrczrz9sazsv4
+ be	0950pc16p1fo2fa2yc45f46o4mb4ns57k5bz6gs7qc8v59vha8zbcbbl7c0mclfcs7d0jfe1hutj8mjurke7lj3ls3nzhosard9rte
+ bh	iqrjxq
+ bi	1dl1it1o423j2mm2yt3qw3yo4cj4gb4mr53h5uf6ft6hh6yt7qk86x8em95f9ng9wja7zat0buzci1f1nh7ij3qjj8jqwko4lirluimegmp6njqoimpj4pxfrhzrwnsaesny
+ bj	gb8
+ bl	9nte34lplrsi
+ bo	2sk4px53v5fy82n83u8i191c9wva6uc1bcejck1d7odukelafr2g86jihk2rktulcrlmmlt8nt3oicphmqr8rg7
+ br	nvn
+ bu	24y3wo4kt5755y36706m871l82y8bl8dc9e99ttac2bgmbt9cncd72e50f19h97hmlhwyj2yjhmkg2l76lptncenemqxirwesd6
+ bv	n3d
+ bw	74f8ebbtehobng7qyy
+ by	0df6qv8elbx3cbghqrnj7
+ bá	4xa6g8jaa
+ bâ	1pz
+ bã	e76
+ bè	jfh
+ bé	jo1
+ bê	4o1dt9
+ bí	52b
+ bý	6sb
+ bă	1ua
+ bũ	e92
+ bū	fb9
+ bǐ	pl8
+ bɔ	i7ijahlhilp0pimrvksrg
+ bə	6l8
+ bɛ	i27j7xlbapejqrdsu5
+ bɩ	e6m
+ bʊ	e8i
+ bụ	5k6
+ b’	i9y
+ ca	0530lz1ms31s6za7th7z38459d69o8efff47fong5hl3qogkojjr2qrl8s4a
+ ce	11829f35rfnpm6ormy
+ ch	0da1101my21s2m95ab5pp7f79jz9y3acuagcaw7g0uirekuonm8o3eod3ozyq6cs1e
+ ci	3a14ob7wy84k9fibv3dk8fofgzcjg1l4emi9nvtpxmqw2rju
+ co	00r09x0hi0yc1n81vl31k8258a8edoewwf29fokfziodfoltoso
+ cr	g5poqx
+ cs	6cm
+ cu	03g0og1na22233i8579qrg2nobzolf
+ cw	860
+ cy	8d7bxbrqg
+ cz	2c3
+ câ	ol4
+ có	jcr
+ cô	1qb
+ că	35w
+ cư	1rn
+ cɔ	q4v
+ cə	6nq
+ cɛ	i7pjbr
+ d 	iae
+ da	0il0p311w16g1ex1zg2ae30a38p3nx3q24134ai4f84sv5745bt67n6ln7r17xg85h9a99j89sqa0car2bchbqqdsae7mevxf2zffag0hghtgzohvfi2rixrjmijofk0ylddlvcmaenxuof7podrcg
+ dd	id3
+ de	0000b10gp0qw0xc15y1ut25r2z230c3k44634gr4n359f5g284g8ti9gr9kd9sza4dadyagebn1cfmcjscqkcyxdkidw0ecoeu0f1ofz0gq0i54idujjwjohk4fknildklzvmjuo7hob0ooaovqs10sd1snq
+ dh	7ne9a7dfgjxwq36t3c
+ di	03t0bx0gy0pb11j16d1g11uo27t2s734v3n44ab4mw5cd5rb5va64p6kc78t7s683y9ft9ni9ugaj9arybcubkrbt8cldegqem4ezpf62fr4g4hg7ngtwh88huri5bibqin0ivpj0pji1lb7lm0lwdm2im9dmtooe4ok2ovcq80rgdsbdsvb
+ dj	3to41kp5s
+ dl	9v1
+ do	0ik1201ox2bo3b43l13ue4254ad4ml6si87u9hj9l09q8cd4cmdf3ci8cjhbjtbk1vklxlhrmkvphjrcdsl5
+ dr	0xy30t3qk3yx4fn78h9s8dfred5hx1jrpkmf
+ du	1281c71m61rm3bh8a19mf9t2at6cl2dhmdqrh05i8hjiwke6li9orfrfa
+ dw	8adafk
+ dy	btuh9mij4jxmqa3
+ dz	2ix7y1axjkebls5mxunyp
+ dà	jbu
+ dá	51s
+ dé	10ije7
+ dë	jkc
+ dí	ja8
+ dò	jdm
+ dö	6p7a93cnujt8
+ dú	jee
+ dü	jvt
+ dɔ	jddkhilbr
+ də	6o5
+ dɛ	lh4
+ dị	5m4
+ dọ	538
+ d’	101efp
+ e 	0gv1uy3h15nj7qbdftel5f1tfr3fz8g97gs4jwolr4lt9mceobfpgopzkrs1s9bt2f
+ ea	ops
+ eb	5p3hjnhmulxlnffpxuso6svg
+ ec	fopq3l
+ ed	0f61zu2705zt67p6lxa5yatbc8ocjmf0the4hnfj6tk5fm5pq44
+ ee	46g9emjonpngr6ssww
+ ef	eq9hiwsun
+ eg	20d36254w69y90mho6jwbm3xohkoqjsjusxf
+ eh	jupkbksp4sr1
+ ei	16nc4ydwxnlkr5v
+ ej	st4
+ ek	8sl92jfo1hdvhn2kcplv1m5xn8yngmpy9sn2sqx
+ el	0112qd6a87u88rl8to959ba7blocrfczkdx2edifmtfz5jpck6tkkbm4dq1lt1i
+ em	0io5978ozhd9hntmw2n6qnkyshi
+ en	00x0b80zn1dn4675o88t997sakqbarbkscqvcz6eduepof4bhdfhnaiodiz3k7qkknkpbls4m0qnijovspioq4osoksr2
+ eo	7e0eqt
+ ep	7rr96pahkkafpze
+ eq	0cqowh
+ er	19o4dm55ea8xconcswd07dyvhndmgpnj9pytskc
+ es	01l0ii12p1w26go938ba3cn9eg4ezvf3ffqahe7kahkjtlx4m0hochrp1sozsqf
+ et	0xl55z6jv7va98ecnsd4ehh8hsrk8vltbq0osiksu0
+ ev	09g2balxksi5
+ ew	4pcizbq2q
+ ex	0m8378
+ ey	6ph8s7fjjhj4hsnkgsq2jssz
+ ez	5m58mz94cb6v
+ eş	278
+ eƒ	kfm
+ eɖ	pos
+ f 	e9w
+ fa	0ei0n714y1bz2b136w3dt3jz76z8708xb9cd9l3ajxcw3d4ndlce0sekzf97g48gyti4xjn6jubjyuldjlk7lxom3pmmnofbonhovgp1lqhzrfirvhs7k
+ fe	3ng6eher9fyugexiiajmpk4llv0rfp
+ fh	n1l
+ fi	31f4y176ugdzi7mk0cl5ylmcluoohmpnerzu
+ fl	lnn
+ fo	0ap10n21v3hy79zcqoczadxdeipg5ji6ojyhotyrf0
+ fr	09o17p8tlcrhd00dwujqgmv4osx
+ fu	04s0ci8a38ot9wlcycepuf7wgz3i7wlhcohaovr
+ fw	h7k
+ fy	l64
+ fà	52gjav
+ fá	jfi
+ fâ	oq7
+ fã	e4y
+ få	dzf
+ fè	afn
+ fö	8t5jq0
+ fú	4xgje9
+ fü	1dq
+ fɔ	limlnkrzh
+ fɛ	i42jb4lgnrtrsq8
+ fẹ	52q
+ ga	3ax3pb5l95x063q7pq8689cz9i89uqcjndaxew9fekfs8fzqg8cgxmk3rmfpmhpmqtnnbo2koyspgepnbrbjt2h
+ gb	4vo5qwdrpjazkh9lf6mibp8hph2qolrv7sk4sqg
+ ge	16125b3083p446f4t684h8zt9f19o59sdafzbl6cmqgdjjp6m7u
+ gh	9j09wfiaosho
+ gi	1n35v873c84f8h19k4a4oapedcwf12jkj
+ gj	d6rdg0dxy
+ gl	19tjth
+ go	3ix86u9ku9roclkfqwg7fjyckgimvbrdks73t27
+ gr	18l4bx8vcbqscubd26dzdjsjoz4
+ gu	6zq84s8ce9eh9j29t7cn5d78ji6mrspc5rxo
+ gw	d8vnhvt31
+ gy	6h186h
+ gã	ec8
+ gï	drw
+ gö	28nckp
+ gɔ	kjp
+ ha	09j0pp16e1ec1nj1w42312jw2sd3923h353t5cy5pu65l6ee6m175i77g7fg7nb88f8tb9di9vuazqbcmci7cqrcytdbddw3emcfo3gg3gougwmhtri7sisvizhjwqkgble0m1nmh7mqxmz8ninovkp2gpciqj8rb5rglrk0ruhs47s97
+ he	0dv2363jr4644mo5a65ge6kt7ej8al9cp9n3a6pblec5sci5ct1d39itpjoojz1khjmisoskpears6spn
+ hi	09u1oz25d2mp5zh781863ar1bpzclciyvizlmndol7osyp0jpairtxs29sjvstg
+ hl	9y6epgrx3
+ ho	0gl1ov3o16e079b7u78an9ea9mk9rra75ceqel6h30k25m6kn30pbm
+ hu	0hz0ts2ok2wh3dy3n94d54uk53m5xd7kc9kg9tgau0b31bjbboyckef10gmagtei0kk0amwgmygp96pn6rw5s2rsre
+ hv	cu3
+ hw	pis
+ hà	p6p
+ há	6f9j9s
+ hä	8ync3l
+ hî	4t8
+ hô	1pj
+ hö	aey
+ hü	2656hi
+ hơ	1tt
+ hư	1ry
+ hɔ	i7o
+ hə	6hg
+ hɛ	pjprv6
+ i 	2bf3pd3xp4ed5306uu8tvcrnczvdgbdwsecpfzwi2niariyfj83lc7lj5mglmpkmzjp8jpmrrbzsa8smz
+ ia	gvomi4
+ ib	67i73i8dn9vpat4ipvj69
+ ic	73vb0gl7gom0
+ id	3e69ukheaic8
+ ie	2zk47gnwh
+ if	l5zrrnso4
+ ig	0520n071e8efaa9ei8ev0f74j5nmm3mpor40
+ ih	1cz5m8c9cdf1qde
+ ii	7m1pcct44
+ ij	5rfadjde6mmf
+ ik	1k65kld6se1dhi3iefioumm0nvkprnrpl
+ il	1xm2773g13qg3ys4fm7e17huddbh2lihmiq3q9k
+ im	3q13ya4f15s472f7kr8fj8nzb9jiewinxkmql8emojn9wo6cs1w
+ in	01o08p0hr0t40zt16o1eg1uq2em2r232f3hd47354o5ho5ne5xj6la70o8hw8qs8tk99oaplb0tb73bejblkce0crxd0kdy6eeeew6f31fzfgmoheohztiejirtj1hjprklrkwtl2rm18m8omldmrjnanobdoleorxpwcqa4r3trp4
+ io	mkz
+ ip	666f0optj
+ ir	3fq4zs7abfa2nupsi3
+ is	0f11d522i3wx59364g6nf75m8ny9cvab3ashbc9bpbdduhh0ib1jqyl97mkgocroww
+ it	64c72d7cl9yifxeim4jh9kbcmbvmjmn1nouzrrx
+ iv	71g
+ iw	5msska
+ ix	imp
+ iy	3fm5uz8re99vaegapwb15j0im9emlksmesyp
+ iz	3si4174hn77dignknfnvarps
+ iç	27q
+ iñ	7lc
+ iş	2606lfcnv
+ iš	fdr
+ iṅ	n3x
+ iṣ	52c
+ ja	2du2ns2ut3ce3ki5a16re7uf9np9shamgbjxc1jdc2fykgg9gs1h2nhyui31io4iscjkpkt8ku2lb9lqpnqco4er34rc8roqrwhs9nsvq
+ je	1722ce2sq3oz3rb3zt4gj6qn9iwabmcapcl9djohx0kq3m2cnzfru2sg1
+ ji	4n46vl9ez9hv9tdabpda3fgeh47i0hil2iy9kxjnrjo6fpb4pjervnsus
+ jl	pja
+ jo	3hs69a78bbelc23fb8i3sjmq
+ ju	9mv9v0c6kkxrlmem46o48rxws7r
+ jw	fvhnna
+ jà	j8w
+ jë	jno
+ jî	4uw
+ jā	nwm
+ jɔ	i8llqwrw8
+ jɛ	i6apok
+ jẹ	4x8
+ k 	6t7ccv
+ ka	1e223i2ca2k62s439v3h83su3zy4hc4xw5b25nc5sg60t6qb71s78q7ep7n57w28e197c99c9ymae1agyaneawsbcgbs8bulc2bcaacmid9fdgae1fe6nelhetnfbifn2fscg7qgg1gwkh8yhyfi20ijqizijt6jwpkjnkmnky5l74laollulzsm84mjdmpbmyfn8fnhlnoxnvqo2wp0tpepplapshpxrqavqmkqwlr4arbmrkcru0s0gsb9t0s
+ ke	0p81hp2852zh3oa4qj57o5bq6cx7o89yobyec53e9nenqfocfyagc7gg2gq1h5rhd5hudimxjkqjruk3dklgldfmexmhkpr8pxjqjgr7trd2rw2scqshusyn
+ kg	ensfrng9t
+ kh	1ne81i9udk7pkvimxyp2nsi1
+ ki	27h2kf3f74om58f5v067x6ba6mv74z7gf8fza2hafmcn6fach58hg1hngiiuj5qko2lt5m0gm8cmrzoa3pbvpppr7orc7
+ kl	7svllg
+ ko	27e2ef38x3i43qe3yw4fd4to7697b87uu80h8p99179gk9p49xpafxas1b2lbc4bioc7fdjrdt6eaeer7fizfxfh6ji7aiooivwj3ljgjjyxkssle4m0lmrwn3mp2wq30r48reorsssdcspmt0b
+ kp	duzhfpke2lormiip9ypgzqixrtjsts
+ kr	2g73un4jdcg9cx1d3zdzuihwm6zsgost3
+ kt	2ie6rncb5
+ ku	1iw2jt2tq3al4n16y97ib7vl8c18ll9bjavub4ebt6c5hcxddaudgidqsfcjfltgxzh4vhmoi7xic5iiqir3jglk3vkxcl2zlfdlk0m43mjkn5pndrnmko0zp00psepxcq5vquor4vrcvrjorwisu9t2z
+ kv	e2h
+ kw	2k95p96zl8ej8n1azeb57buvfikfxqhszijxisfljemhnn9tnfvnr4p3uqbjqwbrmg
+ ky	ho7ij2nlp
+ kà	j7q
+ ká	j7p
+ kâ	dt3
+ kã	e83
+ kä	rav
+ ké	aa5jet
+ kë	dkj
+ kí	4xp
+ kò	4x5am8
+ kó	jaj
+ kõ	r89
+ kö	6c7dpvq1n
+ kù	jeh
+ kú	513
+ kû	dop
+ kā	nz3
+ kɔ	i3kj9nlcylqop8qq11qlgqncrxx
+ kə	gwhqmo
+ kɛ	i2zj8qlc6ljhp9iqjkrsespz
+ kɩ	qfk
+ kʊ	qg8
+ kʌ	qmp
+ kọ	4w2
+ k’	i3o
+ l 	20x
+ la	0030dn0tw0xq1e91oi1wt2p33113cy3m24do5fc5xc62q7ah7q57w989r8rz8vb99z9tpag2arlbfdc5vcxpd4jdzze4tecseuhfb0fnbfysgbygh9gqmgwwhv9i28ihcj4hj80k1hke0laulzpm9cmiqmryn6onweok4ow9p2ppcupysqa8qkfslx
+ lb	9wr
+ le	05t0mf0xz1yd3i86be8oo9ah9i49rwajqba5e8sefbel0f05fqog7dh7ti09icqjy9kdolf4lkpn5fowjp2dpa7pnjq17qk4rjes61s8t
+ lh	ian
+ li	01y0dl0ig0z01hn1ws31q3ls4k64o26807gv7yy86g8vo91a9i19vfa3zaf0bifcu5d2sdaldg7e18f1kf3dfkdhy1jhrkgkl81lkgm04mcqn3nn83nrnnz0odlokdoywp2tpowq2eq7grjnross3mt0w
+ lj	oo0
+ ll	7muee3o30s1n
+ lo	02614n2ro7w58lh9579bs9nd9rkb4ud6ddf3dnwe1gernfmdgcsjm4morn5vp3rpbapmjpynru5somsuy
+ lq	igt
+ lu	1ma1s92csc0hdbfh53jh1kymmhfmtdn1hokqpzjqcgqzt
+ lw	b92p6lqw9
+ ly	d9mfdofimhny
+ là	jbjp66
+ lá	4v4j9l
+ lâ	ihj
+ lè	503am5p53
+ lé	jjd
+ lê	dot
+ lò	ahu
+ ló	4vy
+ lö	q2d
+ lī	o0o
+ lɔ	jf2lglp99
+ lɛ	pf9phipzzqifrv0spr
+ lọ	506
+ l’	0yqeefg2e
+ ma	0560c50mg0qu1231f021k2542bx2ka2tr39j3lh4c64ms54s5d65ki5sl60w6ia6rr75376m7fn7ol7we91k9b89nv9ylabwaikanmaymbcfbptbu7c61cbkclxd9ydjgdu3e5regtenhetof6jfthg2xg7lgfugoch5zhpjhwai2micbiy3iznjr6jwzkaskj0ku5l86lavll2lu0m64m8amgrmoyn06nmuo35oftoojotqp0gp8mpnspp6q7eqn6qwrrc4rl6rsrs16s9mslksql
+ mb	5pm7el84v98bbzudjndp0gx6h9zhedikbjgalttmhomytqhaqz0rmvt55
+ mc	ns6
+ me	07c0fb0p91bv1lo24r2vb49g4m34qc5c85o069v8bi8vy9iaa00a9dah9bnnby4cq1cs0d09dhudx6e7seo1f6qfvyg5qgcagldh6thuhjk3kdmkr3lrnm9amqroxjpw0rgqsajt3s
+ mf	lxt
+ mg	5tr61qaoqeujizs
+ mh	dbv
+ mi	1dh1r42742x13vk4414t45bk6986p27767md84a93p9dl9lubx5c4fcpydbeeacek0hiui34jl3jrcldtltwm9vmlfn0xoosp5up9nq06r0rr4yrnqrsqsk3
+ mk	5pdmm4
+ ml	russq4
+ mm	5lneo7fw2gdxhd3llxntm
+ mo	14d1nw2iy34d3mh3uj3zp4jr7ed7r87wv8ww9159wtafcbymcvjd3fdvne13el4f9wfdbfqqg7rgsmh7ejn4k32k7xkoslrfpqgrfjszp
+ mp	h5cnrd
+ mt	2klmnu
+ mu	1lw2aw3a23hp54p6fg6xj6y47lg7vr8c39fb9qnaa7avsbiibt2c5ld71dlmglah50hleiitir1jgpjv9jy4k5akvml2llk8mx2ne5nmbo4wp10q60qusrh9rjzs4w
+ mv	ltl
+ mw	2rm75f7ytbumikriuxk81nojq7rrktsilt5m
+ my	c0x
+ mz	mo0
+ mà	j9e
+ má	6g26q8ca7jcw
+ mä	dsol1s
+ må	8vdcv9d3se19
+ më	jic
+ mì	50rjfp
+ mí	j8g
+ mô	1p7mo7
+ mõ	r92
+ mú	51t
+ mû	dtr
+ mü	27d6io
+ mɔ	i38j89ke5lbpll3piqqoespk
+ mə	6inh20qo4
+ mɛ	ledlmgph1q40rylsui
+ mʌ	qnd
+ n 	5kc6y78cie4chlyiaglk5niu
+ na	0280c70j11121aq1g41ot21g2cd2jv2sw36339d3n63pj3xy49r4eh4of5k35u66166q07737pn7zh8i28np8x49119hs9t59zaafhaqab4pbd0bqfbwuc9wcuad3vd74dnre1he6jeg5em3etff42fczfrvg10g8ogo2gy7h4shu8i3jibbirlj0sjdljg6jrgk1ikbgkegkmtl2nldclp7lskm3rm9tmgemoumx1n7qne8nnko2bo6uofqopfossp0sp8upgqq5pqgkrbfrm3ruys2usa7shksswsxq
+ nb	9xf
+ nc	2ne5p27xs
+ nd	1jc2ps3ha5l87vg86493q9qgdb6dhgdoqfkfgwshcahd0jxyllnluwn1gnu6ok0p3kp9ct36
+ ne	0mq0sy10m1hv1wc3023df3hq3qi3yv4fj4ne5gb6ai6pr89i8lq9im9sfalkaweb4ybfhbt3c9ze4hfawfwcg2rghegrwi02igoixujgxjxrkjgkmwl6bm12mjfmvhn5snisnuzof5sh2sy2
+ nf	p1u
+ ng	1f91mj2t23ie5sn60x72a7sp8ja8ke9mm9yhankb48d9pdi9dnsgg8h29hclhlvhu5iklizfjl4k0ol73ljnlrrmiamy6n5inq2p21p8cr24rnarsat2l
+ nh	1mo5qb9jfp7dpyh
+ ni	07v0no1af1ly2bs2oi32t3so40v4b54gl4rm59r5qf5zn6pb6tn7j68j59io9q2ahsblwcdbe4vegyetmf4pfgzhb1i25ij1irrj81jgujv7k60kp8lcblkcm90nflnn2o9zop8p06ptlr8brsys6dsdasm7spdt4j
+ nj	3m13rq40r4hp9iqdgrjiuknw
+ nk	5kf74lhbpheglwxni9r18
+ nn	5r9fsyge9kazlry
+ no	0at0na2113ok7ba8g08kl9pp9xaax3b5dcwxd5ne29eahef2f4mjwwl3bmqan67nghnvxohyovzpphrf1siesyx
+ ns	bxcd8yhb8l96
+ nt	5mw71383a8dqfu7gf4h8xheulv5p2urce
+ nu	13n33dd90dizfcekezljmmfvombp8ppgxryi
+ nv	lle
+ nw	5khhil
+ ny	2r56f275w76f9269sxb1rglxh2ph74hhwhu3iyek2ykfolmklugn35pcvpi3q1irjsrt9sv1
+ nz	96k9vddt0gyuh8p
+ nà	jev
+ ná	5176rbcbi
+ në	dfv
+ ní	4v0j9aryt
+ nî	dr3
+ nú	po3
+ nư	1ui
+ nɔ	pjvqfqrs3sqo
+ nɖ	qm4
+ nə	gyg
+ nɛ	qe6rs4srz
+ nʊ	qjx
+ n’	i3yk6eq6q
+ o 	02b0jg1wq35x3lx5pk5tw62vatuee2emfeupf3ofrzg0qg8ui3diixj0kk2mkexlnom9gmpcn3vod4orvprzqnis9dsh6
+ ob	2fe3ra3zm4gz5lg6xmcdhekfhhphlkko5ndw
+ oc	2i36u68stcegfkp
+ od	17g2g93t441s4ha6x4ch0hkhsn8
+ of	08m485blxfoyhj9
+ og	1w15qh5wbcqecyqdw1hrusj1
+ oh	4yr5mmk68
+ oi	c1t
+ ok	5lf8n6ak0b5qfighldjrrk6xng2sjzsxw
+ ol	23r56l5ih6hj77fbatc5zflmmotr5y
+ om	36u49c8y9bn0cwpe42fidhn1iydndpr6cshqsxu
+ on	0bg14m47e4mi5ks6k181sbn7c1vfp9g00hhak1ek5wl40ocfot8purr3kt3b
+ oo	9ackd7qvn
+ op	46sblvcxsfxj
+ or	09c0q71gn2ho3174wq5d17nnfhjhhrjpwmignhsosrsl6
+ os	0n12g53rm3z54gk6vdaiachjdh3f7ofq7ipolroso9t0n
+ ot	0e15qo7o7hgfk67s3fsjjt4x
+ ou	0hl0zbf2x
+ ov	3wf4jifm2iszsbiskh
+ ow	fq6hdgsnj
+ oy	93jt2r
+ oʻ	54c
+ pa	02e0j50yw1eb1yp2tb3oo4rf5sh60q7dt7fj7nh7wa9og9yjaduafpanlawhbcrbx1dgme4oeg3etjf3ufajfzhgfxgojhx3izgjjfl0ol35m7pm85mqwnnmnv4o57ofjpqlq0lq6wqe1s6msd5szx
+ pe	00z0al0i80p50yb1jv1wj2u53124cq5bx7q68z491oahfbqvc4cd6pdiuecwf2bggdgrghu9m1emg5mwrnyjobtotipfbqjyr5erucsa9
+ pf	mxw
+ ph	1mqbbqeo5fxpgbeimescy
+ pi	1kx2u35yr66d79m7j19pm9wbak3bjmgl3hw3j3bmeymtunv9o4lomeq18s36
+ pl	1386vxcfrdn6m3q
+ po	01w0jb10y1xq2bm2vk3503jw3pv3y54et6pw7tn951af6c9sdtheirf32g19gmrgtgkmcm0sodwomoqsfsdit1e
+ pr	01f09w0hq0yn1gq1vu2bc3143pc3xo4ec6po7u5aidarwc9odkpedyewff2pfbkg0lgn5j75klom0ambwnw9obsomfovhsb0
+ pu	0du0ul14h22u3775ip5xi9omapkbcwc8fdj8f00gk9j68m4koajoiboomowmrz7sde
+ pw	ajb
+ på	8z9csod0udxb
+ pè	aiw
+ pé	4yx
+ pê	4rr
+ pë	dfudpg
+ põ	r9p
+ pā	nz7
+ př	6qj
+ pɔ	qg9
+ pə	qrl
+ pɛ	qgj
+ pɩ	qet
+ pʊ	eakqfw
+ qa	4so55g6j49cja8no70s5d
+ qh	oag
+ qi	56s9o09u8a7l
+ qo	56999naaw
+ qu	02s0hs0yl1mf1xuee1f40
+ që	dhv
+ ra	22d2zj3ay3r73z34fs4t07a08bg9glampc5ydlxeb9h46hxkkoilzymp4pxwqqyr4qrc1sc5sjq
+ re	02509y0i91021681y53273j746j4r760g7az8wg9oi9upaglbkxcqncyvdwbeeieyvf3mfe0g0ajp5m1xmf2n51nz9oa6oenouurgzsbksiw
+ rh	slp
+ ri	08w1xj7jzc5tgg5go4m29o7jos7r7v
+ ro	2er3xh45b6qc85n9ybc9yq1hqomrhb
+ rr	sja
+ ru	7g88j2gpgo2zs1dskb
+ rw	az5
+ ry	8k0
+ rä	8t3
+ ré	15ijhh
+ ró	2e7
+ rə	qqi
+ rʌ	qo2
+ rẹ	4x7
+ s 	6v6chbiaikqkoc9ojr
+ sa	0rf0ym1e624g2oh2s630l39n3lc3tm4294j657y5dv5sd60u7bk7ht7n48v99ena0dac6ag1angbclbmec4vcckcm1cv2d16dxjeoietdf9tfbufx2gcqgfqgstgybh8dhv0i3gj4pjg3jyak75kt9kx2lbqll4ma0mq0n2lnvbo6vob3pb2pv4qidr73rd4ruus4js8sssa
+ sc	19g21x38ajqkooo
+ se	01b0bo0gq0p70zw1731z825h2zf33e3r63zu4h94oa5bs6aa6mx6uq7n88538hd95m9m5ag3bagc31cp4d86e1qe4fecuembezif23fsng1ag8ggkagqehkwhvvi5uie1inijckjk5jr1k3okivkoxlcqlpvlusm13nbloh1ovlppnqe3r4grbqsnn
+ sh	09s2mh3a355j7gl9bk9iy9q6aandaydg9gxwl5tmggn05ojdot2sqvt06
+ si	08918w1h61z42hm2q62tg59i5n75wc64t7ee83c85v8un9an9oba0uahgaolc6uct5d1tdh4dzjekxet6ex7g2ygoehwci3fjozk4ok6lkdklbmlmoluum22mw9n0yncwoatocnomtp4jph8rcyrtls8v
+ sk	44t8ugcs8d0gdwqffekoqmt6
+ sl	3qm3yy4flbrjcayd4gdyq
+ sm	3t741x4k4kpk
+ so	03f0c60k60yg17x1wr2b82ws35f3ld59j60e6o26rv7rj8tz9829ckahabohcfkcshczhdwye4refeexqf55g1ji00iqgj5mjk9jtsk9dknvm2omnsnnpny7oc3oncovdr8vrehsay
+ sp	2dc6r3cbmkpz
+ sr	ljb
+ ss	igw
+ st	0e01861zn2gp38j3v043v48u4i46qr8uvbo5cgtcsfd0adxvg47jq5kpimr3nwuonaovpsgq
+ su	0140dp0ip0ty12k1wb33x3bj3nj3rw40c4gs5gi5vx7kzarqbexc65ecgfbeg6jgmlgyhi9dj36jktle8lk3m4qo9pob7onxpn2ql7razrbirv8swq
+ sv	3pl3xw4ej6pycb9kmzp0q
+ sw	2d6akvg9ygl1
+ sy	77hbo9c7i
+ sz	691
+ sà	j9z
+ sâ	dti
+ sã	e7i
+ sä	dv5
+ så	8zj
+ sé	jc3
+ sê	drm
+ së	djijlt
+ sì	4x1jb8
+ sí	4w9jau
+ sï	dtl
+ só	g0d
+ sô	do8
+ sõ	e7l
+ sú	cdif3q
+ sü	jrxrb4
+ să	32j
+ sư	1qe
+ sɔ	i7kjamkkyldblkxpekplyqjuqokrxl
+ sə	6ldgzt
+ sɛ	llbpkdrya
+ sɩ	e9p
+ t 	dln
+ ta	0vg1i81uc2412hz2oe2xa3983ig3vu43k4qz5405gq5vt61z6np6u279r7j07ok97j9qqa2vadsaj0ao1bdwc21cf4e4nfbygi3gofh07hu1i5ziawj0ojhjk01kh5kpekuql70lh1mcjmikmuunzoo9koqsos1p6qp8wqf0qqor52rbvs78s9qt0d
+ te	0hu0rw13u1lv2592u73nh46v4ot57r5dt6at7e992wa8bamhbl8c5jdp4e57eimf2ffa5fuygsshplhvaiblj8vjgwk4skpdlhslvkmjwn0ioc6ppipz8qpbr3ys8p
+ th	08d1mheogfu5g9zn4morop4vpxpqn0s98t41
+ ti	0180rl1ks1oe2ul4yu5eh5yz7i88sz9989ypbdbcqhcyudlfdw9e9rfbwfwshvbi6qibmjmblk6m2rmlwmtbnb9nhrnuko8boljotlp0ip8ipp2q0erj2
+ tj	dl7
+ tl	emhfrrg9fidtpp3
+ tm	id1
+ to	00u08j0hg0y52h535l3kr4b35765ou6uj79p7td93c9p2aefafqbltc5qcg8e5gedjemlf2mfhbg8tgukh77iqojp0khkluemk0offphbppgqt4ramrvmsuf
+ tr	05g0fv0l81301n034o3rv4ib60h6wbaiqcekcyle17ehvf6yln1oh6oxx
+ ts	3gg772eljfqtgc3kibmizmxeomrp5zrsussc
+ tt	iee
+ tu	1g71zw2xd4pb5886617g5a0aab0au1c0qc3oes8faig2tghhgtxidiipwj3mmdimslo6nok8q1jrhmrxas7x
+ ty	br7c7j
+ tà	4w7p62
+ tá	6h5jb9
+ tâ	1ts
+ tä	c44
+ tè	alh
+ té	ee7
+ tê	4pt
+ të	dfddsf
+ tí	4va
+ tî	dnp
+ tó	4wp
+ tô	1oy
+ tõ	e4z
+ tö	dsvr97
+ tā	ny2
+ tš	g7w
+ tũ	e7k
+ tư	1nh
+ tɔ	i7yjcpkljlippe2ph9qfcqrm
+ tə	6i0h0aqmi
+ tɛ	i44lbuqll
+ tɩ	e4qqgy
+ tʊ	e6aqg7
+ tʌ	qr1
+ t’	i9t
+ u 	3q33yl4ey99pifjmgdmx5
+ ua	9tfppl
+ ub	5y270z8dhbb7hfv
+ uc	5av
+ ud	buqctk
+ ue	pqr
+ uf	7ydhf8ioylnwnnerpq
+ ug	5sy9hlj07smb
+ uh	2mnsj9
+ uk	7398g78mnap3b6whdxiqqkuzl2crqw
+ ul	bb6dejnr2qaaqwfrlj
+ um	0ks1ll6y87xe8ca8koa31b4tbzlddffpdl42n68qbirql
+ un	02h0ch0qn0yk15s1h91wk2z134n5b05eb5vd8lv8v7b5ibdgct0d2te45eekf4rg2vhdqiq6j65jokn85nujoc8ok1oycroo
+ up	fppjqbrq1
+ ur	8j6bdehujic7
+ us	5pg5tthgsj1w
+ ut	1fl2oz8u7d0ndz2ghvhgwioajuskxa
+ uu	9bzsxv
+ uw	1eqhgcsog
+ uy	28ib1gddtsos
+ uz	nv3
+ uñ	kwo
+ v 	6qocaokmk
+ va	1mn24738k46a53j6926kg8usaxobkyc1wfdcfknk77kqfnusp1npbdq5sr39s6qscc
+ vb	shz
+ ve	16v2304756u08bq901blrch5ctpd29dg6dxaff5h71jpskrylvhmhlo19raw
+ vh	mx4
+ vi	0ot13o1oq8uhajhbqecukd3me2ueksfalg5ym71nurpo4q6isga
+ vj	3wb44m
+ vl	an3
+ vo	18y4896vz7a5bmsce9fmsg6lkillqklwlmn9
+ vr	3xn4884jsbmbor4
+ vs	km7
+ vu	87ajp2
+ vw	hcc
+ vy	6s570xcc1fjdq8z
+ vz	6uwcey
+ vä	rb2
+ væ	cvk
+ vé	6ch
+ vê	1qj
+ võ	r3h
+ vš	6sxcd5
+ vơ	1qa
+ və	6hc
+ vɩ	e8m
+ w 	2c5lqy
+ wa	1ft2jy2xp38y3h64bs5uu63c7h67vw99la4eaq8b2cbc7bmzbvzdo7e64esbfnafvqgaegjmgsnh16hnshwli2wic9ijoisrj1qjgrjowk07k5skv9l98leslo3mm9mprmyznm2o3yovfp1wpcbpjbq58q5tqe7qt0qzfrenrkns06s3g
+ we	17m1l647p4nv6yx8eu9mc9xga0fa6xawqbmcci2ddme9tgqpicainbirkjrfniyowypd4pl9q1rqfvr1orw7sixt20
+ wh	0czoz0
+ wi	0b319f4tm7itd84eaygi1jskk6ulnqoucp1qpeoq24
+ wl	lnp
+ wn	873
+ wo	0ec2cx2nn3jm48d8lfb59bn4flsgb2h3iilvju8jxkkclkdnleblpzluzmqln7kpbyqsirufsym
+ ws	2fh
+ wu	9b29jallpp1gpnpqdqqmhrhjt54
+ wy	2cv
+ wà	4zpjhy
+ wá	j8x
+ wã	e8y
+ wî	4ok
+ wò	kgw
+ wó	jf8
+ wł	2iv
+ wɛ	phqq4iqgb
+ wọ	4wk
+ xa	1rs57z99r9m39tcadmjhurdr
+ xe	4uhjimkkl
+ xi	9g19lk9v5ac8p24rirrmc
+ xo	9ccrib
+ xu	9dn
+ xw	4mz
+ xɔ	kix
+ y 	00662k7378g3lrup81
+ ya	0pj26b2jp38u3n04pp5ct5kk6ik74t7ha80t8ax8pi9129gs9k09taa8day9ba4c06d7fdvxe5deldflffqzg7pgwvh4oi1yig2ij9iumj8pji3k22k90kvnl2qlr1lsumfmml1mxfnc8nlfnoco42p0cpbnpvqq3jqbrqgmqueqxarchrlbrwqs2wsiq
+ ye	2ov4ry8op92eb11e4lfmmg9agpogy8he6hnmi2eiadimiiwoj7sjlflc4lmnmu8n84p3bp8vpj8pxapydqiuqobrjbrovru6sjot1w
+ yh	c39
+ yi	3av3ns75484p8j79nz9rse9lfm9h4hh5aia5icgiutjiqkbllq2nnvpeypj6pxiqmlrgary7sn1swat4v
+ yk	c7y
+ yn	cos
+ yo	2lc54l85i8rg9k79s1afaawyb7bbunesvfjofu1gb5inqji0k63llqn4qntprqxt0j
+ yu	7ivfomjlmmozo6g
+ yâ	dqu
+ yã	e9s
+ yê	4py
+ yì	50t
+ yó	4zh
+ yô	mhy
+ yõ	ebd
+ yɔ	jfkqe8qppswn
+ yɛ	jb3lmqpadqpasq1
+ yɩ	e7p
+ z 	2dwkpo
+ za	2c42lw39r3q73yi4924ex4u36op6qk7d07y79wkakxcardtpkmamlbsg6
+ ze	6tb9mug6clx6
+ zh	9iu9q1
+ zi	2on46z73181v9k89s2lxasfo
+ zo	4az78o7yk9xdb8jdob
+ zu	16i9wnmlt
+ zv	avw
+ zw	my5
+ zy	qwk
+ zá	6r2cbf
+ zã	ebh
+ zĩ	e9x
+ zɔ	pm7
+ à 	0im0xuj7up0z
+ àn	532jc1
+ àt	4vp
+ àw	4vq
+ àà	50k
+ á 	f39
+ ál	6c0
+ âb	dvz
+ âk	ds9
+ âl	dqz
+ âm	dr4
+ ân	ds6oo3
+ âs	dvj
+ âz	dv7
+ äh	coe
+ är	8v0
+ å 	czudwn
+ åt	8vl
+ çä	cob
+ è 	p2x
+ èn	4xs
+ ès	g16
+ èt	522
+ èy	52i
+ é 	ph3
+ ég	13f
+ él	ack
+ ér	6gm
+ és	697
+ ét	12t
+ ên	4uj
+ êt	12e
+ ës	dmk
+ ìb	4za
+ ìd	52j
+ ìg	4yg
+ ìj	52r
+ ìk	51c
+ ìm	50f
+ ìy	528
+ í 	jdc
+ îm	35y
+ în	30e
+ ña	3li7kjrf9
+ ñu	jhk
+ ñɩ	qhn
+ ò 	j98
+ òf	50j
+ òm	4xz
+ ó 	4vwf7yjc9
+ ôk	dpw
+ õi	r3i
+ öf	1dt
+ öz	6jya9ncir
+ öğ	2a5
+ ù 	jdz
+ û 	4mp
+ üh	r8d
+ ük	r9w
+ ün	jtd
+ üp	cq6
+ üç	6oi
+ ýa	cie
+ ýe	cmn
+ ćh	sgs
+ ĉi	m02
+ ĉu	m7h
+ či	6vgcdx
+ đa	1qq
+ đi	1os
+ đo	1qd
+ đê	1nm
+ đô	1oa
+ đư	1nf
+ į 	fb7
+ įs	fdz
+ ła	fz2
+ łe	g0k
+ łi	g1k
+ ŋa	qojrcq
+ ŋg	qg0
+ ŋm	sx5
+ ŋu	ked
+ ŋɔ	qp4
+ śa	sdk
+ ŝt	m6q
+ şa	24x
+ şe	4st
+ şə	6hs
+ ša	fg7
+ ši	fgd
+ št	cfu
+ ži	chp
+ žm	far
+ ƒe	ke1
+ ƒo	khh
+ ƙa	3ac
+ ƙu	3dk
+ ǎ 	pin
+ și	30i
+ ɓe	3lu
+ ɔ 	lj1pgyqmert4
+ ɔw	qn2
+ ɔɔ	paw
+ ɖ 	po8
+ ɖa	ql1
+ ɖe	kdzpigqjb
+ ɖi	pnu
+ ɖo	khopgrqj6
+ ɖó	pmv
+ ɖɔ	pjhqh5
+ ɖɩ	qgo
+ ɗa	3bq
+ ɗu	3p7
+ əs	6nh
+ ɛ 	pnlqel
+ ɛd	qjv
+ ɛj	qh3
+ ɛk	qh8
+ ɛl	qgs
+ ɛm	qu9
+ ɛp	qkw
+ ɛs	qgh
+ ɛt	qi3
+ ɛw	qek
+ ɛy	qej
+ ɛɖ	qki
+ ɛɛ	pd0
+ ɩ 	qf6
+ ɲa	lfo
+ ɲi	lgi
+ ɲá	jco
+ ɲɔ	i6ejfclg1
+ ɲɛ	iaa
+ ʌk	qqg
+ ʌm	qmx
+ ʌr	qsx
+ ʌt	qo3
+ ʌŋ	qmm
+ ḓi	n3j
+ ḓo	mzf
+ ḽa	n2o
+ ṣe	4xc
+ ẹn	4vf
+ ẹ̀	4v5
+ ịk	5q7
+ ọ 	5k4
+ ọh	5rh
+ ọm	51g
+ ọn	5on
+ ọr	5oh
+ ọz	5mq
+ ọ̀	4z0
+ ụz	5s8
+ ‘y	3b7
+ ’n	bn6
+ ’s	g4d
+ ’t	980
+a a	03d0m60u51gu1y62kc2to34u38w3o65995dr5la5tc61v6d56yq76j7hh7pt7xz8cu8on9909a49z0abxagpaqcb0jb8mbvrc5bce5dasds7e58egzenievcf44flkfv9g42gavgp2gwuhathknhlqi67icuiq7ituj1ujkbk62ke8kvbl3llazll7ls2m1ym97mi6n2cnawnekntsnzao40of0ojvp2opatpupq7hqfaqnrquvr6nrbnrn0rv1s5nsawsmssqet1q
+a b	0th1io29q2oa2sg3a03s740d4if5565d45ub67f6k66zo7oi7zf8co919a40a9mal0aribtgcm6d79du6e63elmexbfrfg8bguqgz2h4zhm7hvzi33j2lj93jn3k1zl4xlbfljxlssmd6n9infgogupe1pksqw0rd8rtusnz
+a c	02z0jp12v1ro1xv2qh33k3aa7507fy7xn9g4aj5ay4bwhef7ey1f4ffnng1ciskjexjnhl07l4tmo1no6o4zodholmq07q8yqxnrjws34
+a d	02q0j40q60z11jq1v12iu2ub31y38t3ne3qz40m4g54tz5an5dk5pq5y679g7pc7zi8ba8zp9ada4fakaaquaz0bgvbtfck8dnmefgendevuf3sfspfzpg8wgt0gzeh76i1oi36ibuijliudj1sjbejkujvck0zkj9kp5lbjlyym6ambommcmz0ocuonspjjq8arcps3ssfzsmh
+a e	01v0if1yz3l353y5lu5zu7ch7q48mu92aatcb6uc7deh1emxf01f3efjyfv5fzzgergw1hhfhlliz4k18k53kjrlvjm3dmfzmkun7cneeofepmgrvrse5sj2su1szt
+a f	0oe21p35d3k57828va9f4ahvej5ep4geih0gi4vjbpk3kl6jldilxjmnlohop42rels6a
+a g	3bl5m05vr66270d8do9eyak7aq4cjyd7cdmadt4eb3ewxfrag2kg7ggzghrxj54jdskl0lf7mlcmuspckpmsrc9rzbsiot3t
+a h	26g2jz2so39a3nk5665iy5xe66t6ef6mq77z7g37su9efa8taqvc4mcjaddrelbh3hhuoi8xisqj09jdxk1yleymiumu1myhp1hp9frkgrtts4zsvlt5g
+a i	05s0l01m22e12rq3bo3jf3pz3yb4eu58e5lc5u563s6ye77j7i58en8lw8wl99sa01aauaosb03b5pd9sefnew3f8mg44h4fi4aicpik1irvj1ijdrk8jknukzwl2gldmlnxm9qmgnmr6n0dnaeo21og3oo7pavpujq7jr4trdarm0s4fsgtslyt0l
+a j	2ft2mt2un3ij3sx4124h76fx6v39g7c2addyi4winmjatkuwlc1lq5nq5o5ipn4r6lrdorwlseo
+a k	0ws1fd28d2in2jo2ta38r3k13s040g4gd4rw4xv5e25s25sv61r6y57aa7ew7nz7vf8c48m991z9bg9ywaipanvavpb4sbt5c3ncd1db3dpre8tem1evjfi1fiifrsg7xgkjgr8gwlh4rhhuhm2hxsi23iioir4j0aj88jz0kbukh4kqikzll3nlapljkm1am9omhamr8mydn6tndynn1o4ap03p8rpqjq0qq5uqg6qn5qupr4prbkrjprt8s1isjhsu4sz8
+a l	00l0kd0zz1gx1x52nz33m3du3p665e7is7sk7w68q491h9bmahcau5d9odooe75ed6el7exsf7ffjzfr5g7ugw7gz5h5dholi0yi3zifpjlkk2akiol28l6dlaylqem23mfjmkbmr2n19n5ynsqo4fofiokfp1ipagpnfpz5q77qjfqxlrxjs40sdusp7ss4t2t
+a m	0si1je1rf29m2ju2uc39y4qs58o5eu5kv5t962g6bt6i96z376r7gu7qs7ve8dp8zv9149d39yzakeanzavvbt4c4bccrd7ddqpe72eiqelqetzfs6g7sgh2gq8h4uhhshluhxui3viivirhizwjapjknk40k55kg7kv0l3glb4lm8lsema4mh0mq7mx3nm6o4ip0mp94plhpqzq65qmbqnzqurrb6rdqrk7rt2s2pse4sjgsshsz4
+a n	0830kj1gr2022gn2k02ti3at3k73qs3ze4fe4u55125k05um62n6cl6tp6yp76g7lj7vs8ch8kf91f9yuakfaotaw2b4fbixbu4cbzd76dkkdnue55eobeu3f7kfnufszg22ga4giigolgwth4whh9hlzhvii32iccijgirfj0njbhjlajx9k5xkhzkpml2mlehlkjlslmaomhdmsumx8n5jne4nmwogmolnp07p8ephxpuzq66qf5qzprbhrjvrscsgksitssssxt
+a o	0lc2262ic33a3s64084g25675km60j66a6v87p98q88uz9719clb9tc26cczexzf4ofihhkihlci7hij6j3ik20k5bl6vme5mlqmstndqoh0r2br93s8esiusxs
+a p	00j0is0s610d1i71wh2bz2tc32c3po3xz4en5cm5sp61a6rf7gj7q37xf93l9zcaguanrayabync4hcb1dnadree93ed4epyeu4f24fwng0igcxgirgqahykiqfizxkm5l44m0tmasmsimy1npyo10o5docbollpfkq3qq8lqerr7ary5s3jsc2t07
+a q	0l95656mt9b9o85s6n
+a r	22l2y43da3uh42p4ki7687al7i08k18wmakwb19c7acdjebgg6hgoim2umw4nk4o3fqpsr65rd0s46sic
+a s	02a0kr0q81311gl1vp28v2ey2kz2t531e3973pa3pm3y34ew4rl56b5c55nz5td6356bp6qi7867gn7nj8gp8uu95g9a8a1daibaobb1zc4gcbwd8odqve0ke4iedmen9euef3gfvbfztg8sgh1gp7gy4hbthtmhxei3qihzimyj15jbgjgsk8ckhfkqel1gl8ulbnlkllwcm2nmhzmrrn0ensdo14o96obgok7p1vpflpk6ps8qbqqh9r6krbrrv4s5js9ksnosw4t2e
+a t	0160mi1m521w2p42wo39f3me3tp4lg55v5fz5wa66z6cd6xg7777h37st93fa18ajmaohc2fdgddoce4gedsem8f2tfhtfrlg8dgjlgooh1xh9ihsthvyi4rickimgj0qjcak3tkjvkyjlcglpemhsms7my2o9yogvop3p0pp97pk9pp8q0tqg3qpcr5hrdwrtws7ssb2t35
+a u	04r0ow0ue1j12kj2xf3qv4144gi59v5pv5vb70j7ma7wc8d38lc9bpb1hb5jbyzdboeg0f6lflwgl6hisintj19kvpl2imh9mxcnd1npdo0wofup7gpvlq6yr28rkkskssy9
+a v	22z24q69h6nl6td7c3b2sc3ecciektf8lfjeg5zh75k9akntmjzmxonzbp3ppe8q61r3ssl2
+a w	1kk2di2kh39t3ko4p050e5wp7hr9a5a5oauzcl3d9bds3gcogumhqei4nildiryjd5k3zk5tl0rlfvln4mn4mv3n36np8o8kp12pb5pncq5yqecqpnr2gri7rnsrz3snvsyj
+a x	4qw9cgp2krfrrol
+a y	07e2ko39956n5mn7in91eaj6ay3bbrc5fdbbdqoe5verefksfveganguogzkh4thlahoji40ibiikiiu1jdgkb0kxnlifln9mmgmtpn2dnjmnqpo7lp2ypa9pk3qcuqheqnnqzvre5rnwrzcs84sk0szh
+a z	2gd2qy3a73sr40w4hg6s47ci7y3axlcc4dpyea3hsmkq8mysnlvpm8r02
+a à	jd8p5w
+a â	dpi
+a è	g6ip5g
+a î	34r
+a ñ	qkerg9
+a ö	cp6
+a ü	ra2
+a ý	cl4
+a ł	fzj
+a ŋ	kj8
+a ş	4tp
+a ƒ	khl
+a ƙ	3ak
+a ɔ	lkoqoq
+a ɖ	pifqm2
+a ɗ	3dh
+a ɛ	qeiqsz
+a ɩ	qhh
+a ɲ	i6vld4
+a ʌ	qmc
+a ḓ	n1f
+a ṱ	n50
+a ọ	5kn
+a ụ	5ow
+a ‘	3e1
+aa 	2qn3i79a1c0cc2we7gh00jgdjx3k97mihp8oqe0rsfsnwspvt1u
+aaa	srp
+aab	9gxe7fnjt
+aad	3ib9aea5qjmkjyorfd
+aaf	jw6
+aag	3irasqfxwj52
+aah	nlope4
+aai	pzo
+aak	3l0bnkjvmjza
+aal	9dwc9de7tjtuk3ipeer6i
+aam	3mg9fve6sia7jkok16li3qz7
+aan	0qm2ue3j247k5ch5zf6397og99ja0xasrb0nbe4bm3c1ye5mezygihhoxhz2jn5jyfk5rpxnqv5rc0smgsv6t2s
+aar	3lt47z9dqa4abnzgzzi56jj6jqhjzflconjirdt
+aas	9cic8keb4nle
+aat	1ax4b6bsec9fjngjrenkr
+aaw	3i2rd3
+aax	jnkre3
+aay	avci7tjis
+aaɓ	3ot
+aaɗ	3ml
+ab 	9ep9l99q3e71r81
+aba	1lp2vg3cu5wf63m6a46yz7ni8cw8na9gz9zvaq6b83bhpebiemqevtftng9rhjbhlxhymi6rj34l4ylh2mazn8enecr05r4nrfysed
+abb	3e47od
+abe	1bf1ef2w77pp8pobbobiceoqgwokl6lsnmckna8ng6sp0
+abi	3823d37367rna4ratjd8uf0agnti6jlutmcmo0iqydr7l
+abl	0gm14ikhvmec
+abo	8gg98fausdceeruewngedlu6m5mr00
+abs	a53
+abu	3de5yv68yaqzbxqh8nj53l66mdwr14
+aby	6v4cf7
+abɩ	qkq
+abʊ	qlq
+aca	2vjbh6
+ace	33f3gp7w4mnp
+ach	1ap4bp7f0alpax1iusjwckvgnp2o36ptqq8ks1t
+aci	00m0kl3g53tc42j4hi8gvbyyeddeucf2dfcckrulpnm16o5jpz7qyoro0s2e
+acj	2fb
+aco	rpc
+act	07p0f213i356eiif7aook
+acâ	oqn
+acɛ	phz
+ad 	0171ye5y167m6gx8vx9ch9i39qva45atwew7iajj2glycmbz
+ada	0600kf0ry2im3bi3xe4404me5825bu7qx99t9zubk2ci6d9cehyf7sgqhh2ii6hj0hjmjkl3ldpofnqk0r4zrg5
+add	3db9dt9zlgtbhrz
+ade	05m0ha29r3iaa7jchof2agwbgzvhfqhzqi90k8akllldoobwq9mrzp
+adh	1ia2nl7ncjz5t1r
+adi	07x0sv1fa2vi4pi5435gj7cv7rp9crachbf4btresmfwrgfkggqh12h83hypiofit6lyr
+adk	9ce
+adl	6km
+adn	ch7
+ado	03a0k19flavkbepey7f4sgj5kjhm1toj6
+ads	6c5
+adt	j7m
+adu	5uc7usa5tggoj0dk4woe9r4e
+ady	k1a
+adz	81bb3in3bopu
+adə	6mogwx
+adụ	5nv
+ae 	1ja2t7eoogq4lvxofvorwsku
+aej	86z
+aem	gdt
+aen	7tm84na26f1lskk
+aes	ord
+aeu	83q
+af 	4oh9tycsc
+afa	78sdvei77
+afe	sw8
+aff	d6i
+afh	n3i
+afi	3gn6lv8jgkiclq3okn
+aft	18q
+afu	ht4l92
+afw	l6q
+afê	4nj
+afɛ	lgs
+ag 	5t863ja24anne26ec4evyj1gmcb
+aga	0vf1i62tn3fp3o35bg5tx62x7347nl8ew9dea2aaqtb23bfncixdcffumgbbgkmgqrhp9i0ri5tj57mcdmwonkenpcrhg
+agb	5r25xr67da60aqrj3tkiesvu
+agd	cpt
+age	0e312i8gl90kcujoza
+agg	6899gf
+agh	5rv5xyas8f1giapj76mht
+agi	5g75zi65b73t7po9yvaspdazf15ftwig6j32nhq
+agk	5vm622a61aqeevfj49
+agl	5zz68mmg0
+ago	3on8dyg8yi8dk3s
+agp	5uq642a2jaojexvj1lmev
+agr	a66ffv
+ags	5vo66ra2pao3eybj10mft
+agt	5vp641a2uar4cp2ewtj28
+agu	2o03ju9e2
+agw	fuagb1
+agy	6aocn0
+ah 	0rs1gk2st5c67rm9a6bddghshtz
+aha	0t32rk2sr5fp5wr62b72976k7s18hh99kaq0bgpdcmeo6ewjgi5hjyj2ck9nlhfmj8neqp4pqaprp5svi
+ahe	floi0xqdmr5k
+ahi	2b32pi5v564k71hap7iwej2tkb1pbqrwc
+ahl	8qigdsn98
+ahn	jsi
+aho	5w466i7247e38h8ar3j3zmybnfapce
+ahs	26t
+ahu	5zgiyanlapaz
+ahv	r7x
+aḥ	igl
+ahụ	5nq
+ai 	0tk1sc3a85hr6g389u98sbfec2rfahgovhw9lrpnuhpyjsm1svc
+aib	9uha4t
+aid	3gs9w6h34
+aif	2mf3f1
+aih	8b7
+aij	nk2
+aik	3coa1tc3ifdfla8mugsp1
+ail	iijmdc
+aim	mrm
+ain	0vh13g5gc6757aybiac3zgs0mq3nex
+aip	a6dffi
+aiq	894
+air	10l7c0f18otp
+ais	0j715a2qj67s7dnc1ff5jfavo0p
+ait	9ucb1dmp1r8n
+aiy	aekevl
+aiz	25vnwi
+aj 	lzopp0s8o
+aja	2xj5h87phbjwhzor74sc9
+aje	giv
+ajh	kwl
+aji	2oqc15chldc0grrlfqnq6ssl
+ajk	pu9
+ajn	m1b
+ajo	bhvdecks1
+ajr	1la
+ajt	m00pqy
+aju	3sy40o4goi9kjj7
+ajy	ptn
+ají	6sv
+ajú	cd3
+ajā	nya
+ają	2d8
+ajɔ	peg
+ak 	0p41e723e2sc3vp44s59d5c06a97f97na9xca4gafgbcdbo3cmegg0gp0hhdhtvj5djgcl03ozvpx9q15
+aka	0r91fv2nt2vy3az59c5e55lx5x862571177i7fx7q183d8dk8md947a0vas0aw3bbtbdxbweddjebperwew5fmyftigbngixgt3h5qhq3hy5i7cilcirmj2ik6sku3l4wlbclqblwpm9xmzln74njrnnip1oppyq6lqlnqxwro2s8xsuvt1s
+akd	av3kmx
+ake	1f22kp2wi3dp8pmawuk27lxhmmxq6zrwy
+akh	81p8m7b64k5vn75sbz
+aki	2eh2k25wk64w7jya12a8qaqmbkkd8texjgjjkatku6mbb
+akk	23g39s3h97m9grlgwnibrk0d
+akl	2815ft7keciw
+akn	a56
+ako	3ps40k4ev6gk6u171v7op8j892zbxkcftfmbhpbkmil7flw9n9cnqnr2c
+akp	7jhhhlkgopesqihry0
+akr	kr6
+aks	0w1gjzr9q
+akt	7fejwg
+aku	0u21m32x771n7gg7zpb61bfybxthtcir6k6nl3clyjnm5o3qpx1q50qd3qv2rlfs0xsoxt32
+akv	3vf43z4kb
+akw	5nd8hlbyad8sfmgiw0l4oll9nm4p7mqxzrrksuw
+aky	lzd
+aké	6tqcgf
+akō	lwu
+akɛ	spl
+akɩ	qko
+al 	00v08q0i20rx1191hq1zh2a62ur31x3hg48f5fo5up6686gb6n67pw9fp9ky9x19zraieaq3bfkblscmrcs2d0cdxceafedeeuzf2ogjih01j14jgkjttjwsm2gmabomuorur3psd4
+ala	0q51h726w2q42uh3hn5595c45na5t460z69o6ns7807o07wk8mk91x9bca1gaocb62bd4bvpc8pcj6dbldolenzezjfl9fw1gbvghjgqjh0rh6ahmthvgi59ih8iisisbj1ejk2jxak5il3jldrltom27m88n48n7enooq6xqf1qw1rmtsxjsz5
+ald	ra6
+ale	03i10w1ak1w62h831i4bn7nx8ps9buaehbaqbosbzrcadctyd37ddwdlee21f0hfl7fvcgcwgopi53k73l6ymd5n86nsuoc0pcfpu5q55qc1qy1r8l
+alg	ad0
+ali	04f0cw0l51161jd1x82ki2xk36k3b04e257j5sa5tu62r6i87vc8fo91q9z2aaqai9aqpbbpbgcc7nd7jdljegvevof6ifamfjhgkkh1ihmci2lj25jbojmakackmol0yl2jlijlx2m2smacmvlnbinmnoazog6ol3owlp7jplzpqcq7xquxr50rlpscjt4h
+alk	9fm
+all	0991891w53hw4ce7g18u5brwc36cvld3gdwkesuighjt5o4ys2s
+alm	2zp
+aln	2fi3v84354k97cx
+alo	66c7ywauub93bj7ebxermflzfvdgbakfll3yn2mna3nsspiurursezsqwt1h
+alq	0850kaf8a
+als	eecffqnxarap
+alt	1cc3o0c54eh5fftg73oorpsmr9a
+alu	8pcb5vbg9bwyggjh5xilmj77lbvlw8md1moen4rnabsnst3x
+alw	ajnj3xla2nc4r1dt4w
+aly	7b6clo
+alá	6em
+alâ	omm
+alî	don
+aló	6ev
+ală	33r
+alı	2966ky
+alɔ	pjiqns
+alɛ	lotpyksxg
+alɩ	qhw
+alʊ	ql4
+am 	0qs3ej3jk5ao5e36pk79nbevcj0e6pfevh0fhewhuyigjjg0lrjme0muvnuuq4cs18
+ama	0r71jk24l2lb2um39u3o74s25cz5ok5vf61t6kk6zt7dr7fk7p27zv8dt8mp92q99xa1iaubb2kb55be1bzcckqerxfc2fnzgitgpqgyfh6yhkkhnjhz8i2tiuuj5pje6jjak3ykunl4qlb3lwim8ymrdnh7nrmnxwo3wpdkprcq7uqg1r2xrbyrn2s35
+amb	2lh3gr68p73n79882p8jj8qw930bi8bx6du7ev2gyih6fhtailqix8l2pmfin2ynjbnmjp2bq6dqxdrls
+amd	58uic6
+ame	03k0j91xt28m3do6c17de7v0c0oe0de7reenet2f53fwwg2ghz6ifajwikdeod0pwgt14
+amf	3g4e3f
+amh	8yq
+ami	0vu1ke2g42nk2zg3c05xs6766d07757fh96ha11aewaulbgec67ceueyqgjnj4wm9bpwsr4krt7
+aml	589
+amn	bbu
+amo	3w344e8jvbeefybgdej6mktsl4upr4
+amp	1mb2yk78ybgkkvtpqas5x
+amt	mrq
+amu	7yr98zh93hn9ia6itjjkwk2gk7nkzunklnnhqy5sel
+amw	727nlnqdct2p
+amû	dqn
+amɔ	sr0
+amɛ	pgmss8
+an 	0d70p01e123l2s038v3us42z4614ja4mx4vb53d5bo5si60r69b6i776v7gb7n08vm99g9yea8waf2anibccbktc1iciad67dwwe6eetcgfpguggxrhffhtoi24iafizcjk0jsuk26ktmkwalaslj0lrem0pm83mgcmqho2poumpidppapxlrbcs19sh3
+ana	0rr1ez25k2k12s53af4r65945dx5sx6286pi71k76e7ex7nu7ws8ez8mb96x9bw9yqapiavqb6zbg1bvxcpjdc1dteen5fujgb3ghwgpmgzah5hhe8hmphwji37igcikfiswj16j9ujj4jz3k56kjuku9l4mlbbmaamhjmwjmxin80nhnnnynxbo2up2ipsrq6aqknqx8rcfrk4s0lsc4ssbszr
+anb	9maia0
+anc	0f71393a47l6g41l0uo4rs0f
+and	08i1741ic3bk3m847771078v7rt7x38ec8o88t897e9m2a7yb00bafbdkbm1bzkcogcr9czpd8idwpfmqgyvh4yht5hwpil4iufjwhjwvl4jldum78mg4n12n8hnfcnnsortp3jq26q8tqiqqvzraxrd7rras9csl4t12
+ane	1ek3bb4tw7pd8g18ngawob6yc0ne16eoyfrxg9ngfwgqdi0zka5ls8mtsmxqn7lnqsov9p0nq93rcirvxsfussut40
+anf	liu
+ang	0p11ag1e32r82s85bp5sf60p70v7nf7w78508di8lm92c9ho9q59ytandaxbb5rbcebrzbvmd61d80do4em5etlfjrfsog7ygfrgo5h40h6zhlshtsi55ij8itcj13k4xl2ylnym82mi2mz6n7pneinn8p3xpetqazqv1rffrllsctsyo
+anh	88vb0yd9zp4y
+ani	1ho2bj2ml3aw3lf3vd43s4k556167973b7dv8298gy8rc937a1saxtcagd9jg59gichayhs0i4fjzbkajkuplc5md0nlmnp0o8xp30pcaprdqabr0ot59
+anj	3pt3y64f67bn82u88zfpig7bhx2klwl16ntfrlo
+ank	3mp7047bv7gi80d9eth9oi9sl0dld0mv2o4ppuyqoyrjks51
+anl	67q9ick86
+anm	aj8cmgggtlpimi1mqoo5qrj8s3ismn
+ann	0tz22w3cb3ji5g8a04bjngqijpvjxt
+ano	0i05wg6507ar8rpaqiax6eqwewgftsgbmj4an09nubpq6semszn
+anp	mu4o3is2q
+anq	l0hs6l
+anr	gvljw3
+ans	10e1au3dm3wi44p4mk6498vragrbr6bvvc32cu0d2pg6mkqrky6l7imbi
+ant	0420or0wu0za1em1zi3gu63u79s7h17tx7zo8ka8ql9lsaixbakbfmbx0egiewyf5wfbfg5ngmyh9dhn4i04i7nig1ix7k39l8rlhqma7mm8mq9n94ngyo16o3sof4prbqrgqvrrhfs1s
+anu	2rt2sl6w6abybgxcf5cpbgjeigqj6zlqcmbfo0up2eq7asf7sob
+anw	f0shkolqu
+anx	9lr
+any	0aw0w72ia2n15fm5lj62z72176p8hm8p6b52bhcbu8ckvddefv8ho0iwlkggl5qlyan7ynqqp37q2tq7dsvz
+anz	1zb89d8gegxuh6xlop
+anâ	on0
+anê	4po
+anë	dj4
+aní	ch1
+anî	4um
+anû	4sm
+ană	325
+anı	6lg
+anŋ	rih
+anɔ	kgqswf
+anɛ	qp1
+anɩ	qfl
+anḓ	n4u
+an’	jbtq8i
+ao 	2oj4lu62679780ia4iav9eqnfv0gahp9w
+aob	9kk9ri
+aod	5yh9oe9un
+aof	9wc
+aon	7ry
+aoo	e7n
+aor	ea6mhw
+aos	9mz9vs
+aot	9id
+aox	9on9y7
+ap 	0q05d365k8ygailbo6l0smcymq2
+apa	0se1hl5dm5xu60y7f87pma16ad2aq1b3cbj4c2zemrevggfigi2gtyku0l7km8do2tq90s0w
+ape	7xhbe5ge6hw1mq4npo
+aph	8138ofb63n7z
+api	7hvl00mseo78s2y
+apj	kyy
+apo	fpak6ol7dmvqnsp
+app	godrfl
+aps	fgs
+apt	oq2
+apu	a3vop4
+apw	rpt
+apụ	5os
+aq 	6ii9ama84o34s0j
+aqa	9cukyho4bs1o
+aqe	kua
+aqh	l04
+aql	6oc
+aqm	o3xs3h
+aqp	o8ss5v
+aqt	o4gs5s
+aqu	ei5rdf
+ar 	02w0iy0va12h1l428z2wb38639o4dq4s453i5ik6if7r98so9gja49a9kbk1cjccr0cz5djadw7e8feeqf3vfbtfz7gkoicxjh6mgvnvgourqors9g
+ara	0460ly0po1ed23p2lo2sx35h3d745g4j14pf4yt55l5bv5m65x46176ka6zj76y7nq8gq8zs9bva1ka9jaynbcjcj1dh5drxe61evdf5tfehg29ggigpwgychhqhusi3iibtj0ljacjivk84kstkx5lbkm8lmpqniips3qsuraurecs3usck
+arb	1cm1fz4d98ymbsqcvpd3ke0xfcvjujnwr
+arc	57s9ew
+ard	24e4bdbhqcmwgxxjswnzssau
+are	0ce1xs2w330g3dc3md4sf7nt8fte3qfy1gcugi4gpejmlk03mg1oclokeoyarejsd7
+arf	1ai
+arg	0vj1jo2zz5ie7t7biugksgub
+ari	05y0td1zl2ph2u13dj4rq54b5j564070p7a77ev7s2a41aarb0kberdk6f94g4ugm0hz0i46j74jzhk6jlcam9umttndvo7uojeqn8r7prdps2xsdo
+arj	8yxkxd
+ark	9e3kulozmsa0
+arl	aeu
+arm	7mlo83s82
+arn	7upozk
+aro	1kg2fr3vj4324l257n74r7b29c5athbgbeu9gxei08kpysn9
+arr	js1skd
+ars	3b6dn1g1xkrn
+art	0nc14g1ka2162va3844uu6endjeek3g12jw8m4pmf8oiaopm
+aru	0ua2wm664aoab1vkv1mdvs8j
+arw	iep
+ary	0dc7bccilfhygn4
+arà	g2i
+arâ	oqt
+arä	dr7
+arë	dmu
+arī	nx8
+arı	23x6ji
+arş	28u
+as 	00s0920hd0q217h1gp5955g65yg6467r58tm9qua5katrbh4bphey6f28fa0gnsicjj4jjv0kvvlzzmb3mqinuco2robnowrpv6r9ms0ns9t
+asa	0pr1fg2pk2t339m5cx5uh62379f7o59fsa0zad5appb1jbd7eusggvgpugzxhithryhwfj1dl0ela4lh6m9fnonq6hrlgs7d
+asc	or9
+ase	1lc7ro8q5967b99f96gohmlmnavnq8prjryn
+ash	3eq5506yb7eu8d89cwa85dijiwil9ymmynhxo9qoocstbt19
+asi	0sn1h42lk2vu57m5jj6lo7lo7s496ra2maajaseb0abflbmxcpoetufd4foafzugikgr6hkyhyzi4qiinku7mtqnpfo75oq0r0fs8f
+asj	d1mdyz
+ask	jnel0ps4x
+asl	5b5
+asn	5zddkckz1
+aso	07i5az7ek7v4a65aitf8jfnmgz9i1vj5urpo
+asp	kweo5ys20
+asq	o3os17sa1
+ass	0m314e6f7ej4gp6oh7
+ast	4lh4p490e9aqc3mcgwdy9ez9l14r55s6tse2
+asu	0wa2xz5viarhbfufo7j4dla5lt6r79
+asy	5ug66ga4lagmaqybkjck7j1mme6qyu
+asz	6h2
+ası	2446ij
+asị	5qm
+at 	0eg0q11701gw2us35q4ag55a5es5y460v6s27p59mg9q4a1vapxbenbn9cq2crid62dj2dzoe8ued3ewuhukidlj39jodkw0m89mp0od6oo4ou9pza
+ata	0p61es2lr2sm39p5c35t061070y7bf7fb7pk8hb958a0sanuazwbcvbztduuev8fkbgiugsgh0ch7shqshuuiv2izpjk7kkeku4l2sleolkzm3om8hnd9nk7nt5o43oiqqaur8wrprs3lsch
+ate	0ed1m12vo30y6zn7qj8hr95eeckgjchmehz7ilxitnkkjkq7lamngkonzpwxrklsfksxa
+ath	8lzb6iesdka6n1ypzyqr2t00
+ati	08r0y21al21e2kq3zh49656m5jw5xf7cu7ms80l8vj96tajwarkbh8cstf9nfhrflehc6i5piv8j4rko3kvolkum94mvio45oklostp4tpftprsqyrs8c
+atk	3yr6fyo23
+atl	56ecjkeojftjoqqptw
+atn	45z5a2adt
+ato	1x16037e6944arjbg5eqlfy5g5igboimkj78lv9m68
+atr	7bdo0n
+ats	822efweosfvxjuykjbn6rokrptkr7ystq
+att	2018tsc6agryk24k6crfs
+atu	0sh2n62vf5fd5t28huasjbg3bz1f06fpsgkrgu5hauioxl95mapo73qccr4u
+atv	o0r
+atw	dediwk
+aty	fez
+atz	oc5
+atá	6bc
+atâ	opx
+atä	kwn
+atê	4s6
+atë	dly
+ată	383
+atš	gd0
+atə	h31
+atɛ	pct
+au 	0rh10r2ld3185dc877bdzgorgy0mcvq0hq82
+aua	prh
+aud	fejj5j
+auf	16m
+aug	5ykfey
+aui	pvv
+auj	87e
+auk	l0z
+aul	o0kr2s
+aun	mfemu6
+aup	j6v
+aur	3e5
+aus	1cbfebmtyo5s
+aut	11xc6dfdimunnz5
+auw	gtp
+aux	10a
+auy	89t
+av 	4s98uccxwczrdxhmmm
+ava	14q3qt3zl4fr79kajtb37c4sff7fnem2lp5fq92r5n
+ave	3wg45i4j96ugdk1mlsmuxq6es9e
+avh	n1q
+avi	45k4khc7offmkaoklvsbt
+avl	4jukqt
+avm	mwv
+avn	3ss40x4hhknn
+avo	3pw3y74esfeofl0k9jsak
+avu	p6x
+aw 	0eo2ip8aga6ni48iikjakjmukudotxs8d
+awa	1fn2e22mr2su3fv3iq4se5iq5uj61f7j59zbabvavegnygv5gyzhozhvlifmivfj2nl0ilg5lncmarnu7o5lpc4qbvrdbrm1s3rt56
+awb	osv
+awe	1ib2vr8iif13k5cn02pc7
+awf	jl1
+awi	1i52j03kn81agh8ii5
+awj	8aw
+awk	s86
+awo	2br3m45xqh1ahswj1nkf4nr5qyfsw6
+awp	7m8
+aws	7h9s4o
+awt	k1q
+awu	c05h0nh9bis0p6nq3zqdl
+awz	87s
+awɔ	khr
+ax 	9dr9pi9qbjky
+axa	9dbjk6rfg
+axi	6mm
+axt	pwr
+axu	rei
+axɔ	kkm
+ay 	0gj1oo3jy59z5ss61477l7gw99ea13ai6ao4euuizujh8o41s3a
+aya	0v51gi25s2v43fd5hk60n61j6nz7j27tk9ej9z3aptbi5dc7ey4ghkh03hyei4zj3jjcnk8bkybl6xlegm8sq8sqzis6osll
+ayd	a9w
+aye	3gi4u27y097fakodqcgwzlv3p40sult5v
+ayi	3etacdh1ph6mhthivulu2pm3qui
+ayk	7i9l0bo61s5o
+ayl	7ipkzz
+aym	7kv
+ayn	9frihykvjo66s21
+ayo	1jt2ls58y5xb68r8nk9fzb3ab7kd9uewcglin2voad
+ayp	7gqo5hs62
+ayq	oax
+ays	14x9ed
+ayt	7gdl1wo4hs6i
+ayu	2y13ep67z
+ayw	7mg
+ayñ	7fp
+ayə	6pm
+ayɩ	qg5
+az 	2ar6a687g
+aza	4pe59g6jh7ax92mckg
+aze	rnzsmt
+azi	1vt2l5ba9nl0
+azl	8bs
+azo	2pc3wl44r78w
+azv	b3j
+azw	8qc
+azy	7a4r20
+azɔ	plp
+azə	h23
+açã	0iq
+añ 	jg5lxg
+aña	ku8
+añg	fpo
+añu	jo9
+aýa	coo
+aýl	cox
+aýy	ckk
+ać 	2dn
+aća	sge
+ałe	g0v
+ałi	g1f
+aŋ 	qjnqnxsqa
+aŋd	3nc
+aŋf	qpv
+aŋk	qu2
+aŋm	swm
+aśt	sdt
+aşa	cph
+aşı	6pn
+ašt	3vb43o4k1
+ať 	cbj
+aŭ 	m03
+ażd	2cf
+ažd	6q9ca8
+ați	31w
+aɖe	kds
+aɖɛ	qeb
+aɗa	3cd
+aɗe	3og
+aɗi	3gz
+aɣ 	qew
+aɣt	qjc
+aʊ 	qj9
+aʼl	59p
+à 	1mg
+àn	1p9
+ào	1pe
+ày	1u7
+á 	1sm
+ác	1nb
+án	1sx
+áo	1ru
+áp	1r9
+ã 	1rrkgp
+ãl	sx3
+ả 	1qk
+ải	1tn
+ản	1qy
+ảo	1qo
+ại	1sw
+aṅw	n3p
+a‐a	5n8
+a‐d	cjq
+a‐e	5m9qq1
+a‐k	nb1
+a’ 	j7o
+a’l	g4z
+a’w	k8n
+b a	9n4lnl
+b b	9o19v8eap
+b c	9nh9t9
+b d	9kr9rv
+b f	9ox
+b g	9jn9sw
+b h	9ln9uv
+b j	9ix
+b k	9wue9y
+b l	9ig9v4
+b m	9je
+b n	9hz9rfe9f
+b o	2jl
+b p	ea9
+b s	9n69uwe7w
+b t	9vqe9b
+b w	9lg
+b x	9m4
+b y	9k29use8d
+b z	9lc9rj
+ba 	39g3sf4le4xi5pl67h71z7ds7oa82s8cz8pr93rb5obvjdfbdrne7celfeyefsfg7igyxh80hlrijvj5gjo3l5mlh9lm2mi7n9mnfnnu3nxop75pleqbfqjtqngqwarnbrx1sk6sy4
+baa	3nq9dmfxxgzlhtei57jgmld2nh8pe5pzxre8ss1
+bab	a2q
+bad	1jx6a37r29nnbiqbw6r5o
+bae	2t888ga3f
+baf	l9e
+bag	5ga8ioa2wmwpriw
+bah	5yi71i8irarfeyihwnj33
+bai	bhynx3q4j
+bak	75u8iu96jbjrby9fy7hadhzn
+bal	2rn5ww96fa1ybaeddgez3f9lh98horj2el5gm99r06
+bam	hbdr1as09
+ban	0so1g62uf3d05eq5rx5v262p6bw70m7cz7n382v8e68mc93d9g8a5gapgb7pbf1bvod9kdsceqfeu2fytgdagkdgsbh6ehjzhmqhuqik6j4yl7qlu8m9ln71nfhnt2qxqrj4
+bao	9mj9uoeci
+bar	2py2wj57g5fb9giab9d4zdjvg1emlesag
+bas	0qy1fu2ux5e87oo8jpa5babob3pbefdkneyaghxgsdhkznkcnugqu3
+bat	0sr3fn4pv5z664m73l7rf8hv93eargayobfoduveqifw6gf9hylmbppbl
+bau	86f
+baw	62egv6hag
+bay	3fi68bhallii
+baz	97g
+bã	sx4
+bả	1ou
+bba	3el7oj
+bbi	gtk
+be 	09m1gj4p65od985bbngwfhn8j8okdulj2lt7mcan9gnfroszp17re6rthsh5
+beb	0qz1f42v25e97oubftghygsfhvkluv
+bed	1k3
+bee	hq7
+beg	4cd
+beh	a9rsmf
+bei	18ed3ie0gjuhoym
+bej	cvngxb
+bek	95v
+bel	b9ic04eqah2ylsmq7oqy8
+bem	h1c
+ben	18p1f36aj8nt97qb7rerrgwykjslurn8rpy5
+ber	03p0je0pd11d1bo1xd3294o45c174a8fp8xneg9f4ikb5m0xodzolx
+bes	1cd29249p4s7bn2cv8d3n
+bet	8xxepshg3kkz
+beu	hxm
+bez	2ei4j06uice3nzg
+beý	col
+beđ	4lm
+bha	jz9
+bhe	jxx
+bhi	k4e
+bhu	k2t
+bi 	4nc5oc7rd987d8edo1itel6zlwop92pj3pxgqbpqzhrpkrzismx
+bia	a4hlv8
+bib	4tdhsj
+bid	bxu
+bie	89hmdynzmra1s70sn4
+bii	sv5
+bij	4bw
+bik	4ra74h95d
+bil	1dk2od36b3sv40j4l155w6k5aa6cjhezli6il7hliqmg2mpfqy6
+bim	h9x
+bin	3ex4rh7to88c
+bio	hgd
+bir	23b53o6ht752aaycifgvzhp6nfwrj1
+bis	1j72ys5ua7tj8jq977ascbz6hah
+bit	3sn3zr4io8ikkpj
+biu	8ac
+biy	lhp
+biz	6fsdag
+bị	1qr
+bja	gd7
+bla	m4fmebpgh
+ble	0eeek9
+bli	06h124381ak4dnfe33ej7j7dool
+blo	9ns
+blɔ	kgtrsh
+bo 	2pz4pw4yv6q475x8gf8sa942baxcabd7wenwezxfwygckhfylmslufnllnmtpheq6pqxxshyt3g
+boa	fyilxv
+bod	2ge3r23z94fy5m26r1cbufx4kojltyosf
+bof	n0f
+bog	2t04zelu9riv
+boh	2vqerohi5
+boi	esngf6pg9
+bok	93tdeffxtjln
+bol	0wn5fn97da6wceiclbenjgt4ld6
+bom	82m95pl8sns1
+bon	95ac1aerhfungd6hlbhqok2qlymnbk
+boo	jip
+bop	gdp
+bor	6zv8eydujm5lnlc
+bos	55s8i096bdbmeyg
+bot	94watdeoffsrgclqqq
+bou	83o
+bow	2je
+boz	98yhqx
+bož	chv
+boʻ	54v
+bra	3rt40a4jlksvmdq
+bre	05n148f8gktes4q
+bro	dlh
+brī	nvm
+bsa	a5v
+bu 	2732nu5b86n298kbwlcnbh87jifkhdl30lq0nutpe9qd5rn8
+bua	9tzpcsrzrsvy
+bub	3efkg1
+bud	3wn4ksbxhddp
+bue	hzh
+bug	nfksoi
+buh	5xz67ef07j30
+bui	35zeav
+buk	bu5r15
+bul	8i99hgbijbvyd7khmhiqvivtj7kl5xn4dqxy
+bum	c0ghck
+bun	75v831h9hmwaqzbrne
+bur	72y8fxnelrim
+bus	dcpmfonh5
+but	60lau2ddch8ul8vscb
+buu	e5o
+buw	3dwkkr
+bvo	81l
+bwa	7568fl999btbhlonebqxv
+bwe	8k5bv9hp3ngw
+bwn	8b9
+bwo	74k8fmnhz
+by 	0de2jg6r7cbyhrb
+bya	byunik
+bye	8g2hrkj6inkj
+byl	6s6
+byo	8f0
+byť	ccn
+bà 	4yn
+bá 	4xt
+báa	jb7
+bár	6h8
+bâ 	dt5okw
+bấ	1qu
+bã 	e6c
+bãm	e9e
+bãn	ece
+bät	dur
+bèt	amt
+bé 	51d
+bê 	4s3dr9
+bên	dq7
+bët	dtt
+bí 	4vj
+bîr	dvc
+bò 	4y2
+ból	jfw
+bûn	4q9dua
+být	6sa
+bā 	nyk
+bũm	e91
+būt	fbdo00
+bǐ 	pl7
+bɔ 	i61jbskh1lgclo9picrvqsr6
+bɔb	lok
+bɔm	pd5svw
+bɔn	pkk
+bəl	qri
+bər	6ko
+bɛ 	i3tpkzqstspw
+bɛd	lhe
+bɛi	swo
+bɛm	peu
+bɛn	jadlgolpj
+bɛr	jc8
+bɛt	pi8
+bɛy	qjq
+bɛɛ	i2jj8albgpdw
+bɩ 	e6lqkp
+bʊ 	qhr
+bʊy	qlp
+bẹ́	4y4
+bọd	4y6
+bụ 	5l0
+bụl	5kq
+c b	1s8pxq
+c c	1q4
+c e	pyq
+c g	1th
+c h	1pm
+c k	pxx
+c l	1td
+c m	1tl
+c n	1ti
+c p	1tb
+c q	1sh
+c t	1nlq0x
+c v	1ue
+c đ	1qc
+ca 	0640ld7zqf8bg3zrlk
+caa	9g9
+cac	f0p
+cae	84d
+caf	okk
+caj	gvp
+cak	2ajl9u
+cal	8rmf7ll4snb8
+cam	oiw
+can	6zs8699o7omw
+cap	ejs
+car	0u02w032m5ek7rabgigmsokz
+cas	04b0nif63oj1s4k
+cat	0f4
+cá	1nr
+cả	1sq
+cci	035eg1eynf4w
+ce 	0a40zf3153cw7w3mnoouk
+cel	fpj
+cen	gtrrq8
+ces	0ef15m35oozwrrc
+cev	m3z
+ch 	0ca16f1on2bu58g6qd8srca2jptkw5
+cha	18s2m44b156j7etaghawzismkucno8o2vs0s
+che	1661z749t5ltaa0ajvaw4g0piyhjs8l1qno2o9w
+chi	1t12mj5ae5mf7fw7x7adhaw8ir8kzenm1o3pocmopoppmq62s0c
+chl	1a3
+chn	6vt
+cho	00g1s3b20euajtvnr7oa9qays11
+chp	pvg
+chr	2i26u4cef
+cht	15w466jopos2psb
+chu	18k5au7ga9koiggjqlo3ns2f
+chw	s3p
+chü	ae7
+chị	5op
+chọ	5qk
+ci 	2c13ah6tl87kfkujg2lpmpxvrkj
+cia	01j0cl0ie12l1yw36p90oeelex5f35fh5g6ym25owqsad
+cid	0mrh14
+cie	0f30nw22c8aqej1f9gnyuoxiq4x
+cif	rmz
+cih	4rnfm7
+cii	mj9q4dr26
+cij	3s441h4gy8asfclkrtnvw
+cik	3adc02r0lrpe
+cil	c14djul69o1irrq
+cim	roc
+cin	3bm84zl7ppzrrqo
+cio	01s0kieehetxf5pm1ho5xs28
+cip	rlr
+cir	8is
+cis	qwg
+cit	7zrfohl52nybq3gqz9
+civ	4r4mnx
+ciz	86trnu
+ciá	6xvchs
+ció	00fedaf1x
+ciā	o06
+cji	2gb
+ckl	8yr
+cké	6xz
+cla	05l15237neixf9f
+co 	f9yfo5g58kmgm0jrqp
+coj	m6e
+com	03s0ej0j6114200eh7f58g6koj4op9ovy
+con	01u0dt0iw0yu1wl337eexex6f3ig07m5iofsoopoul
+cou	0g089q
+coz	8aa
+có	1ni
+cri	ez8or6
+cru	orm
+csa	6gu
+cte	ehe
+cti	06l0ao0zcehbf79oy3
+cto	f5m
+cu 	36yoipolv
+cua	05i9qt
+cul	oqu
+cum	oid
+cun	12n86bodt
+cus	og1
+cuz	8a4
+cũ	1tg
+củ	1o8
+cwy	86j
+cy 	2es
+cya	8e8by0
+cyu	rqf
+cza	2fy
+cze	2dp
+czn	2da
+czy	2f9
+czł	2cj
+câ 	ojz
+câr	oqo
+cóg	jcq
+côn	1rh
+că 	346
+cīb	o09
+cứ	1u4
+cți	36i
+cɛ 	i8upia
+d a	0cb2155xg6fa9nbavjcwue2ae9gezoicij4blwnmffouj
+d b	9kb9xhe6rlw5
+d c	9lm
+d d	05w1859ih9urbrcculd6te3rjvz
+d e	4a98zbbqzcuzhkflzg
+d f	0be1bt8xs9pke65oui
+d g	1cq9if9ws
+d h	9lecx2j56
+d i	0akicoj7fowx
+d j	9jm9vi
+d k	9gc9nuav8r9l
+d l	9jj9whidz
+d m	4dx9knj5blum
+d n	0fj5xh9hy9qoa5lbsoe7zigf
+d o	0cu4d0bq6ls0ovvsc7
+d p	9o3
+d r	0gd9po
+d s	1br5t69jt9ryas6bpae88oze
+d t	09q9xzbraib7oua
+d u	21t5xnide
+d v	4a6bpq
+d w	9nfbrm
+d x	9m9
+d y	9kf9vmiat
+d z	4dt9ju9ru
+da 	00t0hy0v42582o638o3pn3yu4el53k5c96jz8s98wa98w99m9zka9oav1b05bxgci4dcadsre9aegjf1vfing0ogiogqnh0uh5lhjti69in2iwpj00kkkksol94lbxlt2mdnmnenjcnrfoejpaxqahqx4r3wrgerqssgv
+daa	3ou4dd9e1a38bsrjquqga
+dad	01m0hb1i39e7a1mex8f2cgjgj6qk8iocsraf
+dae	84xofw
+daf	6lw
+dag	9zg
+dah	lhg
+dai	3ci
+daj	7sx
+dak	0r01ge5dpbdvd8z
+dal	0r622p5cj9fnauvbfacmhh3pioklhl
+dam	3d55akcimi7rjl2lg3r91rh0
+dan	0pa10f1fs2532vx3en4q254i5bw6jt7x48659lw9xwbctcj8cyegjbgtvhwdi3nib0jyllf0loumfrnscpmoq9rres
+dao	9kq
+dap	0s55ijar0be3ewlmbx
+daq	a88
+dar	0ut19l1gd5ia9g0bi4fckg1oh4ehzynw4
+das	05v0jk0wl17e7u19sibjcf5kohe
+dat	e7ujoj
+dau	mwc
+daw	8ak
+dax	6mn9xm
+day	qip
+dañ	lz7
+daý	coh
+da’	jf9
+dd 	8xzic3
+dda	3gf9eo9zsig7
+dde	a6agvjhmm
+ddh	jy3
+ddi	gokiff
+ddu	ieg
+de 	0010go0xe1b723s30h3h03ub4624j24nu5255ol8588tga8oajgbm8buccgaciocqtczqdxwecvf1pfz1gsrh1bhd7hqpjoljwtk89kjjlsdm01mloob1pz2qv0rb0rexscgsjs
+deb	9nw
+dec	36sfntgv3
+ded	hfdkk8
+dee	3jxbs0hzijt0k2s
+deg	gtiidflz6
+dei	1zy8az9nedy2pfa
+dej	kqx
+dek	amsbfp
+del	0371vg2rr4ae4jx6ej907bopcetcssd2deeofpkihtiugkoyr1usf4
+dem	1d64uqa7fhjxhne
+den	0rg1772az3nf46r5h269i86s8u894ea43bsdc33cktcr5czydx3g5wi4yigxje5jq7k1blc0q2sq85
+dep	35voi3
+der	00e15q22j3kq4688u1blzcqid0wdzaeu8f1zfznih0jvvk35nlso8nobis14
+des	0390jx0yv1a2eief4zoix
+det	ctfd2hdwtoi1
+deu	3039wpbp2
+dev	20ram1
+dew	3ow4uz
+dey	a4c
+dez	4dvg5o
+deň	cmc
+de’	g3i
+dha	1fw2og7n69bbk38
+dhe	dfejxo
+dhi	2pn7oq9g2jxbq3pszv
+dho	jxgt47
+dhu	7o1k12
+di 	0rd1gf1uu2pv2vs3hh4od5en5l765a6zy7s77vo8e4akzar6besbt7eohfskg9dgqbh4jh5ehefhycibnimjir5jjgjwukpslbellalvzmkqngnokar0xrdc
+dia	5gm78gbgoso1
+dib	bxyhc4hf6ipl
+dic	04322938hehzf68
+did	0x09p3bidbw1gn2herj3h
+die	04q16c48wbkplytq5n
+dif	bzw
+dig	1c349f5b48wbbmtcu4d1ze2q
+dih	843
+dii	3l69bqk13nk9rj6
+dik	0vybjfbv0d9wespfvmgemgmeha1hguiw6sdx
+dil	0s71kr2762w95hv5ym6kx7vbacgbhbbx8ck0gnih91i99iwmlr6qb7
+dim	3ktbx9iwu
+din	0fs27s2tj36g3dr3wr45r4q86p46x187r8qua7rbnscpzer6fe8gbqgiegq9h09hf5ix4lgpm9noizox0q9erebsf9
+dip	0u32y87zuhzs
+dir	0h60wd1vb2513lo5455is6i4ckdf1ffuzgdqj27jzwk5k
+dis	04x0e40lv1411zq9xvbxsc6bejrerkf7mg3nh9lhjlktdm61mtnofzoy4r8t
+dit	0xb2xwbvbenofshg90hl2iq5oqg
+div	1vz
+diw	fxh
+diy	4o3bxoh3vhhc
+diz	80j
+diä	drs
+diɛ	sva
+diɲ	i9m
+dje	3rl3zv
+djo	p72t4r
+dka	9cq
+dla	bc0nd0
+dle	b95nasp4l
+dli	cved59
+dlu	1cy
+dlı	6kl
+dna	3tx42o4h8
+dne	2igcgx
+dni	2gg45o4ld
+dno	3vm43e4k7chu
+dní	6tg
+do 	02n0gw1ow21l2bw3ny5l66ru8ns9cfatfb3gb9odhxds1ex9f2gh1hhgmk4nklslvum1fmmrph6rc6seu
+dob	h2o
+doi	158
+dok	3e9bgn
+dol	9rncp5krjqbs
+dom	0bp3f68zccykd4kdxehgpoufsl9
+don	3ga9lfhbii0ii64lfnm4l
+doo	4bi9c4jiejrsmjn
+dos	03u0ir9qzf4agjfoi8
+dou	9ul
+dov	cevkt4
+dow	2ed3m5
+dox	jna
+dra	79o8x7
+dre	30q78ncxzd5tdfpe1jed2ojt
+dro	0xx7ea9sbhupo1q
+dru	3re3zs4ghkn9
+drá	06j
+drö	jsp
+drī	nw3
+drž	3tu41a4hfkoc
+ds 	oxy
+dse	r6d
+dst	2j63vv4lrktc
+dsá	6c4
+dto	j7l
+du 	10u2hc2ww3u64314i86t883na91bwacepduggxgh6ohfjim2l62lhhn2rnm3o03odir0ergx
+dua	bhr
+duc	0ea
+dud	9n9hizk4h
+duh	dbydi1
+duj	nry
+duk	3ch5zr671a5wat7j60kefm5k
+dul	dck
+dum	a3ogezh39hy8r9t
+dun	0vp3f95hd5u18ahj0fjjv
+duo	1vx
+dur	1c6cod
+dus	9v7hcer3j
+dut	dqyhft
+duw	1h07urggn
+dụ	1t7
+dvo	ndn
+dwa	2r07whafl
+dwe	7y4
+dy 	2co7brosg
+dya	buth8zij5jywq8o
+dye	bwvq9q
+dyi	jx5
+dyo	k0qt5q
+dyr	ci8
+dza	7yvay5lyomyoncjp6s
+dze	aw0kfslxup4w
+dzh	n1m
+dzi	2d47x0awwkekltgmyvp4m
+dzo	azblupn0p
+dzw	aytn0r
+dzī	nvd
+dzɔ	klm
+dàn	jf0
+dá 	4zk
+dã 	e8j
+dè 	4wm
+dé 	52l
+dén	jby
+dë 	dui
+dër	di2
+dí 	jbm
+díi	jfz
+dî 	4qo
+dòn	jej
+dõl	sd9
+dö 	dsj
+döl	a92
+dör	dpnjto
+dún	jed
+düs	jvs
+dý 	6qecah
+děl	6vu
+dır	2406lm
+dɔ 	jf3lbi
+dɔl	pc0
+dɔn	le1
+dɔw	kgu
+də 	6hrgx9
+dəb	gz4
+dəg	gyp
+dən	6iegzi
+dəw	h2q
+dɛ 	lielll
+dɛɛ	lh5
+dɩ 	e94qm5
+dʊ 	qkx
+ḍe	idw
+dị 	5mg
+dịg	5qs
+dọ̀	4xx
+dọ́	537
+dụ 	5lm
+d’a	14c
+e a	03v09l0hx0yh1ae1w825m2lf2yn30s3my49y5lb6y37q27w88cp8nb94ka7paicawlb71bq9bz5cbxclectod4addxdjqdswdz9f2jg0jgdrgq6gxphfii10iqtjh0jsck1kk71kdfl3wlgzlkelrcm4jml0mz2nb2nl6nnlodaosjp6cpbrptoq8cqpgqxgr75rlmrwpsa2shssv2
+e b	0gf1bc2612p92ud3no3ua44o4914hw4nh70l7rk8be8cv92uaalbmabtacdtcnld5ad8fdm6e6kemdfsxga3h99hqdhxgi84j9rjlxjyykenkr2l83li4lmtltpn8cng0ox6pnmr0uri2rspsbqsw7
+e c	03y0c90mw0yz1yn32372k89a8h6b3tbxmefvf3wg0rnqgocxou0q25qd1r2rrog
+e d	00q0hf0xp1b01kj1uw26s30n3aj3iw3sl41o4bv4ip4p17qaaejagkboobw7cklcvhd3xdgwe01ehoeoef2nfsgg03g95gsahyijeljvgjx2kdrks5lsomfyobmoy5reesbcsnb
+e e	02t0aq0jj0yt19v1vr27o36h3he48s4tu5n37pr8or90f94qac7babbl5crjczze2kemjf3jfnifs4g0tgazhdohoqjtjjy2k88ke4lrwm62mlnn9bnjaoceouopjrq2oqj5r5wrwbsg3sh7ssqt23
+e f	0dd0o115619e3393jqcryd25dzcg3ri86jtxjzjliwlpwlvaohgouerx7
+e g	1ck27f3kx48x5qx8jtbnwcm5cwrd3ud97e3dfsig89jsyk04kgjmo9ovopf0polrhvry3snet3v
+e h	09h1fi2432qr3if4ci4ntaavbppcjvcvtd5cdx9emtgh4gvxgy2jygkhxmmaow1p6mpeqr98rofrsxsec
+e i	0690b61de1wp26f3m93rn4064cw4h35ku70h8dv8odaetb8qbpwcugd5sdcddzlek2esxf6ofzyhe1jcekoolaelislmzmmqnaaod8ounpfyqd9rb7rjlrqishv
+e j	3kg4rpjfsl1ulqmpker3xrtvsgx
+e k	1fj2462l03iu3v14364jg4ox5qi6zr7qm7xx8cs8mr94sai4aydb6obp3bu6d9xdhie03emnfkwftggaqglcgw4h0dh7ghe5hrci5qikcj9fjymk9wkfwl8gld3ljylu4md2mncn0an6wnfdnorp2cpc8pjtq0yqaiqsnquur45rcnrl1rtys54sanskistet5d
+e l	0100lh0y91wd35a3io7yh8s097oagjbbmdi0dvmedxenef71fl6frig5gg8ph1lh8khqmk02kdwlodm0cmo8n6poiuoxvq27qlerxzscn
+e m	0oc12s1di24s2iz2ow37r3bu3il42s4d34lj4tg5ls70a7wi8gd92lad6aifb1ubr3bticp0cuhd30dcldj7e0fel8frdg51g7zgkpgrjgxhh8ghe3hphi7filkjarjijjvxjy8k70kelkqvkw9lf9lmrlrmmeomn2n0unmfowpp88pbupjqq6sqqpqxrr9erdxrkrrtgsb7t0m
+e n	0n811b1xz2n434a3h23te4094bh4ix4qy5k16z081g8cd8kp933ahtazxb4abonbvscuvd68d7udgodp7dzve4meqmf5ffqnftyg1igczgoyh06h5nhd8hqjhvdinfje4jn7jx4k76kehkndl65lkdlrgmj1mxtn5enf6noap5rpaephfq64rfxrlwrsbsdwshhsr7syi
+e o	0b00ku11a1x631z3t542a48i4hs5lhb8ablpcrkd06dxxf4nfiefssg0yhdwhn6imwk7rklikswlylneaodmotgr7jsb8sh0sxx
+e p	04d0c40iz0xr1ix1wx2e33103mm3rp40l4h67u383bahib2wcfhdgjebcekgf4tg17gjygqlhw6kotl8xm4wmc6odcow5qc0qeqr9vrvasast0i
+e q	133aa8
+e r	0960kw11h21m38n3ly4ak4m6altbl1ctjd27e0nf9hg38gqfjv3oivoslq35ra7rj0sb6sle
+e s	01e0a80id0y118v1jh1x428o2hr3163cj3lw3py3yf4934fb5pw6wv7s98xhahjbmrcbncsjd18dhjdx4eb5epaf0bf4dfv1g1pgaagj0gqugz8i0wja2jo4jrbk0xk7ekeckmrlkklw1m3amkrntvob2otmpkmr5frburu4s9wswc
+e t	0bj0k00zv26a3063ks3wp4rv7u290j965abeajdbnfcv6d3ldfqdrodyue5kej6elkf6zfr8g79g82hw8k1fkh6lmalw4ociot0pb9potpt0q3bqlyqpxr51rgsrxbs9st3o
+e u	0gn17r3td4394jj70t8cy8ktb4icy1dd8e2mfndhd2hyhl5pmijmyun6unn7oh8ozpqajqxsrobsim
+e v	1dx2a147bbl3ccodj9e0pfn5jtzkjikoglujn18q6or4hslj
+e w	0ct2dq2ol3ik4a18o4bb9bmifovgunjbcjunk0gk7zkdyllynalnpwou8p86pkwq05qbbqlvqqxro7rvysnx
+e x	kjd
+e y	2ap2mc3mx5o67388ih94laimd8geb2es2fmzftzgc1gtdh67hirinjka8lmfltvmomn2knr1p3mpdxpztqrorfhrp3rw1slv
+e z	azmceadtzlysset
+e à	j9q
+e î	32w
+e ò	jdf
+e õ	r8s
+e ö	cli
+e û	4qu
+e ł	fzc
+e ŋ	kfv
+e ƒ	kge
+e ș	32x
+e ɓ	3mt
+e ɔ	lowpmmqogrvu
+e ɖ	kfbphn
+e ɛ	qen
+e ẹ	52e
+e ị	5mz
+e ọ	5kj
+ea 	30on1tojl
+eab	9p0r8y
+ead	oqpr9i
+eah	n4y
+eal	ork
+ean	2zw
+ear	ok9ow6
+eas	om3
+eb 	9hw9wee9j
+eba	0ql1fp2v13th4mf4ug5cp7o698ibfsgcegi9gsehvjq1a
+ebb	guwjtf
+ebe	0rq5fr5q08ox98gb8geo9gingsolthn9dpy7so5
+ebi	994hoenfx
+ebk	nzd
+ebl	m4g
+ebn	krp
+ebo	6q5ca5lyw
+ebu	1m4360nch
+ebw	hpdnkv
+eby	hpynjj
+ebã	ecc
+eca	5fi
+ecc	05rehueyof7c
+ece	2atguh
+ech	00h16346e5986ulaxheubjovo7gpq2qdvs0y
+eci	0lxfke
+eco	m06
+ect	0aj10tehcf6t
+ecu	34w
+ecz	2d9
+ecī	o2c
+ed 	0941zt8xt9h49pd9rda3dcr2d11dyke5hhiikqbovbr9z
+eda	07f0o91k2gl9
+edd	3oba6bgoqhmsic2jxzrhn
+ede	16u28l3is46qbnbcm0crphebjsljyiqwx
+edh	djyt58
+edi	07a2863ws44u4d84sz6nrbnrcjxep2f9ofuqgd5hduk5l
+edm	iih
+edn	2gl3sg40n4gaktv
+edo	0bq5o4m7soug
+edr	nvy
+eds	3x1
+edu	0eb5zs67oa5xaughh6j6sm5o
+edw	7yj
+edy	k3n
+edz	aylcfgkkplwgm6nmym
+ee 	0ge3j69fohumjjqjzzkitml6ozhp9spi7qltrutsissrd
+eed	0br3i59d0jxiouh
+eee	sxc
+eef	47r
+eej	3jp
+eek	hmjnhdqm6
+eel	9gwc8wjv5qwdrac
+eem	ebnjmnrxyss2
+een	3jn46cb8wbl4c1sjj1joimobr9urissir
+eer	4eahnlnlr
+ees	bpmr6g
+eet	jk4
+eex	jin
+eey	9ag
+eeŋ	q3o
+eeɔ	rz0
+ef 	9qwif9
+efe	ep7hjistk
+eft	47f
+efw	hc2lak
+eg 	a3bbl9dy4ec7id0jnn
+ega	0v81hu35354t5ep7r79zibfffdwg4tgjqgoskm6m34oqir7n
+egb	khesjpsq5
+egd	e8n
+ege	18c49m6yl8g48zde0ljqqltx
+egg	hos
+egh	5oqsm8
+egi	5rj
+ego	2bn3um4494jvft9g4sg8zko7
+egt	bo7
+egu	0ln21feikf90oewt51
+egw	qyc
+egy	69wnj8
+eh 	0sa1jm2zm5e6gmvhvr
+eha	7cpepxsp5
+ehe	1az6dq784jtekl2slhssgsyg
+ehi	kcdsup
+eho	4dw6soccdt4c
+ehr	a9gjuo
+ehw	ih6
+eḥ	ii4
+ei 	0ol19d1zx32286ac62dxrkaqokup8zr5u
+eib	9k3
+eic	19r
+eid	47mbm2c96d3he0j
+eig	e36
+eih	1a6judniv
+eij	8ay
+eik	fdm
+eil	ox2
+ein	12z15rdxipcq
+eiq	8a5
+eir	niq
+eis	c3sfa3r83
+eit	0h11694cr9kwf25jqck5n
+eix	888
+eiz	89c
+ej 	2c286ycbopp4
+eja	7v6kqwo1l
+ejd	cvm
+eje	2zentn
+ejh	kwg
+eji	3jjgxairq
+ejk	pwt
+ejn	6sm
+ejs	2il
+ejt	dfn
+ejy	pw4
+ek 	23q2bv4u7696aaibdncoqfeshxrpyy
+eka	75t7p083l8olbbzbhaeqxfg4fjafteglwhnziual8cnhcp4kpvfq59r1errr
+eke	27w49s4oc7628go8pkbqpdq1hdsjt9kfjnarp3npdqq5dsk1
+ekg	886d8c
+ekh	4r98ojihsndfsgy
+eki	8oib6jdd3hnblzfnbjnfip4zppeqjl
+ekk	guc
+ekl	5bdo1c
+eko	7488ic8nf922awxb5efn6hk8k9qn8dssxt3p
+ekp	kfdpd7qkv
+ekr	qtz
+eks	akhatlmelr76
+ekt	d32m2a
+eku	8skaxelx5n5hq4n
+ekv	faz
+ekw	fo6ho8niznql
+ekä	c5e
+ekê	4uy
+ekî	4qb
+ekò	amy
+ekɔ	q0b
+ekɛ	stc
+ekọ	5rs
+el 	00n1xp27b4bl6db9jo9w2bo2cxrd5ee8bednfz4ifkju6m63ozrq0dr3ms8u
+ela	0le0rm4r05ei7ec7r08m5934b5kbwjcgmen7fnyftog9wgjah2xhb2iknirjk5dl7tlybmowmzen6znp5p0rpwzq7bqvurk9t2i
+eld	e1p
+ele	07t0o028a2nj34b3ol4aa69u7v98ku968b4hboabwicm9dbpe3venmflqfsdg8vgulin8k7fkhplcvls7m7nmyin62no7p1dq69qvfr3arrmt16
+eli	0660e20mn1db26j2po4728pe90t93k9f2aeob7ybnlc8zcoicsld19ei3f70fh9flik8hm7en47n6eo2gohzoxbp13pqsqa2r8rssj
+elj	3tv43uktb
+elk	4alblujpb
+ell	11p1cf1ve6bj8tac1qcr4cz8dwoeawepvgtoib5jr0k3mr5crfq
+elm	6fk
+eln	ihb
+elo	44a7bl8km9569dcb44elrfr9g7vgtmkbzkqsmxxn63p1eq4bszi
+els	8zzcqyd04ef4
+elt	owur72
+elu	0x75je8lub51byjgw6ijtrah
+elw	8mhb7serdfwggeun0cnaj
+ely	6b5br1
+elé	6dh
+elő	6ek
+elɛ	lq1
+em 	0gu1902gt3u542d6b46tt7ota7ocxae62he9iftjm0knqlwwmonmqcnuy
+ema	0wx1bm4c54q45965j098oaz2bp6h2bhhxkk7mf9n78plrptfqo6r4mrpft0v
+emb	0uh4ub5fa6dg97mhmzizamo4nciq84syc
+emd	aazif6
+eme	0em0yp1dm26c35s4bt5qgbpeei0f5oheqkgnnhwoyppybseh
+emf	bbc
+emg	cq9
+emh	b2z
+emi	8q1hdlncunkxpwbr7qrto
+eml	28j
+emm	a8j
+emn	ac1
+emo	azneslfx5gd4ohtsn7
+emp	0t65hs8p5kd2ncm
+emt	ncs
+emu	0w05fhb0mhsproisft
+emv	lv6
+emw	nrwshd
+emz	6f1
+emé	69p
+emû	4qr
+emɔ	sr3
+emɛ	po6
+em‐	cl7
+en 	00i0fi0zl15o1eu25f2xn3cc3n14604lp6906s87tw88n8sy9yka7caffbkqc1ccj9cqjcyrdj3dw6edfeywf1wg5xghugx0hdbhyyi2siacjbqjj0jocjyvkq2l1jlbsltrm0mmedmghms1ownpqvpxdrbos8rsh4
+ena	0s91i22wz4mg5fx78k7qf7xcbvleokf8vfauglbgrdhk0il3kcnkowkzrm50nqknv6ohcsrv
+enb	9me9s6lgb
+enc	0480ccf6f
+end	06s0r11ar2992n52yw4a44u15dz7cq83k8yd9jp9xsborbu2cnmct6d1jdi8e2zfiqglzh70iy6lsgmmhndcnh1npxp46r1wr4b
+ene	00w72t7at7wq8rj97lb9qcx9dbndrle3megwg72hdjik5jsek78ki2kqlltkmjrn3snbensjocaq7qqzkrj9smqt39
+enf	9tq
+eng	0pq1kn58q5dj7587n183s8d98r2920a1faxxba6byge6belzfrogamghngo3hbfhx8in7iubl8wmd8mm7nc0nraparq86sza
+enh	8928qocrgczo
+eni	1gm2av2cc33b3tz40q48p4hd8m3989b80bmycavdf7iwqkrem1ln6kp2jsvs
+enj	0x93rd3zx4fw87tbvqkp9
+enk	6bs8mxb74c83hrjitwkcinap
+enl	6e59mb
+enm	2b9aiirg4
+enn	3js8zna0bahhcsxd08dwzgpvhrtjj5ju4lfj
+eno	3uy40z4l5fhn
+enp	an9
+enq	8aosbn
+enr	sp3
+ens	12g18n4836wo7wd8ulblcc8ecgecszd2ee40egpg14hs3jtknk0
+ent	00k08y0h30uo0xm18d1vd2w431u3p05in8ykan4b7dctdd17e3ned0ewaf27g06gi6j6jjw1m2zn6bnlgobconuosm
+enu	0w65h1pox
+env	8tt
+enw	5ort5c
+enx	9ou9r5
+eny	2ql5pc75raz1et7fhmfycgflhdpioqkgfltjq3crny
+enz	1yh83r8mab21b5gbxih3u
+ené	cgj
+enê	4us
+ení	6r0
+ený	cc6
+enā	nyz
+enć	sfj
+enɔ	kgx
+enɛ	pjd
+enɲ	li8
+eo 	79tenvga7
+eor	0vq
+ep 	gjxhv5
+epa	5d07rqfnspu3t4i
+epe	5f9ogdpwn
+epi	ahepzw
+epo	7tlkcu
+epr	dmh
+ept	30pojx
+ep‐	i0c
+eqa	l09
+eqq	iav
+equ	0byowg
+er 	02p0ax0gz0zo15p1jf1zp23d3l846p4ni8spaaabmhci9cqccyodw4edrf45ie6jouk34m51mgqoc1ot5sdn
+era	05f0gg0mk0tc13x20t38d58k5gf7337df7q97wp8esb1lf4xgk4hm6kdbm4bmkyngfoeeq03
+erb	0te2944ri
+erd	0js18g28kbo1d43e2jf5vkb4se6
+ere	00a0dw17q1vi24v2xr3383x945647s4kx5ka6gc6yj7ys8ckazkbofcmzcv4d42dxseu7f21hl3hodjtck2vktpm0wmien54nf1o8mobprbxs13sbosjf
+erf	1beiec
+erh	0pw1d35co
+eri	0rk1zc23m2ma3444di5erbqack4cwmd3rdhsekafzkgw2hnnk8xmplnkioznq5era9sfs
+erj	5id
+erk	0u619n24d4984nq55d5fv8xfa9abmqcomcwzd5pjvq
+erl	0sp5f7
+erm	0x44cn5hqbri
+ern	08b0g10ms0wt1aw2yh4dp8z7bspdzpj50m67oz3s5l
+ero	aw9gj8
+erq	a89
+ers	0190bb0tu0yy1821yg31o49a5g18yhbmmcv1d35dmgedqf2rg6gjrtm4oo02ovj
+ert	03z0sd10o1za33v5h5efligzjvlofoon7
+eru	1d4c73og0
+erv	8wocx8d5xm65
+erw	4a28k4b07
+ery	09d
+erà	egh
+erá	06p0ja6xdf4c
+erä	8zq
+eré	6th
+erê	dqh
+erë	dvg
+erî	4re
+es 	0090as0ht0xd17i27u4nd6bg9kebokcrtd0tdhyectexmf36fecicnmvynvoobqoryr5bs92
+esa	05p5ii94pcn8h92hpgioily2rp8squ
+esc	0oq1cj4c0
+ese	0lk0v617w2095i36bq6z18et949ax0br2f6ply5mj6mvfr4dsoh
+esh	a97bubitistj
+esi	23y5hj5q88pxb7hcludlwg27heckd9kdtn7u
+esk	bnccsqd0qdziihp
+esm	6ubcdv
+eso	fnxg75
+esp	06dalmek6f8kg6r
+esq	s89s9i
+ess	0d90jh14v1v86h9906c3tej2ifioboowk
+est	01q0iu12622o2912dl34p4a04pn6wabsjc34cdseegf38g4km0eofgopjr47saq
+esu	0x5g36ip3sx8
+esv	p6h
+esw	rk8
+esy	ntw
+esë	dko
+esī	num
+et 	0xi26446d6an8t79yaa1qa7wbl2c6ncozcqgcz2dfjdwdedkhdyhysjlljv6mtko2mobu
+eta	5pf7ut97ic0iehhgnhhbohq1iylk4umpwraet2w
+ete	4d24oi6bb8ujajpb34d0vfjihsqlyenlhnn6r7k
+etf	n9k
+eth	8n3b67enpgain1iq2h
+eti	0qb23h55y5d7ck9dhlfpxludn7dsij
+etj	eo2
+etk	cfo
+etl	245abbfvopx4
+etm	29z6kicly
+etn	aez
+eto	hkdogp
+etr	77s
+ets	83j8j08yocw7eh8eltfrwncpstv
+ett	21b6f47t6ab4c3gctlcywdwcgs3iaxjp3jzck7d
+etu	c5gix6m9hobxrb1
+ety	ba2
+etz	1cwogr
+età	g5f
+eté	6az
+etê	4t9
+etë	dh2
+etš	g7t
+etɔ	kippl4
+eu 	2u2hw2q28
+eua	pts
+eub	hw5
+eud	9o4c9mi19
+euf	9rx
+eug	hv6
+euh	hws
+eui	ptx
+euj	hyn
+euk	9xlc7hhve
+eul	9pnhwe
+eum	hvq
+eun	2s2htq
+euq	84i
+eur	150bovhuz
+eus	c2ghww
+eut	1559ok9wzhue
+euz	856
+ev 	4pjkspmjl
+eva	ef5kolr7z
+evb	she
+eve	09a20u4bk6g587wdhkjvj
+evh	n3k
+evi	kf2m3jnz1
+evl	26q
+evo	ejopnn
+ew 	i9ijii
+ewa	0w43g64s5gjuhr5isojklk2bq9j
+ewe	2qo4qlbpdgkxq3x
+ewl	4qh
+ewo	kk1
+ewɔ	pg0
+ex 	9hu9umjkz
+exi	iq2p89
+ey 	f03jl5
+eya	23k98p9apqzr
+eyd	3j3jyj
+eye	28e4no73d8ibfk3hjwkjmrhlssy
+eyi	ahqixsp51pugqhp
+eyn	6lkk3u
+eyo	b5tfoj
+eys	9zz
+eyt	a52
+eyê	4r2
+eyî	4s0
+ez 	2f16av891co6
+eza	2nm4su81w8hn94m
+eze	4bb6h680v8iy8rog23
+ezi	4e55n18kzb6e
+ezm	ii2
+ezo	82eb9v
+ezv	b08
+ezw	7068pp
+ezy	r2f
+ezz	225
+ezé	6fe
+eç 	6lh
+eçã	0mb
+eñ 	lw2
+eýl	cok
+ečn	6tm
+eđu	4k8
+ełi	g6a
+ełn	2gi
+eńs	2ev
+eň 	cp9
+eŋ 	pzuqt8
+eŋm	sw5
+eŋu	kjc
+eşi	27z
+eƒe	kfi
+eɔ 	rvcss7
+eɖe	kkgpl3
+eɖo	kim
+eɗe	3nn
+eɗɗ	3hu
+ẽ 	e5ckk9
+ẽe	ec2
+ẽn	e4e
+e’ 	jdp
+e’l	g11
+f a	0ey
+f b	9ux
+f d	9to
+f e	1dz
+f g	1a09rq
+f h	0cv4rd9so
+f k	9bf
+f l	9w9
+f n	9r6
+f s	9xj
+f t	0az9wa
+f x	9x6
+f y	9tw
+f z	9sm
+f û	4sy
+f ŋ	qtt
+f ʌ	qsk
+fa 	2ll3f37bbdtxlmurwx
+faa	k08
+fac	oqk
+fad	6pc
+fah	78j
+fai	oxl
+fal	9gp9la
+fam	lxn
+fan	2ny3fb77e8o2amnb0xbaih4li8oietldhmy3n8pp0frio
+far	m7a
+fas	aml
+fat	ll0
+faw	3m7
+faz	86o
+fe 	luh
+fed	rho
+fee	jidsr8
+fej	6f6
+fek	fk5
+fel	6d7ii9
+fen	19xd66eqzhgn
+fer	e3p
+fet	er4fpy
+ff 	jt1
+ffe	1bbcy9d48
+fha	n3r
+fhe	n4v
+fho	mz5
+fi 	34f3fe4y3okppoh
+fia	79i
+fid	7dl
+fie	334
+fii	k0u
+fil	lun
+fin	5047efhjdlnroj8
+fir	7bz
+fit	7b38jf
+fiə	6lu
+fiɛ	lql
+fka	9h9
+flu	lo7
+flɛ	loc
+fo 	n81rez
+fof	3kv
+fok	hkl
+fol	io8nbn
+fon	11r21rg6qhl8
+for	0ab0oocqlcz4dxfm59ohrots
+fot	3j17b1k1o
+fow	k09
+fre	0a717kotd
+fri	8tycrzd0edxojqomw6
+frå	903e2c
+ft 	19c47l
+ftë	dml
+fu 	n5np7k
+fuc	rm4
+fud	lhb
+fue	so2
+ful	0fl7ycnmx
+fum	eq8p57
+fun	0620oz7yz8rfb7qc0ecwsf7vha9ht3ionn32naoogxp6wron
+fur	i7v
+fut	8osh1dncbt5w
+fuw	h25
+fuɛ	lpc
+fwa	h6il6e
+fwe	iyr
+fwi	l79
+fya	l3m
+fâr	oq6
+fãa	e4x
+få 	e0m
+fè 	ago
+fèt	ags
+fê 	4nx
+för	8t1jq4
+fún	4xf
+fúr	je8
+für	1dp
+fɔl	lil
+fɔu	lo0
+fəm	qq0
+fɛ 	i9jlgm
+fɛn	i68jctlgr
+fɛy	qgn
+fɛɛ	rtqsq7
+fẹ́	50l
+g a	1hy2zv5dy5vk6297oz90da2yapcbshcwyd53e3se6qeyxfymgr4ir9j1xlulm8voxr
+g b	0qe1hf1rx2yq5g960261n883ebaeozi14m8wms2
+g c	1ra8a6
+g d	0s818f1g32wy5io5x589na6kcx5d4yexngnohxnmdo
+g e	49o6747qu8zeauibntcwjd2ce3weppfyyiw8mclmwz
+g f	ct9d1ddz3
+g g	67g882e1mfwvmcxmt0
+g h	1rz60168lae2cumd4depngnvi0aj1jmvd
+g i	5wq62wa22ap8cwed6ae2neyfiwzj5xmbe
+g j	ggz
+g k	1fk2vh5te61i7qwa1caodeocey2fuugj4hzdj5zm86mqe
+g l	1kp644elxftcg9cmammr9
+g m	0wi1m75i05su61laofcxhd5uenxexifuogrzi1xj2qjnrm8gmwy
+g n	1g51pp2y55vy62h7uxa42apye5pex0fyfgj2gq3huvmbcmrb
+g o	4c8902avlbnjctmd1xdz6en8exyga0issmflmr0oyy
+g p	0v21fr3w75tf6117u6ao8bdoevqggygswhzmj2jm8bmsf
+g r	d3ognwgpjmwh
+g s	0ti1gb2te5gl5tb6307pv90uaorbrdcx6d1pdz4e9ietbeukgghgrchx5ma8mr4
+g t	0vx1j51ob3094df5gs5we65ya5aaooblycurd2qe3ye8zep9fvfgmggtumdpmta
+g u	1gg5il5tpcxv
+g v	1q148tbmk
+g w	684igkmr7
+g y	89eeorfucgccgvdmqq
+g z	4d7
+g đ	1qm
+ga 	0xa1l22ss3cr53f5sj61e69m71o7wr8cx8p88uf94j9a39yganhayhb9wbj0bu1cj5d87diddqqe3ke79eudfl3fsvfzmg9ggp1gxnhabhlji1wi65ik7izejemkmdl45lkalvdmhvmy0nehnoip2qpe0qcqqm8qz1r5xrblrk3sz7
+gaa	3le9gnpa4
+gab	eyhgeenb0ngc
+gac	8it
+gad	54z7ns90wgzwj18
+gag	fubgawgsc
+gah	hyo
+gai	8769vv
+gak	8bunr8
+gal	13l3043523iy5w063t82k9goa08atybbkclwfcdjynm3wmeanphoqhr4f
+gam	2xo3eo5iubk6ealgnqi0qiq9mfanr6t15
+gan	0pm1fq2j22t153x5ci5v761w73m7ny7z18bv8eg8mt9j79yyao2b7xbedbx7d5wd92doaezkfylgglgrmgzbhpchxyi9ailzizyl6slxwmahmzbn8inhyno4p6bpmqr1mrd6t2b
+gao	9j3
+gap	7sind6
+gar	0sb1he2u45ey7pj8gh8ysazpbehcnde2rgijgrui01idnj4xmwn
+gas	fi3
+gat	cmpfttmp2
+gau	guj
+gav	mvo
+gaw	1l02w25ux648f14mdh
+gay	1ju60064qas2gm2h2d
+gaz	8k2
+ga‐	5lk
+gb 	9j19s3
+gba	4xq5mo5x9aq7drjj3ylo2mj3paspofqqbrwtslussr
+gbe	kfemlusi7
+gbi	do0p93
+gbo	4x3
+gbu	pc1
+gbà	4xk
+gbâ	dvl
+gbé	4zc
+gbɔ	kiypbfpk0stu
+gbə	qr3
+gbɛ	ja9lgglpkpclphcqibqtaspo
+gbʌ	qsj
+gbọ	4xl
+gd 	9hp9r0
+gda	89ocps
+gdɩ	ea2
+ge 	0d21253os49n5rc8ip93za7vb27bm5ckhcr6d14d8adypflagdigoaip5lnelsymixoxcpc3rqusz9
+geb	98h
+ged	9tra4x
+geg	1bq
+geh	19j4sh
+gek	73a8idn90
+gel	1dr49v8ks9439f0b4lbp0cpxgcvijzjs4n6jt0k
+gem	1aj4cxbp7
+gen	16446x7477py8478mm8tpadxafyb86bsfcrod1he1xgpfjpjmi5n8lpdf
+ger	0x61ch1ko2ac37v4e16zm8fwbp9cv5d47hop
+ges	18u6gyrq7
+get	b29eq0gbkmpx
+geu	2yb9p9
+gev	4e3
+gew	gn9
+gez	4e68iw8sn
+geɗ	3p3
+gẽ	e6t
+gf 	9t0
+gga	0ui5jk65h9esa09me7
+gge	1ija63
+ggi	7v5
+ggo	1hz
+ggr	i11
+ggu	1il7pa
+ggw	hnq
+ggé	jkh
+gh 	85yib2mgx
+gha	9ov9xia6rigyshm
+ghc	88e
+ghe	8uecrvd0og3pibyohfsiz
+ghg	88k
+ghi	5mh604aujmngsmm
+gho	9jssmj
+ght	08t
+ghu	9p6adoib9
+ghị	5nf
+gi 	56v5gx6837ox96wasodaefk2fvkgm6gpphbrhsaie9j51jnsnjfnxdp8nr64
+gia	1ns9kp
+gid	5o3hc7jfa
+gie	shx
+gih	6zh8de
+gii	3in
+gij	84y
+gik	5ynrrj
+gil	a2zbzqd8ql8a
+gim	a2k
+gin	2p149k59u65p72sa4wap5bobcl5h0yj4e
+gio	21d
+gir	70e8h5hq0jntng1
+gis	74q97pfn8fxs
+git	68d9zh
+giz	89k
+gj 	86w
+gje	djddxu
+gji	dfw
+gjs	87q
+gka	5vl61yapsevmgjsgrxj31
+gke	1bw305
+gko	avi
+gl 	9op
+gla	5whavh
+gle	19s
+gli	1y2
+glī	o0f
+gng	go9
+gni	1vs
+go 	1iv2bi3ni6z281y8hx92iea1flhfqsg46g7chtli6wiprjeom6cmvan14nhhnntq7irqqszz
+gob	97vg94mfqs72
+god	5tae2t
+gok	6cu8lxb6q
+gol	3jtfmuftajxerdv
+gom	8cn952kgrp7t
+gon	5wy9ot9wyat1fyogcrhtyj7b
+goo	3jojzv
+gor	cn2
+got	6gqerbfsj
+gou	9ll
+gov	3t342e4i2koa
+gox	9t4
+goz	875
+gpa	5w664ra1oaowezaj24meu
+gpi	5wo
+gr 	e8g
+gre	d5be41ebu
+gro	4cki0j
+gru	1958vucuyd2je0tjsz
+gs 	9ij
+gsa	0wq1j22xm5fq5wd66q7tva3kao6f0gglngurj17
+gso	arb
+gt 	8x29nk9w3jw2
+gta	2y264oezs
+gte	bnxcvq
+gti	mub
+gtu	j5c
+gu 	3iv6z58dl9c8h9ei81iltjhdl3hmionwtrhurza
+gua	0500my1yl9lt9wiaszegrf72ohjpf5
+gub	daf
+gud	j5w
+gue	86l9kisoe
+guh	8bm8g6
+guk	71w9xrayp
+gul	da0lt1p7ppdnqvgszq
+gun	19686npmk
+gup	deh
+gur	0np37zcqbekqk3xoilonr
+gus	74u8jefb1r3d
+gut	dd6mrc
+guu	3oqk3l
+guv	b0h
+guy	7qh
+guz	2ra
+gué	0nl
+guí	f8z
+guɛ	s05
+gva	87c
+gwa	3gmdc3euxfydgcdhmyl8nnlbnrgqvjszj
+gwe	824fqvg8hrr7
+gwi	808d9e
+gx 	9l79vx
+gy 	69q
+gya	84rhti
+gye	6a7nef
+gyn	cje
+gyv	ff6
+gyý	coy
+gz 	86m
+gzd	8a7
+gzs	8b8
+gâ 	dpb
+gã 	e6f
+gée	jjo
+gê 	dum
+gë 	dp9
+gî 	dva
+gï 	dv6
+góo	jny
+gôi	dtb
+gö 	dny
+gör	coc
+gú 	ejd
+gü 	doi
+gą 	fib
+gươ	1n4
+gɔ 	i2uj9dpa5rxu
+gɔm	kjo
+gɔn	i76jde
+gɔ’	jb5
+gən	h27
+gɛ 	rsl
+gʊ 	qkb
+gʻi	59k
+gẹ́	4zd
+g’a	q81
+g’h	de5
+g’w	d9r
+h a	1ac2xgii0kwk
+h b	2xu5dn8b6hzk
+h c	1rg7mh85o
+h d	0sw5do87hbhfhz4ie7
+h e	q0p
+h f	88p
+h g	85g
+h h	55ia9uhzc
+h i	2ijkrk
+h j	2zul0l
+h k	1lj2yy5a47l0dh1l2bq0aqua
+h m	1uh5hy7jr87b
+h n	hvx
+h p	2iq307bjzgkfhx7krw
+h q	9h8
+h r	8w8gmc
+h s	2wn87vgkbi07mmp
+h t	1pt2z4hw0q45
+h u	l0qmk9
+h v	1s756z
+h y	88i
+h đ	1sp
+ha 	1is1wi2lj2t657e5ll60k72w79h7mi7nm82r8i89c0a8ab84bv4db0e1lempf5qgfhgnahkvihnithj0bk6ykvrl5vmgkmx6ngpp77rkdruxshtstdt0e
+haa	3nl9dyjy5k5ypfmrh1rzx
+hab	1bg9x3emyfu2g9x
+hac	kzqrro
+had	9cy9mxia2ncn
+hae	eopsjy
+haf	18r7ak
+hag	2qgfyn
+hah	7d2esk
+hai	25w9vchxd
+haj	s9x
+hak	0pg1ea2352k52sj39l3hf5c27nd8i38ncah4b0dbcqcivgg4gowgwqhufisln04naznpeo9ip63s9a
+hal	09z2ln3d97on7x5cpmer5ingk5jmw8n58ot6qkgqnv
+ham	2pm56u75k7b9baui1hiu9kwwnknp47
+han	0tp1bl1go2wg3ey4ay5eo5uy63v76x7kd7zy8r88v69j59sga7xapvb0fb9ybhxcsed0hd7qdy7epcewofplfvzgiahuniq0itkizjjwxk7skwplecmgumztnd5nego5gp2fqucrkqszg
+hao	9lo
+hap	4b0b2al01mvuoaqqcl
+haq	9ee
+har	0sl2ou3eu54a5ix7b77fd7sl8u09docr3czcdwhhyanj6r96
+has	09r7l1fo8kyko6irmps3c
+hat	17a5wl65475aaudeqej2okutn1kn89oxn
+hau	oyv
+hav	k7hm1vn3g
+haw	828iz7n4is7a
+hay	1op3kc64d7f59a2au7dbzewio3hs1z
+haz	7dy
+hañ	kxs
+hà	1qv
+há	1p1
+hả	1to
+hạ	1rk
+hci	88u
+hcu	8bh
+hda	57t
+he 	08f1an1zf5ld7448j48mvab8ajub7adffflnfw5g0ghkajsbjx6kl7mzrn5wnttorqq76rs7si8sqtsy8
+hea	9p1
+heb	9mwjtg
+hec	5a5ayk
+hed	4ca5p09uubrpcqxiem
+hee	3kk47tjvn
+hef	9vniii
+heg	sqb
+heh	kks
+hei	17v4869kxbm9jrioy8pd8
+hek	acob10skm
+hel	9ddepmfx0gchidyiu6k8gn2jnqvp7xq94ralrrv
+hem	4oja7kckonirsavsyd
+hen	16q5gd8bn9l59tiayuc7eer8iygjuek29k7gmivn20
+heo	era
+heq	l1po9v
+her	0ah1b52372na4co4n55n5a81ciuk9goud
+hes	osq
+het	46t6d677t8n48tdb6bblfczedg3es4jpijzdn17
+heu	9ps9syi0v
+hev	4pdqb8
+hew	sws
+hey	4nwk4kswg
+hez	6b7
+heç	6li
+hgy	89m
+hi 	1f52m23as54g5li7ua8l3a9sauyb7mbv5ennh37is1j4ijxvl5emjtmzqnc1nhtodjojgp04pfvpraq98qtcrszsjrsrit0r
+hia	7daryhsi9
+hib	9lzol6
+hic	0fy
+hid	7t1ixw
+hie	bpymkkskr
+hif	9va
+hig	60i7sz
+hih	iwnqcisx0
+hii	2q89dfn43pfpq08
+hik	7i49w5ixckbtl27nrpo7ns0esw9t1c
+hil	2reap2detescn0mnn3q4uq71swyszo
+him	59w5v975saskit3j38kapmkfnqerwmt3h
+hin	5z565772j7gy8718js8s6atabwciu0izrk4bmh6n4jntup3vpalq02qa7s26sn3
+hio	mmi
+hip	ayi
+hir	2pp6z9eqqfv3gbsh2umko
+his	09n7k7aczixanpuo4tospsxn
+hit	7cj7xq9r2kw1n3hqsw
+hiu	pv8
+hiw	ixok9hl9q
+hix	88h9x7
+hiy	j3ck95
+hiç	25ycm4
+hiê	1om
+hiɔ	rypsxl
+hiɛ	ssv
+hì	1tx
+hí	1u5
+hka	7f1
+hke	aap
+hku	dgf
+hla	58n8m0b8ceqrgdon6yp4grx2
+hle	eol
+hli	1b1aak
+hlo	8q3epfgb6p87
+hme	dkr
+hmi	c8b
+hn 	jrl
+hna	2wl
+ho 	0121tq5yc6px71r79a8gk8ln9h5at8b4oc9td9tel3euqfu9g9ohfoj46jxjmxlne9sm3t01
+hoa	1sn7ck
+hob	6zd8ex9jwnkd
+hoc	cgg
+hog	6dz
+hoh	qbt
+hok	fx9q1ot4o
+hol	8o09occu9d6verifvigf3kc7mzinbg
+hom	eiygfam6j
+hon	5ya68g8s49nqez4j66jwjn11qcfs3e
+hoo	9h1k2w
+hop	fxykbq
+hoq	a74dmq
+hos	04zb3vey5nt9
+hot	fwk
+hou	0e89wopa8
+how	h2z
+hox	9sc
+hoy	s1r
+hoz	6aq86e
+họ	1ss
+hpa	7gh
+hpi	7ia
+hqa	585a7b
+hra	6t3cd8
+hre	1b2
+hri	a94
+hro	2i1
+hsi	6na
+hsı	29a
+ht 	09b16b470djjjotose
+hte	18448cc5kdihjr2
+hti	oowpw5
+htl	pvw
+hts	0cnovu
+htë	dk7
+hu 	7hk7vu87daevavzd75ijsixjk58mxbo4up0op91rldrx6s38srl
+hua	9u7
+hub	9ml
+huc	7l4
+hud	9kz
+hue	9v3
+hug	70r8e3pao
+hui	9m8
+huk	0tr2x07i1bi2cjugm9gu0hzpk9fs45
+hul	1c18qkb70brsihrn49n7bp4c
+hum	0hvmyw
+hun	4y85715yy7ie80b9pz9vkk2cka1pmhsky
+hup	jum
+huq	53s
+hur	2m3b0qib4n56o8j
+hus	b81l2an2i
+hut	1c9erqfw7gapn3c
+huu	juzk2j
+huw	7of
+huy	o95
+hve	creczi
+hvu	r9s
+hwa	8k7ercfs0ih5k9ss3o
+hwe	8rrplmsum
+hwɛ	pku
+hxu	p7b
+hya	dd5
+hye	898
+hák	ja7
+ház	6e8
+hân	1p6
+häl	8yp
+hän	c3k
+hë 	dm3
+hëm	dnc
+hî 	4sg
+hîn	4t7
+hôn	1o9
+hộ	1qw
+hök	q4r
+höm	pyf
+hör	ju7
+höŋ	q3n
+høv	e48
+hün	ae6
+hüq	6hl
+hür	26o
+hợ	1ug
+hư 	1q7
+hươ	1qz
+hứ	1tw
+hữ	1pn
+hɔ 	qox
+hɔf	qoc
+hɔr	i74jf7
+həm	6ov
+hən	qss
+hər	6hq
+hɛ 	qtlrz8
+hɛn	pjo
+hɛɛ	rx8
+ḥe	ial
+ḥu	iei
+hị 	5ma
+hụ 	5np
+hụh	5rn
+i a	1yf2me32q3be4ti58z5j25ov65f6rt73h7u980n8ga8ri9889fca02ae4ahzatib25bkgbwrccjdbaef0eztfeffp1gqth0jhaxhk3ihuiu8jh3k7yki7kz3lc8lm1lsbmbmmlhnccnh3no5nwaojmp28pnrpwjqdnqr9quzrdyrtdsdpspp
+i b	1lz1sa28r3c53wd4384mc4ny5517207uv88l8h995ia2ga9qbtkcp8d85eoufc3fwjge4hcxht6i4ojcujiakj6ktfldsllilx1mr5ngvopdpcoq2pqyprinrunsfvsw1
+i c	1q01y73497i27zd85weklfodg4eiuljo7kz8ojpq3fqdxqzgrlus5c
+i d	0r21wf32r39w3rs40i4gx4tf5f67qt7yf88da5eaepaivbh0bwqdjlehmg1li3pif5imhji9jziki1kn5lcjlxemk6oifolhq2rqcsrgns7osfh
+i e	1w33ja5q96ex7u08rn95ua3re2weh9fphg1mhdnho2jx7k8rkkxltmm66mnancanicooepjgq19r7ss04smwspy
+i f	35i3kwakmi5hjeyk17lmyon2p5bsvt
+i g	51e89fa57aiycpfg6bgc5ifcmuens3pa3rf7sov
+i h	1hd1r72mq3hi4ow55k7oeacib3hgpri75iurj29k0kn1dp2sp9erpdrt3s64sth
+i i	1vf2ep2rz3753f53qr3z74gc5nk73j7ks8hg8pja35b1kdm5ej0fcug1ui9big0ipyivxknjlmlmdgmmumqbn4gndjnvuom5pb1pwdrh6
+i j	3ox6xqbizi3mipcivjjlwkvhlfalq6nt1pbsrj3rrerwdsvk
+i k	0x21hk2f82ke3ag3kd3x54524lw5bc5gw6u37gp7sm80x8o39369d5a07ab6ah3b8zbi9bwoceder0fcrfkgfuvgjkh04h78hiahs7i29ijkirxj9yjm2jyqkofl1nl8jlczlljm6rmg9mmtn0vn8zngbnq9o6hp0apa6pmapv2py1qn4qy4raardzrk2rsjs2zsl0sqnt30
+i l	1jl2072g332g3lk4yk7zm8si96ga4vahbef9es3fmofvagepgrkh9wi7bidojekjjskhslezlpsm7qmn3mrtn7jo8yok5p1bp8kpy0rv2s9fssm
+i m	0uc1t928p2jc2o93d83la3uw42h4m44tk56c5n968w6bv7k48038bz8f993sa15aj2asfb18bhebukd7lerfglygsjh6chglhmfi3lik8irsjbfjiojybk87kk6krbkytlejlnultemkimran3lneunofo80on9p22p9gpompsyq1mqn7qx9r7ergbrleruesrht4g
+i n	1n222e2f72la30b33l3ku3ry3zz4h44z75l565t6ue71d7wj8af8jb8n891da0paj3av0b9bbkfbtlch3d8jdimdrieycfe2gl5gr3h1jh7bhighrihzei3xidxinuisaj35jeajl7jzkkavkfnkodl4blkmls9micmqkmyyn8vng3nsrnymojup05p8fpj7punq42qadr19rgprlhrsksl1sqht10
+i o	1yc2ah2hi3433sp3zw4gp52057l5nl8378zo98aalqfj7g50hg0hrhiork8skk4kpnmpsnheqnur27spat4p
+i p	1kb1ym2cq34e3qa3ye4f36u87iq7rc83693u9z8afwaycbilcdqdj1dtvehpfcig3ugnugs6knanu8nzlo8aod9om2pfcq2aqljrajs03sf1
+i q	5bhacm
+i r	1z04uvam6gpyjo6pziqpjriksfysmr
+i s	0u41js1wz2ab2qa31p3eh3qp3yq4fk5bm5gy5wu6lt6ut7jm7q08ae8z2a0oadlagqaqxc6wcelcymd4hdl6du5dy8fd3g2mgf8gr9h2vhbei52jeqk2dkbekgckmvlbwljzlzmmuzog7ojfp3fpndr6yrddrvfscsst9
+i t	1lk1qx4zx57p6nv7lk95ha1baeqahmbjqc8sdmzdoffanfwpgewgs8hbli4cibejdjjlqk2ekj7kxxlfylpan1eol0p3op9zpkyppbq1tqmzr6hrg1ru8sa4t4u
+i u	21h3s93zq4g482ha4shhhif0iockszkyel6imk5ncfnqynzkok6pv1rlx
+i v	1po2753wq4475646dx6j36uvc9gfd2fm4hcykb8knrmlxn33nxzoqzpfnqchr5jsot
+i w	1j92dg2n23ft3km7k58p3a5ra9bfqiidcio2jhlk0bkawkhylhtln6mvgndenprp36pbhpmtqb9rr4
+i x	p6trfv
+i y	2jx3c87657ko83891mac4dc5h5whqai62ikpivej8kl0nlr2moamsknqwp45p98pymqubrnvsrw
+i z	2fu2lxazfko8r22
+i à	51hjcgp4s
+i é	6cn
+i ì	4yp
+i î	33j
+i ò	527
+i ô	dvs
+i ý	cp1
+i đ	1no
+i į	fhq
+i ș	35t
+i ɔ	lpoqnmrxf
+i ɖ	kjwpit
+i ɛ	pdlqgt
+i ɲ	i9wjeb
+i ʌ	qql
+i ḓ	n2e
+i ẹ	50x
+i ị	5r3
+i ọ	5o2
+ia 	02c0iv0wc1pk1wv2bl2l133178z995bjgc3jcajdnneewex4f49g3hi1pkb9kfulv7m08oefoq3p8spr5qa0rxvs9osj5
+iaa	c6mraq
+iad	5gp9ligi7
+iah	bez
+iai	fel
+iaj	m1kpq8
+iak	7hm
+ial	04v0ck20m36o6o17av90nd6we4aehjeyuf99lvlohbopeow7
+iam	a2ofdgkfy
+ian	0us2iw2z75ex77m7ln9lda68bf8gibgtllq7ltnm4emdkmifsji
+iao	9ww
+iap	0qj5d2
+iar	7cg
+ias	07k0ofa3cf9ugozpwy
+iat	og8
+iał	g4a
+iaŋ	stn
+iaɖ	kha
+iá	1rc
+ib 	56w9hr9r3alf
+iba	0uk1i42vz66u7u4a5harmbc3bhgbycew4g2agslilaj3pmc8nierip
+ibe	0470jy11e1xe32a4sa98qegaf60h1skb6m0yoetoly
+ibi	73y8f3a54de2hk5ht7lgdnl9
+ibl	an6
+ibo	97yf0yhgz
+ibr	078159f8hs4r
+ibu	2pb5jrhar
+ibw	bvghm8nf3
+iby	8i4
+ibâ	oky
+ibè	amu
+ibê	dtq
+ic 	0cg38iejkouvpxe
+ica	02y0k7219ei2f0if4eoeropioz8
+ice	31bm40
+ich	0fx15x4am5r07ikadzaxvivdjqjnotos5s43
+ici	03m33hegkf0ff5xl90s7q
+ico	07l0nj20jeykf9zkmh
+icu	ohw
+icz	2fm
+icâ	oks
+ică	37j
+id 	47u8wv9dj9hx9qybm0d49e1roy7
+ida	01n0i60ru3cq53z9gda48ac0arxbj5de9ewmf2ygljgywhg5j2mkailhnocdr62
+idd	ier
+ide	5nmakyc6qhh7qw6
+idh	7t0
+idi	0wz7csa86bjhbuegn1ha6hhnimoit1orh
+ido	05x0jq9hmdytf7g
+idr	hyd
+idu	1vvhetoinr95
+idw	7wf
+idy	7dpk1lq9u
+idz	axg
+iḍ	ife
+ie 	07w1672bh30u4acbkoca0cx7d5vdn7guuhesi1fjsglnilsimdxmkjow4pd2shl
+iec	2h1ny8
+ied	0oa1bp47dnx2
+ieg	2ha
+ieh	hzljty
+iei	369
+iej	2el
+iek	2bqfa9jvwq2v
+iel	9pxc87r6o
+iem	1d22io4cvbqhnuw
+ien	00c11y20b2fx4bo84qbq8c4ufakg4gjpenunq43s5bsj8
+iep	huw
+ier	05h2jibpxo0ys68
+ies	1a79kjbpsekdnue
+iet	4cu8bjhehju2nzy
+ieu	2xq
+ieß	1by
+ieŋ	q4w
+ieš	ff0
+if 	9ql
+ifa	2l66lr7dcncq
+ife	6giamr
+ifi	3gd7dm
+ifu	bzxrm5so3
+ify	l71
+ig 	49u5x38utbpvcrld01e3oj7ijtp
+iga	53l67t7sy8up9bxdb1gtsh0ompnns7r3q
+ige	18048v8jua80bmjcrrd23e22
+igg	3lqjjb
+igh	08u8uqa7tcs3d10mk1
+igi	0g638m4cy55q70g8dm90scm8htbi7gm3toz9r6v
+igj	dke
+igk	1bx
+igo	m4u
+igt	8x3cvw
+igu	0510mz1c0egsf73opar3fs88
+igw	euyqyit33
+igɛ	i6b
+ih 	1k53r83zi4gg83vghihvukm4
+iha	5gr5zo7bgdamflpiw5k7onf9
+ihe	1a55mk73s8i68xdcucd2kk8e
+ihi	5xm65d9e8j5rk79p19rvsswz
+ihm	c9b
+iho	nj4qdb
+iht	juc
+ihu	70s8du
+iḥ	ifg
+ii 	2ni31c3hk9gujyplfglx7minomgp9dsnfsqz
+iic	q1u
+iid	eatk14
+iil	livoqyt2u
+iim	q1e
+iin	3n35y59d4c5ok30nk1r09ri9
+iir	i8m
+iis	9b3ezd
+iit	c64q2u
+iiɗ	3nv
+ij 	48r84cdl9ppj
+ija	3tq43l4hq4u4nilnwk
+ijd	4ap
+ije	3qu3z24e4
+ijh	4a8
+iji	1iq5redcvikkiywmnbntz
+ijk	471pro
+ijn	47apux
+ijo	fd6ksxnoe
+ijp	pr3
+ijs	4cf
+ijt	aenpsn
+iju	nxl
+ijy	ipu
+ik 	0ve26l55p6kv7la9tsa9pakrbk8bo0d69dlve3xeb7jr9mu9q1cr5gs0v
+ika	0ra2kt2v53ew4iz4qt5ev5w865r6pa74s7957ih8208xu94xa1hau4ax2bf6bufd9vf0dffuflrfyvgiph7li1cikviwfj6lk8tl26l4ilpfm3smadnkmnq0pprq72qyxrpisbjt0p
+ikd	6ib6wd
+ike	2ui4ru5kr8nw97wbolc1odeudnhesyhl4lmdnbup6jt28
+ikg	eshfwqgfc
+ikh	ifskbvn9urnf
+iki	2no39x5kz7167jp80f8ht95wa8mb3sbzjdbufgbfpwhbqio7ixmmtfnhbptiqt1
+ikk	c5ccxqd5de1c
+ikl	5aafh4
+ikm	s3n
+iko	2gm3ut4ir5am5yf7xk8k8929at9bivbzddbggu7hquj4tkd8ktxr0ksfnsmo
+ikp	5rihfzs0r
+iks	7kx
+ikt	cfbo04s4d
+iku	7hjbzedd7h9siqhisnnenntgnzwo54p1zqdfr4crpys32
+ikv	nvj
+ikw	fmhiogl3rnlwnp7p7srr0
+iky	mni
+il 	0w513y1k41xl29x2xv5jh6k89jb9spadebjocqmcz0dwagnxiieotvq4t
+ila	0sk2kd2uu5545jx63i7be7iga69a9vaslbgubw5d8lfnhgpzh8ihzgi58ih9ilbitoj6fkc5l4dlc3mayn21nmqpc9q5wqxurmxt34
+ild	1dj6oue2fox1
+ile	24a3475qd8oha95b6fbxlckjd9aeqyfx8geji0mi80ihlkb2l5cn8wnovq79qzzrrg
+ilg	591eab
+ili	0wo27n2kv3663ek3qb3yk4fg5485uv63n6md8fda1la6tapbbblbiecj3d7iez1fl5i8wifhj2xje0ky1l3xli5ltum5jmb4mtvn46noyoo5pebpquq7mqwsr6zrn5t46
+ilj	8zyoli
+ilk	8z5cuq
+ill	14a1dv25p59h6o37i68swc3ccnfdn0jsaoalrgr
+ilm	29v6isclnh2k
+ilo	32z3ta41g4l0bzbd95fkkiq8iz0l9fmphoozqbyszd
+ilu	8sbby5il7ittn7i
+ilv	o1h
+ilw	apnd7mhcdl87qxmt1n
+ily	0fda2el9nmdj
+ilö	c8u
+ilə	6ig
+ilɛ	lp9swx
+im 	26p3qo3zj4fv56acl1dkamosq1d
+ima	2p72up3ln3pk3xs4ek7im9caabnffch0zhcnirnj99kmpmk7o4ks1msb4
+imb	b3oipqitsl8dnpsr1hrlq
+ime	0lt38b5s3a9fdiiogir41
+imf	bc6
+imi	03w0dx37g3f272q8hpdfleysg53kpgl7xm5cnd3op5owzr8mrw0sgj
+imn	s9r
+imo	5845vua4ndd2fcaimcj6bprrr07rno
+imp	h7p
+ims	29i
+imu	2p68ixbxzhqliwtqc4
+imv	h95
+imw	72r8iqflgqvlrn7
+imą	fc7
+imų	fho
+in 	0970tv16l1x023833038q47v4mu4y055b5g36076316ho7747fr89v90b9aaa25a6sapobg2bmnc2dcl8dgydzweadeteg3gggagykhg8i3hibsizmjftjr8k1tklpkyuleuljcm9mmh1mq6o3voc7orzp33phlpy3s33shj
+ina	0uq1i020z2ly2sp3h73w944l4o05u763d6ni77o7ft7sn80g9969dza1eacfap6b1ad88evsfcwgk7h63hfsho3i0diupj1zjdtk05k8lktlkvkla1le7mdumtwo49oieon5px2qdsql2qwori8rlns1jt37
+inb	gyo
+inc	0870dq0ngeiuf9cl10o67owas2c
+ind	05z0um13r1bu1ie1vj2af2o138f3ov5fs69c6j973e8gm8qyatebe0br9bwnctzdn3ekwf0mf7ih7uiquirol9smk4ndinjunopognooup6fpacqzerh2
+ine	14z16224f2p03n24tv6fnc45cjriidl7vn1onf8nqaogzpwur5q
+inf	9re
+ing	09t0mh1e42p22sy4654sj54h5gz5tm62i6yr7y883z8jw8mf8su93ha5da6yaoib7ibkuc0zcqqcyydaddwme7xeijeqkew8f6dfl4fy3gdhgfsgp5haehsliozis6j23k4rl3slngm81mpmn0zn9hnfjntioteq74r6mrm8sg0t1g
+inh	867
+ini	0vw1ld22724i2hd2ob38l5415i65ve65x6ic8o7a6qan7aqqcjfewhfaxg66gpdhg2hs5j2rl9jlhdm7kmq8na5oripuar3vrdm
+inj	8btixhmm6qcv
+ink	7je8shb8bew0fgil15
+inl	56q9lyaad
+inm	cn4o7fri0
+inn	2fd3na6w4a6mcg0d24e2lgp4i5cjuukccoi4skp
+ino	5907d7a2caz7hqbi1dkyspv7rrl
+inp	o6l
+ins	0n415b1do3bw54e5y06o7e0be6ih7aiujjshl36mwe
+int	0c30la11q1b320i35c6ax7un8yb9f69z5auab9lc8tcxoe35einf1bff2g08j3el77m2wnc5o9codoolsovmp7lpwvr1s
+inu	5zk9b5av6iqxmdmpki
+inw	5nn
+inx	9t8
+iny	0vl791bjphflkgzq12
+inz	88wgx1h9ghnx
+iná	chn
+inë	dlu
+iný	cgu
+inā	nvz
+inė	fc5
+inț	34q
+inə	6mi
+inɛ	i5x
+in’	kcj
+io 	0360l11yof4vfgtg2ohhzm0vmlys07
+iob	slc
+ioc	q1z
+ioj	m5s
+iok	bdphkm
+ion	01r08h0kt0xf1921ur36q4b78uwbqlcsbee5etsf6cfz6hk7o58obeorcos8s2d
+ioo	r67
+ior	mjo
+ios	06b0n6ezuf9rfgqoj3
+iou	oxa
+ip 	5y7acvcpvffh
+ipa	5jl6657hsa1zf0kfpbgqskzam9znu9o46prws24
+ipe	0vbrqts93
+iph	8q9b8enam
+ipi	67waxkpue
+ipo	5w77zt
+ips	ong
+ipu	65qgiymez
+ipw	rnc
+iq 	85xa9i
+iqi	ac3
+iqp	o9h
+iqu	105
+ir 	12q23353g6hfadnbqccicei9fa1ii1jkkmhunuoox9q32
+ira	3mk4yc5j465g6ya7857wo8cgay2fw9gnnhn5i2xj6rjzokcxmbrnf2ri5sje
+ire	0h710033g78lepjfuggayguvk5hn1bnf4ojborbrhy
+irh	p2v
+iri	1va2o33gh4na57h5ir5mj6yv7h47xt9fgacbawvcmbdhzewkgfmggghmwi45j26kbwkx4lh7nerrds
+irl	26n5aj6kz
+iro	4ue57d7557yo8hkaxqfweh33nha
+irr	sm0
+irt	fhdh3d
+iru	kzpslm
+irw	75n8j3axmnjx
+irë	dkm
+irú	50a
+is 	0910j06fc9jh9u1alubogf51faaibajqxkw4ly0m5to6wosbpqnr5i
+isa	1jn2xc5u96367bp7sr8268oy92y9aiaqnb8nc0beyrflvh6hhqfikxixvj7nl0cmgbn15nbanjnp2hroxsab
+isc	1da
+ise	8nub8dc1dna4pq7r36
+isf	07gf9s
+ish	2lq53c6zg7ez8fka6obw3desdjkiwgl5amjjngdswd
+isi	8oe93vadcb0lc46fc6fx7g3lh8fi9qklckwbmrep3tpbxpnxqw4r8qrxp
+isk	8vzc76cvdd2il17nvfr9g
+isn	8xacxed51
+iso	8sebavdcyes0fjvhgv
+isp	kw2msroaps8i
+isq	o5us5i
+iss	121c7rofp
+ist	0710nx1aa1yv3sz4284ln4sb6nealsc1meivf9efi6g2jl1aoahoeson6pu2r3z
+isu	a59bzpc56fer
+isv	fbo
+isw	8rbb8hn2fn9n
+isy	79calcnos
+isë	djc
+isė	fe4
+isę	faq
+it 	0xt16w28w4ah5z967b6fq6sz9k19q0alrbp5cwbdfsic1j6njg7jq1md3mp9otkpzh
+ita	1yb32v3mj66h7667as7ffa6iayec8hde0eebervf92fp2g2pgngim9jzpkwul8pm1pmbjo8oonppt6qcxr03rjgrmls6c
+ite	1a43743vq4484c35ly71x8gsagab3zbpfc7cdn2iphjwnn53ncvnrlowbpu4r9cri4rmi
+ith	0bh8pddg4ov7pzcqs6t11
+iti	0g53rh3yt4g164y9yda8eammdb4fp7fw4g39gc9hbmknhkvfl89mavmtloppoy1perps9rgf
+itj	ejz
+itk	43q
+itl	0e7fwaprm
+ito	06v0h064b7am7xpdfaepdf1cf22ffkfzxga9hl1inrj6kk5mpx7
+itr	79x
+its	11i7au821epzftpmssn0nnc9on1pvbr78stm
+itt	1v78wuc3fd1ee0ik9vrgk
+itu	3va43m4kqbi3bviinsiueoi2qcp
+itv	kqu
+itw	b2h
+ity	0af7d8mirou7
+ità	1ykg0z
+itâ	ooh
+ité	0zk
+ită	36v
+itš	fxlgd1
+iu 	2gkcemlzwogw
+iua	pqb
+iuj	8avm21
+iun	35k
+iur	ejv
+iuz	89w
+iva	06e3883u140s4li4rk7e2eiaf7r
+ive	0ek7bocyhm7xn9f
+ivh	n41
+ivi	14t1vwmnwmvk
+ivo	3x84556wfche
+ivw	iqc
+ivy	71f
+iw 	kuhs2a
+iwa	2ms7kaa39dajfj3fulgk2h1ti87ix3k69l8ymbkn2hnrep0l
+iwe	2n0709ihhkaa
+iwi	igvsln
+iwo	h3skey
+iwu	5mviyx
+ix 	85u9mh9rm
+ixi	f9bikq
+ixu	pl1
+iy 	547a7q
+iya	1gt39k4n756d5tz68j7jw80q9atacwapdda6evbgydi3eie8j08j9mjz6k6mlbhm98o93qj3r2nt0y
+iye	23n4q67257w18e5ab2byqqm0t3d
+iyi	iz5
+iyo	2r367j8rd99ufnrmk8o8vr21t1y
+iyt	7ls
+iyu	mg6t4f
+iyy	6j7
+iyê	4nn
+iz 	83p
+iza	71877b82x8h7db8hrp
+izc	8b2
+izd	25u
+ize	dekieurm9
+izg	o0h
+izi	81d8rkhownks
+izo	815
+izs	nxq
+izt	6fr
+izw	72hb8p
+izy	8ajqx5
+iàl	sg2
+iál	6wlcgd
+ião	0nv
+iä 	drr
+iç 	29kcm3
+içi	2al
+içã	0nu
+iét	15e
+iên	1t6
+iế	1q3
+iể	1si
+iệ	1ny
+iñ 	lsf
+iña	7m5kvxrjf
+iñg	fk8
+iñi	7lb
+ió 	ecz
+ión	008f1r
+iýa	cmo
+iāl	o17
+ičn	3tl4i3krs
+ię 	2hk
+iĝi	m5r
+iĝo	m4r
+iģi	o2e
+iņa	nw2
+iň 	ciz
+iş 	2bb6lq
+išk	fde
+išo	gdg
+iť 	cd2
+ių 	fbh
+iɔ 	rzvstl
+iə 	6nm
+iɛ 	ll8
+iɛn	lpx
+iɛŋ	sv9
+iɲɛ	i6y
+ìn	1np
+ín	1rv
+ị 	1p2
+iṅw	n0l
+iṣẹ	51i
+i‐e	qtn
+i’ 	j92
+j a	jmdm35pt4
+j b	85zsd2
+j c	88j
+j d	851m2h
+j e	m1i
+j f	m70
+j g	85b
+j i	m4zpri
+j k	m05ppt
+j l	m1c
+j m	8a2ppk
+j n	874m4spqe
+j o	2jhpub
+j p	m10pt9sfr
+j r	m26
+j s	88qm48pr1seb
+j t	pp5s96
+j u	ppu
+j y	88s
+j ĉ	m3f
+ja 	2mx3px3yg4em6h081xbxrc1gdakg6nio3kmelrbni5ns2r33rq0s99
+jaa	c8mjlc
+jac	l19
+jai	9tl
+jak	2dt6rd7dkit9nsa
+jal	2xt3wy45mr9n
+jam	0we2nr3ec7v8bj6greh2mi17i3ukxmlblrcarwvswj
+jan	3vo4454hy7sw9ilal8gguknxkv4
+jao	9pc
+jaq	kux
+jar	5j7
+jas	kyznwj
+jat	o74
+jav	3x44jwksa
+jaw	ixy
+jaŋ	3nd
+jaɖ	qhi
+jca	8bd
+je 	3mz3pe3xu4ep6tk8iv8yvajecbqdeydm2dxzfcpkm0m2bnrtrug
+jeb	nze
+jed	1712i43r13zg4g7
+jee	9g3
+jeg	2dx3rx4164igkon
+jeh	6spccl
+jei	ol1
+jek	sgz
+jel	3sj40te12qcj
+jem	3ts41rcqakp2
+jen	2w63se41e4hud58dm8e10kqqnbh
+jer	3u942idhbgj9
+jes	2h4din
+jet	dhd
+jeu	2svhv2
+jex	9iv
+jey	3oy
+jh 	kus
+jha	emzkug
+jhe	4a7
+jhu	89y
+ji 	2ga3i93tb4204i94nb5pbbuudbjg3agx5ikziw3kqgomnpcdpikq9grl9rxcsr4
+jia	sxh
+jib	2qv9phlge
+jid	9i5
+jij	pon
+jil	9modaviopixqkylnp6
+jim	3xc44hfdqirp
+jin	5bn6vk9hiac5chkinvixio6e
+jio	s08
+jir	83gmo6
+jit	dfz
+jiw	ddv
+jix	9y4ipd
+jk 	4an
+jka	psv
+jke	48npw3
+jki	pr6
+jku	pwl
+jlo	pka
+jn 	47cm09
+jne	pw6
+jo 	78abdrd9qfcbgf5i6tknenri
+jog	3i0699
+joi	c7z
+jok	c2o
+jon	d1kdyxfqhp71
+jos	fcyi5mnob
+jpi	pru
+jro	1l9
+js 	4d4
+jso	87p
+jta	dj6m1j
+jti	aempw8
+jtl	ptb
+jto	m0ipr0
+jtë	dg1
+ju 	2jm3q63yj4ezcgyjixkqcnxk
+jua	5hn7v29uzpui
+juc	l0to7w
+juj	o91
+jul	9nac6j
+jum	ln2nxj
+jun	g0m
+jur	m79
+juć	4lx
+juč	45t
+jwa	fvgnn9
+jwe	730
+jya	ipaps7
+jàm	j9b
+jàn	jls
+jë 	dgg
+jí 	6um
+jíc	6xi
+jî 	4rc
+jú 	51zces
+júc	cha
+jün	cq3
+jā 	nzi
+jāb	o1j
+ją 	2gzfi9
+jąc	2e9
+jų 	ffr
+jɔm	rxe
+jɔn	jfm
+jɔɔ	pef
+jɛ 	i98pm1sv0
+jẹ 	51n
+jẹ́	4xm
+jọ 	4zr
+k a	0qq2yo6c37knalibini0el0go5vozqq21
+k b	1j858j7t9bhhi1ljo8mul
+k c	jmxq4ps4v
+k d	0rn2y35h47tbbe7dk9
+k e	pye
+k g	29w
+k h	0ub1ky24j2xs5gv6od7lp7rsacabggglvi0lj7gs7e
+k i	7k8jlu
+k j	2zl6af
+k k	1k82yj5du7l97qral7bfignbi1apzgs7z
+k l	1kt7kpajfbj3jlis7c
+k m	0qk2d25gu6by7l7ahobd8hkuhzrlw0s8a
+k n	1l32vd9x5birec3gvwhichy6jnp
+k o	7ulbs6
+k p	1l82yuamebhuglm
+k r	7llglggs5
+k s	0v35ys7trasubetjjl
+k t	7kfbh7hwzjnupt5q2x
+k u	bdahjkjpa
+k v	24w
+k y	q5k
+k é	6de
+ka 	0tx1hr2ks2x63ap3k03v443i4kj5i95l27037717eq7ov7xj8ep8nh8u995099daj4asgawbbaabgtbvec8id98dgkeagem2fixfs7g7mgjdgvah59hj2hmbhy7i21ik0isjj5ljxhk6akw6l4claqlnjm7dmf0mlgn07n8knetnqip09pempmnpq0py2q9zqmnqxfrifrlysxz
+kaa	3lm7reavabkdc6srvp
+kab	1ha2v85x76727osa2laqdbhjc13cvif0cgm3i78mc2r1c
+kac	7iclqz
+kad	a0wbxxivyj0wm6l
+kaf	rjj
+kag	5vsanx
+kah	6p9aq9
+kai	655a5uc1zewrfc0mfdmqsr9hsx9
+kaj	df2kzflzrppds91
+kak	1iz3xd4584ma63y7j7bz7fpth90kohky8lcdq1kqylrxh
+kal	1hs2ym3hz5w162f7px8xc9bd9zeak8au3bg0bw9ct7d13devdy1ffdfkjgizgyei5aiiwiu5j55jxll5jlzhma6nu2q8mqy2rpjsyl
+kam	2nv3c63lg7dz7gk94zbhnecmf1egyriq4ivskwjlz3mrnnoko5eprtq9yr2z
+kan	0pe1e52an2my2t43d24v85ce5vn62c7177ac7g48ev8qd94vawab5nbczbs7bvdc37cmldeoe1eeqgeu5ftdgc8ghagrth6shpvhyxi26im6j3djdujljjsvk9bkuvl53lawln5mcwmqzmyjn8unhknteo4jpojq7zqirretrlas0qsaht1x
+kao	4lve8h
+kap	1jr63x7ki7xi8wka50ae0bnmd3de0zen3eymkuul7zmb7npgrfms7m
+kaq	o7c
+kar	1gv26m3dq4os61h7dh7kq7tz8ia9c6a5fbh9fy2gcbgn7gzhhi0i8fl18leem8ko22p79qrpsf5
+kas	1li2y93g75vh6347hw7tq9aya0yap9evhfooh4kj2hkvemb2nounxio7qryos2ns9v
+kat	0tf1iu2b72ku2u659b5i25sr63a7hz7qn8n096uao0begeboev3fo0gl7h2hha7hygio6iztkprkxvla6maqn3en9ynywptuqdorftrp2t5a
+kau	5wmavfj63muoo5t
+kav	7enq9v
+kaw	2wr7gzbiyk4ds4p
+kay	7h8m9wo6qq9ss2m
+kaz	2n7ksf
+kañ	kxq
+każ	2cg
+kaž	6qaca9
+kda	av2cpq
+kdi	6ip
+kdo	6uckml
+ke 	1f62km3bp3i14794nl5k27018kxa9yawtb4qbllctgd0ldksdq0dywenyfy9gc6h65hd1il9k1pketlm4lz9n7xp5mpfwpzmq6tremrryrumsivt3a
+keb	0r85eegisgsp
+ked	hfa
+kee	3jgbm4jr7
+keh	syz
+kei	18m
+kej	cg2psj
+kek	8q7q0i
+kel	0vv6e18m8969b8ocu2em0g8igsviktk9oldan91p4i
+kem	5hthempt8py8
+ken	1le28g7pf9ysajybuset5hacid8iw2jldjrzmidpuwpzsri1
+kep	0w85cl
+ker	5a95hbboemkpsce
+kes	0u12504n25ew98vbv6
+ket	26ka23
+keu	2sec1nhug
+kev	sih
+kew	gloitv
+kex	iqp
+key	761
+kẽ	e9m
+kga	epwfudgel
+kge	d8beq1gbl
+kgo	eplfrpga5
+kgy	885
+kha	1sg7wlk59kxhmykn9jrmrsnl
+khe	4r88m2b6aig9n1rn5osefskn
+khi	kw7sjc
+khl	ser
+kho	82d8mib6nkadn9pp7w
+khu	81h8pzb6kl1dn7gp4dsmv
+khw	ka4
+khô	1pf
+ki 	2i52k33by55291ga7nafsdcsii6inoknmkv2lsrnk8p70pssqp8
+kia	feem7imfcpecpsq
+kib	inl
+kic	7myq3m
+kid	qw7
+kie	2dhfathep
+kif	6gj
+kig	mnh
+kii	9eu
+kij	immpst
+kik	5ky7jqhtkikg
+kil	2kr67a6m08py8zlabhb79c82d83dzeil6li6nclrhw
+kim	29j5a36nt8guco8ffsh6pioemri
+kin	3934cs54k5u066s6bx7ira2na8gauwbq3copfgagm7gx2h9qhqciuzkcgm8emtmo92pr2ra5s44sgg
+kio	ffz
+kip	5zya58pt7
+kir	4n67227l582f8gzhocng4
+kis	7hoh82hrsim8kv3msmpx5
+kit	7mva3mfdliksl1opqxrdh
+kiu	m17psg
+kiv	iqz
+kiw	h3gkyi
+kiy	3eafou
+kiz	74o
+kių	fhe
+kje	dyo
+kk 	ji2
+kka	c8lqz4rja
+kke	3hjcvyd38ifq
+kki	3aic6ogwp
+kkj	e1b
+kko	3ez3p8gtnk0v
+kku	jnz
+kkw	ida
+kkı	23f
+kla	26345h4md5635fe6tc7uyaktcchciyfffm7jsgu
+kle	lp3
+kli	8w0
+klj	45u
+kll	7jc
+klu	lnt
+kly	cip
+klā	o13
+kma	s41
+kni	a4u
+kny	bkm
+ko 	39c3hm3pr3y24eq6ys7x18cm8ms92kauhaygb4vbf9cexddndp3filfvvgdngt7hjhhp1i4mj4sjdbjgqjxsk9eko6l4plefmfbn6hp41pvkqyjrnrrsvspusz6
+koa	7ei7qy
+kob	94r
+koc	fq2
+kod	awddu9
+kog	2jfebv
+koh	5alc94r9k
+koj	3qh3z14fprzz
+kok	3e091ibv8fmx
+kol	2eg4m56su8rw927c0lenffm0gatgt9hb4hnrkoelgqnqup7ipwkq7y
+kom	4ke7sq8qv991dkdhyvlx3mwiqo5r2ksnist1
+kon	1kl3vz4506066u77bi7qqagiaoec0fcdph6lhktj3vkp3m0kn25p7upv5r1jr60ryyscxsrb
+kop	94b
+kor	29d2hq6dl73unkfr8k
+kos	2pd94nipsiwd
+kot	94ual6hcumujp6z
+kou	aku
+kov	fnk
+kow	2ja3a6
+koz	6et941
+kpa	5nuhfmloqmj4pbzpk4qg2ru1s0zsjtstr
+kpe	5nghf7kgdpd6qhkryu
+kpi	7izs4h
+kpl	kempj9
+kpo	heipgw
+kpu	5ryhen
+kpä	duy
+kpɔ	kdhpcy
+kpɛ	pchrzf
+kra	2g6cffcx0d3ydztihv
+kri	3up4jzm6xo1tsey
+kro	sur
+krš	kpx
+ks 	r56
+ksa	2z55jmgjp
+kse	c2m
+ksi	7kwc2i
+ksl	fgh
+kst	ny3
+ksy	ajiasimek
+kt 	jsmo12
+kta	7f4s4c
+kte	6r68wqd2oe2p
+kto	ca4m30
+któ	2h7
+ku 	1ji2wc3w044c4im4n08188e99bibuihbghq9ikaiv5jh7k33klbl4fp01pxhqz5rhhrods80stosyw
+kua	a6edpzly9pqkpxz
+kub	7268er8p1b0wb5abxdhashpqiljl5hn9zngaqvk
+kuc	b1tiynl63qzsrqm
+kud	2wdb1sby2imriwh
+kue	q5c
+kuf	2op8r9l9inc3rr2
+kug	72x8gt8sfhrnnhisopt1o
+kuh	2qu8o9ba0ixpnb6nh9rmq
+kui	b1pkldpuf
+kuj	ddi
+kuk	0wm7m67y28obb60bjlby1ck2fkvh7zhnkik9ital6pnbtngqo9fq8hqwqrnxt0x
+kul	2nw7mq7z48lyb6mbznfl1h9chp5ic4iobis7l38mg8mv6nb4nndq9pqizqwpr5prk6t1l
+kum	0sz2uk3ar974bh3bwdgm8ilsisikaul6cnl7nq7nxmp18q8wqz3roa
+kun	72i7fc8nxb24b5mc3rdnjfpggsyh26hczi5oiwxjm8k6rky3lfcljwlygm6mnaio3gqdhqwirnts0mt4e
+kup	2o78058rsba8byvfo2ks3l4nnqoqc6qyhrl4
+kur	7148h3azidmvfcngynmmeneynz4
+kus	2pt7iu8358qpazgba1bx4dgeh6whnoilhitll4zn9onionpio6sqx3r6arn1s4y
+kut	2lg80s8nvawrb8lfjthbchpnijmisul6kn6gnfonmrq96qx6rkst21
+kuu	rf2rxg
+kuv	75z8qqayzfq8haanafqce
+kuw	2rdb2mns0q7t
+kuy	7g0c18hqvivmo3uqd7qygs39
+kuz	b2qh7mipjivarq9
+kvi	faynvi
+kw 	id9
+kwa	2k75le76a7zg8oqaybb82bvafj0fvlhncijpit8l2hmhgncyngunmvp4eqdwqv4rkpt03
+kwe	5pt8lob0rb65byld7zfichcpho4inwiwrl5sn8gnfznm7p34qww
+kwi	7028dbbwkfq5iqaitml9pnjhnr3r16
+kwl	lj8
+kwo	rq2
+kwu	5q3
+kwɛ	pnass5
+kwụ	5ru
+ky 	6wc
+kya	3gxijblzc
+kyd	8y1
+kye	hrwimf
+kyo	hsgipm
+kyt	cwgd4c
+kà 	j7t
+kàl	jcz
+kàn	529
+ká 	j86
+kán	j7z
+kân	dt2
+kãa	ebm
+kä 	c41
+kää	c92
+kår	e3i
+ké 	6tw
+kéh	6wrchz
+kél	jes
+kér	abs
+kê 	4rb
+kët	dmx
+kí 	4xy
+kî 	4oo
+kò 	4wt
+kòl	amx
+kó 	jdy
+kõi	r6e
+köd	dpp
+kön	q4z
+köu	q2z
+köz	6c2
+kùn	jeg
+kûe	dvi
+kûê	doy
+kül	6cj
+kým	cfs
+kā 	nwv
+kād	nzc
+kı 	255
+kın	24k
+kōk	lwt
+kɔ 	kfgqnl
+kɔc	pyx
+kɔd	lhu
+kɔl	pcj
+kɔm	kki
+kɔn	i41ja6le6pkfqug
+kɔŋ	qsy
+kɔɔ	p8x
+kə 	qmr
+kəb	quf
+kəl	gxiqpm
+kən	gxk
+kəp	qpu
+kəs	qqw
+kət	qp9
+kɛ 	i43jaflewljgpdpqhqrsdspf
+kɛd	lea
+kɛj	sse
+kɛr	jb0
+kɛy	je3
+kɛɛ	paq
+kɩ 	qi4
+kɩm	qiw
+kʊ 	ql8
+kʌm	qp7
+kʌr	qu6
+kʌt	qph
+kẹ́	518
+kọ̀	4vx
+kọ́	4z3
+k’i	i4s
+l a	0bi68x8yfcs6eylibpjnclz4mddotfsdh
+l b	0a99xnjnjotbsgb
+l c	0fk37e9pjjmv
+l d	0380mm0t533t5hz9n19vrbj9e2defqg09k1j
+l e	05715f3o2cw2d4le49f75k1nq3ksgd
+l f	cy4d50e3c
+l g	9jlbrog0ek3w
+l h	9pgcvze2xk3a
+l i	20wegfmmkmsyr49
+l j	9ji
+l k	am7q0g
+l l	32190a9i7cynd6ljmzk3fm7vophsg4
+l m	07j22k3oe9pf9u5a0lg4ok10mvt
+l n	1373nz5vq9j49rgexeigej43k1mlzamrg
+l o	0c86ped5foy0r42sfq
+l p	04u0fq223eg6g2zsb5
+l s	6ha8xw9mpe9kek7g3jjwek3jmw3opvse0
+l t	0559prcy8ehxoxpses
+l v	2b44e88xjbsm
+l x	jme
+l y	9oyltd
+l z	9nx
+l å	d12dx7
+l ș	389
+la 	0050nq0xs1us27a2k430z3h54ka5ke5yw65v7dq7j37t87vx8kj8uk91j9araizap1b4bbtnc20d7xdo5e59ecrelsfipfrug8agufgz0h5ghm4i2aib3iipir2j3uj7wjlgjxdk51kdxl2elatlj9lu5lzqmb1miymovmyqn5lnmeoakok3p0hp9vq0wq5qqffqutrhirjtseqsoqsuosyu
+laa	3ic9f7h19jmck1gk9yqj2qwerts
+lab	6787r6atkm5nmdbn93qil
+lac	7zw
+lad	6w39gacdzia8lyd
+lae	7ui
+lag	65u8wh9cncy7da8dzsgeg
+lah	2tw5cf63z7e7glfhwo
+lai	0u83ge5h3bhoc3afb2gr5msn
+laj	5j8m3vpps
+lak	0s31kd2zt5a85ye7hf7ow8qra5sbawbf7gkehb5hyqi7din6ldwllfmfnnbzo9up5hpskqls
+lal	64779982j8rtajoas3b88ebyeqdge8gpshrqmbun8xpsaqlb
+lam	0qt29n5e76ak7zc94abewc03ev7fy6h48ha3hw7l7cmcrnnfpsxq6grz4
+lan	0su1d71e824z2xy4dn54f5gk5uk61k6n07eb7iw7qz7yq8n28vh9y1a3waq5b94bg8brncglciscvcd2udahdygenreydfypggcgqogx7hcvhwqi60ifoip7jcyjuwk8ql0kl6glhom45m8fn0tn87npqo5zoxdp1tptaq7nqya
+lao	5z7epkfutgc2
+lap	6cser2k6po3r
+laq	o5n
+lar	07323953e6hpa9lci0f1mgnzgxo
+las	04055x7mn9utam2pw2sx1
+lat	4ts56r6d87j8eotfwugbplfimefoasptet1t
+lau	j5ko0lpspq09r2t
+law	0ep2xb88tlg6oxqqyns67
+lay	5ui62ymajn3f
+laz	2ri
+laŭ	m6h
+là	1qs
+la’	jfd
+lb 	9wq
+ld 	cw1e0voy9
+lde	ctw
+ldi	cpk
+le 	0db0xn18o1v524m2rx30x3kb48k5qc7rl8kk96v9bhak5b5lblbbvnc99cruczwd89dlddwgearek8el1f0xfj4fqpg7egpxjn2jzmk74kddl5blf3ljjlrzm7tn2qn5tnmzocoow0p27pb0q6bqk3qyzr31rgmt1f
+lea	oxk
+leb	9i6cacfy8gdlgu6
+led	0drmzyqwy
+lee	9ajc90hzujmgpdopni
+lef	lal
+leg	358dx8gbc
+leh	0s45e06dr
+lei	0nh188kabpbp
+lek	27j6ec8ldakdb4jep3fukge0iz8n6dntdp38pe6qczr23
+lel	8ndb5ybxeeqpft2gb7ictiowk7jla0mzxn6cp2lqalt5i
+lem	2ag6d97oyeankd3nqdq8dr1tr8xrqv
+len	1942844as6bn6wn9s7a9tbbjcjjeqbfu0gcygoxh7ni3rjerjr3lcmm52meen97pqwqzlrf8sc8
+leq	ii8
+ler	2347ta8tnab1cj7cr7czfdx1
+les	03b0z6ad3eezmvznb3og2p6is90
+let	26x6b6a8ccmvenbft7g9in9a
+leu	pslq31
+lev	r80
+lew	q8q
+lex	p8a
+ley	3ipb66f04jykr08s60
+leč	6vw
+lg 	e84
+lga	55f
+lge	mpy
+lgh	a96
+lha	ft0
+lhe	fu8
+lho	et3fstgfb
+lḥ	iam
+li 	1wo26h2kb3cg3qd3yn4ff4o55875x16676l56rz7jd7wn85e8cr918a14af4bancjid7heyjfcqfkqhm0i2hiceiwvjd7jjxkg6km3l3aldzlt3m4ymbsn16nowokjp15pbipp7qdyqieqqeqxorewrlvry2sq2szm
+lia	22n7gxbebm1rqa1
+lib	02l0jz0zx1xf32b9619iraiuegbf3ykb7m0zoeuolzs4s
+lic	07m14f16j376eicf6rjvknszogsor0ozz
+lid	05u0lg7z0abcf0uf6vog5
+lie	19u9k6fg6jrwq49
+lig	06z0g713a37k3lr55r8tfaeeav5cnhcqsczgdnleisf1jj5ojjnm6bntc
+lih	5yp681gi0kbp
+lii	c77pf1
+lij	46w88ano3
+lik	25i2rw5466hv8w9928a7iaukblmcmfd1gdeidzkfncj7ckc6l3ullrnt8nzxq87r0dr43
+lil	9m0d7sfluh3ol50n76nsxqarqxh
+lim	2o43gw58vadwcowdjpfmpj9imuaqb4qv8rmesdm
+lin	0uz2oy3g84au5815hf5ur6457yg8qj8z094o9z1aa4apqb97bhtbslc70cm7cthd1ud8pe2sevvfdkfm6gw0hpfhzjj4vl49mejnauo7rpivqbwrmbs4t
+lip	5wx64ncpwj5hmcponw
+liq	a8f
+lir	7xudh0ky0mci
+lis	5426dj93xa7dbaoc22fm3n45pq1r4r
+lit	0bm10x20n34z4dr5s966v8zhahdc8dcxtde1dl4eggfp6mcfoqdouspwiqcyrb8rlc
+liu	ejw
+liv	909mw7nbv
+liw	2qcfolh2wk94mdlp1ms2b
+liy	1jj5ac7wb
+liz	884r17
+liģ	o2f
+liŋ	rjm
+liɛ	llk
+li’	ja4
+lja	3uk4464hokp7
+lje	3t841y4hvkr4oko
+lji	om8
+ljn	kta
+lju	3s842q4hz
+lk 	jpf
+lka	9el
+lke	4bablicwo
+ll 	09020v6ga8t2ebtejyibgjs9
+lla	1v63hr58a6cr7fi8uac1riclo2xrh8s2g
+lle	0zs17s1z226y48o6da8tebnoc5rcqwcz3dw5eitesrf9xjrmk1rr6wre4
+lli	5ad7hic25dl2eesicsk2oo7sradrdjs1p
+llk	7mp
+lln	8zk
+llo	es9
+llp	7lt
+llt	jss
+llu	7iygv0jhokzx
+llw	eso
+llä	c4p
+lma	25l2zo5b66hyaagck3
+lme	29ucm2
+lmu	h2j
+lmé	6h4
+lmə	6j1
+lna	7cwiha
+lne	cf1
+lni	2gu
+lno	2d0
+lní	6vh
+lně	6uz
+lo 	07h2qs3ro4014iu7wm8kg92v9c1avmb40bhdd8hdnvelcf8ifjpfr0g7hh8bim0karkfkl3dld8lnvm5wmrkmxgn5mnsop0uphkqyerndsaosyt
+loa	ebw
+lob	3r43zb4g09txcb7
+lof	fpe
+log	fwmgac
+loh	enc
+loi	q20
+lok	81n8m195ob5xemofqlgaun79p5dpfjt4m
+lol	9oa9ujfswt4q
+lom	fl8i8qn9e
+lon	77c80c8sd94damzavnbx2ddqfl2fvngefinyis2moqnbsp7apfgqb2ro9syq
+loo	4dz6889brjhzq16rtcsqi
+lor	31volo
+los	029ftq
+lou	9nc9xqq54
+lov	d6ce0qkpu
+low	n00ndh
+loñ	fq0
+loč	cgs
+loŋ	q5h
+lqa	igs
+lqu	0840k9f89
+ls 	edh
+lse	cr8d0bejpmt4rao
+lsh	9he
+lst	fhunx9
+lt 	d6gihqjraowtr4j
+lta	c4t
+lte	1d0pwo
+lti	fi2ptd
+ltr	22aeizg63
+ltə	h36
+lu 	7xybudd8nguph5via3ij7iv1jgbla3lb8lp6lxqmhrnmsoi7om1rb9rrw
+lua	0uw5habjjgvg
+lub	2czme8
+luc	oog
+lue	mod
+luf	hcf
+lug	dcblvqsnr
+lui	34xggkokcq22
+luk	hbuimbmtcqveszs
+lul	8ltb56iqel7yn59n7ap4a
+lum	bbwc08rr6
+lun	18z2b06jm8knb42in5iy7lp1mmjn6fqc5t3w
+luq	a87
+lur	kzi
+lus	a8lh8qn4pr5z
+luv	h61
+luw	lo6
+luy	hak
+luz	hafm7z
+luâ	1ta
+luš	6xschg
+lvē	o1g
+lwa	8mlairapmb5sd9ieoafv2gbgha8hr0j3wl48mzgn8jnu0qvbszy
+lwe	8neb7nd82gf7nakp5yr10t4k
+lwi	2ezbzzfp4rqy
+lwo	n4s
+ly 	0ar6c97afckbove
+lya	a2ddarfm5lagme2rrz
+lyd	cin
+lye	6fjfoxhq4
+lyg	cjwfd1
+lyk	br0ckr
+lyn	6ah
+lyo	de3fjkt3i
+lyu	fn0
+là 	p84
+lá 	jbk
+láb	51w
+lán	6ww
+lás	6g4
+lát	4vl
+láà	514
+láì	50s
+lâ 	on3
+lä 	c4w
+lè 	502akc
+lép	jms
+lê 	du0
+lêg	dpa
+lë 	ds0
+lîn	dog
+lï 	drb
+lòt	ai1
+ló 	4wj6c6
+löi	q4h
+lú 	521
+lās	o29
+lă 	32l
+līb	nzj
+līd	nxe
+līt	nyd
+lı 	6n4
+lıd	6mf
+lıq	6jn
+lığ	6ls
+lő 	6ck
+lɔ 	likp9upjwrso
+lɔh	rwa
+lɔk	qt5
+lɔl	pel
+lɔm	qnj
+lɔn	lhwp9lpl6
+lɔɖ	khu
+lə 	6je
+lən	6pj
+lər	6hu
+ləs	qsa
+lət	6lc
+ləŋ	qq3
+lɛ 	ljopgfphhqkrruzsph
+lɛŋ	q0k
+lɛɛ	pf4
+lɛ̈	pyl
+lɩ 	qi7
+lʊ 	qlf
+lẹ̀	4vu
+lọ́	4z8
+l’a	14b
+l’e	14pefk
+l’i	g5e
+m a	0o6cgkjitlszq5lqqt
+m b	e9zmv9q3s
+m c	jkd
+m d	0i7bkcs3w
+m e	3jcd2xhfklvrq1v
+m g	jm5mud
+m i	3ud42m4hladrmw5nuxs77
+m k	hibms6o1spz1qou
+m l	6fvms0
+m m	hiyjjtlxmmw1
+m n	3cf3xb4ky6v9e7ahhojghmr1qkk
+m o	0kphkslzimqdoyu
+m p	0m73x64534l96ti78r7uqcfzi0tmwso2nqlxs6w
+m r	jn8q51qqj
+m s	0kc3v942y4jy908atxd6ke9qjo5lzemt9
+m t	3o9dnke85qktqrv
+m u	hfwmkwnyr
+m v	1udktgo1w
+m w	3odlwkmwt
+m y	echlwqmsb
+m ö	cpe
+m ŋ	qtk
+m ʌ	qow
+ma 	0k80re26u2ch2l72tl39h3mo3ph3xq4ei5em5ko5xo67r74m7ld7r380w8l092g99wa3nc10dacfdygg7gu3gx8h6nhrmhx4i35ibxin4irdj8skcaklhkn3kx3l7nlb5lwfmi8n60npmo18o7mp2mp8tplkppqq8nqi6qmyr3orbtrkmrt6s3qslo
+maa	2pu3k99boa4pbrlc6he5si7ujtrjxnpaurcxruk
+mab	976erzh7q
+mac	7ilmnqo71pwa
+mad	5nw9dsggphipia1if2lf2q8r
+mae	gdugw3
+maf	4mvlgt
+mag	5zp62uaoub2ucj2exgj5vm9jnt4
+mah	2y65ro5z07aedewj5ip43pb7qcbrpmrz1
+mai	2qka0jaelc84fvroz5
+maj	6tsce7pehpsisw2
+mak	2563p95oi5z865974g7k292ta19atqbwzcljey3fqegthhanj6dk0wkcol9vlfsm9sml7qd8
+mal	27c4tc6536hw7y68ov97tb9fbfvbxvcmjgf0gmfmb8n3wnacnplqzar9f
+mam	2qx4th64i7lhbglhc0lx8mdfsfg
+man	0hp0tg1d11g02tu3bc4c44qm5dq5u36246mp77a7f67pi9z4ai8aogb9ebd1bq2bytdccejxepteunf9kg3vg83gh3gpthhii1qi2oih2j1bj9vkbskkalbdljslwhm8zmhhmpinqro2yoi5ozjppxreqrrfs0isbat02
+mao	mhx
+map	68c81ugrpmsws69
+maq	6jlo9o
+mar	1gy3fr5ib9febeodjwdu2gjvh1wkueqmv
+mas	0t027i2x23c756o5f16776ku7kg7qlbfrfbmgt2hxhkz4l84mcgmqjnqhoamr1f
+mat	06g0wg1m92nx3c958s5gn5to7497mz7tg8j197bareb2jbjebzmdeeejueq6f7tgvchoul1fnyyp54pulqdpr66sb3
+may	2ai5xp6206oy7jj98xa5za9xaomevpj0mkvdo4dp4ns37
+maz	29g
+maŋ	ql3sqk
+maɣ	qfn
+maʊ	qja
+ma‐	nbfqqu
+ma’	jef
+mb 	e6v
+mba	0wf2m03gq5i15qv67u78p8168ct8r693gb3qbwxdtnev1h84hkjijjiz9jgnl9hmdtmhbn0snpkp48qbcr29rltsy1
+mbe	4ua5iv6df75h8h0986bk9c0jgwjhg4hmvn57p0xq7pr1x
+mbi	96sdf0hbnhroit7l55n4hnpjp5jq95qzqroh
+mbo	2q084u93mfqghjvippjlolvin08nmmpfdq6kr0st1z
+mbr	dli
+mbu	bw8h7fiwal31n2nqy9rkv
+mbâ	dtj
+mbã	ec0
+mbê	dqk
+mbë	dtu
+mbî	dvd
+mbʊ	qhs
+mch	nrk
+md 	ec1
+mda	58tibf
+mde	ab7hgx
+me 	13p2ad3d64iq5n2a8hc16dgne0ce6hepefxuhd6kdckpwlvnoyjqd4qprrdiswt
+meb	lyx
+med	07b8w6cg5ct4d1wdydf9pgeyhjsigaktwlz1
+mee	4e0bs4et4kjy
+mef	ha5
+meg	5rk6abki6
+meh	et1
+mei	1b8
+mej	ktrpso
+mek	25ahkpkga
+mel	0up27v5hc6b18qe992bb1cnkep1fuegbhn3zndlp3lpx0
+mem	0r427l5fgluq
+men	01x0a50hm0pt0y718x1m01w932048y5dl83fa8uah8bbvbnic0rcu6d1rdxte8ped9exlf2lfchg18icmjlyjsfklkl9olxpm5zmllobrou6pyct13
+mer	0vz80ymppngs
+mes	26rkf5r44saa
+met	4bcadpbsxhcjm9k
+meu	hub
+mev	dm9kgl
+mex	9ie
+mey	a03
+mez	6vfclm
+mfa	3g3
+mfu	8s3b9k
+mga	5tq61paopeuiieqizq
+mgy	cq8
+mha	dddp6o
+mho	b3w
+mi 	2do3bz6o86ro7f393ocaudikgn0hdkjkfkppmmbmpdo3bp85r2hrs0s1k
+mia	p9m
+mib	98r
+mid	9dva44
+mie	0632gcc85cc7nzrsk2
+mih	kbn
+mii	3o4t52
+mij	3sb404
+mik	983bzfecnmc4oaupx6
+mil	26i5bj68e6p1a30cojdc8j5embnqber0qrnp
+min	0fr0ur1if2yf3c24ar6956mz7799pqa4kacqbk7bodc8adifexufgxg71gnci3cjtil9glhylwro9xom9r2pr77
+mip	max
+mir	4ufb3blh8
+mis	79j95t9ooc2vfd0lwzn2br37
+mit	1cp7c7dgpehif08jvymdzq2f
+miv	7eg
+miy	58w6p8
+miz	84br1l
+mì	1s5
+mje	3ww45p
+mka	h1knst
+mki	578
+mkp	5px
+mla	56ylmhrudst2
+mle	27k
+mli	sqc
+mlu	op7
+mma	5meifynu1
+mme	a8icvrd1veq2fyrhdd
+mml	lmi
+mmo	esghf2
+mmu	gfg
+mna	s9u
+mni	abj
+mnt	b53
+mny	bay
+mo 	0765yj8faavgayybemdanesifbgfryg9mhf0j3fk2fl3kn23nldpr9qzmrnisltt3e
+mob	96n
+mod	36ecx4lrh
+mog	fasfwxgbz
+moh	ep0
+moj	2nqm6i
+mok	93wfd9fj2fyegbwhh5t49
+mol	8109xkeomftkgad
+mom	c0w
+mon	a4melnfrtgdyiuoly7pszt2g
+moo	k7l
+mor	40pkqp
+mos	7sh946esefewh7doij
+mot	8xq91yd3ee1tem6fvjgc4pwe
+mou	afe
+mov	3xi45c
+mow	2jj
+mox	ilprfz
+moy	7xd
+moš	gek
+mož	ktz
+mọ	1nv
+mp 	kzj
+mpa	2wv7dxbi7h9jpqis57
+mpe	h5oiyynrs
+mph	8nrn8s
+mpi	7a6ixlkwq
+mpo	7v1pvi
+mpu	5i8
+mpw	h7ykd1
+mra	1kv
+ms 	0f0fctoxg
+msa	ifn
+mse	29h
+mth	8p2b8y
+mti	mrv
+mts	ndb
+mtu	2kn
+mu 	2j42mv6r86yf7ya8cl96obtzcbad7rh3jh8lhliij3ityjgfk47kbykrql47ne2nxgp5lpamqc3r2arli
+mua	0wy5jy9qs
+mub	nk3
+muc	ivintyoa7r0n
+mud	bxa
+mug	8jo
+muh	5b3
+muj	sff
+muk	b2gbyxc5uhrdilyisgqz8rlz
+mul	7zb8ilc0yhsvivbjnik6il57mz1np9qx1rqb
+mum	3hx573b3nbys
+mun	6gf6yh7lf7vy8cc8liavybtod7gdkwfith5thm9ipnircjy7kvzl7mlk4n5xne0nmdo6dp1fq63qvcrjhrqks4isyr
+mur	757idgkc3ni6
+mus	ac9b3rbjtbxpgnmhaphoan2snimns4
+mut	3b1b17h8aijrjv8k5ql99myenkorkwsex
+muy	kzt
+muš	gff
+muṅ	mxr
+mve	lsx
+mvu	h9p
+mvw	hci
+mwa	7ym98ubuxk6hnnuq8ush9
+mwe	2qm6zx8hjazvbvffjbim5ix9nipqagrkbshct0f
+mwi	iqmiuclajqvhrn4sin
+mwu	skx
+my 	cpl
+mze	6f0
+mzo	mnz
+mà 	jag
+má 	6q7ca6
+más	6f3
+mân	364
+mã 	ebl
+mä 	l1r
+mäg	cl0
+män	8xv
+mää	c6e
+må 	8vicvud4i
+mål	e3l
+mél	69n
+mén	6cg
+mên	4ui
+mën	jib
+mìn	4ymjfo
+mìí	50q
+mí 	6ss
+mín	j8i
+mî 	4sc
+môm	mn7
+mộ	1pi
+mú 	52p
+mû 	4qqdpl
+müd	6kr
+mą 	fb6
+mēr	o1n
+mų 	feg
+mɔ 	kgvll5pipqptspc
+mɔg	i30j87
+mɔn	kff
+mɔŋ	qsb
+mɔɔ	lbosuk
+mə 	qtf
+məh	6nx
+mək	6il
+mən	6p0
+mər	h1z
+məs	6ng
+mət	qu4
+məz	6ly
+mɛ 	ph0rub
+mɛb	sw3
+mɛi	pglsso
+mɛn	i82ldqlm9
+mɛt	poo
+mɛɖ	pj5
+mɩy	qhu
+mʌ 	qo8
+mʌl	qt9
+mʌs	qsp
+mʌt	qto
+mʌy	qs3
+mọ̀	52d
+mọ́	52k
+m‐d	cl6
+n a	0700ae0rp14018a1ir2ts35e39i48m4rz51l5da5o75vj61c69r6kw73o7qd8fi8zr9ec9yxaddah2aoybeubnqc50cnncxud5le1ieu1f85h1ehschwmiboj0rjmyjs0lenlltlscm11m8rmh3o8gojaolcottpiypvdpxts6ksczskl
+n b	0q41in1rd27m2v03ed48q4p55575dw6nn7p1a7eattbdjbqyclqe66exxhvsi4ej1kj9xjstletljdlvvmvno1apirpz9rg8
+n c	04j12r1ok20e33zezmf6ug0wjnbmnmo60q04s6v
+n d	01k0py0zq16s1kz2uq39e46l4or5cn6p578u7tf88oa20ag5at3bdiblae1oe67efyeuff20g21gl4h3fhxbi8nibvj4zjogk3qksulccm2xmbapljre2
+n e	01z0cy13c19b2a246h4s15725nh6gd6os8wpai5bpic3pclacybd3tdh6dzrekhez0f61fzvhe2hohj59jork2iluxmjppijpxsshn
+n f	51m8wraihcw5h3ri7ljq9k37lmvozirg6
+n g	1831tk4877tyaisbrrec9ibhj6pjqnmiwpmwre9smi
+n h	0rj1cu1rp25g2vw3cn48e4pq57w5fu6js7mw7tsacnbikbldc51cmkcxnd6ohwvj02jp7k2xmjvoyis3kso0
+n i	0u719y1hx2212793gb46u5iw5qj6kq70q7ai8g88yy9ha9znadqbi0bsze20ex2hh1i6uiaqj0cjrdljrm6um95mgtmvenzpsjl
+n j	1872x53dd4r178cbjyc1xhyti8tl21lqtm3lo4x
+n k	0pv1eh2672t93br4ph4zi5cg5v66e27e57hl7oh9dk9ztagdaokbdfc2edloe8weutggegy3hi7hwti2cihij05j8fjr5k1xlb0ljilvym0om92mhio4mp3qpk2pukpyorf6s4gsj3
+n l	0791ik1sr4vr9d8aggc5weurgkti0uibzlnam36mctmm2o5wpm2q0nson
+n m	0rb1hj2832x934t3eg4by4up55m5ea5wv68u6au6jg7k67t38y5a2tah6ar5be8c43cvvd20dzme5weuvgh7hixhx6i8bievj0ejb6jlhjrok1cl06lcpljvlvfmewmhcmvso5cpjkpudsk9
+n n	19i1h81ol2uj3g94af4q04xj5ue61m76o7qi9zoagbanybeke7oetyghlgyjhdzhv4i2yiczj01j8yjmfk06ksjlcxljllwmmb0mh5mwqoz7piwpswrfbsdgsha
+n o	0an1as47j4zq5605mc5vz6696ny7nv8y2alwatvbotc1lcyfd4mdz5ey0f8dg49hhghn7i71j3rjr4mcnmqfnkhouwshw
+n p	05j0pu12a1h321q2u85dg5zj7jv7pea27afiaprbdsc42cpadmce60eulf5yg55ggwhwkj04kozm28mconxro6as8g
+n q	59macr
+n r	1dd3ffbrtc6fgiwm54mwlo5mq0msol
+n s	08a0ew0qo14216y1g827r2tk3ck4av50w5cb5t361u6a27ji7no8vf9exag9antbdlbmwc2jctrd1adxle7vetrf5zg77gfzhy0icvj67jd4joqkq1ldeljfm49mgwmt7odypmlpuvrc5sat
+n t	04p0a30sm12y1jp1nn29s2wt3e349d4we58h5eg6jk7hb7qv9z7ai7auxbgqbrfc1ue11e4pf67gl2hvpiauj3gjkajrnlg0lo1mj0o7iot1pktpqmpzdrf3sbx
+n u	0tm17n1et5py5th7078hzar7bfwgmbhjmi1iiddj0yjpklppmgzsp9
+n v	1bi1pw26e46k5ap6ce6m3bmlc3yjppnyv
+n w	1ab3cm47x4qva34acpbqgcp7e6dgili8kidsj6gjjzjpmlohozbp55pmcq3iricsla
+n x	4r39hcrh4
+n y	0qh3an5e47leah0c40e5th1rhj1i51id2jabloflwjmlao6oq0crg2sjw
+n z	1ad47iecjmol
+n à	4xh
+n è	52x
+n ì	52w
+n õ	r4l
+n û	4pr
+n ü	jwl
+n ý	cmy
+n ĉ	m5a
+n đ	1oj
+n ŋ	rcl
+n ƙ	3fc
+n ɔ	ljtpld
+n ɖ	pkp
+n ə	6oz
+n ẹ	4wc
+n ọ	5q1
+n ụ	5rp
+n ‘	3fk
+na 	00o0nt0sc1gs1x324t2d52jq2s138z3hc3pg3xv4ef4mt5b15f85k55x661s6hn6pu70876d7er7nk7vi8ei8mq8v49109cb9zdartavrb6rbu0c9ac9vciid70dnqe06e7jedcelietif83frhg0xg81go0gysh4phejhlphu2i2gicyijdisdj8djggjutjztk54ke3ko1kval3vlaxlsjma5mh4mp5mx0n7wnf5nnco3dodgoqcp0dp95pgpq5oqe4qtwqv7rb3rberl2rygs1hscrshfsrqsxo
+naa	3kz9eba3ajj2k0enj0qkaryqsr5
+nab	605h41qlr
+nac	02m0l23vx4l77jnef6evnf4jfg9m2fo5ks2t
+nad	05d8ye9ufe2bh4alfk
+nae	852oux
+nag	2v75v364l7ug9zwaqsezhfx3gb0ibdntx
+nah	5v165iarrepqj3nmlrn0jpcnqdk
+nai	a1pgp8
+nak	0ug2yr3ug42n4j55hh66y6aw7gra0tcehhbyis9k8okovku1nado63s1yswe
+nal	02v0a00jn10c1hw1ys32s4c75us7jx834a5paj7bq4cutd5gdk3e23eevewqf50j22kcfli0n8to7yoekomdot7rok
+nam	29t7bh7gmb76fg3h0bhevixkjirlails6np4nvcoans1c
+nan	0t11fc2ik2sn3bx3mc5f45u462a76n7q78s29hta0rafjapubbdbcpbwgep8f0nfwfghzgs7hv1ix0j3ok0nkckkigkr0l3flgklogm9pmgfnd7o2qp7npwqq9xrccs0p
+nao	7e47te
+nap	3wv45x6607h0gogl0wmf6msdo44s1v
+naq	l1zo5as6e
+nar	2fs2vm3wa43y4m266jgs2kr7mq5nhf
+nas	0v91lh2zb5un7uh904ak9bp8d2vdz0fb4g1rgqqj1yl20nz6s2is9p
+nat	0aa1041bn49q5sb7b47h58vka3ect8gtth32iuwjwko68oebon4otrrkys63
+nau	2hnpu0
+nav	4qk
+naw	iilivrp61rm2s6ht57
+nay	2mi5u28rq9bea5caceb9adc4gjt
+naz	1yu
+nañ	kxu
+nał	g1s
+naś	sdd
+naț	35g
+nà	1p3
+na‐	5ra
+na’	jbb
+nb 	9jd9ra
+nba	h0mi93lga
+nbe	h3a
+nca	g40gvq
+nce	0ai10q3erovt
+nch	2nd5p17jf7xrkxpo3ls0d
+nci	0200ju3a5efaf0lf3n
+nd 	08g15t48g6cy90l9it9submpcv0dm7e7ejmhjqiorrsa3
+nda	0610ox0ri13q1f820y23w2pw2uw3ba3mr58i5cu6j07sj80e8618ph8yi9669ssa7mbc8bd3bw0cjldbwebseznf81fijg3xglhh5bhvwikyixbjm6jzyl6oldllqhlu1m73mnfn2xnjdno0oh9pahq7sqi9qwzr5arozsgw
+nde	0et16r2882pj35b3h446m69g8b08t4940blqbtvckucqud03dy0ejif7hfk7g4qhjgiojiuhjx1lsanltnshoioootpbtq0jr1vrf5sl3
+ndh	1jw7t2jzx
+ndi	03e0to1321vh2982qi3ho5lo6zf7vd8dg96zaumb22bisbrgcorcy6d4xd9ndibdrteiof1df69fi7gk0gzrh5fhd4irijm1jwrlmwmg3mkdnevof8qz6ranrcrse7t5t
+ndj	t1a
+ndl	1bh8p48xrb7vct3d41n7op2r
+ndo	2qq3l48pf9s5bbedrqgymhbjhexlxbm77mmsqa5t5k
+ndr	78990xe1kojs
+ndu	0uy1ih5he82cbhsbwbdbhfq9gwrh69hjuhy9im3k42l56n1znm0oqepcgqzur6jt26
+ndv	nck
+ndw	2q3
+ndy	t5r
+ndz	na1p14
+ndâ	dss
+ndë	dhn
+ndö	drv
+ndɔ	pb3
+ndə	6iuh22
+ndɛ	llm
+ndʊ	qkj
+ne 	01p08x0xj1791ee1ux24b2f62o23ae3om3qf3yp4fh4ou73r7r483e8fr8qg97kb32bt1cakcjgcsmd1cdrkdx0e5efyxg61gfjgfyhe0hrgikejgik6kkiwkmbl5nlrim42ml4my4na0nf7nngobbov8q6rqzjr5rrcbrvesafsh1stft2n
+nea	o24
+neb	6q2e8c
+nec	m2v
+ned	e5ijy6ny6
+nee	3mwb9pjlvjtqk46
+neg	0sx1jz2dm5f37scbfgfdxgk5grvknk
+nei	88y
+nej	2eb
+nek	4sk69d7plawmdcihhen7vprlt5x
+nel	1xy8kvb4nfs5gfemxzn6ip0k
+nem	6bo8raazlktjmsjn8noikpw1t5s
+nen	18b7a38pa9lj9seajkb1mbb8c2nfyzgj3gsihdri8yiotjsdm47mkxnb5oh2rh7szb
+ner	17t7xacxjd1yjq3ohv
+nes	02x2066sqcced4re0ef0vg2qih1oe1
+net	4pafyqgasii3ocv
+neu	hwi
+nev	6g6mo2nz2
+nex	9jr
+ney	ixt
+nez	6wk8q2b3f
+neɗ	3hv
+nf 	9qj
+nfa	litp1j
+ng 	09p0p21601e01mc2s346b5445br5se60o7n28468tj9zfa77anfbcobkvcrdczbdzbe51el2etgfqrg7kgfogo1htpir0j2bjnqm80moootara0
+nga	0pk1el2sb3je5cq5sk61o6z87d17p37vv8c78ki8yt93y9n29yfancaxub49be6btjd99diednxdz7e8eezqfk9gg6gtqh0ph8ohlhhx9i8eijcizdjd3jzul2xlk2lvem9imxjn5qne6nn4p1sp9tqatqx2rghrk1syk
+ngb	5z39iz9s4arzdntj6wlm3
+ngd	89p9hq9r1
+nge	17l3mb48z4si7407p88hi8kc8ve924axpb41brbbz9cs1d0re2ye8afkxgh5go6hpaijilnfltqmhen5cpa1rmusfasy7
+ngf	9t1
+ngg	0s21ei2v65fk68h7nw8bc9zybg7ghqhxjmf5
+ngh	1um844dcjiqy
+ngi	2mb65s70k8j994ya33bz8d8rfkhgn6gphh8thptl8bnh4p8lqdzrp0
+ngj	84t
+ngk	1ht2wx64uaqwbk4giqgrni1b
+ngl	1lx5xa9oq
+ngm	rzt
+ngn	go8
+ngo	3kf5t16z781z8ij8l591parob3yb5bfldh9fhqzhtxiomj4fn0gnh2nnqp4hpfhq75rqrszf
+ngq	88b
+ngr	e8v
+ngs	0vt1im2x35f57t49ika67aqjgklgu4i0p
+ngt	2vl9nl9w4muc
+ngu	0nm1j02xx3kp68o72oax5b9nby7f6mfqjgkwh86ikjjkrjzel3elr3lstmipna9p5qqvdrnnszk
+ngw	830fr1g99l80nror0zrqnt3y
+ngx	9l89vy
+ngy	nhm
+ngz	84l
+ngâ	dpc
+ngã	e7d
+ngê	dun
+ngô	dr1
+ngö	dnz
+ngú	eje
+ngü	doj
+ngư	1n1
+ngɔ	p9qrwk
+ngɛ	rsm
+ng’	d91q73
+nh 	1mi87l
+nha	5qa9jkf5r
+nhi	q0s
+nhl	8o5nc7
+nho	8am
+nhu	avxd7ap0y
+nhv	crmczs
+nhy	881dbq
+nhâ	1px
+nhö	pyg
+như	1o1
+ni 	0uu1fh1v428b2eq2kg3423bg3jl3sc4054g64w454y5i55ze6a56jd74c7uw8jz8lb93aa79agxarcb7eclleknf0jg6fh8whgkhs4i22ij0iw1j4gj7vjxuk5pknpl1blb2m5umten1wn6anmap02pabptzq9oqmfr2ir8jrcsrtise8spe
+nia	2bg9pla2icb6
+nib	9lqa5inh6
+nic	2ds34l3wt45viz2jw0
+nid	0680m058df8foh3
+nie	19z2bd49wbljcblfgy
+nig	49zbne
+nih	3t04184iikalkn2ryz
+nii	sngsrr
+nij	prq
+nik	2fk3uu4iw4tj59q6oa6wecg4dbsgjwit4ksqsdz
+nil	5qe9tkdbknu4q9i
+nim	38c3ul41j4ih9eqdllfcoks9mscr3u
+nin	0nn1er25e3cx4bu54j5yt65n6it7b58tha6zcs5d0xe02e4uejfetkf4yghbgpai8siukjdvkbxkxolfllkim91mu5o4oow2r99rqzs2kt22
+nio	07dg65
+nip	gkzl02sd0
+nir	4ydb1yl11
+nis	55o7km8pb9789jyaa2mwmr84sfb
+nit	0co20s37q41d6wg9q7jgyoonozgpums76sta
+niu	2hucfdm5b
+niw	kvcqbd
+niy	ad9o8w
+nič	3xa457
+niň	ckc
+nių	fgv
+nj 	85j
+nja	0x83qj3z04fa7bm82t9ipjn0kn1mm5
+nje	3pq3y44f2dishxoklyqan
+njh	kz9
+nji	2ru83hbvcg24imliuqnsioraq9hrkx
+njo	3mufp8
+nju	3ur42c4k3g0nkro
+njà	jmm
+një	dh7
+nk 	o7a
+nka	3kl7437fv8sg9e5bzsevzh9nhk1hpwi8giybkyfl6alevmsvnkao98pu1qrqt0o
+nke	5kt7008l7b4ziu3
+nkh	7znkaxn5z
+nki	6br7lzc8vli7
+nko	njppw7qp5
+nkp	hfh
+nku	8nnb7glyho7vs31
+nkw	5q4
+nkä	c89
+nl 	9i2
+nla	6n9k66
+nle	e1y
+nli	4e756268aa9hbs1kcz
+nlő	6e4
+nm 	ahl
+nma	2696mgclzggslq8mi0o5prhks3b
+nme	cn3mqnrfc
+nmi	7klo6xs5z
+nmw	sia
+nmɛ	plv
+nn 	agnd3we04jigjqp
+nna	3d13o87tc8vn9zxc74e37fw8go7hnhi8ajenk96lclls1r8fsko
+nnd	3imjyd
+nne	0zi1cvcs4czmdxpjp9
+nng	3mnftf
+nni	lias5g
+nnl	d55
+nno	22v6xba0ec60
+nnu	i5kkbjlerpkh
+nny	0tl2hg5flbim
+no 	04t0dm0he1wm2ew3q53yd4fo63r74n7ce8f78qb9zpaqhb2fefdewbf5bfwbgdbhfchp0j2pjwykm2l6rm4ams4mznnuaqb0r1qrhqrojsc3sys
+noc	pre
+nod	o0t
+noe	d5m
+nof	9xob2p
+nog	3ux44j4jhcwwms5sig
+noj	ppo
+nok	8o6ay8b6ce28l3znkqpvtt1m
+nom	3u441q4in8ky8wta2bcf6e3en65or7t45
+non	2105ulastc9hessfvwj6yt2a
+nop	ps5
+noq	kxyriy
+nor	b1eox3
+nos	3sd41t4gm6q6ca1kn7
+not	nyn
+nou	6t4
+nov	3w841v4i5
+nox	rhp
+noy	ebf
+noś	2ck
+npa	g6eo3as2j
+npe	mu3
+npi	o8h
+npò	an8
+nq 	87z
+nqa	oa8s4b
+nqe	scw
+nre	gvkjuv
+nro	gvsk83
+ns 	0cf0ya4br8v29pvai2bnhctbd31ee8f4qowi
+nsa	3a95u864jalzc2xe8rg2chamkz0l2wmb5mwd
+nsc	18j4dkjry
+nse	15l7vqbscd6meiwl34qvq
+nsh	bwmitfl60qty
+nsi	d8xg34h79hranjzoj9
+nsk	8vsbpue0akpv
+nso	54n7z691tbwfh5p
+nsp	1b6bsb
+nst	0fo0l73vn44449x4lfcxcjuxks0
+nsu	bu3
+nt 	0ad0xg37p6bk9l1amfed8ff3ieloddotu
+nta	04k0fn0ky0uj14j22q36t3gt5jv5pz63k70w7gt7tu8dw9duau9bj2eguewdf64g28haqi0bj7ak4al85m2mmfhmmwmsxo3kofhrc3s25
+nte	0130b50hh0zu17u1w72xl33c6dv90y9z9am4bb0bqnctqd22e00eh0ex1f2ig0bghohjfm3nmc7obyoqwouqqwn
+ntf	n5d
+nth	1f17vmp4xqrf
+nti	0bs20gfedg4nhjqi5ymden7no7oou4p4fpt3s85
+ntl	1csb89fuxgdvptm
+nto	0440jm1xn7bu7umf54g2wi03l9b
+ntr	05q0dz0kz13j22t33yehsf7bg4fm3hmqyoexop0ox8
+nts	esqlzlonq
+ntt	ka2
+ntu	0qg3655hi6yd8c58l1b4dbd9bthfdpgmpgwah5ihlnirbl3ondtodeooxqv6sy3
+ntz	of3
+nté	15h
+nu 	2si33p3uv4304ll6t2cbpfirhc9i5jinckf7le3malnwcoduomjp29pguq5rrey
+nua	lp4
+nud	rbb
+nug	soa
+nuk	diykg9plb
+nul	14sd96
+num	pak
+nun	1bs2am2rs6jqabgayqco2igpljpmfupd9pjn
+nuo	ffw
+nus	gmz
+nuu	9b4paf
+nuv	pf3
+nuw	kbi
+nuś	sf6
+nuɖ	por
+nva	8tq
+nvl	lld
+nvă	371
+nw 	i6s
+nwa	5q5f0rhi2t5b
+nwe	5k8hik
+nx 	9kc9qe
+ny 	0av2ct6f56rq76cceockaou1py6
+nya	0pl1j42ot5c75mt63272c7tp8ie8r79759tubbhdctersfw3gc0gjhh42hs1hu0j8zk28keol7olranslp8bp9kpocq7vrtn
+nyc	2dr
+nye	2pf5k96ci7288nob47fyghdckealz2n6xp59pei
+nyi	2r46cvaxdbuagz1hpmiuylp2lsqn3tp6upi2qw5rjr
+nym	2gx
+nyn	q5b
+nyo	921bckfx6h73hwuip9q2msx6
+nyu	hfbhtfrphrzj
+nyň	cjd
+nyɔ	svj
+nyɛ	pg3swr
+nz 	83x
+nza	1x78s596qb3lbcabyph0vh64hpe
+nzh	9vw
+nzi	7yu8im8n9b7whsyocj
+nzl	85p
+nzo	hbwn4e
+nzy	r11
+nzö	dsn
+nzə	gwc
+nzɛ	loo
+náb	chx
+nár	6ryccg
+náà	516
+nâ 	okx
+nça	0ns
+né 	6s0cax
+néh	6tocbr
+nél	6fz
+ném	6wj
+nê 	4o8
+nên	4rt
+në 	dfidsi
+nì 	4w8
+nìk	52u
+nìy	4xe
+ní 	4v36ppcfpj9j
+níc	6vv
+níg	511
+níh	6xxrys
+ním	6ux
+nín	4ya
+níp	51a
+nî 	do2
+nîn	4ul
+nú 	4y9cfcpo2
+nûn	4sl
+ný 	cc5
+nýc	6tycct
+ným	6t0ccu
+nāc	nzv
+nāl	o2a
+nāt	o1b
+nă 	31l
+nća	sfi
+nės	fe5
+ně 	6qu
+nīb	nyl
+nīg	nxv
+nı 	25c6le
+nın	29e6ks
+nța	37w
+nɔ 	i50jaqkfclekpi6rs5sqq
+nɔn	kh8
+nɔɔ	qfp
+nɔ́	rv9
+nɖɩ	qm3
+nə 	6l7
+nəm	gz6
+nɛ 	i5wpizqe5qmwrs2
+nɛn	li1
+nɛɛ	sry
+nɩ 	qfh
+nɲa	i6fleq
+nʊm	qjw
+nʌn	qqs
+nḓa	n3y
+nọ 	5qu
+nọd	5p5
+n’ 	j9k
+n’a	i72k8y
+n’c	qc2
+n’e	kag
+n’h	kam
+n’i	i6l
+n’m	qca
+n’n	q8p
+n’o	kda
+n’t	qas
+o a	00d0d40ia1vk3fa5wj63p6xf6z477r7yl8d68nl92h9bta4yas5az9b7tbhlcbsd9ldp8ecdepbevef37ffjfpqfuig0fg8lgxdhifht1ipij2kk7vkf9kqjl59lukm1gme4n2tnibnppofxphpqcrqy3rekrvvsbwsp6sr9
+o b	72g8ds94gbgjc19da2emkft4g8xhqgi5ek3hl5dlqqmtgnhppmir2lrgurxssgrswl
+o c	0j81t81zm76b7ye8jk9gtayxfp0g4ijikl6fnodqakroy
+o d	01g0gx1v32cl3rg42f4ge6un8339bybeycgies6f2hfv7fzdgaoip8kfzkm1m14mzhoispmprhr
+o e	0490en0i41xg3l98lg923b4xelpf3tfo4fsug1ggbuhdaho5k1uka9khmlxcm19nbrnggphwruosjxsrft3r
+o f	0fc3k67a89gmeqogd3h3ti7jk19l91n4n
+o g	8ifd94ftmg92h2akijnhgntape7pklsj7swit0t
+o h	1so1x22n83nu77w9dgbd5enuh2ej0ujx0kl5n0oovwplcrxnslwst0
+o i	0861ww3lv3pu3y84f05nt72m7do8fu8qt9bla46axsbalev4fwtg45hh3imzkm8l6hlo8mt1n0hsyv
+o j	2jb3of6xydaofxvi4upkvrzksfw
+o k	2mw3id3t94374k07237za8d19cta3gassazsb75bhmdp5eo4exafh3fjgfu3g8qh0eh96hfeht2i8iiizj48jxpkg3kq0m0bme1mtxmzpn9vni0nswpbcpo1pvxqxcrfnrn9rvosdfsidstpt1p
+o l	2rp7x28l99629egb4gdabdt7emifgmfiyfseg80i6mkjfmtin5kp5ppllqcnqysrpwrz2sve
+o m	5q263h72b7bt7wu8gn9399c2aq2ayvbfqdc9dufenaew1f76fsbg8mh60hf9i6zimaj2vkfql9algjlpqlwamrfmzmnd4nkunozpkxq97rj7rnlrwusbysjnsuut53
+o n	0lb1tm2122fl2qb3cz3ke3q83yh4f95lz5zq66x6pz71c7bw7yp8ff8l491baqoay0b4mcafda4doeemueugf7jffbfrqg60g9eh0hh8vhf1hr7inpj12jl8jyrk7tkfpl46ln0lykm5fmvpmyln6vnj2nr9p5ipgvqaer0yrhcro3rtksi6srcsyf
+o o	0dk0jo1y92e83x242x5rl60a81q8n596ib6xergf86fkaftbg2hgbrhezhotiqlk7ckrrla7ng9pusr25sousye
+o p	0410ih1xa2de3tg40b4je5w965o6ra82a93na32akkb2ebeicbhdt1eiferley8f5dfgog4mj1akn8m4tmc1sdv
+o q	0ou9dh
+o r	2hpazzchygtcm5gsib
+o s	03x0el0h91wy2e03wc41z4ly5uo66l6sf7c59eiaqbbahbf5cc2daqdrdeh3enteumf6kfu6g57garh1ok4qk8kkkvknbliglr0no9of1pkrrforzgsapsuzt3j
+o t	04g0dj0hj1tu2i63kh7ca945al9beqdq8ec6emef5cfgpfrkg85h3bk4vkjzksnmzuotjpi1psfqt6ridsbe
+o u	2f560971q8hc8qa9fhb9sbgfc11heyj42l51mken4brqe
+o v	1r36rg75ocb4fiafm1knlmzaq8fsnm
+o w	2et2r93fs3lj7wx8p09e4b77dbtdsdfozgb4h0tilek31kl8mvvn29pnwqnprowsndt0z
+o x	9c3
+o y	06c2li5ql62o71y8hq8my92bawpb6selofj6frjg7jh6rhj3ip2k61l7umxmn92p26plwr0hro8sk5suxt43
+o z	2fz6uf7417z7b2bb7jkrcn4ksev
+o à	0jl
+o á	f4u
+o é	pob
+o ó	f7p
+o ô	dsl
+o ĉ	m1z
+o ł	g6x
+o ŋ	kl4
+o š	gdm
+o ƒ	kir
+o ɔ	lompiiqrj
+o ɖ	pj2
+o ɗ	3p2
+o ḽ	n38
+oa 	2px7bqeb0f34
+oab	e9u
+oag	fwl
+oan	32d7967qplv4
+oat	354omv
+oà	1sz
+ob 	9ii9qf
+oba	948g93hm1lwenkwr1zslb
+obe	973chfgya
+obi	45y5q6hivs71
+obo	2dk3r33za4fz5m36qw6zc8ek97ucbvhpuknylvspn8sna
+obr	3ui42tkt7mdr
+obu	8o1b7fhmindz
+obw	nit
+oby	2i8
+oc 	q1y
+och	2hb6u58ssccxnqjpqf
+oci	03n0bk0kg11s1zo34j6vj90pcc0eglf1hf6afh6fk1m31o07ov2sfx
+oco	fqk
+od 	36d5sq67y9md9t3ap4cx3j3slrd
+oda	01h3v541i4jq59nf3bg5t
+ode	17ff8nhg7ks2ofcso7
+odi	4kn6x2fxmgev
+odn	2f23ty4264ie6rwcc3kq5
+odo	06a0hw2gq5m1pjz
+ods	bst
+odu	3w144d4kv6uhcfihkg
+ody	osh
+odz	2f4awckkf
+odë	du8
+oe 	guxhttltc
+oed	bpk
+oep	4d6
+oe‐	i18
+of 	08o3lb4849as9u4bln
+ofa	b2o
+ofe	fk6
+ofh	mzw
+ofk	9fw
+oft	dmm
+ofu	7z5
+og 	3s140h4ft5w2cqdcypdw2e6gewslts
+oga	2sz3oc69jea0lzkmso
+ogb	4z2
+oge	5rdcwvge7
+ogh	sj0
+ogi	3iisif
+ogn	1w0
+ogo	2i76dsfxagaj
+ogu	fb3pltriu
+ogw	814
+ogy	6dy
+oh 	2vphw4
+oha	k6d
+ohe	5n6dhcq6j
+ohi	enk
+ohl	eo8gcf
+ohn	1cn
+oho	es5hg9
+oht	c93
+ohu	4yq
+oi 	pg4q1gsuj
+oih	hza
+oik	c1p
+oir	154
+ois	c59
+oit	0xoc8q
+oiy	5bi
+oj 	3we42k4kclztppz
+oja	2np3wj45l4hmc7v
+oje	3oi3s3411cdmfei
+oji	3t641b4itktq
+ojk	psd
+ojn	m38
+ojt	pww
+oju	44w4klcgzpuo
+ojë	dkz
+ok 	5xl68f6co7rwauobd2cfqhgrhyjjlzjrqmqupscpz6
+oka	2q13c37ao95bb5ubk3c2qesffk4ge1ijhpu7syy
+oke	5lv95qajzbv7elyfy4g8fil0pvn
+okg	fwzgec
+okh	81mbazk6bspb
+oki	3dz55391nfbqhh4
+okk	jjk
+oko	6wq7bj7s08rx92fe27en6fiwg9qhbziqkp50pfipn3qd2su3t4n
+okp	5rzpi5skj
+oku	8kd984aw1b43fifhlgklel4hn72nejsxp
+okw	8n7bajdcgfj8hninl4t2v
+ol 	3j89l29qdejnjy1lz8mjemp7
+ola	2682vc5836m282o8qz95ycotdateo3fp3ft8ga1grfhb7ho1kbhnqxp7hq7wt5o
+old	cu8d6u
+ole	0s05e16txbzyfoigr2hrvkbbnsgq9br57
+olg	6dnmpz
+oli	56f6rj7zs953bc2c78gk6k9cknsmvwprg
+olj	3u242v4jbkrl
+oll	c4xesagf2k0srdu
+olm	2a86ivaabcoa
+oln	2cu6v7kri
+olo	7788p792obaccgqelufjcfreg9jgvnh85i5iilrlcsmzcnd2qdtt1j
+ols	mt5
+olu	6j68pua83b7zek1lex
+olw	2f0fng
+om 	0cs0o23r03zf4944fi7rz8tcautbmdcalcsgcz9dwfehkf09hfrhxcjkslucmitoxsqoa
+oma	1l780m8l2a1wc66db5fg8gnji8pkcskh2n66nskpgnr6bt05
+omb	7dd8d094fbyodeadl3fnlntqr2jt3z
+ome	80ze0yf93fgkkeisttt4d
+omi	3em95jc8jffgruat5z
+oml	oq8
+omm	13hoyd
+omo	0770om96af9ifj1ge3hgolznt2c
+omp	8s8iyz
+oms	0gbozc
+omu	b1nc0vfiuhn0na6ndosy6
+omw	fn9iycshg
+on 	08n0xk1am1zk3dl54q5so63g6ca77q7rh8wfa1uaf5anoc1ed5ke38etwf84fzah2fhfghtwi7eizzjhtjqrk11lfmlzumjqosnr3lre7sdlsn5
+ona	00p0au0jw1291lg1yt2za33s4434a54mh5yl77u7s3993alabq5cuud5hdmddzqed7eprexrf5efwig1hgabgvriunj44k93nbcnl3oeqoo8otzpxb
+onc	s3d
+ond	06w10v1y43k247qamibn8bxjf98g30hj8iu7jytlvop5oqa6rharrdt29
+one	03c08z1v27rb8xln10nsvob9prxsgf
+ong	1ej1s05ti6387p69329is9rla1jaqgb16bbabzhdc6eleev6fjsfqyg9bgroh9thr8hvmimdit5mopnlynsbp5tpffq8ermfsxy
+oni	1hb1xx7d3gj6jzqk6zn4onnnr7fsra
+onj	fmng02qdi
+onk	73p8l8b50l8qn6npuqs66t25
+onm	s7isml
+onn	0yiaknhomk2pr9bs5p
+ono	1zvhfum74rh5t48
+onp	g3b
+onr	gvtk8z
+ons	0b70zj7wg91vajlbtxeemh5mkt5l37m4xnsnovaqvm
+ont	06o0ko0z320f4c2al5br5eihf66g3dkc4l9cm3iogtov0t5f
+onu	6mspmb
+ony	2ea5kw79dhjoou2
+onz	ockr1i
+onɛ	ryx
+oo 	3ms99ijh4jzsmj2rtbsodsq6
+oob	687
+ooc	9fu
+ood	9hn
+oog	e90
+ooj	3m0
+ool	jlb
+oom	jhq
+oon	4cp5yu9fxbqtc6iji8jqsk41nk6qvor7gt4t
+oor	3l747obnge86k1sriz
+oot	3k3jjcjw9k0pk7i
+ooŋ	q3e
+op 	476bnvhhtqtu
+opa	fy0prft18
+ope	954c7mfxikcrnq3
+oph	et8gcj
+opi	g74
+opo	979t4l
+opp	d5ijm9
+opr	203m7w
+opv	bry
+oq 	o64s27
+oqa	kwc
+oqm	s5r
+oqt	s7n
+oqu	a73rix
+oqë	dmp
+or 	03108s0kv31d48l58mcsrd0idjmdyfe56f56g67m3cmgoolaos3
+ora	0ps1gh2it4155cv6yn8e0cn1gf1kqom7rni7
+ord	481bmg
+ore	3ma7npcy3dmne6wk0tril
+org	d5y
+ori	06x313f87hl6nlj
+orm	cwt
+oro	5mydqxhj7nidrdgsp2
+orr	9h0jpnsbb
+ors	cvf
+ort	bqx
+oru	287b0vhkc
+orz	2fj
+oré	cdy
+orí	4wi
+os 	0020gs6fp7ub9my9qaaurekbevaf1qfabgkhj4nmtjob4
+osa	2qw80093bgl8
+ose	0fg71t8d4b38d7ydgzeryft6ksllrtnn5oztpth
+osh	558sze
+osi	56g5ox6mb7d4823bs2d6yfjfg1yh7ji5liwc
+osn	3vh41w4i7
+oso	2ib43x6xu964chiijfnru
+ost	3ql3z84fc6pv7sgc9xkm9
+osu	963
+osv	b3u
+osw	aig
+osy	60dak2j61
+osť	cdw
+ot 	5ws6di8xp9i99u9asdbm6d40e1shybmu0nwbq0zqs5
+ota	3ka7o494heedhctjkik36k7ws2ot3m
+ote	07r0cx0md12x2kx98mah7atmehfez5f8sg6tiqnlqim55mempdhpv0
+oth	0bvelwftugagk6gq5f
+oti	3jb44z96yfd7
+otl	eoxfsqgetpv3
+oto	3j97ad91uhi4k0mki3sk7
+otr	21z7bxks8
+ots	er3fsaomlr8u
+ott	6dtk6w
+otu	5qnofrskz
+otz	ofy
+ou 	0ib0ze6qh87naf1cfxf3h
+oua	ps0
+oub	9oz
+oud	9k9
+oug	mjy
+ouh	88m
+oui	pwfq53
+ouj	84m
+oul	9jv
+oun	0evafboutpap
+ouq	87f
+our	115
+ous	12f9te
+out	0mu0yj9u3ag4
+oux	83w9sr
+ouz	85c
+ov 	cd6
+ova	3rk3z44gw6tz7a2caqe3uko0
+ovb	sjm
+ove	4l8cwid6hkr1sbs
+ovi	3vg40y4l3flbksh
+ovn	6vscca
+ovo	3sw4214hjfklkj1kpc
+ovu	isy
+ovy	7e8
+ová	6ri
+ow 	3nwjfgjz2
+owa	2dd39zk7bsnt
+owe	2g8
+owi	1du2btfkt
+owo	1m82echden0kndg
+owu	h13
+owy	2hw
+ox 	9lx9qc
+oxa	jn9
+oxi	ilo
+oxn	85l
+oxo	rde
+oy 	a2rebe
+oya	57i
+oye	832t2q
+oyo	7x8935pves1q
+oz 	6ap85a
+oza	95n
+ozc	890
+oze	hpirq4
+ozg	8bw
+ozu	5oa
+ozw	960
+oñg	fpz
+očn	cgp
+oľn	chc
+ołe	2fp
+oło	g76
+oŋ 	pzpqti
+ośc	2c7
+oši	o1m
+ošo	gea
+ože	6wpcfl
+oɔ 	rzy
+oɖo	kln
+oʻl	549
+oʻz	54x
+ó 	1mz
+ọi	1nu
+oṱh	n2p
+o’ 	j9p
+p b	clg
+p d	4cl
+p k	q5i
+p l	jl6mro
+p n	68t
+p o	0qr5di
+p q	ad7
+p s	ju5
+p u	hvt
+p v	4bz
+pa 	1h52wu5de5pr7he7x9ag7byre5femmfxdgm5gp9hjpkv7l58noho38ppvqgcqpyrf4rwgs1bsli
+paa	as4c7pe5zmkaqeh
+pac	azao79qdr
+pad	1j65ck7s8a36gr1qk1
+pag	1lr5sm613a05anpetpfexgn8izkme9
+pah	685au8
+pai	98tmwb
+pak	60m66m7eya6jezwglugvej6elahmehntrqiiry1s58
+pal	7l8ad1l9rpu6qamqhdsg9
+pam	62m7rua3jaucb2ybh5hbbj47l0ml7bm8jnzqpvst1v
+pan	0wh1fm2tx5tl6127by7ly7om9yramkapfb06bdydbietaezffkoghfgqvhhmj0vkvll6tm8qntho5bpnhpqhq1qqaxqlkqsvs3vt17
+pao	9of
+pap	64ha37o8is3x
+paq	o39s0o
+par	03l0kk10b2053854qd66k7pgavbbf0dl5ehaewef5afzggltgsuj4om76ma9ohnop1ps4s5w
+pas	68k7flamcarvb1cfhggr7kximtro2ss0k
+pat	0t22pr61b80paqfewvfglgkcguihyrkujl8lm8mo1roayq41
+pau	c5mt3f
+paw	kuipgaqd6
+pay	13v7gca6go81
+paɣ	qh0
+pe 	5r191rfv6h5shjrnptpdrqk7sdr
+pea	r82
+pee	qm7ru9
+peg	r12
+pek	be2
+pel	0kx0w95j67v7gebkcqmoxnrc
+pem	0vm5ffhidrpg
+pen	06t0es0nr0qd2zq33n4bj5ec7xmejhf82gimjvanqbohhs8z
+pep	hl7
+per	0150bd0ke0ph0z21l51wg2ua31j4aw5ca8xiboxc3wcvbd36dkte3zecxf2egmngvbm1wnyiodvoworbasgl
+pes	95khc3odbse9
+pet	bzac7le3hog4
+peu	144htu
+pey	ahy
+peł	2gj
+peɖ	kku
+pfa	my7
+pfu	n39p3a
+pha	1o28lkb6deqvgbiinhn6lrrb
+phe	8r4eo0gcinct
+phi	8r5b7on8o
+pho	b9c
+phu	80kbas
+phâ	1t3
+pi 	7gsah5b09kyco56oq1qtds1x
+pia	7cbpqd
+pie	22m2h2g4pnv8
+pig	gvi
+pik	2uo7khc12muf
+pil	nyfpwpqdg
+pim	mrl
+pin	5yq64s9x8eyzgmuiy8j3aq13
+pio	q0v
+pip	7jto4vs2h
+piq	o9g
+pir	7db7ijb0iq29
+pis	kz2oaooqf
+pjh	kwm
+pjü	cq4
+pka	l1i
+ple	07nkesm53mw0po5
+pli	36c
+pln	6x8ch6
+plɔ	pm6
+pno	krg
+po 	95chfnk80l5uph5qtmt1b
+poa	onf
+poc	nsm
+pod	2eo3w644i5xv6tacdgf8og52j70oelpkj
+pok	l9l
+pol	2wa3xk6tfce1fxrgcngmqgtfkpa
+pon	7ri80496lhi1ka7
+pop	2hs
+por	0340m54l4cg7f5im33
+pos	20h2e53uc4234lbkptmupozu
+pot	2203jv44y4kukd5
+pou	11laf7
+pov	6x7cgc
+pow	2e6
+poł	2fq
+pp 	jhajuk
+ppa	grirfk
+ppi	gv1
+ppu	gpc
+pra	1ip2be3pi3xt4eg6uyamdcf0kltsf8
+pre	0580kn20p3333tf42l4iaallccyehqf59g56kncm4co1eof2
+pri	0fe0lq12b1jy1xo3243rc3zd4g9bjvcdodkufbnkn4m3gohlond
+pro	02g0am0ix10j1wu34m3sk41l4gn6qzas9ceeef3ewzf3rg1nktom0rmcsod7
+pru	1at
+prz	2c9
+prá	6psc9q
+pré	143
+prí	cde
+psa	fgr
+pse	opn
+pti	s8m
+ptu	30wojw
+pub	or2
+pud	9ol
+puk	hhk
+pul	a51bjk
+pun	0r33x044x4lo5g565caqkbcydm4gh0gp3me3s7g
+pur	hgioaioo2
+pvo	brx
+pwa	h7xrl3t5p
+pwe	kd0ro1
+pwo	aja
+pä 	dvu
+päl	dux
+på 	8z8csud0zdxg
+pès	al3
+pé 	4zj
+pë 	dv1
+pëe	dpt
+pëp	dpf
+për	dfm
+pòt	alj
+põh	r9o
+pār	nw8
+při	6v0
+pří	6sr
+pɔ 	kdv
+pɔk	keq
+pəy	quk
+pɛl	pdu
+pɛt	rze
+pɩf	qio
+pɩw	qlo
+pɩz	qjh
+pʊ 	qjs
+pʊg	eaj
+pọ̀	4z4
+pụt	5ni
+p‐t	i13
+q a	aahicdo94
+q b	8arae3
+q c	86vo8ps56
+q d	879s52
+q g	86d
+q h	6lja98s4m
+q i	iehs81
+q j	o6j
+q k	o7ks23
+q l	s42
+q m	s4e
+q n	89g
+q q	ae9oa5
+q r	o9m
+q s	893
+q u	9al
+q v	6jr
+q w	oar
+q y	88xo88
+qa 	5bla78o33s0u
+qaa	9e0
+qan	4sna7sigro3ts1l
+qaq	s5a
+qar	56ps75
+qas	kxwo9l
+qat	5bfkxe
+qay	9hds7y
+qañ	l1y
+qda	9h7
+qe 	kv8s95
+qen	kwv
+qer	l1m
+qha	kwioaf
+qi 	ab5sbl
+qig	54rabk
+qil	55ua7a
+qku	s8n
+qla	56i6jb
+qlu	a8y
+qmi	o3zs2l
+qo 	sar
+qof	9a0
+qon	5a0
+qpa	o53s5u
+qq 	iay
+qsi	o9t
+qta	o4ss3t
+qti	adao8f
+qu 	6nureg
+qua	0cp0j31tj1zjei1owf
+que	02d0hn0yeedtf2v
+qui	04w10g
+qun	6ihrgg
+quq	53r6hma72
+quu	9er
+quy	1mr
+quô	1ps
+që 	dig
+qër	dlt
+r a	06i0dy0oi1ba2b56ot8zgcitcu1d5je0refif77g4lid7mktoptow3
+r b	1co28053w6hxabtcibec5oxz
+r c	mnt
+r d	0ll11g19h3dx4a35bebq0cnzctsdn4dzgf7qg3tigmjpq
+r e	0mv19p4d18wybqkcnacsad0pg3wjwmq33
+r f	8y8csvd28dyl
+r g	19ke32
+r h	0ic17c23a48b55c6hz8tucj4craczde2oox4
+r i	0ma1dg54u6ob8yccusg4vienmimov6
+r j	fflnzz
+r k	1ki3004qacw6d4pdysfh8mkhq4eqrs
+r l	107d6ee14ehtfepm7mmml
+r m	8yubsud56gmwmja
+r n	dite5qglejilmgy
+r o	0g31ci8wdcsnd1oe31ow8
+r p	0nddndfdvglroi9
+r r	8twcrwczxdxq
+r s	1918uocsid02dyae87eh6ib8js5mjcop2scf
+r t	0d02aq8z1cwld6neb1fdng6ziifjwamm1nv1oupsco
+r u	8xgcv3d2ymhm
+r v	1c22a058p6n8
+r w	1crcov
+r ł	g2u
+r ş	25o6id
+r ș	36a
+ra 	02o0ji0rt1ev2242mk2u03553cl4104te4w35b75d85ns6bh6y076l7or7vn8c08ux9ffawkbhzclhdhtdqae5xegnextf3ag3mghcgs9hjahlthvni2qib6j2aj95k8fkt0lckm6wmb9mmdndxofmoqrps2qplrctsip
+raa	0wv5iz9hkbs9jsqpxorcu
+rab	5yxavdeszez2j4ksee
+rac	0722ej6wsejtf8c
+rad	3vs4274kkbgah1g
+raf	1cx4dgcyi
+rag	8g9fywni1
+rah	75l792r5l
+rai	11z79vmpa
+raj	2gobhwchmlzx
+rak	0vs1lq26v2zd45q4mm5805jb7c87uzbkihzxkywsc0
+ral	0f93n5jjpjznmbyoj0ozo
+ram	5qpa28cpph4co0x
+ran	0mj0pf1ey2i92ug3sa40f4gq5by5wt6436sl71a78f7p78bf8fy8xoaiob13bcnccwekuexhfhwgkigrhhxalf5lj7maimlvqrrreas7usf3sjd
+rap	1ku61gm8xmpt
+raq	6n3
+rar	0fm0ne35p7dwf1aoevomi
+ras	1kq4pm73k8zi9ghalbbipdlzg3oglqj5tnyso9bs7t
+rat	0g80w212o59e5ggbgsdmwi05ogcrat
+rau	mvr
+rav	3pf3xr4ee6w1al2cezcxxd4oe09klq
+raw	2bkabui5n
+ray	3eb79l7lwihej1o
+raz	21a3rj4074hxkrz
+raç	0lw
+rañ	kzh
+raŋ	qu5
+raŭ	m3y
+raž	kt2
+ra’	jcd
+rbe	1cl1gc2934s88ylcvod3je0wjui
+rbu	0v1
+rch	1c457fjtm
+rci	9ev
+rd 	bn3js7
+rda	0jrcnqf5uk4ykb3
+rde	17y28s47wbibbr8sfd
+rdi	bnyd6j
+rdo	sfp
+rds	r85
+rdz	ny0
+rdõ	sdy
+rdı	24o
+rdə	gxs
+re 	05c0ay0nb0y41uv28930d3c43ih49l4o65kb6ay72e8eeakib0pbozcsdd0ddi7dwle7befof78g6whjejxfm3mneooc2owdrbgs5fsbhshp
+rea	31nojo
+reb	3613s54jn
+rec	00b0on16535u46ieu6f7ejoxm1qo8ls12
+red	3t241p4h1bpokng
+ree	0a63ohk0fotc
+reg	bkzgqy
+reh	77k
+rei	0h8175f26fgnk5onje
+rej	ch4dfo
+rek	745abqguz
+rel	0o513z1dc37l8xmcuwd3ae24epifufgaxgudmg7mzzo2hsbf
+rem	0ok4lcksr
+ren	0ff18i2x83l548j7907n78df9oh9vlbrkcu7d21dzye96f9vg3cgjogqkjs6m4vmhqrd5scism5
+reo	7c9
+rep	30mgkgojy
+rer	8injq2n55njk
+res	0210ba0ij0zy20a36f6xhajscf9cvxd2gdngeepezzf3kg3ym5yoe5ovxsbr
+ret	25xamwcqpcyzdweed1ge5o1dobl
+reu	hu6
+rew	k43
+rey	rjd
+rez	70b81j8jc
+rf 	1ah
+rfa	ie2
+rga	0u91kc2zy5h97sfbitgmtgua
+rha	0px5csp73
+rhi	p5esk8
+rhu	bbxp44
+ri 	0rz1y829o2pl2yg32u55t5hu5mb67k70c7rg7yx8w5ambax8bfzdiqfafg5agnkgomhh2hogi1zi73j2dk49k91kqal0xmp3ne7ojcqn1rcmsew
+ria	04o0l62132n9eilf6xgotohp
+rib	1km
+ric	1dy31hm41os6
+rid	dyer8e
+rie	ff1jqfo1uoz2slz
+rig	08v5ai
+rih	8xecudd2lnj5
+rii	c88rak
+rij	480
+rik	0ux2oo73q7j9bklned
+ril	33w6plclpgrqmep
+rim	06n21u2uy3873vy44ba8vdhfez7g4yksem37nkzo8qop6sc1
+rin	0x32523403e74c94n953a5ax6kn79q7faaexbpccmacvgd1bdn5f0efcggfvj5fkznma3ngrsea
+rio	0ml1z5g3ksld
+rip	grbsej
+rir	ayfhrlniw
+ris	57c7geadkdioni4sgn
+rit	0gc1451v0cy5d44fzeowvr9r
+riv	3793v64j8
+riw	i83k9i
+riy	26d3fj4tr7k99fji4hjanjz7k9zlc2rgt
+riz	70uhpknjv
+rja	5ic
+rje	8yw
+rjh	kxz
+rk 	ozl
+rka	0ud5h79dakuysa6
+rke	24c4npcyg
+rki	55ha99
+rkl	90v
+rla	57qclt
+rle	25jcq0
+rli	0wb1df5hgaaxcyaooy
+rlo	oq4
+rlə	6kf
+rma	0uv5hpcpis74
+rme	290
+rmi	4cm7mkbrho82
+rn 	e3tjpz
+rna	8yae46
+rni	adfoyz
+rno	s6z
+ro 	1kf1xw5mx70i7yb8dz8x99b6avtbghdqwev9fwdg26gu1gwdhj6ht9j6akcwm1mnfsoe6qq8rgvsjk
+rod	2d13vi42g4ht6r5cbckrf
+roe	huc
+roh	dkx
+roi	0xw
+roj	dlg
+rok	6xlsuq
+ron	1iy1s12g24dc735atgexdgj7mlireusnk
+rop	204
+ror	dmo
+ros	9wx
+rot	07s0ds0me14l37b4lsatnejbez6f8tg6um56menq10
+rou	0gh9tmoyb
+rov	4ud6tu7cycbbsnc
+row	k82
+rox	85m
+roz	2hh6rmcc9
+roŋ	qtj
+roš	o1p
+rqa	a8k
+rqi	aes
+rra	sow
+rre	jq6scasnp
+rri	2719fqsiy
+rrn	jqt
+rro	skg
+rs 	0gk12cbsy
+rsa	3ct5ju
+rse	074g7a
+rsk	cw8
+rso	01c0fw0zd1yx31t90ibqudmfee0f2qg20m75o01
+rst	kqy
+rsu	3f0
+rt 	1d8e43icfjqzoyr
+rta	03r0tj1k92v937f5jsefuh3eofaopc
+rte	dnbg62
+rth	0g9
+rti	4sq5aqek5mf7oqv
+rto	m7o
+rtà	1z9g2s
+rtâ	org
+rté	11c
+ru 	2m637x5otgw9gznhggi94kwdoqmskt
+ruc	1a8
+rud	b0b
+rue	sl8
+rug	3v343d4jmkqn
+ruk	8jnhkb
+run	17o7g98weao9cuxd3be25jt7l0vo32oi0s1u
+rup	2yagpl
+rur	s7f
+rus	0t868vaedazjc72g5cgutkx1mfk
+ruw	s5t
+ruz	22f
+ruç	0n3
+ruš	4m8
+ruž	kom
+rva	c6x
+rvi	8wscxgd52
+rwa	7128f4awgfxngd2hrfifbngo
+rwi	4ch
+rwo	azt
+ry 	0ag794cou
+rya	gn3
+rye	nl2
+ryh	boj
+ryn	ck6
+ryo	09k751
+ryň	clv
+rze	2c8
+rzy	2d7
+rà 	20kef1g1w
+ràn	4xb
+rá 	02f0j2f41
+rác	cgh
+ráv	6ptc9r
+râ 	okv
+rã 	e9o
+rä 	dr6
+rän	8z3dv2
+rät	8sx
+ræn	cxl
+ré 	6x5cf2
+rée	jhg
+rés	1516eg
+rê 	dqg
+rë 	dhodvf
+rí 	52s
+ríl	4wx
+rís	cg1
+rî 	4on
+rów	2f3
+rö 	dql
+röf	jso
+rös	dt8
+rú 	4yy
+ră 	33u
+rīb	o0b
+rīk	ny5
+rīv	nvp
+rı 	29c6lp
+rın	2666kp
+rşı	28t
+ršn	kr5
+rža	3tt4194hekob
+rɔ 	i4lj9w
+rɔn	i9vjf6
+rɔ̃	kjx
+rɔ’	jdq
+rəf	6or
+rək	qsc
+rɛ 	i6kj9t
+rʌ 	qq9
+rʌw	qp6
+ṛr	ihd
+rẹ̀	4wz
+rị 	5oy
+rọ̀	531
+rụ 	5lr
+s a	05b0a20km10p68s6b39owan1eazefmexff8qfbskyxlxdmccoa2odposira4sgp
+s b	9w0fdjmt2nx5
+s c	0fh11nf9jl25oe7oyes7p
+s d	01t0e50i50y69r8bssedpf33idjjt2nyqocqoy6
+s e	02k0bt0ho0z46dd8yzbqjeetf2sm58odnozd
+s f	0ex0op8w1cuid3qejloh5oqloxf
+s g	9k5fgfo2l
+s h	j7eol8ozxsa5
+s i	0800od13dedvf95fbjmtznwwoc4s7b
+s j	9kafe3kzco90r9x
+s k	6ewalvfbrgmmifzl1tny9o5or6p
+s l	04a0z99py9vtefjfggiazm3bmvxnxfoacor5s50
+s m	4p39mi9xekzdlxzo28o4ns5m
+s n	03j0k212265j9ks9statsebrefzexkf4kfc8if4mv0nxcogeoyt
+s o	04y0b20n2127bowcy2d64eg2f6emutoeyotor7bs6x
+s p	03h0lm0un10kef8f4hfcfnvvo8roecrai
+s q	eki
+s r	0do176m2yoxe
+s s	05o0o71095zb6b98y39uecxmdl8ehnf4lfblmwunwdoeor6xs9z
+s t	03q09e0k412j6gp9w7egcf5hfa8idvnw5o6yoscpt2r63
+s u	ih4l0jnv0
+s v	bplfc4nw1r61
+s w	9odl24o6zoz1
+s x	9w1
+s y	02i9pw9wgifxo8ts5q
+s z	9lv9sv
+s é	15g6gl
+s š	fhf
+s ž	fba
+sa 	0tt0zr1fy21o2mo2u934c3915ed5sc60s79y7pb82l8qn94i9au9zjagvanjb1ib91bk5c2hccselvethfmvfr7g1dgcpgkngvuh7chmrhz5ilnj0jk9tkvyl93lm7ma1n0wnaxnfunseobap32q6frkerx4so8srt
+saa	5j39eka3hc6ve8qhtdkbor8grgyssd
+sab	1f73fl7o9a29f02hy4md4o1k
+sac	2w1big
+sad	7sa9h6ezgh3kh9y
+sae	8b1
+sag	9ggiab
+sah	2td68i
+sai	ev5mui
+saj	1lbgj1
+sak	1jg2wp7emgjripkiv4j72kmmmfwrpzs6j
+sal	34g5it5y96567ps92pa3yar8bj8bmoc57f11ggbgr0h5yhzfj4qly1mbqqxp
+sam	0sj3b83ve43t4m05ef5vw6737c47lm8198ud94tbf3c0acued1fdxngkvh8ci1nj73kqhl2tmrhqic
+san	0q910z1ff2b62tt3cs5ej5t562s7eh7lu7p47ze98d9d1a3iai3ansbfcbzvevrfgufqfgftgq7h17hk2hqqhxiim7j2fliylq9magmwkn44pvhrw6st7
+sao	7uc
+sap	a4qgmkl0fmuqo99s8b
+sar	0540wk1i92tf3cv6827o3b2dbg6euog0sgk1i4ijysl22lbzmeqnztrhts8y
+sas	5jq66p6oka6had4bh2cn7mfso2jodr
+sat	bke
+sau	31rffx
+sav	fbvmuynycs94
+saw	1lf2rfkchpbb
+say	5xt7id81fezco89s79
+sañ	jg4
+sch	15z47hjos
+sci	21c
+scu	oqa
+scâ	or8
+se 	0330gi21727g32y3qy3zo4gu6gv6up6y67ng7vp8c297xafuawjbo8crcd05d8mdgldsqe39ehlen4f57fsmg25gafhk9iqjjcjjrvkiukokl33ld5lpulrkmj7nn0pq4qe2qvpr32rzmsnh
+sea	om7r9j
+seb	5ez8pgb8fecaeovktnn95
+sec	0ft5fjoxu
+sed	83igqcr88
+see	c2pjkvmnj
+sef	ies
+seg	07z0loe07e8oehwf91ft5ohu
+sei	16z8b5
+sej	2yeppc
+sek	5jp8sjbb3bsnc4nd8dm7fnaqp80pwmqu0r8i
+sel	6g9b6tc28estnbwr30rgo
+sem	0ny0t75gh6bl97niypmt3p7yrymsvx
+sen	0lj14919q20o6ac8879319n7b9zc24eg8eqsf5gftlg4bgobicriqwm2qmo5mthnagnrbohd
+seo	0vr
+sep	5jtfxo
+ser	0300h20ta1361wa27p4p8d5zeeyf43oe0rbw
+ses	0wj5goc2yly3r7i
+set	0qf5db7seengfvtga8jw4n82r9y
+seu	0m4ej8f6shv8
+sev	87xeea
+seç	6mw
+sẽ	e4k
+sh 	53p7fsa6vdghonv
+sha	09v2lp3fu57a71b7jo8ed99q9veayrb8ubv1ddzh3qis5l4amgmmy8nc6ngeot4t1k
+she	2nb3fg9jg9r7aclequfwhn3uniaqawt5n
+shi	2nc3ab53u6yy7hg9sna7gbtmdaidlbephfv4gxvirzl2umgjmxsnhuojhsq9sz3
+shk	7f2a90di3
+shl	5ahaa1
+shm	dk2
+sho	6yu8eq9gbderdmrnewt0u
+shp	7fm
+shq	586a71
+sht	aebdfyoni
+shu	57u7hqaatmzs
+shw	es1fs1su2
+shy	8ig
+shë	dk0
+shɔ	qtx
+si 	0vo1zs25q2ox5im5nx6kb7lx7ss8bo92r9c9aeramob39bkbc7qd8wdi5eq4fe6fjmfxcgw5h5jhkxhr9i4piwbjcikdpksylfblwbmyxn61njynp1oe8ol2plnqvvr7rrtms8w
+sia	0v01z35et6ma7ag7uja2xbgwbr4c3bd6xe4bg1vhz9kdqm2kog9onbpborar
+sib	gshhs2njs
+sic	1bjs8h
+sid	58b817hy2
+sie	bocg3sheljpgloxlvm
+sig	9gycw0opb
+sii	c7bezelfzoms
+sij	pvy
+sik	98ngu8h8ejsrkctnbyntbp6ar8p
+sil	2r76mkarnc7gfpcguskd4lcu
+sim	djbmqg
+sin	1ig24u2th66e6iy8808y7a1xaoxb1bcnie3gettfcxgpbhk6hprk8ukx0mrpo7porjp76phv
+sio	bk0bqmfz9gnpoj7r7h
+sip	am9kzg
+sir	5p87c1i2pl1ln1cre1
+sis	bapkwrpnyry9
+sit	59y5nyaeckx6na2opz
+siu	8bx
+siw	kfxp5v
+six	pl2
+siy	28y4u056h6o480r9f5aasig3
+siz	58l89badb
+siñ	kwf
+siý	cof
+się	2hl
+sjo	d1ldyy
+ska	7mt8txbnacrqcztdwrjndkx9nwg
+ske	bq7ctad2zdzh
+ski	8zmdybihoksis59
+skr	ktt
+sku	c75ks4mv7
+sky	8wxctnd2b
+skā	nz8
+sla	5awe0ufhp
+sli	d6qr7d
+slo	3r53zc4fucb8
+slu	3wz4mn6vbcfe
+sme	4jfkp4
+smi	3u8434cdu
+smí	6ua
+sna	kyo
+sni	8vtctud2a
+snj	dkb
+sno	3uz41c4i65zc
+so 	04l0m91xc3lz7z28ni91sby3emvf6hfkrft1g33gy9h5khkqijekihkrdn3qrppsf2
+soa	32ee9vf2w
+sob	2h643w6uochhhqh
+soc	04h0bl0kh11t1yr34k6xw90qchtegmf1if6bfh7m32o08ov3sf0
+sod	arakti
+soe	hxz
+sog	lxx
+soi	13s
+sok	7v3fjuimn
+sol	99aa64dcqhbv
+som	8ub95rbz0cticzndczdxmkbd
+son	01d0e90yd1d920c54m90h99bai0dmeee4erjg4rhl5m5dnnjny1od5
+soo	4dj9csbpjmnr
+sop	hk4nrh
+sor	5o1du1e5jrev
+sos	5ay5yo6mc7d5aj1bs3d6zekcg31j62ocg
+sot	ogbontras
+sou	6sw87oaij
+sow	1ct
+so’	jdn
+spa	kuko50s15
+spe	f9mmsq
+spo	2df6rlccb
+spr	19absa
+sqa	o31s0t
+sqe	s9l
+sqi	scd
+sqo	sbg
+sra	lja
+ssa	21nc2tgq2
+sse	0n91av1wngvhieajt3ocz
+ssi	15j1yieibgu9iiboggoyg
+sso	0lr228od1
+ssu	218
+ssá	6e6
+ssä	c4z
+st 	0c113t1a92h34bq4lz4pz6uddy3jtanx1ogqr3g
+sta	02u0d10jd19m1ya2db2of34y3sq41u4994gf6uk8w79axa3xaunbo4c1kcgbcxbd4ue15efhewpf4gfcmg1tjs2kqdm20msao05o9doeaomkov1r59
+ste	07o1cg22h35n49h6v27rxbsic4qcwkd4vdznf7ug3fjvpr3bscl
+sti	0880mp3r94004bg4fx4ol6oq6qtbihc3vcb2f9dg68gmjkmskwsm57ogoomqs6ssc6
+stl	ptp
+stn	6seccp
+sto	kou
+str	0l41ce2144at8y4bskcfwcund33e2vg43jvi
+stu	3tw4224kf6w9c5ncg3m24r54
+stv	3qx3zn4g36tecdfkn6
+stw	2cw
+sty	c5dfdt
+stá	6tj
+stä	8w3c52
+stî	4tb
+stā	nyo
+stę	2fw
+stī	nye
+su 	0223am3tj43g4ic96cbuhfmwh8hio1lgulk9ltaobhpn1rbprzs
+sua	0jv0t91y35igbechkeoeprvj
+sud	5wnj4c
+sug	asyi9cj6o
+suk	laaql6
+sul	aswecfhcm
+sum	7lvrulsrs
+sun	20lay6bwpg35hj0oprp7q
+suo	c6tfeqoh4rzo
+sup	38e
+sur	134bh1gz7
+sus	06r96er7c
+suu	c55lfh
+suɔ	rvzsvr
+sva	3q43yc4f5b26ff4p7v
+svi	p0v
+svo	3sh4034i06qpcbekmy
+své	6sj
+swa	agwb30b9meodfyhg9hgl0hazn1anbdroe
+swe	eq3fvsrkh
+swo	2gf
+sy 	76hbndclr
+sya	0vd1lt60c7ttaldbgzhxxj3knqmr1k
+sye	akbnq4
+syi	qzw
+syn	cls
+syo	5tv66fa2faftapaj1cnrqr2m
+syu	maw
+sza	2jk69k
+sze	2ek69e
+szo	6d3
+szt	6bz
+szy	2gv
+szá	6dp
+sàr	jas
+ság	69f
+sâ 	on8
+sâr	dsh
+sã 	e69
+sä 	c4l
+sär	dv4
+ség	6ae
+sên	dst
+sês	dud
+së 	dgq
+sëy	jnw
+sì 	4x9
+sìg	jc0
+sìn	52y
+sí 	4w0jcs
+sít	6fi
+sï 	du4
+só 	g0c
+sô 	do9
+sõn	ea5
+súa	f3p
+sül	6gr
+sün	jt4
+să 	32o
+sę 	fap
+sīb	nul
+sı 	2au6k7
+sın	2496l2
+sız	29p
+sť 	cdc
+sự	1qt
+sɔ 	kk3ll6plxqrx
+sɔd	le2
+sɔr	i9pjb1
+sɔs	ry4
+sɔt	qs2
+sɔŋ	qqv
+sɔɔ	pf7qitrxt
+sɔɛ	rz6
+səd	h3x
+sər	6pf
+sɛ 	llorxrsua
+sɛn	pk5
+sɩ 	qim
+ṣe	ihf
+t a	0bz10817b4cb66n6am8umam0brqcxid6fdk4dzxedgid5joajqdkw3mbgoa1oeioynq56
+t b	4dl8xy9xbi0gjvb
+t c	14k1og9peonoq4f
+t d	0sq0xv16k4ax5jf8zx9qhblhcwcd57dh8e1zedzifljomod2
+t e	13e4956gg8v3bq1d34dyiegdhf4jqeoghpz3
+t f	0ga8vqcwad4qe3bjv2
+t g	9l49tnbrvjq8
+t h	4909n09wme30i0njqv
+t i	0fa14u1bk8w2a5jbsvcvad2wdlqe1wefxhj5ibkjvumd7ouyr8o
+t j	9lh
+t k	1lu66b6fo6x09xua3uajjhhvjh2jvomafpypqs4r5s
+t l	0z58z69ms9r9ahpi1sigujwdmp8
+t m	64f6d49mr9y2ah1cy0dm0hg6ju3matmvmra8
+t n	5xx63l6g09j99rha3sav7dhwekpex3hwgidhjuamt8ox5
+t o	0bu4748x8cw9d1qdycju9mv1oub
+t p	0ww10h63b9p7agfdkfmbdnx7ohs
+t r	47y9wdjpympj
+t s	0x113b1ao5z263w6bm6sc7uk8w49pa9uabsgctvd1idkydynejji0ojrjo0voeg
+t t	0981qf62l8u69x4crbczjdgcdwveidhz1icwjrko1yos0q34
+t u	18hjpll29
+t v	28x4cc6vr8yjbqicwdd63ju0nyhr5m
+t w	1a14c19o9jpdmrx
+t y	9uy
+t z	4ct9rt
+t à	0yr
+t é	1476fb
+t ê	12u
+t î	37o
+t û	4un
+ta 	05k0nz0st1hi1xb2or2uv37m3954qf5f05l47157eo7pz8ea8wc92x9bna3lajraz6by8c1hd4tdj5dtfedwf7nflcg13gd8gmhgzyh62hxlilliv7j79k7kkjlksgkwhl2klh0lkym0umf3mmvmpvnb7o15o37ogyp31pbeqqnr1br53rbsrmks1gs9ht04
+taa	1ay3i34b99aobqrc2ue6uhr6i1ji9zjj9jtljyelgxpczqf8riet5e
+tab	3fo7o29qphsd
+tac	7liejg
+tad	0270mx7tif6nj0gmfgocy
+tae	os4
+tag	5tjao7ih3j0x
+tah	2q9gmx
+tai	2mgc29fdhmru
+taj	m1o
+tak	2p86xc7foav4ch8krmkuml9w
+tal	06m22s3nm5at97aa6cej9evihc1ht0iohiymj37jzlr1nrpv
+tam	6of7h2biwc68gw8h2gi1mie0ix5ns8r58rn3s7l
+tan	0q31ew2ii2tp3gk3p13wu44v4km5dh5ty61975b78m7ix7pu8hy8x5970a3qak1apjay1beae05excgh6ha4hvoiy1j2wk21kypl7rlhkm5qm8no6krd1rqjs7j
+tao	6217cca4jasnp9x
+tap	7g2hv7kxgms9o4qs55
+taq	kv5o3crcws1a
+tar	0750o835m3b359a5j15o95z168n6eo7m0ao5bfxdj0e5bf8eff8g1bmjbni8oi6ooqs6gsdb
+tas	0qa663fcsky4m0nmbho2d
+tat	0cj13w1z131964z6ccd60ecyfeafnqgkykynm5eokmoz6
+tau	0r55d9bdtgonmc9
+tav	4kpc5afnf
+taw	1hm2j52ty3jd5w3ezrgigh3nhxpigdj21jjmk2kqcw
+tax	jo2
+tay	2xh63e7mjeyyk4tkyqo9j
+tañ	kzk
+taʼ	56t
+tda	59s
+tde	3nr
+te 	01i0d80i10y31931vm2952kw30j3xm44247n4lq4ut5mu7rv8k392naf9bl0cupd0sdnidymeasf30fj9g01hbxhioipxj8rjgok2hkjqlhmloylzjmcun8bnnwocpozspdgpzqqntr3nrn6s8qsx7
+tea	32kn1uolp
+tec	07q0dh13kejaeypf8rpq9
+ted	0c0
+tee	3kybqwc4ehmdjmtngl
+teg	4de6yo8g59z6g64ly4r6f
+tei	c4dfa4
+tej	6w7
+tek	4u86cwamaasxfxkk9rlanm4imd9nihpq3
+tel	3w544g4aq6b296mbqocv7d2ritgkd6n2woxhqwmr69rkf
+tem	0i34sdazoiigr6t
+ten	04e14r16x22x4784uo58r6h38v1bp1c69d0ydrhdxkehdf2kg5rgidgv8ilgjp4nqtobvoyls8l
+teo	r8h
+tep	ptc
+ter	0320b40jf0qx11v1781yq2yd32h49j4m15ds6086qy7s58u4bpgcteczldpxdyheftey9f48gv9jwfkp0m2dodxopyotnsgm
+tes	11f2yv6e37ueacccxkd4fdmiegxf8ug3eigbimumkloiir5dsg7
+tet	6b08y6c58cwndh9fvp
+teu	2uzhul
+tew	4p9hss
+tey	98cri3
+teç	0mc
+tẽ	e5l
+tfo	n6s
+tfu	n5g
+tfw	nbb
+tga	57x
+th 	0cdpy4qof
+tha	1rq7y58s1b96ertfx1gfdk6vky7oxoq4mqnbrrps9yszu
+the	08c8omb68ep5fxggdkk6forpsamsya
+thi	0d31fb1uk8kwb8ik9mn5bowspyrqpit09
+thk	dgt
+thl	p5c
+tho	0ez8m4b72ellftrg96oyqq00qte
+ths	p6v
+thu	1t57vt8nqeq5fvugakijuk52mxprl5
+thw	8smbc5
+thx	p4u
+thë	q4k
+thô	1u2
+thö	q0u
+thư	1q6
+thɔ	qnf
+thə	qqc
+thɛ	q4qqse
+ti 	1vo2mu2x43j03q03xx4er4v15h66g16qg80795z9ycactaxybg4c3ucamdf4dlpfa7flxg04gmih94hiqhtni7zjjikiaklukufl88lkbm6gmaumv8natnogojkp2zp8gqtrr0brg0ry8scm
+tia	0qi5cwpu8
+tib	5ar
+tic	0650g40luejqf9aoitopgq52
+tid	0s1acy
+tie	01a4ajc6pfdahuxlx0nufoyx
+tif	6pd
+tig	1974dy8urcspd2mi5djf4
+tih	nlx
+tii	k48liclyupdsq47
+tij	4e9dlapp9
+tik	2lu5i460f7k1bjdfd5j5smf4nznp20prv
+til	56k5zv8t0ar9cqfcysdw8ig8ixdj6xlafomxotwpt1
+tim	28qadidkqfhzif3msppr7scv
+tin	1lm24n2vt3mf4db4nk5gt5zx6jf7ct7ju997a82fbzh38h7wk3clkqm93ml5mpun8mo3jp5npvus5esii
+tio	08l0xh1b44b88vwbdqct2osd
+tir	27xfupl13p3h
+tis	57vabiak6fenfnokxfnaho0apryse1
+tit	0d53uo41m4ikdl1k3eou3ps1
+tiu	ekkm3u
+tiv	05a3vwf6g
+tiw	fmk
+tiy	4t2o7d
+tiê	1st
+tiň	cmu
+tja	l08
+tje	dil
+tjh	en0
+tko	3y96eu
+tl 	ps6
+tla	57bb9ucneem7fs9g9kpp1
+tle	0e6242advcmxeswfuwgd9iekppw
+tlh	er1frbgdd
+tli	18td65prk
+tlo	eonfuhgeq
+tlu	opw
+tly	ck5
+tme	29y
+tmu	if8
+tmə	6jw
+tne	se3
+tni	5928zfaaeseg
+tno	3x7454
+tní	6sd
+to 	02308k0gt1up2ih3jh3xl44n64a6sh7cm7xo9169fyatpbgrcawe8keowf17f1ufu4fzbgalh6khgtj1rjphk0lk5gkh7lw6m15nbmp7ephsqt3rybsghskv
+tob	ltz
+tod	00y0hkf2uhjc
+toe	4bmi16
+tog	de8e78plu
+toi	c5pssi
+toj	m1spty
+tok	2q27a9aupemafgcg87ijaprp
+tol	pvm
+tom	hgymjgrwr
+ton	7co7sdas7b3deytgvmj4ml5rm1dq9f
+too	3l2k4p
+tor	06u34hcazf80k2l
+tos	04m0kb6gzf3xfi5oehpva
+tot	6fw7dubm7edlo0qogfptt
+tou	0y89puafoptr
+tov	7c6
+tow	1k0
+toy	a2s
+toz	5ob
+tpe	ms3
+tra	0240eq0it1171ca1z636z4dh5yd76w905a62aklauqcyjegoexpf3lg32j40jw7lnsm2jo0moe2
+tre	0z83513ru4jocdaeh4
+tri	06k1ub1zr37aekjf7xg2fmqvox7
+tro	0o31r1g6s
+tru	0m122g37yg5d
+trà	21y
+ts 	0ac0z7cxyd5redbmsho25ot3
+tsa	3es79e802em9frcncxpuc
+tsc	jtw
+tse	7428izemwfs2ml9n7fonkp7zr6r
+tsh	bamen2fr6gesmxa
+tsi	79w80oeqjn03n5rojnpvcr4w
+tsl	opk
+tso	7djen1ft3kgylxy
+tsu	rt5srm
+tsw	enlftx
+tsy	77n
+tsâ	om4
+tsɔ	kl9rxdss9
+tsɛ	sub
+tt 	6al8sqcz1dwijoy
+tta	20q8wic2sid4jyzrdl
+tte	c9ictcd0fdy5gu2ifrkc2
+tth	k50
+tti	1x98uyacsc86cttd2nkcm
+tto	1vc7t5
+ttu	c98grsidq
+ttw	iez
+ttä	c35
+tu 	0sg2k83t142b4ij4t15g45ph6yc8c68l6b4cbf2btcfg1gtah21h55hlmir7l43m2emetmsgndsnytob5ojqqv3slfsy5
+tua	bdhlr7
+tub	j6c
+tud	r68
+tue	q39rxm
+tug	k4g
+tuj	5ja
+tuk	0qp4ss5jn7g7c4khb3o6mq9w
+tul	30riqbl8kmc5ol5qdj
+tum	1hh3bdddkes7fyjj6ur90rpu
+tun	2yz3fz5t767v73xa0ibv2c97fprgv2im1itdj5yl75m96o72
+tuo	fds
+tup	3v243c4la6x6c0tch2
+tur	2zr32p8haabdc6cekofagghrgvvmeiolw
+tus	c71r4i
+tut	1zdg2dgnfohxonj
+tuu	hq5nl8
+tva	3vl43a4jkko9
+tvo	3w444f4kzcg6kq4
+tvu	4mj
+tví	6s1
+twa	2d3746az8dd0hb9idbiysl8fr0t
+twe	iwj
+ty 	09f7c2osw
+tya	b8v
+tyb	fet
+tyk	c7t
+tym	fg0
+tyn	cnt
+tyr	dne
+tyô	mk3
+työ	c7k
+tz 	19w
+tzi	ob8
+tà 	1vnfzop5k
+tàb	4w6
+tá 	jdh
+tár	6ez
+tás	6a0
+tát	6v1cec
+tâ 	ol9
+tât	oov
+tä 	c30
+täl	8za
+täm	c81
+tän	dty
+täy	c8r
+tää	c38
+täñ	kwz
+té 	0y0ee6
+téb	6ff
+tés	1536bi
+tê 	4oz
+tên	4t3
+të 	dfc
+tën	dhqdse
+tës	djx
+tí 	4v96x3
+tî 	4oydno
+tï 	dq9
+tó 	4wl
+tór	2id
+tộ	1sj
+tõe	e52
+tön	dsu
+töö	r8a
+tün	6p6
+tür	28c
+tās	o11
+tă 	345
+tăț	32n
+tą 	fhs
+tęp	2fv
+tīb	nws
+tīt	o0d
+tő 	6er
+tša	g8n
+tše	g8r
+tšh	fusg91
+tšo	g9u
+tšw	g9l
+tũ 	ea7
+tũu	ebb
+tų 	fdd
+tự	1of
+tɔ 	kinpht
+tɔm	qft
+tɔn	i96ph4
+tɔŋ	qs8
+tə 	gzfqsg
+təb	h4n
+təg	h0i
+təh	6nc
+tək	qmq
+təm	6oeqqz
+tən	gzu
+tər	6no
+tət	qs9
+tɛ 	i4klbypcwqld
+tɩ 	e4sqjo
+tɩŋ	qky
+tʊ 	qgf
+tʊm	qhv
+tʊʊ	e73
+tʌŋ	qs0
+tọ̀	524
+tọ́	4vd
+u a	2l338g6xo73g7vz8fb9gqb1qbvwccfd7vgyqhmkii7itzjgzk99kf3l5kly8m3emermh8n22neznp3nw7ocwolup35pfspmeq6mr01rgisma
+u b	2z945j7198br8d5bttd93hc5hn3i8vl7alpgnftq0rqyqrfe
+u c	1o038089lbybfnwit2jhsl5ioemolbq3hqburms
+u d	0v712m2tz3593e23uf43h4jp4sw80687m9cxamqbhibuwi92imqji5ld9n4xnygobkp6grgw
+u e	fjwhofk9km4nmkmnliodkpjfsm9swb
+u f	alyh9rp49
+u g	7328bb8gcdbrhsxnrrp9apnq
+u h	9e6aaoiykm39ml8n4ap1y
+u i	2r13rf4024gtil1l9zlp8mdsmj5n3anxnohqpfzqb1rqh
+u j	4uxip4istjjynno
+u k	0wp2lv2z63g045w5if6w87m27zl8hs9d2amvbc1bjabxfce6fhih11h6ghooi6giiyivgjhcl8olftm6vmjhn1snl5nxxp11pbkplopznr0ircorr1rzwsvdszc
+u l	9akag8ddajjrlf8m5hmlzn96o9aoj5omap1kpn9pzbqba
+u m	2r62we3ll3vt45n5qq72u8fvbu9d9dh66ho9ikdis3jh5k45l5flfelp5lvgmakmn1myrnh0ntjp4rpewpmfq2lq9cr1gritrkoswk
+u n	2lz2z33tn4j75n471j8118gxbugda1gqgh4ih6bhl9hmaikhiu4jgvl68lqalz0mesmgsmvcmy9ncznfynxpoihp0wpbgpoqq1wqbkrefrvtsz1
+u o	3ti43f4j35o56wi812fjxhhjhq8inzk5ungjofkqxtsm4
+u p	07y0nf0wr2yi3s240e4g86r9bhkcccgvyiptnw6ofdom6p69
+u q	9h2
+u r	gt6m3kred
+u s	2w83qq3z64fq6t59d7cddh1mjnlkc8kkhks7l9klfwlqdm4mmjsmz9octolqp4qrig
+u t	3017kkam3hchjl9lg7mk2mz4ogap23pdcpmyq0frgct5h
+u u	43b4hk8he8meb69bvkdeqhgqimsl3tmogn88nvsr0c
+u v	6lzn01nxyp39q6u
+u w	2lm6zw7yn8f69hhaxabwwde4gv7ikoirujobn2anmop3epe3pmdqco
+u x	9awjlp
+u y	2md97hakgbuofpngxqh4xikmiw7jhekcel41lgymuhnqfp1xpg7q4l
+u z	3rz41n4hr6xkmmoqzx
+u à	p52
+u ɔ	lr5pex
+u ɖ	kla
+u ḓ	n4l
+u ọ	5pj
+ua 	0k30vi1xk2rl5hwdq6lo4mkcoezpgkpz0
+uaa	rvi
+uab	9sa
+uad	9t6
+uaf	9x2
+uah	bjupf2
+uaj	pq5
+uak	bd6pvj
+ual	02j0d60in1y1eerf7dohiowepqt
+uam	pfeptvryw
+uan	0tb2z05el7qo9m19xyasbbe9gm4guehinloblvwmmzppfq3r
+uar	0vk5jddjs
+uas	9xtpvr
+uat	0ss5hm9q9ptgpzl
+uax	9qm
+ub 	2cy9jx
+uba	2pg5x26z68fe8pnb1xb5wbyhinendknfqqwu
+ube	bbgr0j
+ubh	k1w
+ubi	8jdc09d9h
+ubl	or1
+ubo	hi6la9
+ubu	3ee71u8eh8rvbaddcoiqdkg0l82qyv
+ubw	8k6
+uc 	q2y
+uca	0f5
+uch	1992rg59t5r47jlad8b0oitql0anpbo59s5h
+uci	l5lqxkrku
+ucr	oof
+ucz	2is
+ud 	5wz9i09u6e5uj11r4x
+uda	2y7
+udd	iey
+ude	3mv3wm4krc49k15
+udh	k0ht5y
+udi	btdin3iv6
+udo	fhhrhd
+udu	2v3dd1lha
+udy	k0r
+udz	82zaxz
+udɔ	kl1
+ue 	02r0k50yxefcf3zi15rwosmk
+uee	q38
+uef	9tb
+uek	87j
+uel	9khpqq
+uem	sl7
+uen	895
+uer	0jcf88moc
+ues	efs
+uey	puh
+uf 	16t9qx
+ufa	2rh8jm8qhnd8
+ufe	hkr
+ufi	hl0
+ufl	lon
+ufo	hi8iqs
+ufu	2qz7y9havhppip6nmyrnj
+ufy	lac
+ug 	5swj03lvp
+uga	5xk8fharddb2hs9hvcj2snesriit4a
+ugb	pansoo
+ugh	mjismc
+ugi	3xg45a4kg74x8jhnk5skq
+ugo	8h4k0j
+ugu	6zb8e2atoddoi66
+ugy	nlu
+uh 	86rhzw
+uha	5xw66o8fgarpexwj2zro5
+uhe	dia
+uhi	sm2
+uhl	8nmb7un9l
+uhu	2m1dbxslr
+uḥ	if1
+ui 	10s33okkqlynokbpf8px8pzv
+uib	9m7
+uie	06y35j
+uii	eau
+uik	put
+uil	puu
+uir	ggm
+uis	px3
+uit	4bfb1obnu
+uj 	84om2to9ssek
+uja	bzoi06
+ujc	899
+uje	3rr42r4h0
+ujh	89z
+ujo	ddhnrx
+uju	1id5j9bji
+uk 	0qc5hx7m49u0dixhihi1tq46s83
+uka	0rv2zc5h05w565z8jia3taufb0ebfjbz4c8gfmrh7rhiehs6hxqijyivlj64kvwl9dlq4m7lmwwnl1qcmr04ro6szw
+uke	4srbvuhc8hfxinnivn
+ukh	8098oab5zkxtn9q
+uki	74y8hohr4iosiw4kzmqw3rr8t50
+ukk	qzd
+ukl	ckys8k
+uko	71p8f8aozazubvthbahrrhywl7jnkgq9tqykt0a
+ukp	hekkg5
+uks	c27
+ukt	7js
+uku	0tq2ry2vv68q7fu8jr8mjb78bi1c0ucjtgllgtzhbshqnin1itxk9xl2dnjwntoo51q7lql5r2urris7w
+ukw	759bz2fmchcqipel4lqxbrmdt4y
+ukɔ	keeplg
+ul 	13m30k9injhvjvelt0mv5olgr6u
+ula	2xi5jo66w81e8q6asvbwsda9h8jhnvhwximtitrk7ml2vmzknbqnompfoq9aquwrmat3k
+ule	8mgb5hdezixelabn5an7rnpnp4or0pragrrh
+uli	2mz8018drat5bi6d7pf0zfllhmgj7jl4gmblnq1qb5qiyqwjrk5
+ulk	c9l
+ull	7jbebjic0
+ulm	6nw
+ulo	5zl7z88rya6larsb9rbknbzidegfq1ishn26qb3rmnt2o
+uls	9hf
+ult	r9d
+ulu	2ax37h7xb8lpb4wby6d81h6qhr2iliiyokcvl4klxrn73nmlp4bq8gqvarnhsz0
+ulw	c00deprqd
+ulī	o0j
+ulɔ	pdm
+um 	0sf2w53bt3hlbfbglkhwbs87
+uma	0hc1kw2ve3ao5z46587ky83ma21b2tdcneq7h28hsei0fi9hipbiv3j4lkc9l8hlmblyimksn9xnlqnsyo2io9ep60qbhr7urop
+umb	981bxnhbhhsfiy2n1jp1aqctrq3t24
+ume	8pvb8keqcfw0gcmnc2p68
+umi	2qta6fmpen3oo0sq9dqy7rayrtz
+umk	579
+umn	b58
+umo	7xwdf9iv0l8zn4f
+umu	6yg8c88ljbxwdexhcbhr1iovixfl4vn70nkpnxhp74pajr0vrmo
+umv	75p
+umw	74ebw2l8irmm
+umɔ	srn
+un 	0810ro0zm1xh26z2sa3gj4xn5775hl6jp7jgafdbgdc91ehrfzrghpheehz3i79ig5joejx8lj4m60manml2murnuio5fodsokhoy2pj1rc2slq
+una	03o1xr2vn3d45tn6376i67es7zkatzefrg69gpkhq2hxtiy5ka0kurmbto2oof9rpas0ht2d
+unb	9p5
+unc	3fyoaa
+und	0820er0oy15u1h22ay2rj2xe3n85f28qm8tr9vjaeab85bykcr1d2fdi4e44f8ph7hhwhil5jjujsxk3pl6mlm6lyfncdnm9oflovnq9nrijt2j
+une	0zp8lsb5chdtjlen52n8a
+ung	0tn15v1g92s95fw5sz64v6zu80a8488i78kha0ganwaxfb46btwdcufmfgkqgraht8hu4il8isej06l67m8tn64nfbnt0p7fpaaqz2rkit4s
+unh	aw6d7ef5sp1r
+uni	0di0ob22b2pa34s3fh59x82gadgek4f9qgk8iqioj2oo6oyopdaq88qmdrq6sflt5j
+unj	ipg
+unk	6ge7l3
+unl	k6q
+unm	29b6m7lqfskf
+unn	c4jd15dz1gsk
+uns	3fx5vv
+unt	0eu0qv1985jg6yi7w08cb8leb7cbdmbtsh5uhm3irgl5on5une3o8zogjopqqvtsyh
+unu	ayjfism6foedq5z
+uny	5r68qfb6gbdchzvkktq3dqwc
+unz	7z986ph44n1v
+unâ	ooi
+unɔ	pko
+uo 	1vqfgwrzn
+uoj	c8n
+uok	fhl
+uol	c79
+uom	fhk
+uot	fi4
+up 	2zxjqaq5j
+upa	2qe2wfc0sde7fmlgk3gpij4ukzomga
+upe	bz3ladmwfqzo
+uph	8r0b90na7
+upi	foens9rr5
+upo	j71l6u
+upp	90rjul
+upu	rr9
+upw	rm7
+uq 	6m6842a7u
+uqd	9ge
+uqi	54da9c
+uql	59la8s
+uqu	53q6i59f9
+ur 	1061k72wk5afboudiwghgiah
+ura	07u0kq2yl5jc5zw75q7k08f1a5nb0sbcxej3f0wf8wg6vgszhxvkxkm72mn5n4cnfpo6poigomyrjis6u
+urc	1c5
+urd	k4z
+ure	14o3gc8fcegehuak4irfu
+urh	bby
+uri	0g232872p7mcb2idlsfa6mdane1ra3
+url	omh
+uro	74pgy5j41
+urt	ie5
+uru	0w32m75p772z8f2ablb0ugndgt1gzjhghi95ni2
+urv	c6y
+ury	74i
+urâ	oo1
+us 	06q0uf1139r4c2cehgfadkyglyvoirr3e
+usa	5tk65mb2ngkuh6vhnuhzbipfixxj1vl8tmc0nt6o5rqybror
+use	b6hi1riicnayr35
+ush	2pq5b974d7i78fsa76b0zbyddg8iw9l6nn13nep
+usi	bkhfi0g2lhaohremszn4znpzr2o
+usk	l1c
+usl	r7w
+uso	5ojdd9esjhb6honip0rr3
+usp	s4l
+usq	o8c
+ust	bjsc3qgnlktyof6r3c
+usu	96db0ch8mhimlgvlqrryvsvo
+ut 	0vn11u2yp9l69rzag6gnehgehv3mukq3t
+uta	1h12nf5y87mm8x6az3e3afoqghdh89hzzio0ivhnj3nu5qzyr71rm6
+ute	0yob12c6ld5og78i1eio9kbal9tnbxni3
+utf	nbo
+uth	8lab87ijwkaymyarl0sy0
+uti	7mxaz4fg5fm8g5bh7okizmumnnzorlsei
+utj	ky9
+utn	sal
+uto	1k12o8demerpfxbge2hgjik4qdu
+utp	ms8
+utr	0mt157
+uts	n2un7hoq9
+utt	21ic4ojuqk65
+utu	3au75c8jlbzgddsh0sh9khr3io5l72nkbqckrnm
+utw	iyt
+utz	1c8
+utï	dr5
+ută	sfc
+utə	h4g
+uu 	99fp9pqm1rx0
+uud	e5njz4rhe
+uuk	t4z
+uul	jvf
+uum	r1p
+uun	t0q
+uuq	9f8
+uur	9fdk4jrhs
+uus	lgw
+uut	c63syb
+uva	axifp5qa9
+uve	h68
+uvh	n2z
+uvi	8rhndd
+uvu	pedrru
+uvw	haw
+uwa	1ii2rc3aq7udb1whsilo5nrzqaqs49
+uwe	1gzggfgsqhgb
+uwi	7ockcb
+uwo	1eokii
+uwu	h08q8vsof
+ux 	0zg8419pt9rb
+uxu	9b0
+uy 	1un7go7qgjj3o69s7v
+uya	7ifhaji89iy4kzso77r1y
+uye	b1f
+uyi	c17hoiiyusor
+uyk	7mf
+uyo	8rudb7j7h
+uyp	oa4
+uyt	o6r
+uyu	8a9fqd
+uyê	1mp
+uz 	83tnv5
+uza	75jhb0iv9
+uze	rou
+uzi	1zz2q7h9um5vnkt
+uzl	8at
+uzv	b36
+uzw	ha2
+uậ	1qp
+uçã	0lf
+uém	0nk
+uín	f8y
+uñj	kxl
+uñu	jo0
+uố	1pr
+uğu	28h
+ušo	gdc
+ušt	4m7
+uži	kqm
+uɔ 	rx9sud
+uɛ 	lnhry6
+ũn	1tf
+ủa	1o7
+ục	1r6
+uṅw	mxn
+u’ 	jdo
+v n	ks6
+v p	d5qe08
+v s	90cksmmnk
+va 	34i3q93ym4f453n6vp7diawnc95ccqe1veeufnvkbmkpfp25pbjq91
+vaa	c5i
+vab	r4o
+vag	6ar
+vah	7d6r5t
+vai	c80fgjnv2
+vak	3qc4f74rjay7fnjq7c
+val	69l90gc4ifc9fmjnwxqd0r4ss6p
+van	3qn3yz4694gv69s7a18bkaleaxnbkwc9ncb0kmup3cq67
+vap	c3h
+var	24p6o68t6e2gg4wk92kpl
+vas	c7xm1ur6q
+vat	3y16vyc7wkq6
+vay	al1
+vať	cew
+và	1mm
+vbe	shb
+vbi	smy
+vbo	si4
+vbu	soj
+ve 	21j2323uq42w4hbdg5e2ih56kpqlubmilmuwn7sq78sbu
+ved	cvs
+vei	85qfhv
+vel	6ea7dgn31q6vsac
+vem	b3e
+ven	3xj45d4b46wtchqcwhd3pdlrffojrhlswm7bsdq
+vep	dkv
+ver	0930ov16h1yy46n4m98wzblgcqzcz7dx5fh2g4jjp8oxwsbv
+ves	mo3
+vet	6dkdhrt4b
+vey	23t
+vez	kt3
+vha	mxk
+vhe	n27
+vho	mzd
+vhu	mxv
+vi 	44kkhgkscm4hp16sd8
+vic	b35klz
+vid	05e0lp1vy8xkekrf6w
+vie	faenuq
+vih	kan
+vik	8plfn4ncrp5x
+vil	8x1ctxd54e3jq7f
+vim	3tk4244j4mvj
+vin	6w0b28cfvkj3qbm
+vip	scp
+vir	bqdmnv
+vis	8vgb3xcxfd46fbbnwq
+vit	22yorn
+viê	1ty
+vič	3vr4kokrx
+viņ	nvl
+vje	3st41f
+vle	2a9an2llc
+vlj	4jtkop
+vna	cdr
+vne	kqz
+vni	3xf459ksd
+vno	3u74334iv
+vo 	3pp3y04eo6q1b2rc9ufd8fjqk8mknosfe
+voa	7aj
+vob	6qxknz
+vod	chr
+voe	brelz5
+voh	q9l
+voi	c7s
+voj	3ri3zk4h5cb3kp6
+vol	3v743j4ao4jc6s7bnpeg7kq9
+vom	81klxi
+voo	49i
+vor	sbp
+vos	fqb
+vot	lqj
+vou	6w2mn8
+vov	kj2
+voľ	cfa
+vre	4lkor3
+vri	48h
+vry	bmu
+vsa	kmj
+vu 	3wh4idisxp58
+vuk	ha0
+vul	rrt
+vum	ndm
+vun	866jp1
+vus	r70
+vuu	pg8
+vwa	h7vip1
+vy 	7cr
+vya	fljqac
+vye	764
+vyi	72n
+vyo	72lfkmqbn
+vzd	6wzcgo
+vál	6gt
+ván	6rc
+väl	c6z
+vær	cufd4s
+vé 	6sk
+véd	6fm
+vê 	4ro
+về	1tr
+ví 	6rk
+vî 	4sp
+või	r3r
+võr	r87
+văț	367
+vę 	fh1
+vīb	nwl
+vše	6vqcdk
+vớ	1qi
+və 	6hd
+vɩɩ	e8l
+w a	lqx
+w c	2j8
+w d	ie4
+w i	75e
+w j	kyv
+w k	2hxi9gkvu
+w l	i9eje2
+w m	jk1kya
+w n	i5rjcbs6y
+w r	s30
+w t	kz7
+w u	kyr
+w z	2if
+wa 	1g22cb2jr2tv39b3k85lq64e6y27vh8cj8kq95laf3avob4rbt0d7be74emgeuwfivfrgg84gv4gy6h6uhlfhwri9xieoik3is8k5ekzvl2flktmb6mx9n69ndunmhp0bpcmpk1q5xqnaquqrcjrjxsocsxr
+waa	3it4be9dxbruf0qk44qwtt2k
+wab	760c07l7lqx7
+wac	7xvs7h
+wad	3glifuk4m
+wae	1jb
+wag	cp3gbdmi3
+wah	i1gixnn24ngt
+waj	ddllgfns5
+wak	2nh82q8scazdb9gebqidriuik64kz5nmcp6dq89qy0rqa
+wal	2q53ht5ut62tapzdokfosh1yhp8i2vik2ivkk4ck98l7smf1nnrqblqgisxk
+wam	bbsfpfhqkjmwnr0rpx
+wan	2dy2oc2zs3947i3972a10axrb9xep6frmg9vghmh1fh51hlwie3indivvk9lliblqnmchmq1n28nmio47p3zqozrqcs22sh8t08
+war	1j32he2zi3gv7jads5gmdj1pjhijpul23o84oyhq57s6b
+was	5uw7lqixgj20lidmnnnsfo7xq6nr0wroms5k
+wat	1l12m82wq3di62j7mbbomfkihqtilwixzjqml32pfuqu8t3l
+wav	fmep6yqcd
+waw	ivzk8do7e
+wax	9ba
+way	9zmakpaphifvl1xl7e
+waz	rp6
+waɖ	qeo
+waɗ	3dn
+wbo	osu
+we 	1i12ky2yx4nr5m76y17wz8cf8kra70azyb54bupci3d73eqhfj5fqug8eggxgt8hpsimvk57l4rmx7n7tnf0nmpp3wpo7q99qx0rjyrzlsp8sz2
+wed	4psgqxhij
+wee	bqbhsknigpfxqwvsi0
+weg	5nrjv1
+wei	9nypc6
+wej	2hjis4
+wek	4pu
+wel	4974ttbs5c0kgdfhcoq4g
+wem	hgaif7ndapls
+wen	1ga2o55ji8moa06an0b2vb6pburdapet0fiofwoglshshidmikwispjvdn8qnjgp7rpoyq2bqafrpbshrt2y
+wer	17z5l3boq
+wes	6zk8f5ax9ivcrl7
+wet	4b25ozbpnfjlguyhtjiyqnnx
+wey	4r5p6kqi5
+wez	2os8r1
+wẽ	eb8
+wfe	jl0
+whi	0fz
+wi 	3or7ob839gifk8wn1powcqvi
+wia	2gwgi8
+wic	q23
+wie	1bd2bpln7pgc
+wig	dcr
+wih	kaep1p
+wii	qyw
+wij	4cgin9
+wik	byfdf5iyjrng
+wil	1dw2z87ktbyieaxfogiwsl78rot
+win	81odawidpix2l6wnt7si2
+wir	68674w7zxkcy
+wit	0bw75ddcxivo
+wiw	fq4
+wiy	8fnda7
+wiñ	7mrfky
+wią	2j7
+wla	lj6
+wle	4qg
+wlɛ	lpr
+wng	889
+wnh	8b4
+wni	2ir
+wnj	8bp
+wnq	8b3
+wo 	1ln2by5yb73f8giaxwgbjgzphdhhq6j1tkdglg2lpymynn9snqzqymrmwrxkt0h
+woa	kew
+wob	2fch43
+woe	luy
+woh	qdd
+wok	mqpt0c
+wol	2cri8r
+wom	kidrwjt5l
+won	1en3m38lrb5fjy0n77
+woo	3m6k2z
+wop	qsh
+wor	0f8482bmv
+wos	ilu
+wot	2omal4pdi
+wow	h4b
+wpa	7m7
+wsa	7hds4n
+wsz	2dv
+wti	k3b
+wu 	5lwbywh0qh9airwntkp1cpg2pmxsnu
+wub	73z
+wuc	q3y
+wud	9jq
+wuk	loa
+wum	h24
+wun	5r7iy0ln8q7kqmgskw
+wur	h1q
+wux	9b1
+wyc	2gs
+wyo	86i
+wz 	85s
+wà 	4yb
+wàl	jhx
+wál	j94
+wâl	dvp
+wã 	e8x
+wî 	4oe
+wòa	kj5
+wù 	50o
+wùj	509
+wɔ 	kg8
+wɔn	ki0
+wɔw	khq
+wɛ 	phdqgvsvn
+wɛn	po9qes
+wɛɛ	qfg
+wọn	4vh
+wọ́	4xd
+x a	9o6
+x b	85d9no9y0
+x c	9p89sk
+x d	8au9o29sj
+x g	9jc9v9
+x h	9x0
+x i	9y9
+x j	9lb9sl
+x l	8ap9nm9ui
+x m	8599m69w8
+x n	9ib9qk
+x s	9oj9v2
+x t	9vg
+x w	9or
+x x	9pb9y5
+x y	9vb
+x z	9lp9rc
+xa 	p67rh3
+xag	9hb
+xal	5bajhn
+xan	9n59th
+xaq	9ab
+xar	rer
+xay	9gv
+xã	1sf
+xeb	4t5
+xee	jiy
+xi 	ijnp56
+xib	riq
+xih	p78
+xil	6mliq1
+xim	rmj
+xin	9n89vo
+xiw	p6e
+xna	85k
+xo 	poure0
+xor	9dp
+xs 	6iz
+xsi	6l4
+xtl	pv9
+xu 	pl0rgj
+xun	rfw
+xuq	9fa
+xuu	9az
+xwe	4my
+xɔ 	ki9
+y a	04n0a16fu75g76ta47jmrlrxoth
+y b	6vmcmsq3a
+y c	2cn
+y d	0677bs9h3jmo
+y e	06f0fuhpzq3w
+y f	76i
+y g	3np
+y h	7837kbj2uot9
+y i	0dg74v7888gj9ava5mov5
+y k	5ts62d6xp7anaonj0toavq1p
+y l	04i7aqoae
+y m	62776saeiezb
+y n	64x76qa4basaexo
+y o	0c277vhokoxt
+y p	2j95zm65wf16
+y r	7ap7h7o9rq5m
+y s	2jd5wi6526vo78iasmoawovi
+y t	0bc1su58x77yjnmoxm
+y v	7cf
+y w	2h9cnr
+y z	793
+y đ	1t0
+ya 	0pz1hc23c2js2zn38s4n85cc5kd5vg63f6j876782787i8gb9139fka0naovb7lbtyd77e9hel9fqxg7ogzsh4qhpohy3i2biexiiriwwizvj85jzrk5zkfrl2olb1lt4m9rmxhnhjnolp0ep9bpoipqoq68qikquyrdnrkzrtfsj6t0g
+yaa	6519c7e7hjz8njoqf7sn0t3q
+yab	da5
+yac	7hyo55qc8s6f
+yad	9d99mq
+yae	lzb
+yag	67lau6
+yah	9affn7
+yak	2l83e8a8razcdaahbkl3pncono1qc7r0g
+yal	60bamjb8xet9fmafxzgeohaij5al54r2y
+yam	dvwhcshsbjkek3gnjl
+yan	0pi1fx2pe39q3mq4p75cr5v461x6ox7j47zz8eo9559mta0qaqlevkggrh57hu7iolix1j58k0il1elfulr9m8imkno62pfrqxerg3s48sls
+yao	9s0
+yaq	l05
+yar	0vc1ls3c15jz7me7sbbgyhxwka3
+yas	fqmiimkx7oab
+yat	1hg5687uoi1kinakxb
+yau	85r
+yaw	8bya17h2rjbvkc1
+yay	7hngx3h8so86
+yaɣ	qma
+ya’	j82
+ybė	fe7
+ych	2c6
+yck	900
+ydd	8y0
+ydh	k00
+ydi	3j4jzg
+ydu	aa3
+ydy	cid
+ye 	2ao2ng4nf5kg6ym8c98pw92dajcb33b45bwte54fk0ga2gpngwghdmhmxi2dikuj7rkejl9mlc9loelxfn7mnfenrvpa0pnvq1xq8xqlzrj5ryksjbstzszl
+yeb	98j
+yed	ihg
+yee	3ojk1dpfqqlur2w
+yeg	ly6r2e
+yeh	ih7t5u
+yei	pbw
+yej	iyi
+yek	4oqdq2igipcppvo
+yel	e6yfqcn9rp2assk
+yem	8jyqo7rvw
+yen	6bf7vk86q8q0ahnbbibvhhdihpxihkinkki4nbpnj1p3dpdvpyzqda
+yeo	geh
+yer	5pa763j6h
+yes	6d2iebnifrp9
+yet	23o4u9aafibjmu7pmz
+yez	8r3
+yeɔ	swp
+ygy	cjp
+yhd	c8c
+yhe	boi
+yht	c4r
+yi 	3bfahxbtpfq3h3yh8rit0jjejxckkclr8p3gph7pwhqhoqmjr0ariarjqsm6t42
+yia	lti
+yic	pxk
+yid	ivq
+yie	86c
+yig	75yhtgqyt
+yih	9g6
+yii	q3v
+yik	axcfpuqaoquhr2d
+yil	6esiz1pcrr1r
+yim	for
+yin	3bs8629u2h54hp4iwynoqqwh
+yir	h2cia4quj
+yit	q2i
+yiw	74jdf8
+yiz	hsu
+yiñ	ltf
+yka	7mo
+yke	bsw
+ykl	ckx
+yks	c48
+yku	7hxo6bs3y
+yla	282
+yld	cyd
+yll	7iokzy
+yly	co4
+ym 	2g0
+yma	7kuoa0s65
+ymi	2i0
+ymo	ffy
+yn 	ihx
+yna	2jncihs2v
+ynd	ckw
+yne	6ag
+yng	k23
+ynh	q5a
+yni	6pgkvqo76s3z
+yny	ciq
+yo 	2l97057ww8dj8nj93i99hafvat2b04b4kbcid8kew2flyftvgbfhp2j45l5wllzn0bnpaqzcs0b
+yob	nlz
+yoe	hxf
+yof	fpv
+yoh	qbg
+yok	5558pqax7bbffjnkbfpvzt2m
+yol	9xxfotmjxpvp
+yom	1khdebgm1t1d
+yon	09i5tg633925a1raf8ap0bujfo9h72j0zt3n
+yoo	ji7q5g
+yop	t3u
+yoq	o65s1f
+yor	b2x
+yos	8h2dbcfmiilf
+yot	2m55ask9u
+you	84j9kl9tv
+yov	fn3
+yow	fob
+yoz	rq5
+yp 	co7
+ypa	7hco52
+ypi	7k3o9ns6r
+yqa	o8u
+yr 	cij
+ys 	14w
+ysa	9f39zq
+yst	2e4
+yt 	l1v
+yta	7fzo3ms53
+yti	fha
+yto	a3p
+ytt	c9jcwfd4b
+yu 	jizmqmri6
+yua	9x9
+yuk	fow
+yul	rp7
+yum	mpgro4
+yun	2y08aihf3m9y
+yuu	t38
+yuw	3f8
+yuy	7iio87
+yuz	8a0
+yve	ffp
+ywa	2hy7lro97
+yya	3ev
+yyt	c9k
+yyə	6j2
+yàn	4x2
+yâ 	dr0
+yé 	501
+yê 	4nzds8
+yên	4ng
+yề	1mu
+yìí	4zb
+yí 	51o
+yî 	4ov
+yñi	7fq
+yóò	4zg
+yô 	mh2
+yýe	cmt
+yň 	cig
+yť 	ccm
+yɔ 	qeuqq7
+yɔr	i70jbd
+yɔɔ	qf2ss6
+yət	6im
+yɛ 	lnbpb8qf3qosspx
+yɛm	ryf
+yɛn	pf6
+yɛr	jb2
+yɩ 	e9dqev
+yʊ 	qe9
+z a	6bd
+z b	85f
+z c	849
+z d	84e
+z e	6dc
+z g	840
+z h	6om86kcny
+z l	89s
+z m	85t
+z p	2hv
+z r	87y
+z s	878
+z v	88r
+z y	855
+za 	1we2l43ca3u042u4i16ze7cn7wt8dd8oub01b8rc01db9h1vh6dhmnkrhmzonixp6rrrs
+zab	69z
+zad	4pk6ja
+zai	3dg
+zak	3x34514ltkph
+zal	49e91l
+zam	3ds6oo
+zan	2eu77xb3kmoin34rpn
+zar	5agdto
+zas	2ht6f8
+zat	ckmiu2
+zaw	2hf
+zay	79u
+zaš	3vc43p4k2
+zbi	8ab
+zci	872
+zda	897
+zde	cgn
+zdi	25t89x
+zdě	6wy
+ze 	4du73w8fqaksdeng1zhsokkwrkaslg
+zea	ood
+zec	2g1
+zei	9os
+zel	bbb
+zem	69t6ve
+zen	2en4da6whlwvp82
+zer	aw5ied
+zes	2ghhp7
+zet	6as
+zez	2j3
+zeń	2h0
+zgl	o0g
+zha	9kv9s9
+zhe	9nj9rpn40
+zhi	9mn9qin4w
+zho	9nr
+zhu	9tj
+zi 	2l25md72v82b8kb8ogb98hqikg4n0qng5occ
+zia	lw3oe3
+zib	9kthovngz
+zid	80ub3m
+zie	2fglv2
+zif	9v6
+zij	46y
+zik	7x6
+zim	2p5dmt
+zin	2qf8mwacjbb5
+zio	1uzobj
+zir	81t8grazh
+zis	8qx9y8p5a
+zit	hcwn42
+ziv	m7ysgi
+ziz	bb2
+ziñ	lx9
+zli	84w
+zna	2grkth
+zne	2ex
+zni	kt6
+zo 	7877yi8hf8ptb02b9hdo3hcglyzm6smzv
+zol	hcr
+zon	4ds7aw
+zou	mny
+zov	3wk44q
+zsa	nzu
+zsi	896
+zte	6g7
+zto	6ep
+zu 	17d5qt
+zua	mn0
+zum	r0m
+zva	ax4
+zve	ayw
+zvi	awf
+zwa	2rb6yk95saysh9vmyp
+zwe	8m6b6l
+zwi	mz3
+zwo	n37
+zy 	78x
+zya	qw8
+zye	r13
+zyi	qvs
+zyn	2fn
+zys	2dj
+zza	208
+zák	6sncd9
+zás	6eq
+zés	6d1
+zön	dsm
+zün	cpc
+zīb	nwf
+zīv	o1z
+zło	2ci
+zɔ 	pnz
+zɔn	plf
+zə 	gwi
+zəb	h1n
+zəg	h0w
+zəl	h35
+zən	h10
+zɛ 	lpb
+zɩ 	qfe
+zɩɣ	qk8
+zʊʊ	qkl
+zọ 	5n0
+zụ 	5s5
+zụz	5r5
+à b	ja3
+à c	g70
+à d	1zeg1qjch
+à e	1yjg6d
+à i	g6ojbn
+à k	j8tp3s
+à l	0zh4znj9g
+à m	ja1p65
+à n	507jdap3i
+à o	g5v
+à p	g37
+à s	0osjay
+à t	4z6jcf
+à u	11o
+à y	jao
+à à	j9o
+à è	g5s
+àbí	4w5
+àbò	505
+àci	scu
+àga	jfx
+àgb	50z
+àkw	p7o
+àla	jdk
+àll	jhw
+àlo	sd3
+àma	j96
+àn 	4v6
+àng	jd6jlr
+àni	jax
+àra	jcv
+àri	ekvjba
+àti	4vs
+àwu	p7c
+àwù	50m
+àwọ	4wd
+ààb	51u
+á a	0oj
+á d	jd0
+á k	j8b
+á p	6qmcasf7z
+á s	f5n
+áar	jbl
+ába	6eb
+ábo	chw
+ábẹ	51v
+áci	ce4
+ág 	6dm
+ágo	6ct
+áki	jf5
+ákl	6xa
+ákɛ	jbi
+áli	j97
+áll	6cf
+áln	6vicfj
+án 	j7y
+ána	6gnjc5
+ány	6ei
+ání	6ql
+árm	6h7
+áro	6rxcc8
+árs	6ey
+ás 	6c8
+áso	6fh
+ásá	6bu
+át 	6el
+áti	4vk
+áva	6trcbt
+ávo	6q3ca3
+áza	6e7
+áà 	4yo
+â a	olk
+â c	old
+â d	one
+â i	oo9
+â l	omz
+â n	dqiomc
+â p	omp
+â s	oki
+â t	douokt
+âla	dr8
+âlj	opl
+âlï	dvo
+âmb	dtk
+ân 	1or
+ând	368onn
+âng	dqm
+ânt	37s
+âra	dsg
+ârâ	oq5
+ât 	373
+âts	oob
+âzo	dvy
+ất	1o5
+ật	1q5
+ã f	eaq
+ã k	ebz
+ã n	e5y
+ã p	eaa
+ã s	e82
+ã t	e81
+ã w	ecl
+ã y	e7q
+ãa 	e4w
+ãad	e98
+ãmb	e70
+ãng	e7y
+ão 	0gr
+ä a	dvt
+ä j	c3x
+ä m	c6r
+ä o	c3d
+ä s	c8xdup
+ä t	c4adr2
+ä v	c7u
+ä w	dvr
+äge	ckz
+ähl	cpn
+äll	8vv
+älë	duw
+ämä	c6g
+än 	c2l
+änd	8wn
+äne	c47
+äng	dp2
+äns	8x0
+är 	8wj
+äro	8zu
+ärä	dv3
+ätt	8sv
+ätä	duq
+ää 	c5x
+ään	c2k
+äña	kwy
+å a	e2e
+å d	d4w
+å f	dz8
+å s	d6be1u
+å v	e0h
+år 	e0o
+ære	cuod45
+ç k	2ascpg
+ça 	0mo
+çin	2akcnw
+ção	0h4
+çõe	0n5
+çün	6og
+è a	alg
+è k	p3y
+è l	akj
+è s	anb
+è ẹ	52z
+èdè	4ws
+èli	p64
+ènc	ei7
+ènt	oiy
+ènì	4xr
+èsa	g15
+èso	alo
+èt 	ag0
+ète	alx
+èyí	52h
+é a	15n
+é d	103ee9
+é e	146
+é n	6xrpjm
+é p	cfy
+é v	6w5cfn
+é ɖ	pjy
+ébe	6cb
+éde	6fl
+ée 	135
+éew	jhf
+éey	jkg
+ég 	6e9
+éga	12d
+ége	6ed
+ého	6qqcan
+éle	6dwjfv
+éli	aac
+ély	69x
+ém 	0ls
+ému	6t6cd0
+ény	6ad
+épp	jhp
+éra	15c
+ére	abr
+éri	acx
+ért	6cq
+és 	111694eh2
+ése	6gw
+ész	6cp
+ésé	6fd
+éte	6cz
+éti	abz
+été	11m
+ê a	dqf
+ê b	4q5
+ê d	4o9
+ê h	4q3
+ê j	4tq
+ê k	4q1
+ê m	4qx
+ê n	dq5
+ê s	dul
+ê t	4qndoz
+ê w	dvq
+ê x	4rx
+ê û	4ur
+êgë	dpk
+ên 	1pv4mq
+ênc	0l3
+ênd	dtd
+ênî	dqj
+êse	duc
+êtr	11k
+ề 	1t4
+ền	1mt
+ều	1nx
+ế 	1sd
+ết	1uj
+ể 	1r5
+ệ 	1sb
+ện	1ri
+ë a	dkl
+ë b	dhh
+ë c	dl0
+ë d	dfh
+ë e	djt
+ë f	dmb
+ë g	dhp
+ë i	div
+ë j	dk5
+ë k	dgv
+ë l	djf
+ë m	dhe
+ë n	dgsdub
+ë p	dfx
+ë q	dlk
+ë r	djh
+ë s	dgxdsy
+ë t	dfkdow
+ë v	dip
+ë z	dn9
+ë ô	dut
+ëe 	dps
+ëk 	q1b
+ëm 	djz
+ën 	dgujjj
+ëng	dtmjn1
+ënë	dsx
+ëpë	dpe
+ër 	dg2
+ëra	jnx
+ërf	dn8
+ëri	dm1
+ërk	dkh
+ës 	dkg
+ësh	dmj
+ësi	dic
+ëta	dms
+ëtï	dts
+ëy 	jnv
+ëzo	dmy
+ëŋ 	q2g
+ì k	4vz
+ìbá	51x
+ìgb	4yf
+ìgi	jbz
+ìhi	p83
+ìkẹ	52t
+ìmọ	51k
+ìn 	51b
+ìna	jfn
+ìni	4yl
+ìní	52v
+ìyà	4wn
+ìí 	4xo
+ìír	50p
+í a	4x66r4
+í b	6sg
+í g	50u
+í i	4ysjdi
+í k	4zo6wu
+í m	6tv
+í n	5396rh
+í o	515
+í p	6rp
+í s	6ur
+í t	500jeu
+í v	6u9
+í w	50d
+í y	jfu
+í z	6vn
+í à	4x0jf1
+í ì	4wr
+í ò	4z1
+í ó	4wy
+í ẹ	4vi
+ích	6sy
+ígb	510
+íhi	ryr
+ího	6wm
+íin	jfy
+ílẹ	4wh
+ím 	6rscgv
+ín 	f8xj8j
+ínú	4yj
+ípa	519
+írà	4yz
+ísl	6xt
+î a	4opdsb
+î b	4p2dpd
+î d	4rsdqd
+î f	dtg
+î g	dqt
+î h	4q7
+î j	4ta
+î k	4tldor
+î l	do6
+î m	4qidp1
+î n	4u6dov
+î p	dsk
+î s	dpm
+î t	dq4
+î w	drz
+î y	4og
+î z	drf
+î â	dpj
+î û	4o7
+împ	36n
+în 	30v4ty
+îna	4rg
+îng	dod
+înv	372
+îrî	dtc
+ï n	dpq
+ï t	ds2
+ïgî	dvb
+ïng	dry
+ñ a	lua
+ñ d	lwy
+ñ e	lxs
+ñ m	lu7
+ñ n	lyq
+ñ s	jge
+ñ ñ	jm3
+ña 	ky2o6trjc
+ñaa	3kjrhx
+ñan	kw8
+ñap	kub
+ñas	l1k
+ñat	kwx
+ñee	3p5
+ñgi	fkc
+ñgo	fn1
+ñik	7m3
+ñit	7g6
+ñja	kx8
+ñoo	jm7
+ñu 	jgt
+ñɩm	qkc
+ñɩn	qk6
+ò b	jff
+ò g	51y
+ò k	jep
+ò l	4yw
+ò t	52o
+òfi	50i
+òl 	aln
+òmì	4ye
+òn 	jei
+òt 	agz
+ó a	ejm
+ó b	4z5
+ó d	51qei4g5k
+ó j	50b
+ó m	lyp
+ó n	4wf
+ó p	g5u
+ó s	4zw
+ógo	jc7
+ólo	jbw
+ón 	007f1y
+óns	f52
+ów 	2ee
+ówn	2ff
+óò 	4zf
+ô a	dos
+ô i	mlp
+ô n	duo
+ô u	moh
+ôi 	dta
+ôko	dph
+ôm 	mn6
+ôn 	1pu
+ônd	mok
+ông	1nkdsp
+ôro	mlj
+ốc	1pl
+ối	1sk
+ốn	1tc
+ộc	1qg
+ội	1p0
+ột	1ph
+õe 	e5a
+ões	0m2
+õi 	r46
+õig	r38
+õik	r94
+õl 	sb1
+õng	ea4
+õrd	r86
+ö k	dru
+ö m	dv9
+ö n	dra
+ö t	dom
+ö w	dv0
+ödö	dpo
+öff	1dsjsn
+ök 	q37
+öle	a9e
+öm 	pyi
+ön 	dvk
+öng	drc
+öny	q4y
+önî	drg
+ör 	8u3jpx
+öra	90z
+örc	jtn
+örö	dp6
+ösê	due
+öun	q48
+öve	jv4
+öz 	6ndcjb
+özi	aba
+özü	cpd
+öğr	2a4
+öŋ 	q2k
+øre	cwq
+øve	e47
+ùjọ	508
+ùn 	534
+ú n	ejc
+ú p	ch9
+ú à	50g
+ú ì	4zu
+úa 	f46
+ún 	4wo
+úny	jec
+úru	jfe
+û a	4sx
+û b	4pg
+û d	4uc
+û h	4tx
+û m	4qp
+û n	dqe
+ûe 	dvh
+ûn 	4tn
+ûna	4qe
+ûng	ds4
+ûê 	dox
+ü n	dus
+ü s	dvv
+ü t	dpu
+üch	ae8
+üda	6l1
+ühi	r7m
+üks	r8z
+ül 	6du
+üle	6hb
+ün 	6jcae5
+ünd	co3ju1
+üng	dsz
+ünn	js3
+üpj	cq5
+üqu	6hk
+ürr	272
+üss	jvr
+üçü	6oh
+ý m	6qscat
+ýan	cki
+ýar	cno
+ýaş	co9
+ýa‐	cjz
+ých	6s3cbd
+ýda	co0
+ýet	cks
+ýla	cq7
+ýle	cng
+ým 	6t1cdn
+ými	6uscdl
+ýt 	6s9
+ýyn	cpr
+ā a	nyx
+ā u	o1f
+ā v	nxt
+āci	nw0
+āda	o0c
+ādu	o26
+ām 	nwz
+ās 	nv7
+āt 	o27
+āti	o1o
+ă a	31m
+ă c	36r
+ă d	348
+ă f	36m
+ă p	36l
+ă î	357
+ămâ	37t
+ări	33q
+ăți	336
+ăță	370
+ặc	1ul
+ą i	fdu
+ą k	feu
+ą p	2gy
+ć s	2j1
+ća 	sep
+ćar	sen
+ćha	sg8
+ći 	45s
+ĉi 	m6d
+ĉiu	m07
+ĉu 	m7g
+če 	ksk
+čen	6vacenkra
+čin	6stcd7kr8
+čno	3tr4is6xnchd
+đen	4iy
+đó	1u1
+đề	1nz
+đố	1sl
+độ	1rl
+đươ	1ng
+ēt 	o1x
+ėji	fhx
+ėms	fi8
+ės 	fb5
+ę į	fc1
+ělá	6wx
+ĝi 	m44
+ĝo 	m69
+ğre	2a3
+ğı 	6o9
+ğın	6oj
+ĩnd	eao
+ība	nud
+ību	nuv
+ībā	nwo
+īdz	nx0
+īga	o20
+īgi	nwp
+īgu	nx4
+īks	ny4
+ītī	o0e
+īvī	nwy
+įst	fe9
+ı h	25n6my
+ı o	6o0
+ı v	248
+ıdı	6me
+ık 	28f
+ılı	6n5
+ın 	23u6ju
+ına	25z6k3
+ınd	24h6l3
+ını	23z6k4
+ıq 	6mh
+ıql	6ow
+ır 	23v6m5
+ıyl	2a7
+ığı	6kj
+ła 	fz3
+łe 	fzl
+łec	2fo
+łi 	g3q
+łib	g2b
+łit	g5l
+łow	2cm
+ńst	2dz
+ņa 	nx6
+ň g	co1
+ň h	cnp
+ň w	co5
+ň ý	cnj
+ŋ a	qraswh
+ŋ b	qrb
+ŋ e	q14
+ŋ h	suc
+ŋ k	pz4qnqsut
+ŋ m	svf
+ŋ n	q1fst6
+ŋ p	qin
+ŋ t	qr0
+ŋ y	pxyqo1
+ŋ ɔ	qp2
+ŋa 	qp0rck
+ŋde	3nb
+ŋe 	qq6
+ŋfə	qqd
+ŋga	qm9
+ŋgb	qhxqrz
+ŋgʊ	qji
+ŋma	sxb
+ŋmɔ	sv3
+ŋmɛ	sug
+ŋth	qo0
+ŋts	sv7
+ŋu 	kf8
+ŋut	kgm
+ŋŋ 	qlmsue
+ŋɔŋ	qp3
+ŋʌn	qtg
+ōk 	lws
+řed	6xe
+řís	6vc
+śaj	sdj
+ści	2c0
+śti	sds
+ŝta	m6p
+şah	257
+şit	27y
+şma	2aa
+şyn	cpu
+şı 	2b2
+şəx	6i2
+ša 	g8k
+šal	ff9gfn
+šan	nve
+še 	g9p
+šeg	gbt
+šen	4kd
+šet	ce8
+šha	furg9s
+šhi	gcg
+ši 	gen
+ška	fg2
+šne	ksb
+šni	ktk
+šo 	g98
+šom	gbx
+šon	gdw
+šti	3u343n4il
+štv	45e4l6
+štá	cf3
+ště	6x9
+šwa	ga6
+šwe	gb9
+šči	krv
+ť s	ceb
+ť v	cer
+ũ n	ebk
+ũmb	e9c
+ūt 	o1v
+ūti	fbp
+ŭ s	m7c
+ų i	ffn
+ų t	fhc
+żdy	2cp
+žav	3sm40u4h2kp1
+ždý	6qfcai
+žen	6t9ce2kor
+žev	kt1
+živ	3w243r4kwkr9
+žmo	fao
+ƒe 	kdi
+ƒom	khw
+ƙas	3b9
+ƙun	3dv
+ời	1n5
+ớc	1rj
+ới	1p5
+ở 	1tv
+ởn	1u8
+ợc	1nd
+ợp	1uf
+ườ	1n6
+ướ	1q8
+ưở	1u9
+ượ	1n9
+ứ 	1u3
+ức	1r8
+ữn	1qh
+ự 	1nc
+ực	1s6
+ǐ ɖ	po0
+și 	30f
+ța 	37c
+ți 	37d
+ție	332
+ții	335
+țio	37i
+ță 	36x
+țăm	37u
+ɓe 	3iz
+ɔ a	kerld1pkqqr7rvlssf
+ɔ b	i63je1kjkle5lmjpjlqnwrwsstx
+ɔ d	lizlol
+ɔ e	kk5phuru7ss3
+ɔ f	lkfrtasqr
+ɔ g	pdjpkgqt2swu
+ɔ h	pg1poeru3su6
+ɔ i	lmxp9r
+ɔ j	lhjs0a
+ɔ k	i6njawkk2lellkspc2pl5qjdqo9rt1sq0
+ɔ l	keulixlkvrycsrk
+ɔ m	i5vkf0leipjsqqarujsqy
+ɔ n	i9oklfliolknpa2pilrs8sps
+ɔ o	i9l
+ɔ p	qf4
+ɔ r	qsd
+ɔ s	i6xjc4kghldvlphpd1pknqh6rx5svh
+ɔ t	llvp9opkcqooruq
+ɔ w	lqgpkbqtvryd
+ɔ y	jfllndpdtpovqjeqnyrxqsqp
+ɔ à	jd2
+ɔ é	pix
+ɔ ƒ	ki8
+ɔ ɔ	llsqrys01
+ɔ ɖ	ki5pi4
+ɔ ɛ	qgr
+ɔ ʌ	qpe
+ɔbɔ	loj
+ɔc 	pyv
+ɔdɔ	lcw
+ɔe 	khc
+ɔf 	qod
+ɔgɔ	i2fj84
+ɔhi	rw9
+ɔhu	pg5
+ɔkp	kep
+ɔkɔ	qrk
+ɔle	pdz
+ɔli	pgj
+ɔlɔ	pay
+ɔlɛ	lqv
+ɔm 	qfsqnh
+ɔma	pb6
+ɔme	kfh
+ɔmi	rui
+ɔmɔ	sru
+ɔmɛ	poz
+ɔn 	i6cjcclctlqspgs
+ɔna	kh3
+ɔnn	lg8
+ɔnu	kevpop
+ɔny	jdwp9h
+ɔnɔ	i4bja5kikldg
+ɔnɲ	i9u
+ɔrɔ	i3bj8elh3
+ɔse	swv
+ɔsɔ	ryj
+ɔth	qs1
+ɔun	lnz
+ɔwa	qne
+ɔwo	kj4
+ɔwɔ	kfa
+ɔya	lep
+ɔyɔ	qku
+ɔyʊ	qhg
+ɔŋ 	qjmqmssxi
+ɔɔ 	lbtp8dqeyruwsqd
+ɔɔh	pgg
+ɔɔl	qi8
+ɔɔn	li2
+ɔɔy	lhxqgl
+ɔɖe	kh0
+ɔɖɔ	qgq
+ɔɛ 	rz5
+ɔ́ 	rv3
+ɔ’ 	j9h
+ɖam	ql0
+ɖe 	kdlphgqkm
+ɖee	pk7
+ɖek	kf6
+ɖes	khb
+ɖev	kkdpno
+ɖi 	pnt
+ɖo 	khnpgt
+ɖok	kjepi9
+ɖè 	pm9
+ɖó 	pmu
+ɖɔ 	pjuqh4
+ɖɔɖ	qhj
+ɖɛ 	qea
+ɖɩ 	qgp
+ɖʊ 	qjz
+ɗan	3b5
+ɗe 	3j5
+ɗee	3mi
+ɗi 	3n7
+ɗin	3g2
+ɗo 	3hb
+ɗɗa	3nt
+ɗɗo	3i6
+ə a	6k2gxc
+ə b	6joqqf
+ə d	6l6
+ə e	6ll
+ə f	h3c
+ə g	qsq
+ə h	6khh3l
+ə i	6lb
+ə k	gyyqpo
+ə m	6kd
+ə n	gzm
+ə o	6mr
+ə q	6n7
+ə s	h0lqr5
+ə t	6njqqh
+ə v	6k0
+ə y	6ixh4dqrw
+əbe	gx4
+ədi	h3w
+ədə	6n1h3m
+əga	gxy
+əgi	h18
+əgə	h1u
+əhs	6nb
+ək 	6irqud
+əkə	qmt
+əla	gxf
+əli	h0xqrh
+ələ	6l0qq2
+əm 	qpk
+əmi	6k9
+əmk	h0k
+əmə	6on
+ən 	6i3h2t
+əna	gxj
+ənd	gyl
+əni	6m4
+əny	h3z
+ənz	h4m
+ənʌ	qsr
+əpa	qqr
+əqi	6p3
+ər 	6heqth
+əra	6mjgzq
+əri	6ke
+ərə	6jx
+əs 	qrn
+əsa	6ol
+əsi	6iq
+ət 	6jj
+əte	qun
+əth	qpz
+əti	6iw
+ətl	6nk
+əwa	h15
+əxs	6i1
+əya	6l9
+əyi	qru
+əz 	6mu
+əŋ 	qpw
+ɛ a	linln3pgipliqsorswspi
+ɛ b	i4djfrlfrll1phyrvdsty
+ɛ d	ld7sw0
+ɛ e	pj0rsgspt
+ɛ f	sxm
+ɛ g	pdypn0rxiss0
+ɛ h	pg6rstsq3
+ɛ i	i9nlkwpez
+ɛ j	i5flhzrwf
+ɛ k	i2kj90lcelospd3pk8qgwqq4rupsqm
+ɛ l	i7qjd1lfppm0qlcsvm
+ɛ m	i4jldxllhpogqs7rtpspj
+ɛ n	i5sjewljup9jpieqforsnsqj
+ɛ p	qemrwz
+ɛ r	qt7
+ɛ s	i49ldnllwpm5qefrv5suh
+ɛ t	jfjpcxpnkqfjqohrw4sti
+ɛ w	lpdpgdpn5rye
+ɛ y	i88ja0ldypddqfmrw3su7
+ɛ é	pjx
+ɛ ŋ	qrc
+ɛ ɔ	lkhpibruv
+ɛ ɖ	pihqfy
+ɛ ɛ	qep
+ɛ ʌ	qqk
+ɛbɛ	lih
+ɛda	le9qkh
+ɛdɛ	lg9
+ɛhɛ	qjp
+ɛi 	pdbsro
+ɛia	sxe
+ɛja	qh2
+ɛji	srx
+ɛku	i97
+ɛkɛ	qkz
+ɛla	qh7
+ɛlɛ	pde
+ɛmb	pen
+ɛmi	rvg
+ɛmɔ	sxd
+ɛmɛ	i9f
+ɛn 	i4tj9clcflk1pho
+ɛna	ia9qee
+ɛng	pgb
+ɛnn	jezlfxpn7
+ɛnɛ	lff
+ɛpɛ	s02
+ɛpɩ	qk9
+ɛra	jc6
+ɛrɛ	i3wj91
+ɛsɔ	ql9
+ɛt 	q2c
+ɛth	qr6
+ɛti	rzd
+ɛtɔ	phr
+ɛtɩ	qla
+ɛwɛ	qed
+ɛya	i9rjcxqhc
+ɛyɛ	qj0
+ɛyɩ	qfr
+ɛyʊ	qex
+ɛzɩ	qhy
+ɛŋ 	q01qum
+ɛŋt	sv8
+ɛɖe	pjc
+ɛɛ 	i2ij8clb6p8yqgxrt0spq
+ɛɛk	qli
+ɛɛn	qks
+ɛɛr	i91
+ɛɛt	q4s
+ɛ̈n	q4a
+ɛ̈ŋ	pyu
+ɛ’ 	jd9
+ɣ p	qjj
+ɣ t	qkd
+ɣ ɛ	qis
+ɣna	qk2
+ɣtʊ	qij
+ɩ b	e6o
+ɩ k	qj4
+ɩ n	e6xqgz
+ɩ p	qfx
+ɩ s	eaiqh1
+ɩ t	eb6qfu
+ɩ y	e80qhb
+ɩ ɖ	qgu
+ɩ ɛ	qeg
+ɩ ɩ	qi1
+ɩfɛ	qi2
+ɩlɩ	qlh
+ɩm 	ea8qiv
+ɩma	qia
+ɩna	qhm
+ɩsɩ	qig
+ɩyɛ	qg4
+ɩzɩ	qhl
+ɩɣ 	qfz
+ɩɩm	e97
+ɲa 	i5glcn
+ɲin	lgh
+ɲán	jfq
+ɲɔg	i6djfb
+ɲɔɔ	lem
+ɲɛ 	i8jlhv
+ɲɛn	i8z
+ɵar	sg5
+ɵe 	sgc
+ʊ k	qht
+ʊ n	qf9
+ʊ p	qge
+ʊ s	qj7
+ʊ t	qgd
+ʊ w	qfd
+ʊ y	qgg
+ʊ ŋ	qjr
+ʊ ɖ	qk5
+ʊ ɛ	qfb
+ʊge	ecb
+ʊm 	e95
+ʊma	qhf
+ʊmd	e99
+ʊmɩ	qj1
+ʊna	qlw
+ʊyʊ	qi0
+ʊʊ 	qez
+ʊʊm	e6z
+ʌ k	qq5
+ʌ t	qtp
+ʌ ɔ	qul
+ʌ ʌ	qsm
+ʌgb	qtb
+ʌkə	qr4
+ʌlə	qrt
+ʌma	qnk
+ʌme	qpq
+ʌmʌ	qpf
+ʌnɛ	qoi
+ʌrʌ	qre
+ʌse	qu1
+ʌte	qot
+ʌth	qop
+ʌtʌ	qu7
+ʌwa	qpd
+ʌy 	qtq
+ʌyi	qsl
+ʌŋ 	qov
+ʌŋe	qqm
+ʌŋt	qon
+ʻlg	5bb
+ʻli	56x
+ʻz 	570
+ʻzi	5a7
+ʼli	59o
+̀ c	1s2
+̀ j	53b
+̀ k	52m
+̀ l	52f
+̀ n	1s4526
+̀ t	1p450h
+̀ à	51j
+̀ đ	1sy
+̀ ẹ	523
+̀i 	1mw
+̀ka	4wa
+̀kọ	4zz
+̀m 	1tz
+̀n 	1ml
+̀ng	1r0
+̀nh	1mv
+̀o 	1pd
+̀tọ	4vm
+̀u 	1nq
+̀y 	1rw
+̀ọ̀	4wg
+̀‐è	4wv
+́ b	533
+́ c	1te
+́ k	rww
+́ l	4xu
+́ p	52n
+́ q	1oc
+́ s	4y7
+́ t	1tp4yh
+́ à	4zv
+́ ò	51r
+́ ọ	51p
+́c 	1me
+́ch	1pb
+́gb	535
+́i 	1nt
+́n 	1pg52a
+́ng	1pq
+́nh	1u6
+́ni	50n
+́o 	1rt
+́p 	1p8
+́t 	1n7
+́wọ	4zl
+̃ h	1rb
+̃ n	eam
+̃la	sx2
+̃n 	e4j
+̃nd	e89
+̃ng	1ode68
+̈ŋ 	pyw
+̉ c	1sv
+̉ n	1t2
+̉ t	1u0
+̉a 	1o6
+̉i 	1re
+̉m 	1r2
+̉n 	1q9
+̉ng	1q2
+̉o 	1qn
+̣ c	1se
+̣ d	1pa
+̣ t	1py
+̣c 	1md
+̣en	ifd
+̣eq	ias
+̣i 	1mk
+̣n 	1oh
+̣ng	1ql
+̣p 	1pc
+̣ṛ	ig4
+̣t 	1mx
+̣ud	ifw
+ḓa 	n4t
+ḓo 	mz7
+ṅwe	mxd
+ṣe 	4x4
+ṣẹ́	4zy
+ṱhe	n1x
+ẹni	4yi
+ẹnì	4vv
+ẹ̀ 	4vc
+ẹ̀k	50y
+ẹ̀t	4vn
+ẹ̀‐	4ww
+ẹ́ 	4v7
+ẹ́n	4z9
+ị m	5qy
+ị n	5rt
+ị o	5om
+ịch	5po
+ịgh	5qr
+ịkp	5s1
+ịrị	5pe
+ọ b	5k7
+ọ d	5pi
+ọ g	5rq
+ọ n	5lp
+ọch	5qz
+ọdọ	4y5
+ọdụ	5pn
+ọha	5rg
+ọmọ	51f
+ọn 	4vg
+ọnọ	5p6
+ọrọ	5r8
+ọrụ	5og
+ọta	5rr
+ọzọ	5oo
+ọzụ	5s7
+ọ̀ 	4ve
+ọ̀k	4w1
+ọ̀r	4zt
+ọ̀ọ	4wb
+ọ́ 	4v2
+ọ́g	536
+ọ́n	50v
+ọ́w	4zm
+ụ i	5nb
+ụ m	5oe
+ụ n	5kx
+ụ o	5no
+ụ ọ	5mp
+ụhụ	5rm
+ụla	5kp
+ụmụ	5rw
+ụrụ	5of
+ụta	5mi
+ụzụ	5s6
+‐da	cjo
+‐de	ckf
+‐e 	qno
+‐ke	n99
+‐o 	qts
+‐ti	i12
+‐èd	4wu
+‘ya	3b2
+’ b	jal
+’ d	jcl
+’ f	jc2
+’ k	j8l
+’ l	j8n
+’ m	j8u
+’ n	jai
+’ s	jae
+’ t	jbx
+’ y	j8h
+’a 	i47
+’an	q8b
+’at	kbr
+’ch	qb6
+’el	kc0
+’en	15d
+’es	eky
+’ha	df6
+’i 	i3a
+’l 	g05
+’ma	qc9
+’n 	bn5
+’ni	qbz
+’o 	i85
+’st	g4c
+’te	97z
+’we	dd4k85
