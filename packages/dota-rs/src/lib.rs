@@ -2,7 +2,11 @@
 //! both produce the same output for the same packets.
 
 pub mod changes;
+pub mod game_events;
 pub mod ingress;
+pub mod overlay;
 pub mod packet;
+pub mod reminders;
 pub mod session;
 pub mod settings;
+pub mod snapshot;
