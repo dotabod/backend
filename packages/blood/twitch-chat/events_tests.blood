@@ -1,0 +1,73 @@
+namespace twitch_chat
+
+priv fn json(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+
+test "converts a prediction like Node" {
+    let event = json(r#"{"title":"Win?","locks_at":"2026-01-02T03:04:05Z","outcomes":[{"title":"Yes","users":2,"channel_points":10,"top_predictors":[{"user_name":"Rich","channel_points_used":5,"channel_points_won":null}]},{"title":"No"}]}"#)
+    assert bet_data(event).encode() == r#"{"endDate":"2026-01-02T03:04:05.000Z","outcomes":[{"title":"Yes","topUsers":[{"channelPointsUsed":5,"channelPointsWon":null,"userDisplayName":"Rich"}],"totalUsers":2,"totalVotes":10},{"title":"No"}],"title":"Win?"}"#
+    assert bet_data(json(r#"{"title":"Win?"}"#)).encode() == r#"{"endDate":"","title":"Win?"}"#
+}
+
+test "converts a poll like Node" {
+    let event = json(r#"{"title":"Which?","choices":[{"title":"A","votes":3},{"title":"B"}],"ended_at":"2026-01-02T03:04:05.5Z"}"#)
+    assert poll_data(event).encode() == r#"{"choices":[{"title":"A","totalVotes":3},{"title":"B","totalVotes":0}],"endDate":"2026-01-02T03:04:05.500Z","title":"Which?"}"#
+}
+
+test "tells why a message was not delivered" {
+    assert read_outcome(json(r#"{"data":[{"is_sent":true,"message_id":"1","drop_reason":null}]}"#)) == ""
+    assert read_outcome(json(r#"{"data":[{"is_sent":true,"message_id":" "}]}"#)) == "invalid_response"
+    assert read_outcome(json(r#"{"data":[{"is_sent":false,"drop_reason":{"code":"slow_mode"}}]}"#)) == "slow_mode"
+    assert read_outcome(json(r#"{"data":[]}"#)) == "invalid_response"
+}
+
+priv bundle Machine = { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off }
+
+priv fn test_app() -> App {
+    let config = common.twitch.Config { client_id: "client", client_secret: "secret", bot_id: "9", api_url: "http://twitch/helix", auth_url: "http://auth/oauth2" }
+    let db = common.database.Database.new("http://db", "key")
+    App.new(db, common.twitch.Twitch.new(move config, db.clone()), "localhost", "")
+}
+
+priv fn posts() -> u64 needs { http.ClientStubCtrl } {
+    let count: u64 = 0
+    for sent in http.ClientStubCtrl.requests() { if sent.url.ends_with("/chat/messages") { count += 1 } }
+    count
+}
+
+test "sends a reply once and a plain message every time" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/oauth2/token", 200, r#"{"access_token":"app"}"#)
+        http.ClientStubCtrl.on_post("/helix/chat/messages", 200, r#"{"data":[{"is_sent":true,"message_id":"1"}]}"#)
+        let app = test_app()
+        let reply = Say { broadcaster: "1", text: "hi", reply_to: "parent", command: "command" }
+        assert send(app, reply) == ""
+        assert send(app, reply) == "duplicate_message"
+        assert posts() == 1
+        for _ in 0..2 { assert send(app, Say { broadcaster: "1", text: "hi" }) == "" }
+        assert posts() == 3
+        app.release()
+    }
+}
+
+test "a channel that blocks the bot is turned off once and stays silent" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/oauth2/token", 200, r#"{"access_token":"app"}"#)
+        http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, r#"[{"userId":"user","requires_refresh":false}]"#)
+        http.ClientStubCtrl.on_post("/rest/v1/settings", 201, "")
+        http.ClientStubCtrl.on_post("/rest/v1/disable_notifications", 201, "")
+        http.ClientStubCtrl.on_post("/helix/chat/messages", 200, r#"{"data":[{"is_sent":false,"drop_reason":{"code":"followers_only_mode","message":"x"}}]}"#)
+        let app = test_app()
+        deliver(app, Say { broadcaster: "1", text: "hi" })
+        deliver(app, Say { broadcaster: "1", text: "again" })
+        assert posts() == 1
+        let stored = ""
+        let requests = http.ClientStubCtrl.requests()
+        for sent in requests { if sent.url.contains("/settings") { if sent.body is .Json { data } { stored = data.clone() } } }
+        assert stored.contains(r#""disable_reason":"CHAT_PERMISSION_DENIED""#)
+        assert stored.contains(r#""permission_required":"moderator""#)
+        clear_disabled(app, "user")
+        deliver(app, Say { broadcaster: "1", text: "back" })
+        assert posts() == 2
+        app.release()
+    }
+}

@@ -29,19 +29,17 @@ priv struct Line { busy: bool = false, head: u64 = 0, waiting: Vec<Option<std.sy
 pub struct Limiter {
     priv line: std.sync.Mutex<Line>,
     priv bucket: std.sync.Mutex<Bucket>,
-    priv waiting: std.sync.Atomic<u64>,
 }
 
 pub fn Limiter.new() -> Limiter needs { std.sys.Clock } {
     Limiter {
         line: std.sync.Mutex.new<Line>(Line { waiting: Vec.new_linear<Option<std.sync.Sink<()>>>() }),
         bucket: std.sync.Mutex.new<Bucket>(Bucket { reset_ms: common.time.now_ms() + 60_000 }),
-        waiting: std.sync.Atomic.new<u64>(0),
     }
 }
 
 pub fn Limiter.release(move limiter: Limiter) {
-    let Limiter { line, bucket, .. } = move limiter
+    let Limiter { line, bucket } = move limiter
     let Line { waiting, .. } = std.sync.Mutex.into_inner(move line)
     drop_line(move waiting)
     let _ = std.sync.Mutex.into_inner(move bucket)
@@ -82,7 +80,7 @@ priv fn Limiter.leave(limiter: Limiter) {
 }
 
 /// How many requests wait for their turn.
-pub fn Limiter.len(limiter: Limiter) -> u64 { limiter.waiting.load(.Relaxed) }
+pub fn Limiter.len(limiter: Limiter) -> u64 { limiter.line.with { mut line => line.waiting.len_linear() - line.head } }
 pub fn Limiter.remaining(limiter: Limiter) -> i64 { limiter.bucket.with { mut bucket => bucket.remaining } }
 
 /// The parts of the state that log lines carry.
@@ -114,10 +112,8 @@ priv fn Limiter.wait(limiter: Limiter) needs { common.Work } {
 
 /// `task` must not call `run` again, because it would wait for itself.
 pub fn Limiter.run<R: std.Storable>(limiter: Limiter, task: () -> Result<R, Failure>) -> Result<R, Failure> needs { common.Work } {
-    let _ = limiter.waiting.fetch_add(1, .Relaxed)
     limiter.enter()
     defer limiter.leave()
-    let _ = limiter.waiting.fetch_sub(1, .Relaxed)
     limiter.wait()
     let result = task()
     if result is .Err(error) {

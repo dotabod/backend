@@ -3,8 +3,10 @@ namespace common.time
 
 /// Formats like `toISOString`, always with milliseconds.
 pub fn iso(at: std.time.Timestamp) -> str {
-    let whole = std.time.format_rfc3339(std.time.Timestamp { ns: at.ns - at.ns % 1_000_000_000 })
-    let millis = (at.ns % 1_000_000_000) / 1_000_000 + 1000
+    // Also right before 1970, where the remainder is negative.
+    let part = (at.ns % 1_000_000_000 + 1_000_000_000) % 1_000_000_000
+    let whole = std.time.format_rfc3339(std.time.Timestamp { ns: at.ns - part })
+    let millis = part / 1_000_000 + 1000
     let digits = "$millis"
     "${whole[0..19]}.${digits[1..4]}Z"
 }
