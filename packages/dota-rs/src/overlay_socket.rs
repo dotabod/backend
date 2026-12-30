@@ -80,13 +80,15 @@ impl Overlays {
     }
 
     pub fn count(&self) -> usize {
-        self.0.sockets().len()
+        self.0.of("/").map_or(0, |overlays| overlays.sockets().len())
     }
 
     fn send_to<T: Serialize + ?Sized>(&self, room: String, event: &str, data: &T) {
+        // Nobody can be connected before the server runs.
+        let Some(overlays) = self.0.of("/") else { return };
         // Never waits, because all sockets are in this process. Only fails for sockets that are
         // closing or too slow. They get the state on reconnect.
-        let _ = self.0.to(room).emit(event, data).now_or_never();
+        let _ = overlays.to(room).emit(event, data).now_or_never();
     }
 }
 

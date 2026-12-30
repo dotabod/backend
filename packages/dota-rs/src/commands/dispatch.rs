@@ -22,7 +22,7 @@ use crate::error::Error;
 use crate::heroes::name_or_color;
 use crate::mmr::MmrChange;
 use crate::packet::{get, is_arcade, is_playing_match, is_spectator};
-use crate::record::{Options, RANKED};
+use crate::record::{Options, RANKED, RESET_KEY};
 use crate::roster::Roster;
 
 impl<M: Moderator + Send + 'static> Commands<M> {
@@ -277,9 +277,9 @@ impl<M: Moderator + Send + 'static> Commands<M> {
                 Step::Say { text, reply } => answers.say(text, reply),
                 Step::Save { key, value } => self.save(token, key, value).await,
                 Step::ResetRecord { at } => {
-                    self.save(token, "wlResetAt", json!(at)).await;
+                    self.save(token, RESET_KEY, json!(at)).await;
                     channel.update(|state| {
-                        state.streamer_mut().update_setting("wlResetAt", json!(at));
+                        state.streamer_mut().update_setting(RESET_KEY, json!(at));
                     });
                     app.send_record(channel, false);
                 }
