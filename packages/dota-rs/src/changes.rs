@@ -38,6 +38,12 @@ pub struct Event<'a> {
     pub data: Cow<'a, Value>,
 }
 
+impl<'a> Event<'a> {
+    pub fn unmarked_kills(kills: &'a Value) -> Self {
+        Self { name: "player:kill_list".to_owned(), data: Cow::Borrowed(kills) }
+    }
+}
+
 /// Events for one section (`previously` or `added`), in the order Dota listed the changes.
 pub fn section_events<'a>(packet: &'a Object, section: &str, index: &EventIndex) -> Vec<Event<'a>> {
     let mut events = Vec::new();

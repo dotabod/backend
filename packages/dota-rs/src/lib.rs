@@ -2,4 +2,6 @@
 //! both produce the same output for the same packets.
 
 pub mod changes;
+pub mod ingress;
 pub mod packet;
+pub mod session;
