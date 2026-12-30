@@ -1,0 +1,121 @@
+/// Names and countries of players. Port of `player-summaries.ts`.
+namespace steam
+
+priv const NAMES_MS: u64 = 10_000
+priv const WEB_MS: u64 = 10_000
+priv const LOG_NS: u64 = 600_000_000_000
+
+pub struct Summaries {
+    priv recent: Recent<std.json.Value>,
+    priv hits: u64 = 0,
+    priv misses: u64 = 0,
+    priv expired: u64 = 0,
+    priv evicted: u64 = 0,
+    priv logged_at: u64,
+}
+
+pub fn Summaries.new(now: u64) -> Summaries { Summaries { recent: Recent.new<std.json.Value>(), logged_at: now } }
+
+pub fn steam_id(account: u32) -> u64 { NO_ACCOUNT + account.to_u64() }
+
+/// Leaves out accounts that cannot exist, and repeated ones.
+pub fn summaries(app: App, accounts: [std.json.Value]) -> std.json.Value needs { steam.Work } {
+    let ids: Vec<u32> = []
+    for at in 0..accounts.len() { if account_id(accounts[at]) is .Some(id) { if !ids.contains(id) { ids.push(id) } } }
+    let now = std.sys.Clock.now()
+    let missing: Vec<u32> = []
+    let found: Map<u32, std.json.Value> = Map.new()
+    app.summaries.with { mut held => held.split(ids, now, mut found, mut missing) }
+    if missing.len() > 0 {
+        let loaded = load_summaries(app, missing)
+        // The time starts once they are here, and not when they were asked for.
+        let arrived = std.sys.Clock.now()
+        app.summaries.with { mut held => held.add(loaded, arrived) }
+        for (id, summary) in move loaded { found.insert(id, summary) }
+    }
+    let end = std.sys.Clock.now()
+    let stats = app.summaries.with { mut held => held.stats_if_due(end) }
+    if stats is .Some(fields) { common.log.info("[STEAM] Player summary cache stats", fields) }
+    common.json.list([found.lookup(id) ?? .Null for id in ids])
+}
+
+priv fn Summaries.split(mut held: Summaries, ids: [u32], now: u64, mut found: Map<u32, std.json.Value>, mut missing: Vec<u32>) {
+    held.expired += held.recent.remove_expired(now)
+    for at in 0..ids.len() {
+        if held.recent.get(ids[at], now) is .Some(summary) {
+            found.insert(ids[at], summary)
+            held.hits += 1
+        } else {
+            missing.push(ids[at])
+            held.misses += 1
+        }
+    }
+}
+
+priv fn Summaries.add(mut held: Summaries, loaded: [(u32, std.json.Value)], now: u64) {
+    for at in 0..loaded.len() { held.recent.insert(loaded[at].0, loaded[at].1.clone(), now) }
+    held.evicted += held.recent.enforce_capacity()
+}
+
+priv fn Summaries.stats_if_due(mut held: Summaries, now: u64) -> Option<std.json.Value> {
+    let window = now - held.logged_at
+    if window < LOG_NS { return .None }
+    let stats = common.json.object([
+        ("capacityEvictions", held.evicted.json()), ("expiredEvictions", held.expired.json()), ("hits", held.hits.json()),
+        ("misses", held.misses.json()), ("cacheSize", held.recent.len().json()), ("maxEntries", CAPACITY.json()),
+        // Without the length of the window the numbers are not rates.
+        ("windowMs", (window / 1_000_000).json()),
+    ])
+    held.evicted = 0
+    held.expired = 0
+    held.hits = 0
+    held.misses = 0
+    held.logged_at = now
+    .Some(stats)
+}
+
+/// The connection knows every name. Only the web API knows countries.
+priv fn load_summaries(app: App, ids: [u32]) -> Vec<(u32, std.json.Value)> needs { steam.Work } {
+    let steam_ids: Vec<u64> = []
+    for at in 0..ids.len() { steam_ids.push(steam_id(ids[at])) }
+    let (personas, web) = all { app.steam.names(steam_ids, NAMES_MS), load_from_web(app, steam_ids) }
+    let names: Map<u64, str> = Map.new()
+    for persona in personas { names.insert(persona.steam_id, persona.name.clone()) }
+    let out: Vec<(u32, std.json.Value)> = []
+    for at in 0..ids.len() {
+        let (web_name, country) = web.lookup(steam_ids[at]) ?? (.Null, .Null)
+        let name = trimmed(names.lookup(steam_ids[at]) ?? "")
+        out.push((ids[at], common.json.object([
+            ("account_id", ids[at].to_u64().json()), ("country_code", country), ("persona_name", if name.is_null() { web_name } else { name }),
+        ])))
+    }
+    out
+}
+
+/// `null` if nothing is left.
+priv fn trimmed(text: str) -> std.json.Value {
+    let rest = common.text.trim(text)
+    if rest.len() > 0 { rest.json() } else { .Null }
+}
+
+/// The name and the country of each account.
+priv fn load_from_web(app: App, steam_ids: [u64]) -> Map<u64, (std.json.Value, std.json.Value)> needs { steam.Work } {
+    if app.settings.api_key.len() == 0 { return Map.new() }
+    let list = ""
+    for at in 0..steam_ids.len() { list.push(if at > 0 { ",${steam_ids[at]}" } else { "${steam_ids[at]}" }) }
+    let query = common.database.query_text([("key", app.settings.api_key.clone()), ("steamids", list)])
+    let request = http.ClientRequest.get("${app.settings.api}/ISteamUser/GetPlayerSummaries/v2/?$query")
+    try {
+        let reply = http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: WEB_MS }))?
+        if reply.is_ok() { read_players(std.json.Value.parse_bytes(reply.bytes()) ?? .Null) } else { Map.new() }
+    } catch { http.ClientError.Request { .. } | http.ClientError.Response { .. } => Map.new() }
+}
+
+priv fn read_players(body: std.json.Value) -> Map<u64, (std.json.Value, std.json.Value)> {
+    let out: Map<u64, (std.json.Value, std.json.Value)> = Map.new()
+    for player in common.json.items(common.json.at(body, ["response", "players"])) {
+        let id = std.num.parse_u64(common.json.text(player, "steamid")) ?? continue
+        out.insert(id, (trimmed(common.json.text(player, "personaname")), trimmed(std.text.upper(common.json.text(player, "loccountrycode")))))
+    }
+    out
+}

@@ -4,16 +4,21 @@ namespace common.service
 /// Ends the process with code 1, once the errors logged so far have been sent or after two seconds.
 pub fn crash(reason: str) needs { std.sys.Process, std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
     common.log.error("Unhandled error occurred. Exiting...", common.json.object([("error", common.json.string(reason))]))
-    common.report.Reporter.close()
-    std.sys.Process.exit(1)
+    exit_after_reporting(1)
 }
 
-/// Runs `work` until the process is asked to stop, which ends it with code 0. `work` calls `crash`
-/// if it cannot go on.
+/// Ends the process once the errors logged so far have been sent, or after two seconds.
+pub fn exit_after_reporting(code: u8) needs { std.sys.Process, common.report.Reporter } {
+    common.report.Reporter.close()
+    std.sys.Process.exit(code)
+}
+
+/// Runs `work` until the process is asked to stop, which calls `before_exit` and ends it with code 0.
+/// `work` calls `crash` if it cannot go on.
 ///
 /// The main process of a container ignores SIGTERM unless it listens for it. It ends at once, as the
 /// Node services do, because every service recovers by itself.
-pub fn run(name: str, work: () -> ())
+pub fn run(name: str, work: () -> (), before_exit: () -> ())
     needs { std.sys.Signals, std.sys.Process, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     // Before any other thread starts, so that they all leave the signals to this one.
@@ -29,7 +34,10 @@ pub fn run(name: str, work: () -> ())
         let reports = fork { common.report.Reporter.deliver() }
         let service = fork { work() }
         while true {
-            if (try std.sys.Signals.wait(signals, .None)) is .Ok(.Some(_)) { std.sys.Process.exit(0) }
+            if (try std.sys.Signals.wait(signals, .None)) is .Ok(.Some(_)) {
+                before_exit()
+                std.sys.Process.exit(0)
+            }
         }
         service.cancel()
         reports.cancel()

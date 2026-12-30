@@ -42,6 +42,5 @@ test "a silent connection gives up too" {
 }
 
 test "logon retries grow up to a limit" {
-    assert [reconnect_ms(attempt, 1.0) for attempt in [0u64, 1, 2, 3, 4, 7, 50, 1000]] == [5_000, 5_000, 10_000, 20_000, 40_000, 300_000, 300_000, 300_000]
-    assert [reconnect_ms(attempt, 0.0) for attempt in [1u64, 2, 7]] == [2_500, 5_000, 150_000]
+    assert [longest_wait_ms(attempt) for attempt in [0u64, 1, 2, 3, 4, 7, 50, 1000]] == [5_000, 5_000, 10_000, 20_000, 40_000, 300_000, 300_000, 300_000]
 }

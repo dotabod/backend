@@ -1,0 +1,106 @@
+/// Saves the public matches that the Game Coordinator lists every 30 seconds. Port of `source-tv-games.ts`
+/// and `source-tv-collector.ts`.
+namespace steam
+
+priv const POLL_NS: u64 = 30_000_000_000
+priv const PAGE_NS: u64 = 500_000_000
+priv const LAST_PAGE: u32 = 90
+
+/// Leaves out matches that several pages list.
+priv struct Collector {
+    lobbies: Set<u64> = Set.new(),
+    matches: Set<u64> = Set.new(),
+    games: Vec<SourceTvGame> = [],
+}
+
+@derive(Copy, Show)
+priv struct NoId { page: u32 }
+
+priv fn Collector.add(mut collector: Collector, page: SourceTvPage) fails { NoId } {
+    let missing = NoId { page: page.start ?? 0 }
+    for game in page.games {
+        let lobby = game.lobby ?? fail missing
+        if game.players.len() == 0 || !collector.lobbies.insert(lobby) { continue }
+        if !collector.matches.insert(game.match_id ?? fail missing) { continue }
+        let _ = game.server ?? fail missing
+        collector.games.push(game.clone())
+    }
+}
+
+/// The Node service reads IDs as signed numbers.
+priv fn decimal(id: Option<u64>) -> str { "${(id ?? 0).to_i64()}" }
+
+/// Polls at the start of every session with the coordinator, and every 30 seconds counted from the first.
+pub fn follow_matches(app: App) needs { steam.Work } {
+    app.steam.sessions.recv() ?? return
+    let next = std.sys.Clock.now()
+    while true {
+        let now = std.sys.Clock.now()
+        while next <= now { next += POLL_NS }
+        if app.steam.link() == .Ready { poll_matches(app) }
+        // A session that started during the poll does not start another one.
+        let _ = app.steam.sessions.try_recv()
+        let after = std.sys.Clock.now()
+        if next > after { if app.steam.sessions.recv_timeout(next - after) is .Err(.Closed) { return } }
+    }
+}
+
+priv fn poll_matches(app: App) needs { steam.Work } {
+    let started = common.time.now_ms()
+    let games = collect(app) catch { NoId { .. } => {
+        common.log.error("Error fetching games:", common.json.object([("error", "A match has no ID".json())]))
+        return
+    } }
+    if games.len() == 0 { return }
+    if (try app.mongo.update("delayedGames", [update_of(game, started) for game in games])) is .Err(error) {
+        common.log.error("Error saving games:", common.json.object([("error", "$error".json())]))
+    }
+}
+
+/// Returns nothing if a page is missing. The next poll starts over.
+priv fn collect(app: App) -> Vec<SourceTvGame> needs { steam.Work } fails { NoId } {
+    while app.steam.pages.try_recv() is .Ok(_) {}
+    app.steam.reads_pages.store(true, .Release)
+    defer app.steam.reads_pages.store(false, .Release)
+    let collector = Collector {}
+    let start: u32 = 0
+    let ask_at = std.sys.Clock.now()
+    let deadline = ask_at + POLL_NS
+    while true {
+        let now = std.sys.Clock.now()
+        if now >= deadline { return [] }
+        if start <= LAST_PAGE && now >= ask_at {
+            app.steam.command(.Send { kind: GC_FIND_SOURCE_TV_GAMES, body: find_source_tv_games(start), asked: .None })
+            start += 10
+            ask_at += PAGE_NS
+            continue
+        }
+        let until = if start <= LAST_PAGE { std.num.min(ask_at, deadline) } else { deadline }
+        match move app.steam.pages.recv_timeout(until - now) {
+            .Err(.Timeout) => (),
+            .Err(.Closed) => return [],
+            .Ok(bytes) => {
+                let page = SourceTvPage.decode(bytes) catch { proto.Error { .. } => continue }
+                if page.start is .None { continue }
+                collector.add(page)?
+                if page.league == .Some(0) && page.start == .Some(LAST_PAGE) { return collector.games }
+            },
+        }
+    }
+    []
+}
+
+priv fn update_of(game: SourceTvGame, started_ms: i64) -> common.mongo.Update {
+    let match_id = decimal(game.match_id).json()
+    let players = [common.json.object([("accountid", optional(player.0)), ("heroid", optional(player.1))]) for player in game.players]
+    let change = common.json.object([
+        ("$$set", common.json.object([
+            ("average_mmr", optional(game.average_mmr)), ("players", common.json.list(players)), ("spectators", optional(game.spectators)),
+        ])),
+        ("$$setOnInsert", common.json.object([
+            ("createdAt", common.bson.date(started_ms)), ("match.game_mode", optional(game.game_mode)), ("match.lobby_type", optional(game.lobby_type)),
+            ("match.match_id", match_id.clone()), ("match.server_steam_id", decimal(game.server).json()),
+        ])),
+    ])
+    common.mongo.Update { filter: common.json.object([("match.match_id", match_id)]), change, upsert: true }
+}

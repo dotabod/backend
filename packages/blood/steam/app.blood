@@ -1,0 +1,83 @@
+namespace steam
+
+@derive(Copy, Eq)
+pub enum Environment {
+    Production,
+    /// Accepts lobbies with bots, which have no accounts.
+    Development,
+    Other,
+}
+
+pub struct Settings {
+    pub account: Account,
+    pub environment: Environment,
+    pub production: bool,
+    /// The web API of Steam.
+    pub api: str,
+    pub api_key: str,
+    pub mongo_url: str,
+}
+
+pub enum Job {
+    /// Answers a request of dota. `until` is when nobody waits for the answer anymore.
+    Answer { request: u64, name: str, args: Vec<std.json.Value>, until: u64 },
+    FetchMatch { fetch: MatchFetch },
+    FindServer { request: u64, account: std.json.Value, attempt: u64, until: u64 },
+    ReadGuardCode { by_email: bool },
+}
+
+/// What the jobs tell the thread with the sockets.
+pub enum Outgoing {
+    Answer { request: u64, result: Result<std.json.Value, str> },
+    /// Tells dota that the heroes of a match are saved.
+    HeroesSaved { match_id: str, token: str },
+}
+
+pub struct App {
+    pub settings: Settings,
+    pub steam: Steam,
+    pub mongo: common.mongo.Pool,
+    pub pool: common.work.Pool<Job>,
+    pub outbox: std.sync.Channel<Outgoing>,
+    pub waker: common.web.Waker,
+    pub cards: std.sync.Mutex<Recent<std.json.Value>>,
+    /// Requests for the same card share one lookup.
+    pub card_lookups: std.sync.SingleFlight<u32, std.json.Value, str>,
+    pub summaries: std.sync.Mutex<Summaries>,
+    pub matches: std.sync.Mutex<Matches>,
+}
+
+pub fn App.new(settings: Settings) -> App needs { std.sys.Clock } {
+    App {
+        settings: settings.clone(),
+        steam: Steam.new(),
+        mongo: common.mongo.Pool.new(settings.mongo_url),
+        pool: common.work.Pool.new<Job>(256),
+        outbox: std.sync.Channel.unbounded<Outgoing>(),
+        waker: common.web.Waker.new(),
+        cards: std.sync.Mutex.new<Recent<std.json.Value>>(Recent.new<std.json.Value>()),
+        card_lookups: std.sync.SingleFlight.new<u32, std.json.Value, str>(),
+        summaries: std.sync.Mutex.new<Summaries>(Summaries.new(std.sys.Clock.now())),
+        matches: std.sync.Mutex.new<Matches>(Matches {}),
+    }
+}
+
+pub fn App.release(move app: App) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    let App { steam, mongo, pool, outbox, waker, cards, card_lookups, summaries, matches, .. } = move app
+    steam.release()
+    mongo.release()
+    pool.release()
+    outbox.release()
+    waker.release()
+    card_lookups.release()
+    let _ = std.sync.Mutex.into_inner(move cards)
+    let _ = std.sync.Mutex.into_inner(move summaries)
+    let _ = std.sync.Mutex.into_inner(move matches)
+}
+
+pub fn App.tell(app: App, move message: Outgoing) {
+    let _ = app.outbox.try_send(move message)
+    app.waker.wake()
+}
+
+pub fn App.answer(app: App, request: u64, move result: Result<std.json.Value, str>) { app.tell(.Answer { request, result }) }

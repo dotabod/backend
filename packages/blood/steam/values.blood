@@ -1,0 +1,103 @@
+/// Values as the Node service sees them. Both versions share the database, and dota reads the replies of
+/// both. Dates, IDs and bytes are marked as in `common.bson`.
+namespace steam
+
+/// Whether `if (value)` holds in JavaScript.
+pub fn is_truthy(value: std.json.Value) -> bool {
+    match value {
+        .Null => false,
+        .Bool { value: flag } => flag,
+        .Number { .. } => (value.as_f64() ?? 0.0) != 0.0,
+        .Str { value: text } => text.len() > 0,
+        .List { .. } | .Object { .. } => true,
+    }
+}
+
+/// Zero and anything that is not a whole number stands for an unknown player.
+pub fn account_id(value: std.json.Value) -> Option<u32> {
+    let number = value.as_f64() ?? return .None
+    let id = number.to_u64()
+    if number < 1.0 || id > std.u32.MAX_U64 || id.to_f64() != number { return .None }
+    .Some(id.to_u32())
+}
+
+pub fn optional(value: Option<u32>) -> std.json.Value { if value is .Some(number) { number.to_u64().json() } else { .Null } }
+
+/// Replaces fields of an object, or adds them at the end.
+pub fn with_fields(object: std.json.Value, fields: [(str, std.json.Value)]) -> std.json.Value {
+    let out = std.json.object()
+    let used = Vec.filled(fields.len(), false)
+    if object is .Object { keys, values } {
+        for at in 0..keys.len() {
+            let replaced = false
+            for index in 0..fields.len() {
+                if fields[index].0 == keys.get(at) {
+                    out.push(fields[index].0, fields[index].1)
+                    used[index] = true
+                    replaced = true
+                }
+            }
+            if !replaced { out.push(keys.get(at), values.get(at)) }
+        }
+    }
+    for index in 0..fields.len() { if !used[index] { out.push(fields[index].0, fields[index].1) } }
+    out.finish()
+}
+
+/// The name and the content of a mark such as `{"$date": 5}`.
+priv fn mark(value: std.json.Value) -> Option<(str, std.json.Value)> {
+    if value is .Object { keys, values } {
+        if keys.len() == 1 && keys.get(0).starts_with("$$") { return .Some((keys.get(0).clone(), values.get(0).clone())) }
+    }
+    .None
+}
+
+/// Bytes from the database become text in a reply, unlike those that just arrived from Steam.
+pub fn from_database(value: std.json.Value) -> std.json.Value {
+    match value {
+        .List { items } => common.json.list([from_database(items.get(at)) for at in 0..items.len()]),
+        .Object { keys, values } => {
+            if mark(value) is .Some((name, content)) { return if name == "$$binary" { content } else { value.clone() } }
+            let out = std.json.object()
+            for at in 0..keys.len() { out.push(keys.get(at), from_database(values.get(at))) }
+            out.finish()
+        },
+        _ => value.clone(),
+    }
+}
+
+/// Writes what `JSON.stringify` does. Bytes go to `files`, because Socket.IO sends them on their own.
+pub fn write_reply(mut out: str, value: std.json.Value, mut files: Vec<Vec<u8>>) {
+    match value {
+        .List { items } => {
+            out.push("[")
+            for at in 0..items.len() {
+                if at > 0 { out.push(",") }
+                write_reply(mut out, items.get(at), mut files)
+            }
+            out.push("]")
+        },
+        .Object { keys, values } => {
+            if mark(value) is .Some((name, content)) {
+                match name {
+                    "$$date" => out.push("\"${common.time.iso(std.time.Timestamp { ns: (content.as_i64() ?? 0) * 1_000_000 })}\""),
+                    "$$binary" => {
+                        out.push("{\"_placeholder\":true,\"num\":${files.len()}}")
+                        files.push(std.enc.base64_decode_vec(content.as_str() ?? "", .Standard) ?? [])
+                    },
+                    _ => out.push(content.encode()),
+                }
+                return
+            }
+            out.push("{")
+            for at in 0..keys.len() {
+                if at > 0 { out.push(",") }
+                out.push(std.json.encode<str>(keys.get(at)))
+                out.push(":")
+                write_reply(mut out, values.get(at), mut files)
+            }
+            out.push("}")
+        },
+        _ => out.push(value.encode()),
+    }
+}

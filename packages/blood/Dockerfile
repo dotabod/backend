@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Builds one Blood service into a small image. The build context is packages/blood:
 #   docker build --build-arg SERVICE=twitch-chat packages/blood
+# The image of steam has a health check, whose script is outside of that folder:
+#   docker build --build-arg SERVICE=steam --target steam --build-context health=packages/steam packages/blood
 #
 # Each platform builds with its own toolchain instead of cross-compiling, because Blood ignores
 # BLOOD_CPU when it builds for another architecture.
@@ -51,3 +53,15 @@ ENV COMMIT_HASH=$COMMIT_HASH
 ENV SERVICE_CONTEXT=packages/$SERVICE
 COPY --from=builder /service /service
 CMD ["/service"]
+
+FROM prod AS steam
+
+WORKDIR /app
+# The script only needs a shell and the time. Both programs only need the C library.
+COPY --from=toolchain /usr/bin/dash /bin/sh
+COPY --from=toolchain /usr/bin/date /bin/date
+COPY --from=health healthcheck.sh ./
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=5s --retries=3 CMD . ./healthcheck.sh
+
+# What every other service gets.
+FROM prod

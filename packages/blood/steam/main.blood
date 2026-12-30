@@ -1,0 +1,54 @@
+namespace steam
+
+priv const HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true }
+/// For a shorter time the Game Coordinator is only being restarted.
+priv const GC_PATIENCE_MS: u64 = 90_000
+priv const LOG_OFF_NS: u64 = 2_000_000_000
+
+pub fn main() {
+    provide { std.sys.Host, std.tasks.PoolTasks, tls.Unaudited, http.DnsLookup, http.Client.Reactor(HTTP) } {
+        // The environment belongs to the first thread, so everything is read here.
+        let environment = common.report.env("DOTABOD_ENV")
+        let api = common.report.env("STEAM_API_URL")
+        let settings = Settings {
+            account: Account {
+                name: common.report.env("STEAM_USER"),
+                password: common.report.env("STEAM_PASS"),
+                refresh_token: common.report.env("STEAM_REFRESH_TOKEN").trim(),
+            },
+            environment: match environment { "production" => .Production, "development" => .Development, _ => .Other },
+            production: environment == "production",
+            api: if api.len() > 0 { api } else { "https://api.steampowered.com" },
+            api_key: common.report.env("STEAM_WEB_API"),
+            mongo_url: common.report.env("MONGO_URL"),
+        }
+        let commit = common.report.env("COMMIT_HASH")
+        let heartbeats = [common.report.env("KUMA_PUSH_URL"), common.report.env("KUMA_PUSH_URL_GC")]
+        provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
+            let app = App.new(settings)
+            defer app.release()
+            common.service.run("steam", { => start(app, heartbeats, commit) }, { => log_off(app) })
+        }
+    }
+}
+
+priv fn start(app: App, heartbeats: [str; 2], commit: str) needs { steam.Work } {
+    let _ = all {
+        app.pool.run { move job => run_job(app, move job) },
+        serve(app, PORT, commit) catch { error => common.service.crash("$error") },
+        if keep_logged_on(app) { common.service.exit_after_reporting(1) },
+        if app.settings.production { follow_matches(app) },
+        common.heartbeat.run("uptime heartbeat", heartbeats[0], 0, { => common.heartbeat.Status { up: true, message: "OK" } }),
+        common.heartbeat.run("steam gc heartbeat", heartbeats[1], GC_PATIENCE_MS, { =>
+            let up = app.steam.link() != .Down
+            common.heartbeat.Status { up, message: if up { "connected" } else { "steam gc disconnected" } }
+        }),
+    }
+}
+
+/// Steam would otherwise keep the session for a while, next to the one that follows.
+priv fn log_off(app: App) needs { std.sys.Clock, std.sys.Stdio } {
+    app.steam.command(.LogOff)
+    let _ = app.steam.ended.wait_timeout(LOG_OFF_NS)
+    common.log.info("[STEAM] Manually closed steam", .Null)
+}

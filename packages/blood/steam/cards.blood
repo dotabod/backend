@@ -1,0 +1,101 @@
+/// Profile cards with the rank of a player. Port of `card-cache.ts` and the card half of `steam.ts`.
+namespace steam
+
+pub const NO_CARD: str = "Error getting medal"
+priv const ANSWER_MS: u64 = 1_000
+priv const RETRIES: u64 = 10
+priv const RETRY_MS: i64 = 1_000
+priv const FRESH_MS: i64 = 600_000
+
+/// Asks the Game Coordinator, unless it answered for this account lately.
+pub fn card(app: App, account: u32) -> Option<std.json.Value> needs { steam.Work } {
+    if recent_card(app, account) is .Some(found) { return .Some(found) }
+    let shared = try app.card_lookups.run_cloned(account) { =>
+        // Another lookup may have ended just now.
+        if recent_card(app, account) is .Some(found) { Result<std.json.Value, str>.Ok(found) } else { ask_for_card(app, account) }
+    }
+    if move shared is .Ok(.Ok(found)) { .Some(found) } else { .None }
+}
+
+priv fn recent_card(app: App, account: u32) -> Option<std.json.Value> needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    app.cards.with { mut recent => recent.get(account, now) }
+}
+
+priv fn ask_for_card(app: App, account: u32) -> Result<std.json.Value, str> needs { steam.Work } {
+    let .Some(answer) = app.steam.ask(GC_GET_PROFILE_CARD, get_profile_card(account), ANSWER_MS) else { return .Err(NO_CARD) }
+    let found = steam.schema.decode(.Card, answer) catch { proto.Error { .. } => return .Err(NO_CARD) }
+    let now = std.sys.Clock.now()
+    app.cards.with { mut recent =>
+        let _ = recent.remove_expired(now)
+        recent.insert(account, found.clone(), now)
+        let _ = recent.enforce_capacity()
+    }
+    .Ok(found)
+}
+
+/// Uses saved cards where possible, and saves the others.
+pub fn cards(app: App, accounts: [std.json.Value], refresh: bool) -> Vec<std.json.Value> needs { steam.Work } fails { common.mongo.Error } {
+    let ids: Vec<std.json.Value> = []
+    for at in 0..accounts.len() { if account_id(accounts[at]) is .Some(id) { ids.push(id.to_u64().json()) } }
+    let filter = common.json.object([("account_id", common.json.object([("$$in", common.json.list(ids))]))])
+    let saved: Map<u32, std.json.Value> = Map.new()
+    // The newest come first, and of several cards for one account the oldest counts, as in Node.
+    for found in app.mongo.find("cards", filter, common.json.object([("createdAt", (-1i64).json())]))? {
+        if account_id(found.get("account_id") ?? .Null) is .Some(id) { saved.insert(id, found.clone()) }
+    }
+    let now = common.time.now_ms()
+    let wanted: Vec<(std.json.Value, Option<std.json.Value>)> = []
+    for at in 0..accounts.len() {
+        let known: Option<std.json.Value> = if account_id(accounts[at]) is .Some(id) { saved.lookup(id) } else { .None }
+        let usable = if known is .Some(found) { !refresh && is_fresh(found, now) } else { false }
+        wanted.push((accounts[at].clone(), if usable { known } else { .None }))
+    }
+    // Each lookup can take several seconds, so they all run at once.
+    let results = std.tasks.par_map(wanted) { one =>
+        if one.1 is .Some(found) { Result<std.json.Value, common.mongo.Error>.Ok(from_database(found)) } else { try load_and_save(app, one.0) }
+    }
+    let out: Vec<std.json.Value> = []
+    for result in move results { out.push(result?) }
+    out
+}
+
+priv fn load_and_save(app: App, account: std.json.Value) -> std.json.Value needs { steam.Work } fails { common.mongo.Error } {
+    let .Some(id) = account_id(account) else { return unknown(account) }
+    let found = card_with_retries(app, id) ?? return unknown(account)
+    let changed = with_fields(found, [
+        ("account_id", id.to_u64().json()), ("createdAt", common.bson.date(common.time.now_ms())),
+        ("leaderboard_rank", or_zero(found, "leaderboard_rank")), ("rank_tier", or_zero(found, "rank_tier")),
+    ])
+    let filter = common.json.object([("account_id", id.to_u64().json())])
+    app.mongo.update("cards", [common.mongo.Update { filter, change: common.json.object([("$$set", changed.clone())]), upsert: true }])?
+    changed
+}
+
+priv fn or_zero(card: std.json.Value, key: str) -> std.json.Value {
+    let value = card.get(key) ?? .Null
+    if value.is_null() { 0u64.json() } else { value }
+}
+
+priv fn card_with_retries(app: App, account: u32) -> Option<std.json.Value> needs { steam.Work } {
+    for attempt in 0..=RETRIES {
+        if card(app, account) is .Some(found) { return .Some(found) }
+        if attempt < RETRIES { std.tasks.sleep(std.time.millis(RETRY_MS)) ?? return .None }
+    }
+    .None
+}
+
+/// Stands for a card that could not be loaded. It is not saved.
+priv fn unknown(account: std.json.Value) -> std.json.Value needs { std.sys.Clock } {
+    common.json.object([
+        ("leaderboard_rank", 0u64.json()), ("rank_tier", (-10i64).json()), ("account_id", account.clone()),
+        ("createdAt", common.bson.date(common.time.now_ms())),
+    ])
+}
+
+/// Cards from before the number of games was known count as old.
+priv fn is_fresh(card: std.json.Value, now_ms: i64) -> bool {
+    for key in ["rank_tier", "lifetime_games"] { if (card.get(key) ?? .Null).as_f64() is .None { return false } }
+    let created = common.json.at(card, ["createdAt", "$$date"]).as_i64() ?? return false
+    now_ms - created < FRESH_MS
+}

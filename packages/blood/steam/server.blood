@@ -1,0 +1,194 @@
+/// The Socket.IO server that dota asks. Port of `index.ts`. Every request except `getVersion` is answered
+/// with `(error, result)`.
+namespace steam
+
+priv const PORT: u16 = 5035
+priv const ANSWER_NS: u64 = 30_000_000_000
+priv const NOT_CONNECTED: str = "Steam not connected"
+
+/// A request that waits for its answer.
+priv struct Request { gen: u64, socket: common.sockets.Socket, ack: Option<u64>, name: str, args: Vec<std.json.Value> }
+
+/// Requests by the number of their timer. A number is used again, so its generation tells them apart.
+priv struct Desk { open: Vec<Option<Request>> = [], free: Vec<u64> = [], last_gen: u64 = 0 }
+
+priv fn Desk.add(mut desk: Desk, socket: common.sockets.Socket, ack: Option<u64>, name: str, args: Vec<std.json.Value>) -> u64 {
+    desk.last_gen = (desk.last_gen + 1) & 0xffff_ffff
+    let request: Option<Request> = .Some(Request { gen: desk.last_gen, socket, ack, name: name.clone(), args: args.clone() })
+    let slot = desk.free.pop() ?? desk.open.len()
+    if slot == desk.open.len() { desk.open.push(request) } else { desk.open[slot] = request }
+    slot << 32 | desk.last_gen
+}
+
+/// Takes a request that was not answered yet.
+priv fn Desk.take(mut desk: Desk, id: u64) -> Option<Request> {
+    let slot = id >> 32
+    let is_open = if slot < desk.open.len() { if desk.open[slot] is .Some(request) { request.gen == id & 0xffff_ffff } else { false } } else { false }
+    if !is_open { return .None }
+    desk.free.push(slot)
+    std.mem.replace<Option<Request>>(mut desk.open[slot], .None)
+}
+
+/// Whoever waits on timer `slot`.
+priv fn Desk.id_at(desk: Desk, slot: u64) -> Option<u64> {
+    if slot >= desk.open.len() { return .None }
+    if desk.open[slot] is .Some(request) { .Some(slot << 32 | request.gen) } else { .None }
+}
+
+/// Serves until the process stops.
+pub fn serve(app: App, port: u16, commit: str) needs { steam.Work } fails { std.sys.IoError } {
+    let hub = common.web.Hub.open(common.web.listen(port)?, app.waker, common.web.Options {})?
+    defer hub.close_all()
+    let sockets = common.sockets.Server.new(common.sockets.Options {})?
+    let desk = Desk {}
+    while true {
+        let event = hub.next()?
+        if common.sockets.Server.wants(event) {
+            sockets.handle(mut hub, move event)
+        } else if event is .Request { conn, .. } {
+            hub.reply(conn, common.web.Reply { status: 404 })
+        } else if event is .Timer { key, .. } {
+            if desk.id_at(key) is .Some(id) { reply(mut hub, mut sockets, mut desk, id, .Err("Operation timed out")) }
+        }
+        while sockets.next() is .Some(next) { on_socket(app, mut hub, mut sockets, mut desk, move next, commit) }
+        while app.outbox.try_recv() is .Ok(message) {
+            match move message {
+                .Answer { request, result } => reply(mut hub, mut sockets, mut desk, request, move result),
+                .HeroesSaved { match_id, token } => sockets.emit_to(mut hub, ROOM, "saveHeroesForMatchId", [common.json.object([("matchId", match_id.json()), ("token", token.json())])]),
+            }
+        }
+    }
+}
+
+priv fn is_request(name: str) -> bool {
+    name is "getCards" | "getCard" | "getPlayerSummaries" | "getUserSteamServer" | "getRealTimeStats" | "getMatchMinimalDetails"
+}
+
+priv fn on_socket(app: App, mut hub: common.web.Hub, mut sockets: common.sockets.Server, mut desk: Desk, move event: common.sockets.Event, commit: str) needs { steam.Work } {
+    match move event {
+        .Joining { socket, .. } => {
+            common.log.info("Found a connection!", .Null)
+            sockets.accept(mut hub, socket)
+            sockets.join(socket, ROOM)
+        },
+        .Left { .. } => common.log.info("We lost the server! Respond to all messages with \"server offline\"", .Null),
+        .Message { socket, name, args, ack } => {
+            if name == "getVersion" {
+                if ack is .Some(waiting) { sockets.answer(mut hub, socket, waiting, [if commit.len() > 0 { commit.json() } else { .Null }]) }
+                return
+            }
+            if !is_request(name) { return }
+            let id = desk.add(socket, ack, name, args)
+            if app.steam.link() == .Down { return reply(mut hub, mut sockets, mut desk, id, .Err(NOT_CONNECTED)) }
+            let until = std.sys.Clock.now() + ANSWER_NS
+            hub.set_timer(.Service, id >> 32, .Some(until))
+            app.pool.start(.Answer { request: id, name, args, until })
+        },
+    }
+}
+
+/// Does nothing if the request was already answered.
+priv fn reply(mut hub: common.web.Hub, mut sockets: common.sockets.Server, mut desk: Desk, id: u64, move result: Result<std.json.Value, str>) needs { steam.Work } {
+    let .Some(request) = desk.take(id) else { return }
+    hub.set_timer(.Service, id >> 32, .None)
+    if result is .Err(error) { log_failure(request, error) }
+    let .Some(ack) = request.ack else { return }
+    let files: Vec<Vec<u8>> = []
+    let out = "["
+    match result {
+        .Ok(value) => {
+            out.push("null,")
+            write_reply(mut out, value, mut files)
+        },
+        .Err(error) => out.push("${std.json.encode<str>(error)},null"),
+    }
+    out.push("]")
+    sockets.answer_encoded(mut hub, request.socket, ack, out, files)
+}
+
+priv fn first(args: Vec<std.json.Value>) -> std.json.Value { args.get_cloned(0) ?? .Null }
+
+/// Node only logs some of them.
+priv fn log_failure(request: Request, error: str) needs { std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
+    let away = error == NOT_CONNECTED
+    if request.name == "getCards" {
+        let fields: Vec<(str, std.json.Value)> = [("accountIds", first(request.args)), ("refetchCards", request.args.get_cloned(1) ?? .Null)]
+        if !away { fields.push(("error", error.json())) }
+        common.log.error(if away { "[STEAM] Error getting cards, not connected to steam" } else { "[STEAM] Error getting cards" }, common.json.object(fields))
+    } else if request.name == "getUserSteamServer" {
+        let fields: Vec<(str, std.json.Value)> = [("steam32Id", first(request.args))]
+        if !away { fields.push(("error", error.json())) }
+        common.log.error(if away { "[STEAM] Error getting user steam server, not connected to steam" } else { "[STEAM] Error getting user steam server, unknown error" }, common.json.object(fields))
+    }
+}
+
+/// Runs one piece of background work.
+pub fn run_job(app: App, move job: Job) needs { steam.Work } {
+    match move job {
+        .Answer { request, name, args, until } => answer(app, request, name, args, until),
+        .FetchMatch { fetch } => fetch_match(app, move fetch),
+        .FindServer { request, account, attempt, until } => find_server(app, request, account, attempt, until),
+        .ReadGuardCode { by_email } => read_guard_code(app, by_email),
+    }
+}
+
+priv fn answer(app: App, request: u64, name: str, args: Vec<std.json.Value>, until: u64) needs { steam.Work } {
+    let data = first(args)
+    match name {
+        "getCard" => {
+            // Unlike in a list, Node also asks for account 0.
+            let account: Option<u32> = if data.as_u64() == .Some(0) { .Some(0) } else { account_id(data) }
+            let found: Option<std.json.Value> = if account is .Some(id) { card(app, id) } else { .None }
+            app.answer(request, if found is .Some(one) { .Ok(one) } else { .Err(NO_CARD) })
+        },
+        "getCards" => {
+            let refresh = (args.get_cloned(1) ?? .Null).as_bool() ?? false
+            match move (try cards(app, common.json.items(data), refresh)) {
+                .Ok(found) => app.answer(request, .Ok(common.json.list(found))),
+                .Err(error) => app.answer(request, .Err("$error")),
+            }
+        },
+        "getPlayerSummaries" => app.answer(request, .Ok(summaries(app, common.json.items(data)))),
+        // Dota only calls this if ENABLE_SPECTATE_FRIEND_GAME is on. It needs players who are friends with
+        // the bot.
+        "getUserSteamServer" => find_server(app, request, data, 1, until),
+        "getRealTimeStats" => realtime_stats(app, request, data),
+        "getMatchMinimalDetails" => app.answer(request, match_details(app, data.get("match_id") ?? .Null, until)),
+        _ => (),
+    }
+}
+
+priv fn left_ms(until: u64) -> u64 needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    if until > now { (until - now) / 1_000_000 } else { 0 }
+}
+
+priv fn match_details(app: App, match_id: std.json.Value, until: u64) -> Result<std.json.Value, str> needs { steam.Work } {
+    let id: Option<u64> = if match_id.as_str() is .Some(text) { try std.num.parse_u64(text) } else { match_id.as_u64() }
+    let .Some(bytes) = app.steam.ask(GC_MATCHES_MINIMAL, matches_minimal(id), left_ms(until)) else { return .Err("Not connected to Dota 2 GC") }
+    .Ok(steam.schema.decode(.Matches, bytes) catch { proto.Error { .. } => return .Err("Not connected to Dota 2 GC") })
+}
+
+/// Asks until the player is in a match that can be watched, or nobody waits for it anymore.
+priv fn find_server(app: App, request: u64, account: std.json.Value, attempt: u64, until: u64) needs { steam.Work } {
+    let left = left_ms(until)
+    if left == 0 { return }
+    let id: u32 = if account.as_str() is .Some(text) { (std.num.parse_u64(text) ?? 0).to_u32() } else { account_id(account) ?? 0 }
+    if app.steam.ask(GC_SPECTATE_FRIEND, spectate_friend(steam_id(id)), left) is .Some(bytes) {
+        if spectated_server(bytes) is .Some(server) {
+            common.log.info("[STEAM] Got user steam server", common.json.object([("result", "$server".json()), ("steam32Id", account.clone())]))
+            return app.answer(request, .Ok("$server".json()))
+        }
+    }
+    let _ = app.pool.after(retry_ms(attempt), .FindServer { request, account: account.clone(), attempt: attempt + 1, until })
+}
+
+/// Without a terminal there is nothing to read.
+priv fn read_guard_code(app: App, by_email: bool) needs { steam.Work } {
+    std.sys.Stdio.write_out(if by_email { "Steam Guard Code: " } else { "Steam Guard App Code: " }) ?? ()
+    let line = std.bytes.Bytes.new()
+    while std.bytes.find_byte(line.view_of(), 0, line.len(), '\n') == line.len() { if (std.sys.Stdio.read_in(mut line) ?? 0) == 0 { break } }
+    let text = std.text.from_utf8_lossy(line)
+    let code = text.trim()
+    if code.len() > 0 { app.steam.command(.GuardCode { code }) }
+}

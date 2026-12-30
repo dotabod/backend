@@ -71,6 +71,7 @@ pub fn LogOn.encode(logon: LogOn) -> Vec<u8> {
     w.finish()
 }
 
+@derive(Copy)
 pub struct LoggedOn { pub result: i32 = 2, pub heartbeat_s: i32 = 0, pub cell_id: u32 = 0, pub instance: u64 = 0 }
 
 pub fn LoggedOn.decode(data: [u8]) -> LoggedOn fails { proto.Error } {
