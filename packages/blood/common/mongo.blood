@@ -65,7 +65,8 @@ pub fn Address.parse(url: str) -> Address fails { Error } {
         database: if path.len() > 0 { decoded(path) } else { "test" },
         auth_source: if path.len() > 0 { decoded(path) } else { "admin" },
         mechanism: "",
-        tls: false,
+        // As the Node services ask of their driver.
+        tls: first[0..colon].ends_with(".mongodb.net"),
     }
     if query < rest.len() {
         let options = rest[query + 1..].clone()

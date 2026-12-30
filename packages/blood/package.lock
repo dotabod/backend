@@ -20,6 +20,15 @@ Lock {
       caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
     }
     LockedDep {
+      name: "proto"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.28"
+      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
+      hash: "blake3:67f43365fab57ade6b299b227febc6d7e7e2b46dcf515e442e8980c88d8162cd"
+      path: "pkg/proto"
+    }
+    LockedDep {
       name: "redis"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"

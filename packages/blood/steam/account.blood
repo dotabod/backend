@@ -1,0 +1,122 @@
+/// Who to log on as, and the files that make the next logon work without a password.
+namespace steam
+
+/// A token this close to its end could run out during the session.
+priv const TOKEN_MARGIN_S: i64 = 3_600
+
+pub struct Account {
+    pub name: str = "",
+    pub password: str = "",
+    /// Takes the place of the saved token.
+    pub refresh_token: str = "",
+    /// The Docker volume. The Node service uses the same files.
+    pub folder: str = "/app/src/steam/volumes",
+}
+
+pub struct Token { pub text: str, pub steam_id: u64 }
+
+pub enum Credentials { Token { token: Token }, Password { name: str, password: str } }
+
+priv fn claims(token: str) -> std.json.Value {
+    let parts = token.split(".")
+    if parts.len() != 3 { return .Null }
+    let middle = parts[1].replace("=", "")
+    std.json.Value.parse_bytes(std.enc.base64_decode_vec(middle, .UrlNoPad) ?? return .Null) ?? .Null
+}
+
+priv fn is_for(claims: std.json.Value, audience: str) -> bool {
+    for entry in common.json.items(claims.get("aud") ?? .Null) { if entry.as_str() == .Some(audience.clone()) { return true } }
+    false
+}
+
+/// Only accepts refresh tokens for the Steam client.
+pub fn Token.parse(text: str) -> Option<Token> {
+    let claims = claims(text)
+    if common.json.text(claims, "iss") != "steam" || !is_for(claims, "client") { return .None }
+    let steam_id = std.num.parse_u64(common.json.text(claims, "sub")) ?? return .None
+    .Some(Token { text: text.clone(), steam_id })
+}
+
+priv fn Token.is_expired(token: Token, now_ms: i64) -> bool {
+    let expires = common.json.at(claims(token.text), ["exp"]).as_i64() ?? 0
+    expires != 0 && expires < now_ms / 1000 + TOKEN_MARGIN_S
+}
+
+/// Prefers a token, which works without asking the login servers. `None` without any credentials.
+pub fn Account.credentials(account: Account) -> Option<Credentials> needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let text = if account.refresh_token.len() > 0 { account.refresh_token.clone() } else { account.read("refresh_token") }
+    if text.len() > 0 {
+        if Token.parse(text) is .Some(token) {
+            if !token.is_expired(common.time.now_ms()) {
+                common.log.info("[STEAM] Logging on with saved refresh token", .Null)
+                return .Some(.Token { token })
+            }
+            common.log.info("[STEAM] Saved refresh token expired; using password login", .Null)
+        } else {
+            common.log.warn("[STEAM] Refresh token is not usable; using password login", .Null)
+        }
+    }
+    if account.name.len() == 0 || account.password.len() == 0 { return .None }
+    common.log.info("[STEAM] Logging on with username + password", .Null)
+    // Several accounts can be listed, but only one is used.
+    .Some(.Password { name: first_of(account.name), password: first_of(account.password) })
+}
+
+priv fn first_of(list: str) -> str { list[0..list.find("|") ?? list.len()].clone() }
+
+pub fn Account.save_token(account: Account, token: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
+    match (try account.write("refresh_token", token)) {
+        .Ok(_) => common.log.info("[STEAM] Saved refresh token", .Null),
+        .Err(error) => common.log.error("[STEAM] Failed to persist refresh token", common.json.object([("error", "$error".json())])),
+    }
+}
+
+pub fn Account.forget_token(account: Account) needs { std.sys.Fs } { std.sys.Fs.remove("${account.folder}/refresh_token") ?? () }
+
+/// Proves that Steam Guard already approved this machine. Empty if there is no such proof.
+pub fn Account.guard_token(account: Account, name: str) -> str needs { std.sys.Fs } {
+    let token = account.read(guard_file(name))
+    if is_for(claims(token), "machine") { token } else { "" }
+}
+
+pub fn Account.save_guard_token(account: Account, name: str, token: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
+    if (try account.write(guard_file(name), token)) is .Err(error) {
+        common.log.error("[STEAM] Failed to persist machine token", common.json.object([("error", "$error".json())]))
+    }
+}
+
+/// Where Steam thinks we are, which decides the servers it offers. 0 if that is not known.
+pub fn Account.cell_id(account: Account) -> u32 needs { std.sys.Fs } { (std.num.parse_u64(account.read("cell_id")) ?? 0).to_u32() }
+
+/// Without it Steam looks at our address instead.
+pub fn Account.save_cell_id(account: Account, id: u32) needs { std.sys.Fs } { account.write("cell_id", "$id") ?? () }
+
+/// `healthcheck.sh` reads this file and expects exactly these bytes. Without the file the health check
+/// fails, which is right if it cannot be written.
+pub fn Account.save_health(account: Account, ready: bool) needs { std.sys.Fs, std.sys.Clock } {
+    account.write("gc-health.json", "{\"gcReady\":$ready,\"updatedAt\":${common.time.now_ms()}}") ?? ()
+}
+
+priv fn Account.read(account: Account, file: str) -> str needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("${account.folder}/$file") ?? ""
+    text.trim()
+}
+
+priv fn Account.write(account: Account, file: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(account.folder)?
+    std.sys.Fs.write("${account.folder}/$file", std.bytes.of_str(text))?
+}
+
+priv fn guard_file(name: str) -> str { "machineAuthToken.${std.text.ascii_lower_str(name)}.txt" }
+
+/// A made-up machine that stays the same for an account, in the format of the Steam client.
+pub fn machine_id(account: str) -> Vec<u8> {
+    let out: Vec<u8> = [0]
+    out.push_bytes("MessageObject\0")
+    for key in ["BB3", "FF2", "3B3"] {
+        out.push(1)
+        out.push_bytes("$key\0${std.enc.hex_str(std.crypto.sha1("SteamUser Hash $key $account"))}\0")
+    }
+    out.push_bytes([8u8, 8u8])
+    out
+}

@@ -1,0 +1,328 @@
+/// Finds a connection manager of Steam and logs on. Port of what the Node service uses of `steam-user`
+/// and `steam-session`.
+namespace steam
+
+/// An account that is not known yet.
+priv const NO_ACCOUNT: u64 = 76_561_197_960_265_728
+priv const SECOND_NS: u64 = 1_000_000_000
+priv const SERVERS_FRESH_NS: u64 = 300_000_000_000
+priv const AVOID_NS: u64 = 120_000_000_000
+priv const PICK_FROM: u64 = 5
+priv const DIRECTORY_ATTEMPTS: u64 = 10
+priv const DIRECTORY_MS: u64 = 5_000
+priv const CONNECT_MS: u64 = 1_000
+priv const LONGEST_CONNECT_MS: u64 = 10_000
+priv const LONGEST_PAUSE_S: u64 = 60
+priv const PASSWORD_NS: u64 = 30_000_000_000
+priv const LOG_ON_NS: u64 = 5_000_000_000
+
+/// Why there is no connection.
+pub enum End {
+    Lost { result: i32 },
+    /// Worth another try after a while.
+    Busy,
+    /// Trying again at once would not help. The result is zero if Steam did not answer at all.
+    Refused { result: i32, message: str },
+    NeedsCode { by_email: bool },
+    /// For good. `crashed` means that the process has to be restarted.
+    Stopped { crashed: bool },
+}
+
+priv const OK: i32 = 1
+pub const NO_CONNECTION: i32 = 3
+pub const INVALID_PASSWORD: i32 = 5
+
+/// What a result other than `OK` means for a logon.
+priv fn End.of(result: i32) -> End {
+    match result {
+        2 | 20 | 48 => .Busy,
+        63 => .NeedsCode { by_email: true },
+        85 | 88 => .NeedsCode { by_email: false },
+        _ => .Refused { result, message: result_name(result) },
+    }
+}
+
+/// The results that a logon can end with, by the names of the Node library.
+pub fn result_name(result: i32) -> str {
+    match result {
+        0 => "Invalid",
+        2 => "Fail",
+        3 => "NoConnection",
+        5 => "InvalidPassword",
+        6 => "LoggedInElsewhere",
+        7 => "InvalidProtocolVer",
+        8 => "InvalidParam",
+        15 => "AccessDenied",
+        16 => "Timeout",
+        17 => "Banned",
+        18 => "AccountNotFound",
+        20 => "ServiceUnavailable",
+        21 => "NotLoggedOn",
+        26 => "Revoked",
+        27 => "Expired",
+        34 => "LogonSessionReplaced",
+        43 => "AccountDisabled",
+        48 => "TryAnotherCM",
+        50 => "AlreadyLoggedInElsewhere",
+        73 => "AccountLockedDown",
+        84 => "RateLimitExceeded",
+        87 => "AccountLoginDeniedThrottle",
+        _ => "$result",
+    }
+}
+
+/// Who logs on. Kept from one logon to the next, so that a lost connection does not need the password.
+pub struct Identity {
+    priv logon: LogOn,
+    priv steam_id: u64,
+    priv name: str = "",
+    /// Empty once it was exchanged for a token.
+    priv password: str = "",
+    /// A saved token is exchanged for a newer one once after logging on.
+    priv renew: bool = false,
+}
+
+priv fn Identity.load(account: Account) -> Identity needs { steam.Work } fails { End } {
+    let .Some(credentials) = account.credentials() else { fail .Refused { result: 0, message: "STEAM_USER or STEAM_PASS not set" } }
+    let cell_id = account.cell_id()
+    match credentials {
+        .Token { token } => Identity {
+            logon: LogOn { token: token.text, machine_id: machine_id("${token.steam_id}"), cell_id },
+            steam_id: token.steam_id,
+            renew: true,
+        },
+        .Password { name, password } => Identity {
+            logon: LogOn { machine_name: "dotabod", machine_id: machine_id(name), cell_id },
+            steam_id: NO_ACCOUNT,
+            name,
+            password,
+        },
+    }
+}
+
+/// The addresses of the connection managers, the least busy first, from the text format that Steam uses
+/// for its own client.
+priv fn parse_servers(text: str) -> Vec<str> {
+    let found: Vec<(f64, str)> = []
+    let endpoint = ""
+    let load = std.f64.MAX
+    let usable = true
+    let key: Option<str> = .None
+    // Every second part is inside quotes. No value we need contains one.
+    let parts = text.split("\"")
+    for at in 0..parts.len() {
+        if at % 2 == 1 {
+            if key is .Some(name) {
+                let value = parts[at].clone()
+                match name {
+                    "endpoint" => { endpoint = value },
+                    "wtd_load" => { load = std.num.parse_f64(value) ?? std.f64.MAX },
+                    "type" => { usable = usable && value == "websockets" },
+                    "realm" => { usable = usable && value == "steamglobal" },
+                    _ => (),
+                }
+                key = .None
+            } else { key = .Some(parts[at].clone()) }
+        } else if parts[at].contains("{") || parts[at].contains("}") {
+            key = .None
+            if endpoint.len() > 0 && usable { found.push((load, endpoint.clone())) }
+            endpoint = ""
+            load = std.f64.MAX
+            usable = true
+        }
+    }
+    found.sort_by { (a: (f64, str), b: (f64, str)) -> std.Ordering => if a.0 < b.0 { .Less } else if a.0 > b.0 { .Greater } else { .Equal } }
+    [one.1.clone() for one in found]
+}
+
+priv fn Session.load_servers(mut session: Session, app: App, cell_id: u32) needs { steam.Work } fails { End } {
+    let query = common.database.query_text([("format", "vdf"), ("cellid", "$cell_id"), ("cmtype", "websockets")])
+    let address = "${app.settings.api}/ISteamDirectory/GetCMListForConnect/v0001/?$query"
+    for attempt in 1u64..=DIRECTORY_ATTEMPTS {
+        let failure = try {
+            let reply = http.Client.execute(http.ClientRequest.get(address).with_timeout(http.ClientTimeout { total_ms: DIRECTORY_MS }))?
+            if reply.is_ok() {
+                session.servers = parse_servers(std.text.from_utf8_lossy(reply.bytes()))
+                session.servers_at = std.sys.Clock.now()
+                session.servers_cell = cell_id
+                return
+            }
+            "HTTP error ${reply.status}"
+        } catch {
+            http.ClientError.Request { kind, .. } => "$kind",
+            http.ClientError.Response { kind, .. } => "$kind",
+        }
+        if attempt == DIRECTORY_ATTEMPTS { fail .Refused { result: 0, message: failure } }
+        session.idle(app, SECOND_NS)?
+    }
+}
+
+priv fn Session.pick_server(mut session: Session, app: App, cell_id: u32) -> str needs { steam.Work } fails { End } {
+    let now = std.sys.Clock.now()
+    if session.servers.len() == 0 || session.servers_cell != cell_id || now - session.servers_at > SERVERS_FRESH_NS { session.load_servers(app, cell_id)? }
+    let usable = [server.clone() for server in session.servers if (session.avoided.lookup(server) ?? 0) <= now]
+    if usable.len() == 0 {
+        session.avoided.clear()
+        usable = session.servers.clone()
+    }
+    if usable.len() == 0 { fail .Refused { result: 0, message: "No Steam servers available" } }
+    let random = std.sys.Random.bytes(4) ?? [0, 0, 0, 0]
+    usable[std.bytes.load_u32_le(random, 0).to_u64() % std.num.min(usable.len(), PICK_FROM)].clone()
+}
+
+/// Returns a connection that is logged on, and how often it needs a heartbeat.
+pub fn Session.open(mut session: Session, app: App) -> (Connection, u64) needs { steam.Work } fails { End } {
+    if session.identity is .None { session.identity = .Some(Identity.load(app.settings.account)?) }
+    // Only a local fake has a directory without encryption.
+    let secure = !app.settings.api.starts_with("http://")
+    let pause_s: u64 = 0
+    while true {
+        let _ = session.tick(app)?
+        session.skip_commands(app)?
+        let cell_id = if session.identity is .Some(identity) { identity.logon.cell_id } else { 0 }
+        let server = session.pick_server(app, cell_id)?
+        let wait_ns = SECOND_NS
+        match move (try Connection.open(mut session.poller, server, secure, session.connect_ms)) {
+            .Err(.TimedOut) => {
+                session.connect_ms = std.num.min(session.connect_ms * 2, LONGEST_CONNECT_MS)
+                continue
+            },
+            .Err(.Failed) => (),
+            .Ok(connection) => {
+                let result = try session.log_on(app, mut connection)
+                if result is .Ok(heartbeat_ns) {
+                    session.connect_ms = CONNECT_MS
+                    return (move connection, heartbeat_ns)
+                }
+                connection.close(mut session.poller)
+                match move result {
+                    .Err(.Busy) => {
+                        pause_s = std.num.min(std.num.max(pause_s * 2, 1), LONGEST_PAUSE_S)
+                        wait_ns = pause_s * SECOND_NS
+                    },
+                    .Err(.Lost { .. }) | .Ok(_) => (),
+                    .Err(end) => fail end,
+                }
+            },
+        }
+        session.avoided.insert(server, std.sys.Clock.now() + AVOID_NS)
+        session.idle(app, wait_ns)?
+    }
+    fail .Busy
+}
+
+/// Returns how often the connection needs a heartbeat.
+priv fn Session.log_on(mut session: Session, app: App, mut connection: Connection) -> u64 needs { steam.Work } fails { End } {
+    let .Some(identity) = session.identity.clone() else { fail .Busy }
+    session.steam_id = identity.steam_id
+    session.session_id = 0
+    session.last_job = 0
+    session.ended = false
+    session.inbox.clear()
+    if identity.password.len() > 0 {
+        let token = session.exchange_password(app, mut connection, identity, std.sys.Clock.now() + PASSWORD_NS)?
+        app.settings.account.save_token(token.text)
+        session.steam_id = token.steam_id
+        identity.steam_id = token.steam_id
+        identity.logon.token = token.text
+        identity.password = ""
+        session.identity = .Some(identity.clone())
+    }
+    session.send(mut connection, LOG_ON, Header {}, identity.logon.encode())
+    let deadline = std.sys.Clock.now() + LOG_ON_NS
+    while true {
+        let packet = session.next(app, mut connection, deadline)?
+        if packet.kind != LOG_ON_RESPONSE { continue }
+        let answer = LoggedOn.decode(packet.body) ?? fail .Lost { result: NO_CONNECTION }
+        if answer.result != OK { fail End.of(answer.result) }
+        identity.logon.last_session = .Some(session.session_id)
+        identity.logon.instance = answer.instance
+        identity.logon.cell_id = answer.cell_id
+        session.identity = .Some(identity)
+        app.settings.account.save_cell_id(answer.cell_id)
+        return std.num.max(answer.heartbeat_s, 1).to_u64() * SECOND_NS
+    }
+    fail .Busy
+}
+
+/// Calls a method of the login servers and returns the answer.
+priv fn Session.ask_login(mut session: Session, app: App, mut connection: Connection, method: str, body: [u8], deadline: u64) -> Vec<u8>
+    needs { steam.Work } fails { End }
+{
+    let job = session.call(mut connection, SERVICE_METHOD_CALL_NON_AUTHED, "Authentication.$method#1", body)
+    while true {
+        let packet = session.next(app, mut connection, deadline)?
+        if packet.kind != SERVICE_METHOD_RESPONSE || packet.header.target_job != .Some(job) { continue }
+        if packet.header.result != OK { fail End.of(packet.header.result) }
+        return packet.body
+    }
+    []
+}
+
+/// Steam no longer takes the password itself for a logon, only a token.
+priv fn Session.exchange_password(mut session: Session, app: App, mut connection: Connection, identity: Identity, deadline: u64) -> Token
+    needs { steam.Work } fails { End }
+{
+    session.send(mut connection, HELLO, Header {}, hello())
+    let key = RsaKey.decode(session.ask_login(app, mut connection, "GetPasswordRSAPublicKey", rsa_key_request(identity.name), deadline)?) ?? fail .Busy
+    let password = steam.rsa.encrypt(identity.password, key.modulus, key.exponent) ?? fail .Busy
+    let guard = app.settings.account.guard_token(identity.name)
+    let request = begin_auth_request(identity.name, password, key.timestamp, identity.logon.machine_id, guard)
+    let begun = AuthSession.decode(session.ask_login(app, mut connection, "BeginAuthSessionViaCredentials", request, deadline)?) ?? fail .Busy
+    session.approve(app, mut connection, begun, deadline)?
+    while true {
+        let polled = session.ask_login(app, mut connection, "PollAuthSessionStatus", poll_auth_request(begun.client_id, begun.request_id), deadline) catch {
+            End.Stopped { crashed } => fail .Stopped { crashed },
+            End.Lost { result } => fail .Lost { result },
+            _ => fail .Busy,
+        }
+        let status = AuthStatus.decode(polled) ?? fail .Busy
+        if status.guard_token.len() > 0 { app.settings.account.save_guard_token(identity.name, status.guard_token) }
+        if status.refresh_token.len() > 0 { return Token.parse(status.refresh_token) ?? fail .Busy }
+        if status.client_id > 0 { begun.client_id = status.client_id }
+        session.wait_on(app, mut connection, std.num.min(std.sys.Clock.now() + begun.interval_ms * 1_000_000, deadline))?
+    }
+    fail .Busy
+}
+
+/// Uses the code that was typed in, if Steam Guard asks for one.
+priv fn Session.approve(mut session: Session, app: App, mut connection: Connection, begun: AuthSession, deadline: u64) needs { steam.Work } fails { End } {
+    // By a code from the app, by mail, or without either.
+    if begun.approvals.contains(1) { return }
+    let by_email = begun.approvals.contains(2)
+    let code = std.mem.replace(mut session.guard_code, "")
+    if code.len() == 0 { fail .NeedsCode { by_email } }
+    let request = guard_code_request(begun.client_id, begun.steam_id, code, if by_email { 2 } else { 3 })
+    let answer = try session.ask_login(app, mut connection, "UpdateAuthSessionWithSteamGuardCode", request, deadline)
+    match move answer {
+        .Ok(_) => (),
+        // A wrong code from a mail.
+        .Err(.Refused { result: 65, .. }) => fail .NeedsCode { by_email },
+        .Err(end) => fail end,
+    }
+}
+
+/// Asks for a newer token if this logon used a saved one. Returns the job of the answer.
+pub fn Session.renew_token(mut session: Session, mut connection: Connection) -> Option<u64> needs { steam.Work } {
+    let .Some(identity) = session.identity.clone() else { return .None }
+    if !identity.renew { return .None }
+    let request = access_token_request(identity.logon.token, identity.steam_id)
+    identity.renew = false
+    session.identity = .Some(identity)
+    .Some(session.call(mut connection, SERVICE_METHOD_CALL, "Authentication.GenerateAccessTokenForApp#1", request))
+}
+
+/// Steam only sends a new token if the old one is close to its end.
+pub fn Session.token_renewed(mut session: Session, app: App, packet: Packet) needs { steam.Work } {
+    if packet.header.result != OK {
+        common.log.warn("[STEAM] Refresh token was not renewed", common.json.object([("result", result_name(packet.header.result).json())]))
+        return
+    }
+    let token = text_field(packet.body, 2)
+    if token.len() == 0 { return }
+    app.settings.account.save_token(token)
+    if session.identity.clone() is .Some(identity) {
+        identity.logon.token = token
+        session.identity = .Some(identity)
+    }
+}

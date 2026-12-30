@@ -1,0 +1,45 @@
+namespace steam
+
+priv const KEEP_NS: u64 = 600_000_000_000
+priv const CAPACITY: u64 = 5000
+
+/// Remembers a limited number of accounts for ten minutes.
+pub struct Recent<V> {
+    priv entries: Map<u32, (V, u64)>,
+    /// Accounts in the order they expire. Replaced entries stay until their old time.
+    priv order: std.VecDeque<(u32, u64)>,
+}
+
+pub fn Recent.new<V>() -> Recent<V> { Recent { entries: Map.new(), order: std.VecDeque.new() } }
+
+pub fn Recent.len<V>(recent: Recent<V>) -> u64 { recent.entries.len() }
+
+pub fn Recent.get<V: std.Clone>(recent: Recent<V>, account: u32, now: u64) -> Option<V> {
+    let (value, expires) = recent.entries.lookup(account) ?? return .None
+    if expires > now { .Some(value) } else { .None }
+}
+
+pub fn Recent.insert<V>(mut recent: Recent<V>, account: u32, move value: V, now: u64) {
+    recent.entries.insert(account, (move value, now + KEEP_NS))
+    recent.order.push_back((account, now + KEEP_NS))
+}
+
+/// Returns how many entries were removed.
+pub fn Recent.remove_expired<V>(mut recent: Recent<V>, now: u64) -> u64 { recent.remove_oldest(now, std.u64.MAX) }
+
+pub fn Recent.enforce_capacity<V>(mut recent: Recent<V>, capacity: u64 = CAPACITY) -> u64 { recent.remove_oldest(0, capacity) }
+
+/// Removes the oldest while they have expired or there are more than `capacity`.
+priv fn Recent.remove_oldest<V>(mut recent: Recent<V>, now: u64, capacity: u64) -> u64 {
+    let before = recent.entries.len()
+    while recent.order.front() is .Some(first) {
+        let (account, expires) = (first.0, first.1)
+        let is_current = if recent.entries.get_view(account) is .Some(entry) { entry.1 == expires } else { false }
+        if is_current {
+            if expires > now && recent.entries.len() <= capacity { break }
+            let _ = recent.entries.remove(account)
+        }
+        let _ = recent.order.pop_front()
+    }
+    before - recent.entries.len()
+}

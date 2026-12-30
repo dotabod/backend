@@ -181,6 +181,23 @@ pub fn Server.answer(mut server: Server, mut hub: common.web.Hub, socket: Socket
     server.push(mut hub, socket.slot.to_u64(), out)
 }
 
+/// Answers with `content`, a list in JSON. `files` are bytes that JSON cannot hold. The content names
+/// them by their place: `{"_placeholder":true,"num":0}`.
+pub fn Server.answer_encoded(mut server: Server, mut hub: common.web.Hub, socket: Socket, ack: u64, content: str, files: [Vec<u8>])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if !server.is_open(socket) { return }
+    let slot = socket.slot.to_u64()
+    server.push(mut hub, slot, if files.len() == 0 { "43$ack$content" } else { "46${files.len()}-$ack$content" })
+    for at in 0..files.len() {
+        if server.sessions[slot].link is .Some(conn) {
+            hub.send_frame(conn, http.ws_encode_frame(true, http.WS_OPCODE_BINARY, files[at], .None).view_of())
+        } else {
+            server.push(mut hub, slot, "b${std.enc.base64_str(files[at], .Standard)}")
+        }
+    }
+}
+
 /// Disconnects a client.
 pub fn Server.disconnect(mut server: Server, mut hub: common.web.Hub, socket: Socket)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock }

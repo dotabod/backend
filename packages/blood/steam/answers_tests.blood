@@ -1,0 +1,103 @@
+/// The rules behind the answers. The replay against Node covers how they work together.
+namespace steam
+
+priv fn server(endpoint: str, kind: str, realm: str, load: str) -> str {
+    "\"0\"\n{\n\"endpoint\"\t\"$endpoint\"\n\"type\"\t\"$kind\"\n\"dc\"\t\"\"\n\"realm\"\t\"$realm\"\n\"wtd_load\"\t\"$load\"\n}\n"
+}
+
+test "picks the least busy websocket servers" {
+    let list = "${server("busy:443", "websockets", "steamglobal", "90.5")}${server("tcp:27017", "netfilter", "steamglobal", "1")}${server("china:443", "websockets", "steamchina", "1")}${server("idle:27018", "websockets", "steamglobal", "9.25")}"
+    assert parse_servers("\"response\"\n{\n\"serverlist\"\n{\n$list}\n\"success\"\t\"1\"\n}") == ["idle:27018", "busy:443"]
+    assert parse_servers("<html>oops</html>").len() == 0
+}
+
+test "waits between attempts as long as Node" {
+    assert [retry_ms(attempt) for attempt in [1u64, 2, 3, 8, 35]] == [5_000, 5_500, 6_050, 9_744, 10_000]
+    assert [limited_ms(attempt) for attempt in [1u64, 2, 3, 4, 35]] == [5_000, 10_000, 20_000, 30_000, 30_000]
+}
+
+priv fn game(account: str, hero: str, count: u64) -> std.json.Value {
+    let players = std.text.join(["{\"accountid\":$account,\"heroid\":$hero,\"team_slot\":${count - at}}" for at in 0..count], ",")
+    std.json.Value.parse("{\"match\":{\"match_id\":\"0\",\"game_mode\":22},\"teams\":[{\"players\":[$players]},{\"name\":\"b\",\"players\":[$players]}]}") ?? .Null
+}
+
+test "knows whether a match has its accounts and heroes" {
+    assert known(game("7", "1", 5), .Production) == Known { accounts: true, heroes: true }
+    assert known(game("7", "0", 5), .Production) == Known { accounts: true, heroes: false }
+    assert known(game("0", "1", 5), .Production) == Known { accounts: false, heroes: true }
+    // Bots have no accounts, and a match with fewer players is not complete.
+    assert known(game("0", "1", 5), .Development) == Known { accounts: true, heroes: true }
+    assert known(game("7", "1", 4), .Development) == Known { accounts: false, heroes: false }
+    for text in ["{}", r#"{"teams":[]}"#, r#"{"teams":[{},{}]}"#, r#"{"teams":7}"#] {
+        assert known(std.json.Value.parse(text)?, .Production) == Known { accounts: false, heroes: false }
+    }
+}
+
+test "completes the match and sorts the players" {
+    let done = complete(game("7", "1", 3), "81", "90", 5)
+    assert (done.get("match") ?? .Null).encode() == r#"{"match_id":"81","game_mode":22,"server_steam_id":"90"}"#
+    assert (done.get("createdAt") ?? .Null).encode() == r#"{"$date":5}"#
+    for team in players(done) { assert [slot(player) for player in team] == [1, 2, 3] }
+    assert common.json.text(common.json.items(done.get("teams") ?? .Null)[1], "name") == "b"
+}
+
+test "reads account numbers that are texts" {
+    let ids = common.json.list(accounts_of(game("\"76\"", "1", 1)))
+    assert ids.encode() == "[76,76]"
+}
+
+test "skips only the broken parts of a web answer" {
+    let body = std.json.Value.parse(r#"{"response":{"players":[{"loccountrycode":7,"personaname":" Name ","steamid":"76561197960265851"},{"loccountrycode":"se","personaname":" ","steamid":"76561197960266184"},{"loccountrycode":"se","steamid":"x"},"nobody"]}}"#)?
+    let found = read_players(body)
+    assert found.len() == 2
+    let (name, country) = found.lookup(steam_id(123)) ?? (.Null, .Null)
+    assert name.encode() == "\"Name\"" && country.is_null()
+    let (other_name, other_country) = found.lookup(steam_id(456)) ?? (.Null, .Null)
+    assert other_name.is_null() && other_country.encode() == "\"SE\""
+    assert read_players(.Null).len() == 0
+}
+
+priv fn listed(lobby: u64, match_id: u64) -> SourceTvGame {
+    SourceTvGame { server: .Some(90_071_996_842_377_217), lobby: .Some(lobby), match_id: .Some(match_id), players: [(.Some(17), .Some(44))] }
+}
+
+test "keeps the first lobby and the first match" {
+    // Far above 32 bits, where a shortened ID would look the same.
+    let high: u64 = 2 << 32
+    let collector = Collector {}
+    collector.add(SourceTvPage { games: [SourceTvGame { players: [], ..listed(high + 1, high + 1) }, listed(high + 1, high + 2)] })?
+    collector.add(SourceTvPage { games: [listed(high + 1, high + 3), listed(high + 2, high + 2), listed(high + 2, high + 4), listed(high + 3, high + 5)] })?
+    assert [decimal(one.match_id) for one in collector.games] == ["8589934594", "8589934597"]
+    assert decimal(collector.games[0].server) == "90071996842377217"
+    assert decimal(.Some(std.u64.MAX)) == "-1"
+}
+
+test "refuses a match without an ID" {
+    for broken in [SourceTvGame { lobby: .None, ..listed(1, 1) }, SourceTvGame { match_id: .None, ..listed(1, 1) }, SourceTvGame { server: .None, ..listed(1, 1) }] {
+        let collector = Collector {}
+        assert (try collector.add(SourceTvPage { games: [broken.clone()] })) is .Err(_)
+    }
+}
+
+priv fn token(audience: str, expires: i64) -> str {
+    "e30.${std.enc.base64_str("{\"iss\":\"steam\",\"sub\":\"76561198000000001\",\"aud\":[\"$audience\",\"derive\"],\"exp\":$expires}", .UrlNoPad)}.c2ln"
+}
+
+/// Which credentials an account with this token uses.
+priv fn used(token: str) -> str needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let account = Account { name: "One|Two", password: "secret|other", refresh_token: token.clone(), folder: "/volume" }
+    match account.credentials() {
+        .Some(.Token { token: usable }) => "token ${usable.steam_id}",
+        .Some(.Password { name, password }) => "$name $password",
+        .None => "none",
+    }
+}
+
+test "falls back to the password without a good token" {
+    provide { std.sys.MemFs, std.sys.Clock.Live, std.sys.Stdio.Null } {
+        let now = common.time.now_ms() / 1000
+        assert used(token("client", now + 90_000)) == "token 76561198000000001"
+        for bad in [token("client", now + 3_000), token("web", now + 90_000), "e30.e30.e30", "x"] { assert used(bad) == "One secret" }
+        assert Account {}.credentials() is .None
+    }
+}

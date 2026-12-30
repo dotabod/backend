@@ -1,0 +1,428 @@
+/// The one session with Steam and, inside it, the one with the Dota 2 Game Coordinator (GC). Port of
+/// `steam.ts` and the parts of `node-dota2` it uses.
+///
+/// Everything here runs on one thread. It never opens a second connection next to the first, because Steam
+/// ends the older one.
+namespace steam
+
+priv const TICK_NS: u64 = 15_000_000_000
+priv const FIRST_HELLO_NS: u64 = 1_000_000_000
+priv const HELLO_NS: u64 = 6_000_000_000
+priv const HELLOS_BEFORE_TIMEOUT: u64 = 10
+
+pub struct Session {
+    priv poller: std.sys.Poller,
+    priv ready: Vec<std.sys.PollEvent> = [],
+    priv watchdog: Watchdog,
+    priv tick_at: u64,
+    /// Starting the session with the coordinator again only helps once. After that the hellos go on.
+    priv relaunched: bool = false,
+    priv identity: Option<Identity> = .None,
+    priv guard_code: str = "",
+    priv servers: Vec<str> = [],
+    priv servers_at: u64 = 0,
+    priv servers_cell: u32 = 0,
+    priv avoided: Map<str, u64> = Map.new(),
+    priv connect_ms: u64 = CONNECT_MS,
+    priv refusals: u64 = 0,
+    // About the current connection.
+    priv steam_id: u64 = 0,
+    priv session_id: i32 = 0,
+    priv last_job: u64 = 0,
+    priv inbox: std.VecDeque<Packet> = std.VecDeque.new(),
+    priv ended: bool = false,
+}
+
+/// Stays logged on until told to stop. Returns whether the process has to be restarted.
+pub fn keep_logged_on(app: App) -> bool needs { steam.Work } {
+    defer app.steam.ended.notify_all()
+    let now = std.sys.Clock.now()
+    let session = Session { poller: std.sys.Poll.open() ?? return true, watchdog: Watchdog.new(now), tick_at: now + TICK_NS }
+    defer std.sys.Poll.close(mut session.poller) ?? ()
+    app.steam.waker.attach(mut session.poller) ?? return true
+    defer app.steam.waker.detach()
+    app.settings.account.save_health(false)
+    while true {
+        let end = session.connect_once(app)
+        if (try session.recover(app, move end)) is .Err(.Stopped { crashed }) { return crashed }
+    }
+    true
+}
+
+/// Runs one connection until it ends.
+priv fn Session.connect_once(mut session: Session, app: App) -> End needs { steam.Work } {
+    match move (try session.open(app)) {
+        .Err(end) => end,
+        .Ok(opened) => {
+            session.refusals = 0
+            let (connection, heartbeat_ns) = move opened
+            let coordinator = Coordinator.new()
+            let result = try session.serve(app, mut connection, mut coordinator, heartbeat_ns)
+            coordinator.drop()
+            connection.close(mut session.poller)
+            match move result { .Err(end) => end, .Ok(_) => .Lost { result: NO_CONNECTION } }
+        },
+    }
+}
+
+/// Waits until it makes sense to connect again.
+priv fn Session.recover(mut session: Session, app: App, move end: End) needs { steam.Work } fails { End } {
+    match move end {
+        .Stopped { crashed } => fail .Stopped { crashed },
+        .Lost { result } => {
+            common.log.info("[STEAM] Disconnected from Steam.", common.json.object([("eresult", result.to_i64().json()), ("msg", result_name(result).json())]))
+            session.disconnected(app)?
+            session.idle(app, SECOND_NS)?
+        },
+        .Busy => session.idle(app, SECOND_NS)?,
+        .NeedsCode { by_email } => {
+            common.log.warn("[STEAM] Steam Guard needs a code", common.json.object([("byEmail", by_email.json())]))
+            app.pool.start(.ReadGuardCode { by_email })
+            session.disconnected(app)?
+            // Only works with a terminal attached. Otherwise this waits until the watchdog gives up, which
+            // spaces out the logons.
+            while session.guard_code.len() == 0 { session.idle(app, SECOND_NS)? }
+        },
+        .Refused { result, message } => {
+            common.log.info("[STEAM] steam error", common.json.object([("eresult", result.to_i64().json()), ("message", message.json())]))
+            if result == INVALID_PASSWORD { app.settings.account.forget_token() }
+            session.identity = .None
+            if app.settings.environment != .Production {
+                // In development a refused logon is not tried again.
+                app.steam.set_link(.Down)
+                while true {
+                    session.skip_commands(app)?
+                    let _ = std.sys.Poll.wait(mut session.poller, mut session.ready, .None) ?? 0
+                }
+            }
+            session.refusals += 1
+            let delay = common.random.jitter(longest_wait_ms(session.refusals))
+            common.log.info("[STEAM] scheduling steam re-logon", common.json.object([("attempt", session.refusals.json()), ("delayMs", delay.json())]))
+            session.disconnected(app)?
+            session.idle(app, delay * 1_000_000)?
+        },
+    }
+}
+
+/// Tells the watchdog. Returns why the session with the coordinator should be started again, if it should.
+priv fn Session.feed(mut session: Session, app: App, event: Event) -> Option<str> needs { steam.Work } fails { End } {
+    let action = session.watchdog.step(event, std.sys.Clock.now())
+    app.settings.account.save_health(session.watchdog.is_ready())
+    match action {
+        .Nothing => .None,
+        .Relaunch { reason } => .Some(reason),
+        .Exit { reason } => {
+            common.log.error("[STEAM] GC unrecoverable; exiting for clean restart", common.json.object([("reason", reason.json())]))
+            fail .Stopped { crashed: true }
+        },
+    }
+}
+
+priv fn Session.disconnected(mut session: Session, app: App) needs { steam.Work } fails { End } {
+    if app.steam.link() == .Ready { app.steam.set_link(.Reconnecting) }
+    let _ = session.feed(app, .Disconnected)?
+}
+
+/// Lets a silent failure reach the watchdog, and keeps the health file fresh.
+pub fn Session.tick(mut session: Session, app: App) -> Option<str> needs { steam.Work } fails { End } {
+    let now = std.sys.Clock.now()
+    if now < session.tick_at { return .None }
+    while session.tick_at <= now { session.tick_at += TICK_NS }
+    session.feed(app, .Tick)?
+}
+
+/// Drops requests that came while there is no session.
+pub fn Session.skip_commands(mut session: Session, app: App) fails { End } {
+    while app.steam.commands.try_recv() is .Ok(command) {
+        match move command {
+            .LogOff => fail .Stopped { crashed: false },
+            .GuardCode { code } => { session.guard_code = code },
+            other => other.drop(),
+        }
+    }
+}
+
+/// Waits without a connection.
+pub fn Session.idle(mut session: Session, app: App, ns: u64) needs { steam.Work } fails { End } {
+    let until = std.sys.Clock.now() + ns
+    while true {
+        let _ = session.tick(app)?
+        session.skip_commands(app)?
+        let now = std.sys.Clock.now()
+        if now >= until { return }
+        let _ = std.sys.Poll.wait(mut session.poller, mut session.ready, .Some(std.num.min(until, session.tick_at) - now)) ?? 0
+    }
+}
+
+/// Fills in who sends the message.
+pub fn Session.send(mut session: Session, mut connection: Connection, kind: u32, header: Header, body: [u8]) needs { std.sys.Random } {
+    let anonymous = kind == HELLO || kind == SERVICE_METHOD_CALL_NON_AUTHED
+    let full = Header {
+        steam_id: .Some(if anonymous { 0 } else { session.steam_id }),
+        session_id: .Some(if anonymous { 0 } else { session.session_id }),
+        app: header.app,
+        source_job: header.source_job,
+        target_job: .Some(NO_JOB),
+        job_name: header.job_name.clone(),
+    }
+    connection.send(encode(kind, full, body))
+}
+
+/// Calls a method of Steam. The answer is a `SERVICE_METHOD_RESPONSE` for the returned job.
+pub fn Session.call(mut session: Session, mut connection: Connection, kind: u32, method: str, body: [u8]) -> u64 needs { std.sys.Random } {
+    session.last_job += 1
+    session.send(mut connection, kind, Header { source_job: session.last_job, job_name: method.clone() }, body)
+    session.last_job
+}
+
+/// Sends what is queued and waits for messages, a command, a tick or until `until`.
+priv fn Session.exchange(mut session: Session, mut connection: Connection, until: u64) needs { steam.Work } fails { End } {
+    if session.ended { fail .Lost { result: NO_CONNECTION } }
+    connection.flush(mut session.poller) catch { Lost { .. } => fail .Lost { result: NO_CONNECTION } }
+    let now = std.sys.Clock.now()
+    let next = std.num.min(std.num.min(until, session.tick_at), connection.quiet_until())
+    let _ = std.sys.Poll.wait(mut session.poller, mut session.ready, .Some(if next > now { next - now } else { 0 })) catch { _ => fail .Lost { result: NO_CONNECTION } }
+    if is_readable(session.ready) {
+        let frames: Vec<Vec<u8>> = []
+        session.ended = connection.receive(mut frames)
+        for frame in frames { unpack(frame, mut session.inbox) catch { Broken { .. } => { session.ended = true } } }
+    }
+    connection.check(std.sys.Clock.now()) catch { Lost { .. } => { session.ended = true } }
+}
+
+priv fn Session.take(mut session: Session) -> Option<Packet> {
+    let packet = session.inbox.pop_front() ?? return .None
+    let steam_id = packet.header.steam_id ?? 0
+    let session_id = packet.header.session_id ?? 0
+    if steam_id != 0 && session_id != 0 {
+        session.steam_id = steam_id
+        session.session_id = session_id
+    }
+    .Some(packet)
+}
+
+/// The next message during a logon. Steam counts as busy if none comes in time.
+pub fn Session.next(mut session: Session, app: App, mut connection: Connection, deadline: u64) -> Packet needs { steam.Work } fails { End } {
+    while true {
+        if session.take() is .Some(packet) { return packet }
+        if std.sys.Clock.now() >= deadline { fail .Busy }
+        session.exchange(mut connection, deadline)?
+        let _ = session.tick(app)?
+        session.skip_commands(app)?
+    }
+    fail .Busy
+}
+
+/// Keeps the connection going until `until`. Messages wait for their turn.
+pub fn Session.wait_on(mut session: Session, app: App, mut connection: Connection, until: u64) needs { steam.Work } fails { End } {
+    while std.sys.Clock.now() < until {
+        session.exchange(mut connection, until)?
+        let _ = session.tick(app)?
+        session.skip_commands(app)?
+    }
+}
+
+priv struct Coordinator {
+    ready: bool = false,
+    /// The first hello after a launch, and the ones that repeat. Set until it answers.
+    first_hello: Option<u64> = .None,
+    next_hello: Option<u64> = .None,
+    hellos: u64 = 0,
+    last_job: u64 = 0,
+    jobs: Vec<(u64, Asked)>,
+    lookups: Vec<Lookup>,
+    /// The job that renews the token.
+    renewal: Option<u64> = .None,
+}
+
+priv fn Coordinator.new() -> Coordinator { Coordinator { jobs: Vec.new_linear<(u64, Asked)>(), lookups: Vec.new_linear<Lookup>() } }
+
+priv fn Coordinator.drop(move coordinator: Coordinator) {
+    let Coordinator { jobs, lookups, .. } = move coordinator
+    Vec.drain_with<(u64, Asked)>(move jobs) { move entry => let (_, asked) = move entry; asked.drop() }
+    Vec.drain_with<Lookup>(move lookups) { move lookup => lookup.drop() }
+}
+
+/// Runs a connection that is logged on. Only returns by failing.
+priv fn Session.serve(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator, heartbeat_ns: u64) needs { steam.Work } fails { End } {
+    let _ = session.feed(app, .LoggedOn)?
+    common.log.info("[STEAM] Logged on.", common.json.object([("steamID", "${session.steam_id}".json())]))
+    session.launch(mut connection, mut gc)
+    gc.renewal = session.renew_token(mut connection)
+    let heartbeat_at = std.sys.Clock.now() + heartbeat_ns
+    while true {
+        let hello_at = std.num.min(gc.first_hello ?? std.u64.MAX, gc.next_hello ?? std.u64.MAX)
+        session.exchange(mut connection, std.num.min(heartbeat_at, hello_at))?
+        while session.take() is .Some(packet) { session.on_packet(app, mut connection, mut gc, move packet)? }
+        while app.steam.commands.try_recv() is .Ok(command) { session.on_command(mut connection, mut gc, move command)? }
+        if session.tick(app)? is .Some(reason) { session.relaunch(mut connection, mut gc, reason) }
+        let now = std.sys.Clock.now()
+        if now >= heartbeat_at {
+            session.send(mut connection, HEARTBEAT, Header {}, [])
+            heartbeat_at = now + heartbeat_ns
+        }
+        if now >= (gc.first_hello ?? std.u64.MAX) {
+            gc.first_hello = .None
+            session.say_hello(app, mut connection, mut gc)?
+        }
+        if gc.next_hello is .Some(at) {
+            if now >= at {
+                gc.next_hello = .Some(at + HELLO_NS)
+                session.say_hello(app, mut connection, mut gc)?
+            }
+        }
+    }
+}
+
+/// Tells Steam that we play Dota, which starts a session with the coordinator.
+priv fn Session.launch(mut session: Session, mut connection: Connection, mut gc: Coordinator) needs { std.sys.Clock, std.sys.Random } {
+    let now = std.sys.Clock.now()
+    gc.hellos = 0
+    gc.first_hello = .Some(now + FIRST_HELLO_NS)
+    gc.next_hello = .Some(now + HELLO_NS)
+    session.send(mut connection, GAMES_PLAYED, Header {}, games_played(true))
+}
+
+priv fn Session.relaunch(mut session: Session, mut connection: Connection, mut gc: Coordinator, reason: str) needs { steam.Work } {
+    if session.relaunched { return }
+    session.relaunched = true
+    common.log.info("[STEAM] relaunching GC", common.json.object([("reason", reason.json())]))
+    session.send(mut connection, GAMES_PLAYED, Header {}, games_played(false))
+    session.launch(mut connection, mut gc)
+}
+
+priv fn Session.say_hello(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator) needs { steam.Work } fails { End } {
+    if gc.ready { return }
+    if gc.hellos > HELLOS_BEFORE_TIMEOUT {
+        gc.hellos = 0
+        common.log.info("[STEAM] hello time out!", .Null)
+        if session.feed(app, .HelloTimeout)? is .Some(reason) { session.relaunch(mut connection, mut gc, reason) }
+    }
+    gc.hellos += 1
+    session.send_to_gc(mut connection, GC_HELLO, NO_JOB, [])
+}
+
+priv fn Session.send_to_gc(mut session: Session, mut connection: Connection, kind: u32, job: u64, body: [u8]) needs { std.sys.Random } {
+    session.send(mut connection, TO_GC, Header { app: .Some(DOTA) }, to_gc(kind, job, body))
+}
+
+priv fn Session.on_command(mut session: Session, mut connection: Connection, mut gc: Coordinator, move command: Command) needs { steam.Work } fails { End } {
+    match move command {
+        .Send { kind, body, asked } => {
+            let job = NO_JOB
+            let now = std.sys.Clock.now()
+            if move asked is .Some(waiting) {
+                // Without a session the answer is dropped, which the caller notices.
+                if !gc.ready { waiting.drop(); return }
+                let _ = gc.settle_jobs(NO_JOB, [], now)
+                gc.last_job += 1
+                job = gc.last_job
+                gc.jobs.push_linear((job, move waiting))
+            }
+            if gc.ready { session.send_to_gc(mut connection, kind, job, body) }
+        },
+        .FindNames { lookup } => {
+            session.send(mut connection, REQUEST_FRIEND_DATA, Header {}, request_friend_data(lookup.missing))
+            gc.settle_lookups([], std.sys.Clock.now())
+            gc.lookups.push_linear(move lookup)
+        },
+        .GuardCode { .. } => (),
+        .LogOff => {
+            session.send(mut connection, GAMES_PLAYED, Header {}, games_played(false))
+            session.send(mut connection, LOG_OFF, Header {}, [])
+            connection.flush(mut session.poller) ?? ()
+            fail .Stopped { crashed: false }
+        },
+    }
+}
+
+/// Answers the job `done` with `body`, and forgets jobs whose callers have given up. Returns whether
+/// someone waited for `done`.
+priv fn Coordinator.settle_jobs(mut gc: Coordinator, done: u64, body: [u8], now: u64) -> bool {
+    let found = false
+    let before = std.mem.replace<Vec<(u64, Asked)>>(mut gc.jobs, Vec.new_linear<(u64, Asked)>())
+    Vec.drain_with<(u64, Asked)>(move before) { move entry =>
+        let (job, asked) = move entry
+        if job == done {
+            found = true
+            let _ = asked.sink.try_send(body.to_vec())
+            asked.drop()
+        } else if asked.until <= now {
+            asked.drop()
+        } else {
+            gc.jobs.push_linear((job, move asked))
+        }
+    }
+    found
+}
+
+/// The names can arrive in several messages, between others that nobody asked for.
+priv fn Coordinator.settle_lookups(mut gc: Coordinator, arrived: [Persona], now: u64) {
+    let before = std.mem.replace<Vec<Lookup>>(mut gc.lookups, Vec.new_linear<Lookup>())
+    Vec.drain_with<Lookup>(move before) { move one =>
+        let lookup = move one
+        for at in 0..arrived.len() {
+            if !lookup.missing.contains(arrived[at].steam_id) { continue }
+            lookup.missing.retain { id => id != arrived[at].steam_id }
+            lookup.found.push(arrived[at].clone())
+        }
+        if lookup.missing.len() == 0 {
+            let _ = lookup.sink.try_send(lookup.found.clone())
+            lookup.drop()
+        } else if lookup.until <= now {
+            lookup.drop()
+        } else {
+            gc.lookups.push_linear(move lookup)
+        }
+    }
+}
+
+priv fn Session.on_packet(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator, move packet: Packet) needs { steam.Work } fails { End } {
+    match packet.kind {
+        FROM_GC => if from_gc(packet.body) is .Some(inner) { session.on_gc(app, mut connection, mut gc, move inner)? },
+        PERSONA_STATE => if gc.lookups.len_linear() > 0 { gc.settle_lookups(personas(packet.body) ?? [], std.sys.Clock.now()) },
+        SERVICE_METHOD_RESPONSE => if gc.renewal is .Some(job) {
+            if packet.header.target_job == .Some(job) { session.token_renewed(app, packet) }
+        },
+        LOGGED_OFF => {
+            let result = first_number(packet.body, 2)
+            // Steam itself went away. Any other reason would only repeat.
+            if result is 0 | 2 | 3 | 20 | 48 { fail .Lost { result } }
+            fail .Refused { result, message: result_name(result) }
+        },
+        _ => (),
+    }
+}
+
+/// Handles a message of the coordinator.
+priv fn Session.on_gc(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator, move packet: Packet) needs { steam.Work } fails { End } {
+    let job = packet.header.target_job ?? NO_JOB
+    if job != NO_JOB && gc.settle_jobs(job, packet.body, std.sys.Clock.now()) { return }
+    let has_session = match packet.kind {
+        GC_WELCOME => true,
+        // Zero means that there is a session.
+        GC_CONNECTION_STATUS => first_number(packet.body, 0) == 0,
+        GC_SOURCE_TV_GAMES => {
+            if app.steam.reads_pages.load(.Acquire) { let _ = app.steam.pages.try_send(packet.body) }
+            return
+        },
+        _ => return,
+    }
+    // The status can repeat what is already known.
+    if has_session && (packet.kind == GC_WELCOME || !gc.ready) {
+        gc.ready = true
+        gc.next_hello = .None
+        session.relaunched = false
+        let _ = session.feed(app, .Ready)?
+        app.steam.set_link(.Ready)
+        common.log.info("[SERVER] Connected to dota game server", .Null)
+        let _ = app.steam.sessions.try_send(())
+    } else if !has_session && gc.ready {
+        gc.ready = false
+        session.relaunched = false
+        app.steam.set_link(.Down)
+        common.log.info("[STEAM] disconnected from dota game coordinator", .Null)
+        common.log.info("[SERVER] Disconnected from dota game server", .Null)
+        if session.feed(app, .Unready)? is .Some(reason) { session.relaunch(mut connection, mut gc, reason) }
+    }
+}

@@ -1,0 +1,110 @@
+/// How other threads talk to the one session with Steam.
+namespace steam
+
+@derive(Copy, Eq, Show)
+pub enum Link {
+    Down,
+    /// The connection to Steam dropped while the Game Coordinator was ready. Requests are still taken,
+    /// because saved cards can answer many of them.
+    Reconnecting,
+    Ready,
+}
+
+pub linear struct Asked { until: u64, sink: std.sync.Sink<Vec<u8>> }
+
+pub linear struct Lookup { missing: Vec<u64>, found: Vec<Persona>, until: u64, sink: std.sync.Sink<Vec<Persona>> }
+
+pub linear enum Command {
+    /// Sends a message to the Game Coordinator.
+    Send { kind: u32, body: Vec<u8>, asked: Option<Asked> },
+    FindNames { lookup: Lookup },
+    /// Steam Guard asked for this code.
+    GuardCode { code: str },
+    LogOff,
+}
+
+pub fn Asked.drop(move asked: Asked) { let Asked { sink, .. } = move asked; sink.release() }
+pub fn Lookup.drop(move lookup: Lookup) { let Lookup { sink, .. } = move lookup; sink.release() }
+
+pub fn Command.drop(move command: Command) {
+    match move command {
+        .Send { asked, .. } => if move asked is .Some(waiting) { waiting.drop() },
+        .FindNames { lookup } => lookup.drop(),
+        .GuardCode { .. } | .LogOff => (),
+    }
+}
+
+pub struct Steam {
+    priv link: std.sync.Atomic<u32>,
+    pub commands: std.sync.Channel<Command>,
+    pub waker: common.web.Waker,
+    /// Gets an entry for each new session with the Game Coordinator.
+    pub sessions: std.sync.Channel<()>,
+    /// Pages of the list of public matches, while someone reads them.
+    pub pages: std.sync.Channel<Vec<u8>>,
+    pub reads_pages: std.sync.Atomic<bool>,
+    /// Set once the session has ended for good.
+    pub ended: std.sync.WaitFlag,
+}
+
+pub fn Steam.new() -> Steam {
+    Steam {
+        link: std.sync.Atomic.new<u32>(0),
+        commands: std.sync.Channel.unbounded<Command>(),
+        waker: common.web.Waker.new(),
+        sessions: std.sync.Channel.new<()>(1),
+        pages: std.sync.Channel.unbounded<Vec<u8>>(),
+        reads_pages: std.sync.Atomic.new<bool>(false),
+        ended: std.sync.WaitFlag.new(),
+    }
+}
+
+pub fn Steam.release(move steam: Steam) {
+    let Steam { commands, waker, sessions, pages, ended, .. } = move steam
+    commands.close_drain { move command => command.drop() }
+    waker.release()
+    sessions.release()
+    pages.release()
+    ended.close()
+}
+
+pub fn Steam.link(steam: Steam) -> Link { match steam.link.load(.Acquire) { 0 => .Down, 1 => .Reconnecting, _ => .Ready } }
+pub fn Steam.set_link(steam: Steam, link: Link) { steam.link.store(match link { .Down => 0, .Reconnecting => 1, .Ready => 2 }, .Release) }
+
+pub fn Steam.command(steam: Steam, move command: Command) {
+    match move steam.commands.try_send(move command) {
+        .Ok(_) => steam.waker.wake(),
+        .Err(.Full { item }) | .Err(.Closed { item }) => item.drop(),
+    }
+}
+
+/// Asks the Game Coordinator without waiting. Pass the result to `answer_of`.
+pub fn Steam.begin(steam: Steam, kind: u32, move body: Vec<u8>, until: u64) -> std.sync.Channel<Vec<u8>> {
+    let answers = std.sync.Channel.new<Vec<u8>>(1)
+    if steam.link() == .Ready {
+        steam.command(.Send { kind, body, asked: .Some(Asked { until, sink: answers.sink() }) })
+    } else { answers.close() }
+    answers
+}
+
+/// `None` if the coordinator is not ready, goes away or does not answer in time.
+pub fn answer_of(move answers: std.sync.Channel<Vec<u8>>, until: u64) -> Option<Vec<u8>> needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let answer = answers.recv_timeout(if until > now { until - now } else { 0 }).ok()
+    answers.release()
+    answer
+}
+
+pub fn Steam.ask(steam: Steam, kind: u32, move body: Vec<u8>, until: u64) -> Option<Vec<u8>> needs { std.sys.Clock } {
+    answer_of(steam.begin(kind, body, until), until)
+}
+
+/// Looks up the names of accounts. Empty if they do not all arrive in time.
+pub fn Steam.names(steam: Steam, steam_ids: [u64], within_ms: u64) -> Vec<Persona> needs { std.sys.Clock } {
+    let answers = std.sync.Channel.new<Vec<Persona>>(1)
+    let until = std.sys.Clock.now() + within_ms * 1_000_000
+    steam.command(.FindNames { lookup: Lookup { missing: steam_ids.to_vec(), found: [], until, sink: answers.sink() } })
+    let found = answers.recv_timeout(within_ms * 1_000_000).ok() ?? []
+    answers.release()
+    found
+}

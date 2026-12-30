@@ -1,0 +1,67 @@
+/// The bytes were recorded from steam-user 5.3.0 and node-dota2.
+namespace steam
+
+priv fn hex(bytes: [u8]) -> str { std.enc.hex_str(bytes) }
+
+test "writes the bytes of the Node library" {
+    let packet = encode(HELLO, Header { steam_id: .Some(76_561_198_000_000_001), session_id: .Some(-7), app: .Some(570), target_job: .Some(NO_JOB) }, [7])
+    assert hex(packet) == "4d2600802900000009014c5e020100100110f9ffffffffffffffff0118ba0451ffffffffffffffff59ffffffffffffffff07"
+    let logon = LogOn { token: "tok", machine_id: [1, 2], cell_id: 66, last_session: .Some(9), instance: 5 }
+    assert hex(logon.encode()) == "08ac8004184220093207656e676c69736838b5feffff0f40015a050d00000000f201020102880202820600a00605b00601e20603746f6b"
+    assert hex(request_friend_data([76_561_198_000_000_001, 76_561_198_000_000_002])) == "08ffff0111014c5e020100100111024c5e0201001001"
+    assert hex(games_played(true)) == "0a09113a02000000000000"
+    assert hex(games_played(false)) == ""
+    assert hex(get_profile_card(4_294_967_295)) == "08ffffffff0f"
+    assert hex(matches_minimal(.Some(8_123_456_789))) == "0895bac8a11e"
+    assert hex(find_source_tv_games(90)) == "0a0010001800205a2800"
+    assert hex(spectate_friend(76_561_198_000_000_001)) == "09014c5e0201001001"
+}
+
+priv fn logged_off(result: u32) -> Vec<u8> {
+    let body = proto.Writer.new()
+    body.uint32(1, result)
+    encode(LOGGED_OFF, Header {}, body.view_of())
+}
+
+priv fn batch(messages: Vec<Vec<u8>>, zip: bool) -> Vec<u8> {
+    let inner: Vec<u8> = []
+    for message in messages {
+        inner.push_u32_le(message.len().to_u32())
+        inner.push_bytes(message)
+    }
+    let body = proto.Writer.new()
+    if zip {
+        body.uint32(1, inner.len().to_u32())
+        inner = std.compress.gzip.compress(inner)
+    }
+    body.bytes(2, inner)
+    encode(MULTI, Header {}, body.view_of())
+}
+
+test "takes nested batches apart in order" {
+    let inner = batch([logged_off(2), logged_off(3)], true)
+    let packets = std.VecDeque.new<Packet>()
+    unpack(batch([logged_off(1), inner, logged_off(4)], false), mut packets)?
+    let results: Vec<i32> = []
+    while packets.pop_front() is .Some(packet) { results.push(first_number(packet.body, 2)) }
+    assert results == [1, 2, 3, 4]
+}
+
+test "gives up on a broken batch" {
+    let packets = std.VecDeque.new<Packet>()
+    let garbled = proto.Writer.new()
+    garbled.uint32(1, 9)
+    garbled.bytes(2, "not gzip")
+    let cut_off = proto.Writer.new()
+    cut_off.bytes(2, [9, 0, 0, 0])
+    for body in [garbled.finish(), cut_off.finish()] { assert (try unpack(encode(MULTI, Header {}, body), mut packets)) is .Err(_) }
+    // Neither a protobuf nor long enough.
+    assert decode([1, 0, 0, 0, 9, 9, 9, 9]) is .None
+    assert decode([1, 0, 0, 128, 9, 0, 0, 0]) is .None
+}
+
+test "a message for the Game Coordinator comes back the same" {
+    let packet = from_gc(to_gc(GC_GET_PROFILE_CARD, 3, [1, 2])) ?? Packet { kind: 0, header: Header {}, body: [] }
+    assert packet.kind == GC_GET_PROFILE_CARD
+    assert packet.body == [1, 2]
+}
