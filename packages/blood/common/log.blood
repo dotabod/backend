@@ -33,16 +33,8 @@ priv fn write(level: Level, message: str, fields: std.json.Value) needs { std.sy
 
 /// `fields` is an object, or `null` for none.
 pub fn line(at: std.time.Timestamp, level: Level, message: str, fields: std.json.Value) -> str {
-    let out = "[${iso(at)}] ${level.label()}: $message"
+    let out = "[${common.time.iso(at)}] ${level.label()}: $message"
     if fields.is_object() && fields.len() > 0 { out.push(" ${fields.encode()}") }
     out.push("\n")
     out
-}
-
-/// The time as `Date.toISOString` prints it, always with milliseconds.
-pub fn iso(at: std.time.Timestamp) -> str {
-    let whole = std.time.format_rfc3339(std.time.Timestamp { ns: at.ns - at.ns % 1_000_000_000 })
-    let millis = (at.ns % 1_000_000_000) / 1_000_000 + 1000
-    let digits = "$millis"
-    "${whole[0..19]}.${digits[1..4]}Z"
 }

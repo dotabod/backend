@@ -1,0 +1,13 @@
+namespace common.time
+
+test "a time keeps its leading zeros" {
+    assert iso(std.time.Timestamp { ns: 1_798_623_566_005_000_000 }) == "2026-12-30T09:39:26.005Z"
+}
+
+test "reads times with and without a zone" {
+    for text in ["2026-05-20T01:02:03.4Z", "2026-05-20T03:02:03.4+02:00", "2026-05-20T01:02:03.4"] {
+        let .Some(at) = parse(text) else { assert false; return }
+        assert iso(at) == "2026-05-20T01:02:03.400Z"
+    }
+    assert parse("yesterday") is .None
+}

@@ -1,0 +1,351 @@
+/// The requests themselves.
+namespace common.twitch
+
+pub struct Outcome {
+    pub id: str,
+    /// How many viewers picked it.
+    pub users: u64,
+}
+
+pub struct Prediction {
+    pub id: str,
+    /// `ACTIVE`, `LOCKED`, `RESOLVED` or `CANCELED`.
+    pub status: str,
+    /// In the order they were created with.
+    pub outcomes: Vec<Outcome>,
+}
+
+/// Whether it can still be resolved or cancelled.
+pub fn Prediction.is_open(prediction: Prediction) -> bool { prediction.status == "ACTIVE" || prediction.status == "LOCKED" }
+
+@derive(Copy, Eq)
+pub struct ChatSettings { pub emote_only: bool, pub subscriber_only: bool }
+
+pub struct User { pub id: str, pub login: str, pub display_name: str, pub created_at: str }
+
+priv const PREDICTIONS: str = "predictions"
+priv const MANAGE_PREDICTIONS: str = "channel:manage:predictions"
+priv const SUBSCRIPTIONS: str = "eventsub/subscriptions"
+
+priv fn as_user(id: str, scope: str) -> As { .User { id: id.clone(), scope: scope.clone() } }
+
+priv fn read_prediction(value: std.json.Value) -> Prediction {
+    let outcomes: Vec<Outcome> = []
+    for one in common.json.items(value.get("outcomes") ?? .Null) {
+        let users: u64 = if one.get_view("users") is .Some(users) { users.as_u64() ?? 0 } else { 0 }
+        outcomes.push(Outcome { id: common.json.text(one, "id"), users })
+    }
+    Prediction { id: common.json.text(value, "id"), status: common.json.text(value, "status"), outcomes }
+}
+
+/// Repeats a call that lost its connection. Port of `retry-transient.ts`.
+priv fn Twitch.call_again(twitch: Twitch, label: str, who: As, request: Request) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let attempt: u64 = 0
+    while true {
+        let result = try call(twitch, who, request)
+        if attempt == 2 || !(result is .Err(.Network { .. })) { return result? }
+        let delay: u64 = 250 << attempt
+        attempt += 1
+        common.log.info("[TWITCH] Retrying after transient network error", common.json.object([
+            ("attempt", common.json.number(attempt)), ("delayMs", common.json.number(delay)), ("label", common.json.string(label)), ("retries", common.json.number(2)),
+        ]))
+        std.tasks.sleep(std.time.millis(delay.to_i64())) ?? break
+    }
+    fail .Network { reason: "stopped" }
+}
+
+// As the streamer, with their token
+
+pub fn Twitch.create_marker(twitch: Twitch, user_id: str, description: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let body = common.json.object([("user_id", common.json.string(user_id)), ("description", common.json.string(description))])
+    let _ = call(twitch, as_user(user_id, "channel:manage:broadcast"), Request { method: .Post, path: "streams/markers", body }) catch {
+        error => fail if error is .Refused { status: 404, .. } { Error.StreamNotLive } else { error },
+    }
+}
+
+/// The latest predictions, newest first. Repeated after network trouble.
+pub fn Twitch.predictions(twitch: Twitch, user_id: str, limit: u64) -> Vec<Prediction>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let request = Request { path: PREDICTIONS, query: [("broadcaster_id", user_id.clone()), ("first", "$limit")] }
+    let body = twitch.call_again("getPredictions", as_user(user_id, "channel:read:predictions"), request)?
+    let found: Vec<Prediction> = []
+    for one in list(PREDICTIONS, body)? { found.push(read_prediction(one)) }
+    found
+}
+
+/// `lock_after` is in seconds.
+pub fn Twitch.create_prediction(twitch: Twitch, user_id: str, title: str, outcomes: [str], lock_after: u64) -> Prediction
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let titles: Vec<std.json.Value> = []
+    for at in 0..outcomes.len() { titles.push(common.json.object([("title", common.json.string(outcomes[at]))])) }
+    let body = common.json.object([
+        ("broadcaster_id", common.json.string(user_id)),
+        ("title", common.json.string(title)),
+        ("outcomes", common.json.list(titles)),
+        ("prediction_window", common.json.number(lock_after)),
+    ])
+    let created = call(twitch, as_user(user_id, MANAGE_PREDICTIONS), Request { method: .Post, path: PREDICTIONS, body }) catch {
+        error => fail if error.status() == 400 && error.message().contains("prediction event already active") { Error.PredictionActive } else { error },
+    }
+    read_prediction(first(PREDICTIONS, created)?)
+}
+
+/// Pays out the outcome. Repeated after network trouble.
+pub fn Twitch.resolve_prediction(twitch: Twitch, user_id: str, id: str, outcome_id: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    twitch.end_prediction(user_id, "resolvePrediction", id, [("status", common.json.string("RESOLVED")), ("winning_outcome_id", common.json.string(outcome_id))])?
+}
+
+/// Returns all points. Repeated after network trouble.
+pub fn Twitch.cancel_prediction(twitch: Twitch, user_id: str, id: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    twitch.end_prediction(user_id, "cancelPrediction", id, [("status", common.json.string("CANCELED"))])?
+}
+
+priv fn Twitch.end_prediction(twitch: Twitch, user_id: str, label: str, id: str, end: [(str, std.json.Value)])
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let fields: Vec<(str, std.json.Value)> = [("broadcaster_id", common.json.string(user_id)), ("id", common.json.string(id))]
+    for at in 0..end.len() { fields.push(end[at].clone()) }
+    let _ = twitch.call_again(label, as_user(user_id, MANAGE_PREDICTIONS), Request { method: .Patch, path: PREDICTIONS, body: common.json.object(fields) })?
+}
+
+/// Returns the ID of a clip that Twitch is still processing. `duration` is in seconds, and 0 leaves
+/// it to Twitch.
+pub fn Twitch.create_clip(twitch: Twitch, user_id: str, duration: u64) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let query: Vec<(str, str)> = [("broadcaster_id", user_id.clone())]
+    if duration > 0 { query.push(("duration", "$duration")) }
+    let created = call(twitch, as_user(user_id, "clips:edit"), Request { method: .Post, path: "clips", query }) catch {
+        error => {
+            let message = std.text.ascii_lower_str(error.message())
+            let offline = error.status() == 404 && (message.contains("channel offline") || message.contains("stream not live"))
+            fail if offline { Error.StreamNotLive } else { error }
+        },
+    }
+    common.json.text(first("clips", created)?, "id")
+}
+
+/// Fails only without a usable token. What Twitch did with the clips is just logged.
+pub fn Twitch.delete_clips(twitch: Twitch, user_id: str, ids: [str])
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    if ids.len() == 0 { return }
+    let token = token_for(twitch, as_user(user_id, ""), "")?
+    let slugs: Vec<std.json.Value> = []
+    for at in 0..ids.len() { slugs.push(common.json.string(ids[at])) }
+    // What the Twitch website sends, including its public client ID.
+    let hash = "df142a7eec57c5260d274b92abddb0bd1229dc538341434c90367cf1f22d71c4"
+    let query = common.json.object([("sha256Hash", common.json.string(hash)), ("version", common.json.number(1))])
+    let call = common.json.object([
+        ("extensions", common.json.object([("persistedQuery", query)])),
+        ("operationName", common.json.string("Clips_DeleteClips")),
+        ("variables", common.json.object([("input", common.json.object([("slugs", common.json.list(slugs))]))])),
+    ])
+    let fields: Vec<(str, std.json.Value)> = [("accountId", common.json.string(user_id)), ("clipCount", common.json.number(ids.len()))]
+    let count = common.json.number(ids.len())
+    let result = try {
+        let request = http.ClientRequest.post(twitch.config.gql_url).with_json_body(common.json.list([call]).encode()).with_header("Authorization", "OAuth $token")?.with_header("Client-Id", "kimne78kx3ncx6brgo4mv6wki5h1ko")?
+        let answer = receive(move request, REQUEST_MS)?
+        if !answer.is_success() { fail refusal(answer) }
+        let parsed = std.json.Value.parse(answer.body) ?? fail Error.Unreadable { path: "gql" }
+        parsed.at(0) ?? .Null
+    } catch {
+        Error.Network { reason } => common.json.object([("failed", common.json.string("could not reach Twitch: $reason"))]),
+        Error.Refused { status, message } => common.json.object([("failed", common.json.string("Twitch answered with status $status: $message"))]),
+        _ => common.json.object([("failed", common.json.string("unexpected answer from Twitch to gql"))]),
+    }
+    let failed = common.json.text(result, "failed")
+    if failed.len() > 0 {
+        fields.push(("slugsCount", count))
+        fields.push(("error", common.json.string(failed)))
+        common.log.error("Error deleting clip batch via GQL", common.json.object(fields))
+        return
+    }
+    let deleted = common.json.at(result, ["data", "deleteClips", "__typename"]).as_str() == .Some("DeleteClipsPayload")
+    fields.push((if deleted { "count" } else { "slugsCount" }, count))
+    let problem = common.json.text((result.get("errors") ?? .Null).at(0) ?? .Null, "message")
+    if problem.len() > 0 {
+        fields.push(("error", common.json.string(problem)))
+        common.log.error("GQL delete batch returned error", common.json.object(fields))
+    } else if deleted {
+        common.log.info("Successfully deleted clip batch via GQL", common.json.object(fields))
+    } else {
+        fields.push(("response", result))
+        common.log.warn("GQL delete batch response format unexpected", common.json.object(fields))
+    }
+}
+
+/// Since when a viewer follows the channel. `None` if they do not.
+pub fn Twitch.followed_at(twitch: Twitch, broadcaster_id: str, user_id: str) -> Option<str>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let path = "channels/followers"
+    let query: Vec<(str, str)> = [("broadcaster_id", broadcaster_id.clone()), ("user_id", user_id.clone())]
+    let follows = list(path, call(twitch, as_user(broadcaster_id, "moderator:read:followers"), Request { path: path.clone(), query })?)?
+    if follows.len() > 0 { .Some(common.json.text(follows[0], "followed_at")) } else { .None }
+}
+
+pub fn Twitch.add_moderator(twitch: Twitch, broadcaster_id: str, user_id: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let query: Vec<(str, str)> = [("broadcaster_id", broadcaster_id.clone()), ("user_id", user_id.clone())]
+    let _ = call(twitch, as_user(broadcaster_id, "channel:manage:moderators"), Request { method: .Post, path: "moderation/moderators", query })?
+}
+
+// As the bot, with its own token
+
+priv fn Twitch.as_bot(twitch: Twitch, scope: str) -> As { as_user(twitch.config.bot_id, scope) }
+
+/// Bans a viewer, or times them out for `seconds` if that is not 0.
+pub fn Twitch.ban(twitch: Twitch, broadcaster_id: str, user_id: str, seconds: u64, reason: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let ban: Vec<(str, std.json.Value)> = [("reason", common.json.string(reason)), ("user_id", common.json.string(user_id))]
+    if seconds > 0 { ban.push(("duration", common.json.number(seconds))) }
+    let request = Request {
+        method: .Post,
+        path: "moderation/bans",
+        query: [("broadcaster_id", broadcaster_id.clone()), ("moderator_id", twitch.bot_id())],
+        body: common.json.object([("data", common.json.object(ban))]),
+    }
+    let _ = call(twitch, twitch.as_bot("moderator:manage:banned_users"), request)?
+}
+
+pub fn Twitch.chat_settings(twitch: Twitch, broadcaster_id: str) -> ChatSettings
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let path = "chat/settings"
+    let found = first(path, call(twitch, twitch.as_bot(""), Request { path: path.clone(), query: [("broadcaster_id", broadcaster_id.clone())] })?)?
+    ChatSettings { emote_only: common.json.is_true(found, "emote_mode"), subscriber_only: common.json.is_true(found, "subscriber_mode") }
+}
+
+pub fn Twitch.update_chat_settings(twitch: Twitch, broadcaster_id: str, settings: ChatSettings)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let request = Request {
+        method: .Patch,
+        path: "chat/settings",
+        query: [("broadcaster_id", broadcaster_id.clone()), ("moderator_id", twitch.bot_id())],
+        body: common.json.object([("emote_mode", common.json.boolean(settings.emote_only)), ("subscriber_mode", common.json.boolean(settings.subscriber_only))]),
+    }
+    let _ = call(twitch, twitch.as_bot("moderator:manage:chat_settings"), request)?
+}
+
+pub fn Twitch.whisper(twitch: Twitch, user_id: str, message: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let request = Request {
+        method: .Post,
+        path: "whispers",
+        query: [("from_user_id", twitch.bot_id()), ("to_user_id", user_id.clone())],
+        body: common.json.object([("message", common.json.string(message))]),
+    }
+    let _ = call(twitch, twitch.as_bot("user:manage:whispers"), request)?
+}
+
+// With the app token
+
+priv fn Twitch.find(twitch: Twitch, path: str, name: str, value: str) -> Option<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let request = Request { path: path.clone(), query: [(name.clone(), value.clone())] }
+    list(path, call(twitch, .App, request)?)?.get_cloned(0)
+}
+
+/// `by` is `id` or `login`.
+pub fn Twitch.user(twitch: Twitch, by: str, value: str) -> Option<User>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let .Some(found) = twitch.find("users", by, value)? else { return .None }
+    .Some(User {
+        id: common.json.text(found, "id"),
+        login: common.json.text(found, "login"),
+        display_name: common.json.text(found, "display_name"),
+        created_at: common.json.text(found, "created_at"),
+    })
+}
+
+/// When the live stream of a channel started. `None` if it is offline.
+pub fn Twitch.stream_started_at(twitch: Twitch, user_id: str) -> Option<str>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    if twitch.find("streams", "user_id", user_id)? is .Some(stream) { .Some(common.json.text(stream, "started_at")) } else { .None }
+}
+
+/// The length of a clip in seconds. 0 until Twitch has processed it, `None` if there is no such clip.
+pub fn Twitch.clip_duration(twitch: Twitch, id: str) -> Option<f64>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let .Some(clip) = twitch.find("clips", "id", id)? else { return .None }
+    .Some(if clip.get_view("duration") is .Some(duration) { duration.as_f64() ?? 0.0 } else { 0.0 })
+}
+
+/// Sends a chat message once, whatever happens. The answer tells whether Twitch dropped it. An
+/// empty `reply_to` starts no thread.
+pub fn Twitch.send_message(twitch: Twitch, broadcaster_id: str, message: str, reply_to: str, within_ms: u64) -> Answer
+    needs { http.Client, std.sys.Clock } fails { Error }
+{
+    let body: Vec<(str, std.json.Value)> = [("broadcaster_id", common.json.string(broadcaster_id)), ("message", common.json.string(message))]
+    if reply_to.len() > 0 { body.push(("reply_parent_message_id", common.json.string(reply_to))) }
+    body.push(("sender_id", common.json.string(twitch.config.bot_id)))
+    once(twitch, Request { method: .Post, path: "chat/messages", body: common.json.object(body) }, within_ms)?
+}
+
+/// One page of all EventSub subscriptions, starting after `cursor` unless it is empty.
+pub fn Twitch.subscriptions(twitch: Twitch, cursor: str) -> Answer needs { http.Client, std.sys.Clock } fails { Error } {
+    let query: Vec<(str, str)> = []
+    if cursor.len() > 0 { query.push(("after", cursor.clone())) }
+    once(twitch, Request { path: SUBSCRIPTIONS, query }, REQUEST_MS)?
+}
+
+pub fn Twitch.create_subscription(twitch: Twitch, subscription: std.json.Value) -> Answer needs { http.Client, std.sys.Clock } fails { Error } {
+    once(twitch, Request { method: .Post, path: SUBSCRIPTIONS, body: subscription.clone() }, REQUEST_MS)?
+}
+
+pub fn Twitch.delete_subscription(twitch: Twitch, id: str) -> Answer needs { http.Client, std.sys.Clock } fails { Error } {
+    once(twitch, Request { method: .Delete, path: SUBSCRIPTIONS, query: [("id", id.clone())] }, REQUEST_MS)?
+}
+
+// The Twitch extension that shows item tooltips
+
+/// Sends a message to everyone who has the extension open on this channel.
+pub fn Twitch.broadcast(twitch: Twitch, broadcaster_id: str, message: str) needs { http.Client, std.sys.Clock } fails { Error } {
+    let token = sign(twitch.config.extension_secret, broadcaster_id, twitch.config.bot_id, common.time.now_ms() / 1000 + 60)
+    let body = common.json.object([
+        ("target", common.json.list([common.json.string("broadcast")])),
+        ("broadcaster_id", common.json.string(broadcaster_id)),
+        ("message", common.json.string(message)),
+    ])
+    let request = try {
+        http.ClientRequest.post("${twitch.config.api_url}/extensions/pubsub").with_json_body(body.encode()).with_header("Client-Id", twitch.config.extension_client_id)?.with_header("Authorization", "Bearer $token")?
+    } catch { _ => fail .Network { reason: "invalid Twitch credentials" } }
+    let answer = receive(move request, REQUEST_MS)?
+    if !answer.is_success() { fail refusal(answer) }
+}
+
+priv fn sign(secret: str, broadcaster_id: str, owner_id: str, expires: i64) -> str {
+    // Either base64 alphabet, with or without padding. A broken secret gives a token that Twitch
+    // rejects.
+    let clean = secret.replace("-", "+").replace("_", "/").replace("=", "").replace("\n", "").replace(" ", "")
+    while clean.len() % 4 != 0 { clean.push("=") }
+    let key = std.enc.base64_decode_vec(clean, .Standard) ?? []
+    let claims = common.json.object([
+        ("channel_id", common.json.string(broadcaster_id)),
+        ("pubsub_perms", common.json.object([("send", common.json.list([common.json.string("broadcast")]))])),
+        ("exp", std.json.Value.from_i64(expires)),
+        ("user_id", common.json.string(owner_id)),
+        ("role", common.json.string("external")),
+    ])
+    let content = "${std.enc.base64_str(r#"{"alg":"HS256"}"#, .UrlNoPad)}.${std.enc.base64_str(claims.encode(), .UrlNoPad)}"
+    "$content.${std.enc.base64_str(std.crypto.hmac_sha256(key, content), .UrlNoPad)}"
+}

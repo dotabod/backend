@@ -1,0 +1,21 @@
+/// Times as JavaScript and the database write them.
+namespace common.time
+
+/// Formats like `toISOString`, always with milliseconds.
+pub fn iso(at: std.time.Timestamp) -> str {
+    let whole = std.time.format_rfc3339(std.time.Timestamp { ns: at.ns - at.ns % 1_000_000_000 })
+    let millis = (at.ns % 1_000_000_000) / 1_000_000 + 1000
+    let digits = "$millis"
+    "${whole[0..19]}.${digits[1..4]}Z"
+}
+
+pub fn now_iso() -> str needs { std.sys.Clock } { iso(std.sys.Clock.wall()) }
+
+/// Milliseconds since 1970, like `Date.now()`.
+pub fn now_ms() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1_000_000 }
+
+/// Reads a time from the database. Columns without a time zone hold UTC.
+pub fn parse(text: str) -> Option<std.time.Timestamp> {
+    if (try std.time.parse_rfc3339(text)) is .Ok(at) { return .Some(at) }
+    (try std.time.parse_rfc3339("${text}Z")).ok()
+}

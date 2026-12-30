@@ -156,7 +156,7 @@ priv fn envelope(source: Source, id: str, at: std.time.Timestamp, operation: str
         }
         w.field_f64("timestamp", (at.ns / 1_000_000).to_f64() / 1000.0)
     }
-    "{\"event_id\":\"$id\",\"sent_at\":\"${common.log.iso(at)}\"}\n{\"type\":\"event\"}\n${event.finish()}"
+    "{\"event_id\":\"$id\",\"sent_at\":\"${common.time.iso(at)}\"}\n{\"type\":\"event\"}\n${event.finish()}"
 }
 
 /// Turns `https://key@host/12` into the address that takes envelopes for project 12.
