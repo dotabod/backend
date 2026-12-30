@@ -9,7 +9,7 @@ pub struct StoredMatch {
     pub is_party: bool,
     pub lobby_type: Option<i64>,
     pub prediction_id: Option<str>,
-    pub steam_id: Option<u32>,
+    pub steam_id: Option<u64>,
     pub won: Option<bool>,
     pub created_at: str,
     pub updated_at: str,
