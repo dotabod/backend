@@ -6,15 +6,24 @@ import { z } from 'zod'
 
 import type { Fakes } from '../fakes/index.js'
 import type { Clip } from '../fakes/vision.js'
+import { asText } from '../json.js'
 import type { Json, Row } from '../json.js'
 import type { Postgres } from '../postgres.js'
 import type { Scenario, Snapshot, Stage } from '../stage.js'
 import { until } from '../world.js'
 import type { World } from '../world.js'
+import { inTurn } from './dota-stage.js'
 import type { Suite } from './index.js'
 
 const PORT = 5000
 const KEY = 'vision-key'
+const DETECT = '/detect'
+const DRAFT = '/detect_draft'
+const IN_GAME = '/detect_in_game'
+const STREAM = '/detect-stream'
+const DEBUG_QUEUE = '/queue/debug'
+const HEALTH = '/health'
+const CANARY = '/health/twitch_gql'
 const HEADERS = [
   'allow',
   'cache-control',
@@ -69,16 +78,15 @@ const normalize = (value: Json, shown: Shown): Json => {
         if (key === 'estimated_wait_seconds' && shown.estimates !== true) {
           return [key, '<estimate>']
         }
-        if (PROCESS.has(key)) {
-          return [key, typeof item]
+        if (PROCESS.has(key) && z.number().safeParse(item).success) {
+          return [key, '<number>']
         }
         return [key, normalize(item, shown)]
       })
     )
   }
-  return typeof value === 'string'
-    ? value.replaceAll(`http://${shown.host}`, 'http://<service>')
-    : value
+  const text = z.string().safeParse(value)
+  return text.success ? text.data.replaceAll(shown.host, '<service>') : value
 }
 
 /** The size of a JPEG, from its frame header. */
@@ -184,6 +192,32 @@ const waitForWorker = async (stage: Stage): Promise<void> => {
   )
 }
 
+const matchPath = (match: number | string): string => `/match/${match}`
+
+/** A match that is asked about together with a clip that answers it. */
+const withClip = (match: number, slug: string): string => {
+  const address = encodeURIComponent(`https://clips.twitch.tv/${slug}`)
+  return `${matchPath(match)}?clip_url=${address}`
+}
+
+/** Asks one after the other, because the order is part of what is compared. */
+const askEach = async (stage: Stage, asked: [string, Ask][]): Promise<void> => {
+  await inTurn(
+    asked.map(
+      ([path, options]) =>
+        async () =>
+          await ask(stage, path, options)
+    )
+  )
+}
+
+const askAll = async (stage: Stage, paths: string[]): Promise<void> => {
+  await askEach(
+    stage,
+    paths.map((path) => [path, {}])
+  )
+}
+
 /** A step without compared times, because versions work at different speeds. */
 const step = async (stage: Stage, name: string, act: () => Promise<void>): Promise<void> => {
   await stage.step(name, act, { isTimed: false })
@@ -240,13 +274,15 @@ const SYNC = '&queue=false'
 const queueRow = (
   requestId: string,
   { age = 0, clip = requestId, match = '1', reason = '', retries = 0, started = '', status = '' }
-): string =>
-  `INSERT INTO processing_queue (request_id, clip_id, clip_url, request_type, status, created_at,
+): string => {
+  const failure = reason === '' ? 'NULL' : `'${reason}'`
+  return `INSERT INTO processing_queue (request_id, clip_id, clip_url, request_type, status, created_at,
     started_at, completed_at, position, match_id, only_draft, retry_count, failure_reason)
   VALUES ('${requestId}', '${clip}', 'https://clips.twitch.tv/${clip}', 'clip', '${status}',
     LOCALTIMESTAMP - interval '${age} minutes', ${started === '' ? 'NULL' : started},
     ${status === 'failed' ? 'LOCALTIMESTAMP' : 'NULL'}, 1, '${match}', FALSE, ${retries},
-    ${reason === '' ? 'NULL' : `'${reason}'`});`
+    ${failure});`
+}
 
 const resultRow = (clip: string, match: string, results: Json, seconds = 2): string =>
   `INSERT INTO clip_results (clip_id, clip_url, results, processing_time_seconds, match_id)
@@ -302,8 +338,8 @@ const startup: Scenario[] = [
   own('startup with an empty database', async (stage) => {
     await step(stage, 'start', async () => {
       await recordSchema(stage)
-      await ask(stage, '/health', { key: null })
-      await ask(stage, '/queue/debug')
+      await ask(stage, HEALTH, { key: null })
+      await ask(stage, DEBUG_QUEUE)
     })
   }),
   own(
@@ -311,8 +347,8 @@ const startup: Scenario[] = [
     async (stage) => {
       await step(stage, 'start', async () => {
         await recordSchema(stage)
-        await ask(stage, '/match/77')
-        await ask(stage, detect('/detect', 'merge-strategy', 77))
+        await ask(stage, matchPath(77))
+        await ask(stage, detect(DETECT, 'merge-strategy', 77))
         await ask(stage, '/queue/status/old-request')
       })
     },
@@ -346,17 +382,17 @@ const startup: Scenario[] = [
     'restart with downloaded portraits',
     async (stage) => {
       await step(stage, 'clip', async () => {
-        await ask(stage, detect('/detect', 'kept', 1, SYNC))
+        await ask(stage, detect(DETECT, 'kept', 1, SYNC))
       })
       await step(stage, 'restart', async () => {
         await stage.world.restart(async () => {
           const response = await fetch(`http://${stage.world.address}/health`)
           return response.ok
         })
-        await ask(stage, detect('/detect', 'kept', 1))
-        await ask(stage, '/match/1')
+        await ask(stage, detect(DETECT, 'kept', 1))
+        await ask(stage, matchPath(1))
         await ask(stage, '/images/kept.jpg')
-        await ask(stage, detect('/detect', 'after', 2, SYNC))
+        await ask(stage, detect(DETECT, 'after', 2, SYNC))
       })
     },
     { seed: clips({ after: 'strategy', kept: 'strategy' }) }
@@ -366,7 +402,7 @@ const startup: Scenario[] = [
       `heroes without the ${source} list`,
       async (stage) => {
         await step(stage, 'clip', async () => {
-          await ask(stage, detect('/detect', 'listed', 1, SYNC))
+          await ask(stage, detect(DETECT, 'listed', 1, SYNC))
         })
       },
       {
@@ -383,18 +419,47 @@ const startup: Scenario[] = [
 ]
 
 const ROUTES = [
-  '/detect?clip_id=a&match_id=1',
-  '/detect_draft?clip_id=a&match_id=1',
-  '/detect_in_game?clip_id=a&match_id=1',
-  '/detect-stream?username=a',
+  `${DETECT}?clip_id=a&match_id=1`,
+  `${DRAFT}?clip_id=a&match_id=1`,
+  `${IN_GAME}?clip_id=a&match_id=1`,
+  `${STREAM}?username=a`,
   '/queue/status/a',
-  '/queue/debug',
-  '/match/1',
+  DEBUG_QUEUE,
+  matchPath(1),
   '/images/a.jpg',
   '/metrics',
 ]
 
 const BAD_MATCHES = ['', 'abc', '1.5', '-4', '%2012%20', '%2B12', '1_000', '0x10', '00012']
+
+const BAD_PARAMETERS = [
+  ...[DETECT, DRAFT, IN_GAME].flatMap((route) => [
+    route,
+    `${route}?match_id=5`,
+    `${route}?clip_id=a`,
+    `${route}?clip_id=a&match_id=x&debug=1`,
+  ]),
+  ...BAD_MATCHES.map((match) => `${DETECT}?match_id=${match}`),
+  ...['abc', '1.5', '-4', '123456789012345678901234567890'].map(matchPath),
+  ...['nonsense', 'https%3A%2F%2F', 'clips.twitch.tv%2Fa'].map(
+    (url) => `${DETECT}?match_id=5&url=${url}`
+  ),
+  STREAM,
+  `${STREAM}?username=`,
+  ...['0', '11', '-1', 'x', '2.5'].map((frames) => `${STREAM}?username=a&frames=${frames}`),
+]
+
+const OTHER_PATHS = ['/', '/nothing', '/match', '/match/', '/images/', '/health/', '/detect/']
+
+const IMAGE_NAMES = ['a.txt', 'a', '..jpg', '..%2Fa.jpg', 'a%5Cb.jpg', 'none.JPG', 'a.jpeg']
+
+const WRONG_KEYS = ROUTES.flatMap((route) =>
+  [null, 'wrong', ''].map((key): [string, Ask] => [route, { key }])
+)
+
+const OTHER_METHODS = ['POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD'].flatMap((method) =>
+  [`${DETECT}?clip_id=a&match_id=1`, HEALTH].map((path): [string, Ask] => [path, { method }])
+)
 
 const requests: Scenario[] = [
   {
@@ -402,13 +467,9 @@ const requests: Scenario[] = [
     name: 'API keys',
     run: async (stage) => {
       await step(stage, 'keys', async () => {
-        for (const route of ROUTES) {
-          await ask(stage, route, { key: null })
-          await ask(stage, route, { key: 'wrong' })
-          await ask(stage, route, { key: '' })
-        }
-        await ask(stage, '/health', { key: null })
-        await ask(stage, '/health/twitch_gql', { key: null })
+        await askEach(stage, WRONG_KEYS)
+        await ask(stage, HEALTH, { key: null })
+        await ask(stage, CANARY, { key: null })
         await ask(stage, '/metrics')
       })
     },
@@ -418,42 +479,17 @@ const requests: Scenario[] = [
     name: 'bad input',
     run: async (stage) => {
       await step(stage, 'parameters', async () => {
-        for (const route of ['/detect', '/detect_draft', '/detect_in_game']) {
-          await ask(stage, route)
-          await ask(stage, `${route}?match_id=5`)
-          await ask(stage, `${route}?clip_id=a`)
-          await ask(stage, `${route}?clip_id=a&match_id=x&debug=1`)
-        }
-        for (const match of BAD_MATCHES) {
-          await ask(stage, `/detect?match_id=${match}`)
-        }
-        for (const match of ['abc', '1.5', '-4', '123456789012345678901234567890']) {
-          await ask(stage, `/match/${match}`)
-        }
-        for (const url of ['nonsense', 'https%3A%2F%2F', 'clips.twitch.tv%2Fa']) {
-          await ask(stage, `/detect?match_id=5&url=${url}`)
-        }
-        await ask(stage, '/detect-stream')
-        await ask(stage, '/detect-stream?username=')
-        for (const frames of ['0', '11', '-1', 'x', '2.5']) {
-          await ask(stage, `/detect-stream?username=a&frames=${frames}`)
-        }
+        await askAll(stage, BAD_PARAMETERS)
       })
       await step(stage, 'routes and methods', async () => {
-        for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD']) {
-          await ask(stage, '/detect?clip_id=a&match_id=1', { method })
-          await ask(stage, '/health', { method })
-        }
-        const paths = ['/', '/nothing', '/match', '/match/', '/images/', '/health/', '/detect/']
-        for (const path of paths) {
-          await ask(stage, path)
-        }
+        await askEach(stage, OTHER_METHODS)
+        await askAll(stage, OTHER_PATHS)
       })
       await step(stage, 'images', async () => {
-        const names = ['a.txt', 'a', '..jpg', '..%2Fa.jpg', 'a%5Cb.jpg', 'none.JPG', 'a.jpeg']
-        for (const name of names) {
-          await ask(stage, `/images/${name}`)
-        }
+        await askAll(
+          stage,
+          IMAGE_NAMES.map((name) => `/images/${name}`)
+        )
       })
     },
   },
@@ -465,7 +501,7 @@ const requests: Scenario[] = [
         await ask(stage, '/queue/status/none')
         await ask(stage, '/queue/debug?restart=true&reset_stuck=1')
         await ask(stage, '/queue/debug?restart=no&reset_stuck=perhaps')
-        await ask(stage, '/match/404404')
+        await ask(stage, matchPath(404_404))
       })
     },
   },
@@ -473,7 +509,7 @@ const requests: Scenario[] = [
     'canary clip that works',
     async (stage) => {
       await step(stage, 'canary', async () => {
-        await ask(stage, '/health/twitch_gql', { key: null })
+        await ask(stage, CANARY, { key: null })
       })
     },
     { env: { VISION_CANARY_CLIP_SLUG: 'canary' }, seed: clips({ canary: 'strategy' }) }
@@ -482,50 +518,61 @@ const requests: Scenario[] = [
     'canary clip that Twitch does not know',
     async (stage) => {
       await step(stage, 'canary', async () => {
-        await ask(stage, '/health/twitch_gql', { key: null })
+        await ask(stage, CANARY, { key: null })
         recordWaits(stage, 'missing')
       })
     },
-    { env: { VISION_CANARY_CLIP_SLUG: 'missing' }, seed: clips({ missing: { files: {}, unknown: 9 } }) }
+    {
+      env: { VISION_CANARY_CLIP_SLUG: 'missing' },
+      seed: clips({ missing: { files: {}, unknown: 9 } }),
+    }
   ),
 ]
+
+/** Asks for a clip to be processed at once, and then for its match. */
+const readNow = async (stage: Stage, route: string, slug: string, match: number): Promise<void> => {
+  await step(stage, slug, async () => {
+    await ask(stage, detect(route, slug, match, SYNC))
+    await ask(stage, matchPath(match))
+  })
+}
 
 /** Processes each of these clips at once, for a match of its own. */
 const atOnce = (name: string, route: string, known: Record<string, Clip | string>): Scenario =>
   own(
     name,
     async (stage) => {
-      for (const [index, slug] of Object.keys(known).entries()) {
-        await step(stage, slug, async () => {
-          await ask(stage, detect(route, slug, 100 + index, SYNC))
-          await ask(stage, `/match/${100 + index}`)
+      await inTurn(
+        Object.keys(known).map((slug, index) => async () => {
+          await readNow(stage, route, slug, 100 + index)
         })
-      }
+      )
     },
     { seed: clips(known) }
   )
 
 const recognition: Scenario[] = [
-  atOnce('strategy clips', '/detect', {
+  atOnce('strategy clips', DETECT, {
+    'blank-slots': 'blank',
+    duplicates: 'duplicate',
     hd: 'strategy',
     'hd-720': { files: { 720: 'strategy720' } },
     'late-panel': 'late',
-    'rescanned-slots': 'covered',
-    russian: 'russian',
-    duplicates: 'duplicate',
-    'blank-slots': 'blank',
-    'too-few-heroes': 'weak',
     'not-dota': 'other',
     'pick-screen': 'allpick',
+    'rescanned-slots': 'covered',
+    russian: 'russian',
+    'too-few-heroes': 'weak',
   }),
-  atOnce('draft clips', '/detect_draft', {
+  atOnce('draft clips', DRAFT, {
     cards: 'draft',
     'cards-russian': 'draft_ru',
-    'top-bar': 'allpick',
-    'strategy-as-draft': 'strategy',
+    'dark-as-draft': 'dark',
     'other-as-draft': 'other',
+    'strategy-as-draft': 'strategy',
+    'top-bar': 'allpick',
   }),
-  atOnce('in-game clips', '/detect_in_game', {
+  atOnce('in-game clips', IN_GAME, {
     bar: 'ingame',
     'bar-720': { files: { 720: 'ingame720' } },
     'bar-covered': 'ingame_covered',
@@ -535,12 +582,12 @@ const recognition: Scenario[] = [
     'debug replies',
     async (stage) => {
       await step(stage, 'debug', async () => {
-        await ask(stage, detect('/detect', 'traced', 1, `${SYNC}&debug=1`))
-        await ask(stage, detect('/detect', 'unknown', 2, `${SYNC}&debug=1&force=yes`))
+        await ask(stage, detect(DETECT, 'traced', 1, `${SYNC}&debug=1`))
+        await ask(stage, detect(DETECT, 'unknown', 2, `${SYNC}&debug=1&force=yes`))
       })
     },
     {
-      // Without retries to wait for, a clip without any file fails fast.
+      // Twitch does not know the other clip, which is looked up for two minutes.
       seed: clips({ traced: 'strategy' }),
       slow: true,
     }
@@ -552,29 +599,29 @@ const caching: Scenario[] = [
     'cached and forced results',
     async (stage) => {
       await step(stage, 'first', async () => {
-        await ask(stage, detect('/detect', 'seen', 1, SYNC))
+        await ask(stage, detect(DETECT, 'seen', 1, SYNC))
         await ask(stage, '/images/seen.jpg')
       })
       await step(stage, 'same match', async () => {
-        await ask(stage, detect('/detect', 'seen', 1))
-        await ask(stage, detect('/detect', 'another', 1))
+        await ask(stage, detect(DETECT, 'seen', 1))
+        await ask(stage, detect(DETECT, 'another', 1))
       })
       await step(stage, 'same clip for another match', async () => {
-        await ask(stage, detect('/detect', 'seen', 2))
-        await ask(stage, detect('/detect_in_game', 'seen', 3))
+        await ask(stage, detect(DETECT, 'seen', 2))
+        await ask(stage, detect(IN_GAME, 'seen', 3))
       })
       await step(stage, 'forced', async () => {
-        await ask(stage, detect('/detect', 'seen', 1, `${SYNC}&force=true&include_image=0`))
+        await ask(stage, detect(DETECT, 'seen', 1, `${SYNC}&force=true&include_image=0`))
       })
       await step(stage, 'draft of a cached clip', async () => {
-        await ask(stage, detect('/detect_draft', 'seen', 4, SYNC))
-        await ask(stage, detect('/detect_draft', 'named', 5, SYNC))
-        await ask(stage, detect('/detect_draft', 'named', 5))
-        await ask(stage, detect('/detect_draft', 'another', 5))
-        await ask(stage, detect('/detect', 'named', 6))
+        await ask(stage, detect(DRAFT, 'seen', 4, SYNC))
+        await ask(stage, detect(DRAFT, 'named', 5, SYNC))
+        await ask(stage, detect(DRAFT, 'named', 5))
+        await ask(stage, detect(DRAFT, 'another', 5))
+        await ask(stage, detect(DETECT, 'named', 6))
       })
       await step(stage, 'the same clip after its draft', async () => {
-        await ask(stage, detect('/detect', 'named', 5, `${SYNC}&force=1`))
+        await ask(stage, detect(DETECT, 'named', 5, `${SYNC}&force=1`))
       })
     },
     { seed: clips({ another: 'strategy', named: 'draft', seen: 'strategy' }) }
@@ -583,14 +630,16 @@ const caching: Scenario[] = [
     'clips by their address',
     async (stage) => {
       await step(stage, 'addresses', async () => {
-        for (const url of [
+        const addresses = [
           'https://clips.twitch.tv/Plain-Slug_1',
           'https://www.twitch.tv/streamer/clip/Plain-Slug_1',
           'https://clips.twitch.tv/embed?clip=Plain-Slug_1',
           'https://example.com/video/Plain-Slug_1',
-        ]) {
-          await ask(stage, `/detect?match_id=9&url=${encodeURIComponent(url)}${SYNC}`)
-        }
+        ]
+        await askAll(
+          stage,
+          addresses.map((url) => `${DETECT}?match_id=9&url=${encodeURIComponent(url)}${SYNC}`)
+        )
       })
     },
     { seed: clips({ 'Plain-Slug_1': 'strategy' }) }
@@ -598,24 +647,24 @@ const caching: Scenario[] = [
   own('merged results', async (stage) => {
     await step(stage, 'merge', async () => {
       await database(stage.world).execute(STORED_MERGE)
-      await ask(stage, '/match/77')
-      await ask(stage, '/match/78')
-      await ask(stage, '/match/078')
-      await ask(stage, detect('/detect', 'x', 77))
-      await ask(stage, detect('/detect_draft', 'x', 77))
-      await ask(stage, detect('/detect_draft', 'x', 78))
-      await ask(stage, detect('/detect', 'merge-ingame', 90))
-      await ask(stage, detect('/detect_in_game', 'merge-draft', 91))
+      await ask(stage, matchPath(77))
+      await ask(stage, matchPath(78))
+      await ask(stage, matchPath('078'))
+      await ask(stage, detect(DETECT, 'x', 77))
+      await ask(stage, detect(DRAFT, 'x', 77))
+      await ask(stage, detect(DRAFT, 'x', 78))
+      await ask(stage, detect(DETECT, 'merge-ingame', 90))
+      await ask(stage, detect(IN_GAME, 'merge-draft', 91))
     })
   }),
   own(
     'images',
     async (stage) => {
       await step(stage, 'clip', async () => {
-        await ask(stage, detect('/detect', 'pictured', 1, SYNC))
+        await ask(stage, detect(DETECT, 'pictured', 1, SYNC))
         await ask(stage, '/images/pictured.jpg')
         await ask(stage, '/images/pictured.jpg', { method: 'HEAD' })
-        await ask(stage, detect('/detect', 'bare', 2, `${SYNC}&include_image=false`))
+        await ask(stage, detect(DETECT, 'bare', 2, `${SYNC}&include_image=false`))
         await ask(stage, '/images/bare.jpg')
       })
     },
@@ -625,13 +674,13 @@ const caching: Scenario[] = [
     'temporary files expire',
     async (stage) => {
       await step(stage, 'clip', async () => {
-        await ask(stage, detect('/detect', 'brief', 1, SYNC))
+        await ask(stage, detect(DETECT, 'brief', 1, SYNC))
         await ask(stage, '/images/brief.jpg')
       })
       await step(stage, 'later', async () => {
         await sleep(8000)
         await ask(stage, '/images/brief.jpg')
-        await ask(stage, detect('/detect', 'brief', 1, `${SYNC}&force=1`))
+        await ask(stage, detect(DETECT, 'brief', 1, `${SYNC}&force=1`))
       })
     },
     {
@@ -642,7 +691,7 @@ const caching: Scenario[] = [
 ]
 
 const statusOf = async (stage: Stage, request: Row, estimates = false): Promise<void> => {
-  await ask(stage, `/queue/status/${String(request.request_id)}`, { estimates })
+  await ask(stage, `/queue/status/${asText(request.request_id ?? '')}`, { estimates })
 }
 
 const queue: Scenario[] = [
@@ -652,39 +701,39 @@ const queue: Scenario[] = [
       let draft: Row = {}
       let strategy: Row = {}
       await step(stage, 'draft while it is read', async () => {
-        draft = await ask(stage, detect('/detect_draft', 'one-draft', 500))
+        draft = await ask(stage, detect(DRAFT, 'one-draft', 500))
         await waitForWorker(stage)
         await statusOf(stage, draft)
-        await ask(stage, '/match/500')
+        await ask(stage, matchPath(500))
       })
       await step(stage, 'after the draft', async () => {
         await drain(stage)
         await statusOf(stage, draft)
-        await ask(stage, '/match/500')
+        await ask(stage, matchPath(500))
       })
       await step(stage, 'strategy while it is read', async () => {
-        strategy = await ask(stage, detect('/detect', 'one-strategy', 500))
+        strategy = await ask(stage, detect(DETECT, 'one-strategy', 500))
         await waitForWorker(stage)
-        await ask(stage, '/match/500')
+        await ask(stage, matchPath(500))
       })
       await step(stage, 'after the strategy clip', async () => {
         await drain(stage)
         await statusOf(stage, strategy)
-        await ask(stage, '/match/500')
+        await ask(stage, matchPath(500))
       })
       await step(stage, 'after the in-game clip', async () => {
-        const inGame = await ask(stage, detect('/detect_in_game', 'one-ingame', 500))
+        const inGame = await ask(stage, detect(IN_GAME, 'one-ingame', 500))
         await drain(stage)
         await statusOf(stage, inGame)
-        await ask(stage, '/match/500')
-        await ask(stage, '/queue/debug')
+        await ask(stage, matchPath(500))
+        await ask(stage, DEBUG_QUEUE)
       })
       await step(stage, 'asked again', async () => {
-        await ask(stage, detect('/detect', 'one-second', 500))
-        await ask(stage, detect('/detect_draft', 'one-draft', 500))
-        await ask(stage, detect('/detect_in_game', 'one-ingame', 500))
+        await ask(stage, detect(DETECT, 'one-second', 500))
+        await ask(stage, detect(DRAFT, 'one-draft', 500))
+        await ask(stage, detect(IN_GAME, 'one-ingame', 500))
         await drain(stage)
-        await ask(stage, '/match/500')
+        await ask(stage, matchPath(500))
       })
     },
     {
@@ -700,12 +749,12 @@ const queue: Scenario[] = [
     'the same request while it is read',
     async (stage) => {
       await step(stage, 'twice', async () => {
-        await ask(stage, detect('/detect', 'held', 1))
+        await ask(stage, detect(DETECT, 'held', 1))
         await waitForWorker(stage)
-        await ask(stage, detect('/detect', 'held', 1))
-        await ask(stage, detect('/detect', 'held', 1, '&force=true'))
+        await ask(stage, detect(DETECT, 'held', 1))
+        await ask(stage, detect(DETECT, 'held', 1, '&force=true'))
         await drain(stage)
-        await ask(stage, '/match/1')
+        await ask(stage, matchPath(1))
       })
     },
     { seed: clips({ held: { files: { 1080: 'strategy' }, holdMs: 4000 } }) }
@@ -715,20 +764,22 @@ const queue: Scenario[] = [
     async (stage) => {
       const shown = { estimates: true }
       await step(stage, 'requests', async () => {
-        const draft = await ask(stage, detect('/detect_draft', 'a', 1), shown)
-        const strategy = await ask(stage, detect('/detect', 'b', 1), shown)
-        const inGame = await ask(stage, detect('/detect_in_game', 'c', 1), shown)
-        const stream = await ask(stage, '/detect-stream?username=somebody&frames=2', shown)
-        await ask(stage, detect('/detect_draft', 'a', 1), shown)
-        await ask(stage, detect('/detect_draft', 'other-draft', 1), shown)
-        await ask(stage, detect('/detect', 'a', 1), shown)
-        await ask(stage, detect('/detect', 'b', 2, '&force=1&debug=on'), shown)
-        await ask(stage, '/detect-stream?username=somebody', shown)
-        for (const request of [draft, strategy, inGame, stream]) {
-          await statusOf(stage, request, true)
-        }
-        await ask(stage, '/match/1')
-        await ask(stage, '/queue/debug')
+        const draft = await ask(stage, detect(DRAFT, 'a', 1), shown)
+        const strategy = await ask(stage, detect(DETECT, 'b', 1), shown)
+        const inGame = await ask(stage, detect(IN_GAME, 'c', 1), shown)
+        const stream = await ask(stage, `${STREAM}?username=somebody&frames=2`, shown)
+        await ask(stage, detect(DRAFT, 'a', 1), shown)
+        await ask(stage, detect(DRAFT, 'other-draft', 1), shown)
+        await ask(stage, detect(DETECT, 'a', 1), shown)
+        await ask(stage, detect(DETECT, 'b', 2, '&force=1&debug=on'), shown)
+        await ask(stage, `${STREAM}?username=somebody`, shown)
+        await inTurn(
+          [draft, strategy, inGame, stream].map((request) => async () => {
+            await statusOf(stage, request, true)
+          })
+        )
+        await ask(stage, matchPath(1))
+        await ask(stage, DEBUG_QUEUE)
       })
     },
     { env: { NUM_WORKER_THREADS: '0' } }
@@ -745,9 +796,9 @@ const queue: Scenario[] = [
             queueRow('waiting', { status: 'pending' }),
           ].join('\n')
         )
-        await ask(stage, detect('/detect', 'a', 1), shown)
-        await ask(stage, detect('/detect_in_game', 'b', 2), shown)
-        await ask(stage, '/detect-stream?username=somebody', shown)
+        await ask(stage, detect(DETECT, 'a', 1), shown)
+        await ask(stage, detect(IN_GAME, 'b', 2), shown)
+        await ask(stage, `${STREAM}?username=somebody`, shown)
       })
     },
     { env: { NUM_WORKER_THREADS: '0' } }
@@ -755,25 +806,24 @@ const queue: Scenario[] = [
   own(
     'match with a clip address',
     async (stage) => {
-      const address = (slug: string): string => encodeURIComponent(`https://clips.twitch.tv/${slug}`)
       await step(stage, 'new match', async () => {
-        await ask(stage, '/match/600')
-        await ask(stage, `/match/600?clip_url=${address('given')}`)
+        await ask(stage, matchPath(600))
+        await ask(stage, withClip(600, 'given'))
         await drain(stage)
-        await ask(stage, '/match/600')
+        await ask(stage, matchPath(600))
       })
       await step(stage, 'forced', async () => {
-        await ask(stage, `/match/600?force=true&clip_url=${address('newer')}`)
+        await ask(stage, `${withClip(600, 'newer')}&force=true`)
         await drain(stage)
-        await ask(stage, '/match/600')
+        await ask(stage, matchPath(600))
       })
       await step(stage, 'failed match', async () => {
-        await ask(stage, `/match/601?clip_url=${address('wrong')}`)
+        await ask(stage, withClip(601, 'wrong'))
         await drain(stage)
-        await ask(stage, '/match/601')
-        await ask(stage, `/match/601?clip_url=${address('right')}`)
+        await ask(stage, matchPath(601))
+        await ask(stage, withClip(601, 'right'))
         await drain(stage)
-        await ask(stage, '/match/601')
+        await ask(stage, matchPath(601))
       })
     },
     { seed: clips({ given: 'strategy', newer: 'strategy', right: 'strategy', wrong: 'other' }) }
@@ -782,26 +832,28 @@ const queue: Scenario[] = [
     'failed requests',
     async (stage) => {
       const failures: [string, string, number][] = [
-        ['/detect', 'blank-clip', 1],
-        ['/detect_draft', 'not-a-draft', 2],
-        ['/detect_in_game', 'no-bar', 3],
-        ['/detect', 'no-file', 4],
+        [DETECT, 'blank-clip', 1],
+        [DRAFT, 'not-a-draft', 2],
+        [IN_GAME, 'no-bar', 3],
+        [DETECT, 'no-file', 4],
       ]
-      for (const [route, slug, match] of failures) {
-        await step(stage, slug, async () => {
-          const request = await ask(stage, detect(route, slug, match))
-          await drain(stage, 180)
-          await statusOf(stage, request)
-          await ask(stage, `/match/${match}`)
+      await inTurn(
+        failures.map(([route, slug, match]) => async () => {
+          await step(stage, slug, async () => {
+            const request = await ask(stage, detect(route, slug, match))
+            await drain(stage, 180)
+            await statusOf(stage, request)
+            await ask(stage, matchPath(match))
+          })
         })
-      }
+      )
     },
     {
       seed: clips({
         'blank-clip': 'other',
         'no-bar': 'other',
         'no-file': { files: { 1080: null } },
-        'not-a-draft': 'other',
+        'not-a-draft': 'nameless',
       }),
       slow: true,
     }
@@ -810,26 +862,33 @@ const queue: Scenario[] = [
     'requests that stay failed',
     async (stage) => {
       await step(stage, 'not Dota', async () => {
-        const request = await ask(stage, detect('/detect', 'elsewhere', 1))
+        const request = await ask(stage, detect(DETECT, 'elsewhere', 1))
         await drain(stage)
         await statusOf(stage, request)
-        await ask(stage, '/match/1')
+        await ask(stage, matchPath(1))
       })
       await step(stage, 'not a draft', async () => {
-        const request = await ask(stage, detect('/detect_draft', 'elsewhere', 2))
+        const request = await ask(stage, detect(DRAFT, 'nameless', 2))
         await drain(stage)
         await statusOf(stage, request)
         await ask(stage, '/match/2')
       })
       await step(stage, 'draft, then a failure', async () => {
-        await ask(stage, detect('/detect_draft', 'named', 3))
+        await ask(stage, detect(DRAFT, 'named', 3))
         await drain(stage)
-        await ask(stage, detect('/detect', 'elsewhere-too', 3))
+        await ask(stage, detect(DETECT, 'elsewhere-too', 3))
         await drain(stage)
         await ask(stage, '/match/3')
       })
     },
-    { seed: clips({ elsewhere: 'other', 'elsewhere-too': 'other', named: 'draft' }) }
+    {
+      seed: clips({
+        elsewhere: 'other',
+        'elsewhere-too': 'other',
+        named: 'draft',
+        nameless: 'nameless',
+      }),
+    }
   ),
   own(
     'sweep of failed clips',
@@ -856,7 +915,7 @@ const queue: Scenario[] = [
           },
           { every: 500, timeout: 90_000 }
         )
-        await ask(stage, '/match/1')
+        await ask(stage, matchPath(1))
       })
     },
     { env: { VISION_REPLAY_SWEEP_INTERVAL_S: '3' }, seed: clips({ again: 'strategy' }) }
@@ -891,12 +950,14 @@ const twitch: Scenario[] = [
   own(
     'clips that Twitch does not know yet',
     async (stage) => {
-      for (const slug of ['unknown', 'unfinished', 'unrendered']) {
-        await step(stage, slug, async () => {
-          await ask(stage, detect('/detect_in_game', slug, 1, `${SYNC}&force=1`))
-          recordWaits(stage, slug)
+      await inTurn(
+        ['unknown', 'unfinished', 'unrendered'].map((slug) => async () => {
+          await step(stage, slug, async () => {
+            await ask(stage, detect(IN_GAME, slug, 1, `${SYNC}&force=1`))
+            recordWaits(stage, slug)
+          })
         })
-      }
+      )
     },
     {
       seed: clips({
@@ -910,11 +971,13 @@ const twitch: Scenario[] = [
   own(
     'unusual clip files',
     async (stage) => {
-      for (const slug of ['lower-quality', 'no-ranges', 'index-at-the-end']) {
-        await step(stage, slug, async () => {
-          await ask(stage, detect('/detect', slug, 1, `${SYNC}&force=1`))
+      await inTurn(
+        ['lower-quality', 'no-ranges', 'index-at-the-end'].map((slug) => async () => {
+          await step(stage, slug, async () => {
+            await ask(stage, detect(DETECT, slug, 1, `${SYNC}&force=1`))
+          })
         })
-      }
+      )
     },
     {
       seed: clips({
@@ -928,15 +991,15 @@ const twitch: Scenario[] = [
     'a queued clip that Twitch shows after a retry',
     async (stage) => {
       await step(stage, 'first pass', async () => {
-        await ask(stage, detect('/detect', 'slow-clip', 1))
+        await ask(stage, detect(DETECT, 'slow-clip', 1))
         await drain(stage, 180)
-        await ask(stage, '/match/1')
+        await ask(stage, matchPath(1))
         recordWaits(stage, 'slow-clip')
       })
       await step(stage, 'second pass', async () => {
         await sleep(65_000)
         await drain(stage, 180)
-        await ask(stage, '/match/1')
+        await ask(stage, matchPath(1))
       })
     },
     { seed: clips({ 'slow-clip': { files: { 1080: 'strategy' }, unknown: 10 } }), slow: true }
@@ -945,7 +1008,7 @@ const twitch: Scenario[] = [
     'a clip that Twitch never shows',
     async (stage) => {
       await step(stage, 'at once', async () => {
-        await ask(stage, detect('/detect', 'never', 1, SYNC))
+        await ask(stage, detect(DETECT, 'never', 1, SYNC))
         recordWaits(stage, 'never')
       })
     },
@@ -958,19 +1021,21 @@ const streams: Scenario[] = [
     'live streams',
     async (stage) => {
       await step(stage, 'live', async () => {
-        await ask(stage, '/detect-stream?username=playing&frames=2&queue=false&include_image=1')
+        await ask(stage, `${STREAM}?username=playing&frames=2&queue=false&include_image=1`)
         await ask(stage, '/images/stream_playing.jpg')
       })
       await step(stage, 'offline', async () => {
-        await ask(stage, '/detect-stream?username=offline&queue=false')
+        await ask(stage, `${STREAM}?username=offline&queue=false`)
       })
-      for (const channel of ['dark', 'waiting']) {
-        await step(stage, channel, async () => {
-          await ask(stage, `/detect-stream?username=${channel}&queue=false&frames=1`)
+      await inTurn(
+        ['dark', 'waiting'].map((channel) => async () => {
+          await step(stage, channel, async () => {
+            await ask(stage, `${STREAM}?username=${channel}&queue=false&frames=1`)
+          })
         })
-      }
+      )
       await step(stage, 'queued', async () => {
-        const request = await ask(stage, '/detect-stream?username=playing&frames=1')
+        const request = await ask(stage, `${STREAM}?username=playing&frames=1`)
         await drain(stage)
         await statusOf(stage, request)
       })
@@ -984,9 +1049,9 @@ const local: Scenario[] = [
     'run locally',
     async (stage) => {
       await step(stage, 'no key and no queue', async () => {
-        await ask(stage, detect('/detect', 'here', 1), { key: null })
-        await ask(stage, '/match/1', { key: null })
-        await ask(stage, '/detect-stream?username=offline', { key: null })
+        await ask(stage, detect(DETECT, 'here', 1), { key: null })
+        await ask(stage, matchPath(1), { key: null })
+        await ask(stage, `${STREAM}?username=offline`, { key: null })
       })
     },
     { env: { RUN_LOCALLY: 'true' }, seed: clips({ here: 'strategy' }) }

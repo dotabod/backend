@@ -104,7 +104,11 @@ const makeArchive = (files: Record<string, string>): Buffer => {
     header.write('ustar\u000000', 257)
     // The checksum counts its own field as spaces.
     header.fill(' ', 148, 156)
-    octal(header.reduce((sum, byte) => sum + byte, 0), 148, 7)
+    octal(
+      header.reduce((sum, byte) => sum + byte, 0),
+      148,
+      7
+    )
     const padding = Buffer.alloc((TAR_BLOCK - (contents.length % TAR_BLOCK)) % TAR_BLOCK)
     return [header, contents, padding]
   })

@@ -105,10 +105,7 @@ const VISION_ENVIRONMENT = {
 const pythonRedirect = () => ({
   env: { PYTHONPATH: '/opt/compare:/app:/app/src' },
   files: {
-    '/opt/compare/sitecustomize.py': readFileSync(
-      new URL('redirect.py', import.meta.url),
-      'utf-8'
-    ),
+    '/opt/compare/sitecustomize.py': readFileSync(new URL('redirect.py', import.meta.url), 'utf-8'),
   },
 })
 

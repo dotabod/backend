@@ -80,6 +80,16 @@ describe(compareRecordings, () => {
     expect(differencesBetween(first, batch('other', id))).toHaveLength(1)
   })
 
+  it('allows the scores of Vision to differ a little', () => {
+    const read = (score: number, confidence: number) => [
+      entry(0, 'GET /detect', { color_similarities: { 0: score }, confidence, match_score: score }),
+    ]
+    expect(differencesBetween(read(0.9, 80), read(0.9004, 80.1))).toHaveLength(0)
+    expect(differencesBetween(read(0.9, 80), read(0.901, 80.2)).join(' ')).toMatch(
+      /color_similarities[^]*confidence[^]*match_score/u
+    )
+  })
+
   it('ignores the row IDs of MongoDB', () => {
     const first = [entry(0, 'card', { _id: '6b34f9a1d800385d9f894b89', rank: 1 })]
     const second = [entry(0, 'card', { _id: '6b34f9a1090e169f4ef742d2', rank: 1 })]

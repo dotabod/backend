@@ -60,8 +60,8 @@ const runGroup = async (
   const failures: string[] = []
   const world = await startWorld({
     cpus: 2,
-    memoryMb: suite.memoryMb,
     env: Object.fromEntries(scenarios.flatMap(({ env = {} }) => Object.entries(env))),
+    memoryMb: suite.memoryMb,
     seed: (fakes) => {
       suite.seed(fakes)
       for (const scenario of scenarios) {

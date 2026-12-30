@@ -154,6 +154,9 @@ def replay_clips(folder):
     encode(folder, 'ingame', [(in_game(), 8)])
     encode(folder, 'ingame720', [(in_game(), 8)], size='1280:720')
     encode(folder, 'other', [(frames.scenery(5), 8)])
+    # Python takes even a black screen for a draft, and only rejects a busy one like this.
+    encode(folder, 'dark', [(frames.flat_frame((12, 12, 12)), 8)])
+    encode(folder, 'nameless', [(frames.scenery(7), 8)])
     # The index is at the end, so the first 512 KB cannot be opened.
     encode(folder, 'index_last', [(panel, 6)], rate=30, motion=True, fast_start=False)
     # A dark or even screen counts as an advert, so the lower part shows something.
@@ -165,7 +168,10 @@ def replay_clips(folder):
 
 
 def bench_clips(folder):
-    """Clips like Twitch serves them: a minute of 1080p at 60 frames and 8 Mbit a second."""
+    """Clips like Twitch serves them: 1080p at 60 frames and 8 Mbit a second.
+
+    Only the strategy clip is downloaded whole, so only it has the full minute.
+    """
     encode(folder, 'bench_strategy', [(strategy(), 60)], rate=60, motion=True)
     encode(folder, 'bench_ingame', [(in_game(), 2)], rate=60, motion=True)
     # Python remembers the names of the last frames it read, so the drafts must differ.

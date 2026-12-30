@@ -4,11 +4,12 @@
 import { z } from 'zod'
 
 import { readImageFiles } from '../docker.js'
+import { asText } from '../json.js'
 import type { Json } from '../json.js'
 import type { Recorder } from '../recorder.js'
 import type { Call, Reply } from './http.js'
 
-export const MEDIA_IMAGE = 'dotabod-compare/vision-media'
+const MEDIA_IMAGE = 'dotabod-compare/vision-media'
 
 let media: Promise<Map<string, Buffer>> | null = null
 /** The files of the media image, read once for all worlds. */
@@ -83,6 +84,9 @@ const sendRange = (bytes: Buffer, range: string | undefined, type: string): Repl
   }
 }
 
+/** The name of a hero in the game files. */
+const internal = (hero: Hero): string => `npc_dota_hero_${hero.tag}`
+
 export class VisionUpstreams {
   private readonly recorder: Recorder
   private readonly clips = new Map<string, Clip>()
@@ -90,7 +94,7 @@ export class VisionUpstreams {
   /** Which live stream each channel shows: the name of a `.ts` file. Others are offline. */
   readonly channels = new Map<string, string>()
   /** Hero list sources that answer with an error. */
-  readonly brokenSources = new Set<'abilities' | 'odota' | 'spectral' | 'valve'>()
+  readonly brokenSources = new Set<string>()
   media = new Map<string, Buffer>()
 
   constructor(recorder: Recorder) {
@@ -99,7 +103,7 @@ export class VisionUpstreams {
 
   /** Makes Twitch know a clip. By default it has one quality, 1080p. */
   addClip(slug: string, clip: Clip | string): void {
-    const full = typeof clip === 'string' ? { files: { 1080: clip } } : clip
+    const full = clip instanceof Object ? clip : { files: { 1080: clip } }
     this.clips.set(slug, { ...full })
   }
 
@@ -148,13 +152,13 @@ export class VisionUpstreams {
     const { operationName, query, variables } = parsed.data
     const clientId = call.headers['client-id'] ?? null
     if (operationName === 'VideoAccessToken_Clip') {
-      const slug = String(variables.slug)
+      const slug = asText(variables.slug)
       const text = query?.replaceAll(/\s+/gu, ' ') ?? null
       this.recorder.add('gql', operationName, { clientId, query: text, slug }, [slug])
       return ok({ data: { clip: this.clipData(slug, address) } })
     }
     if (operationName === 'PlaybackAccessToken') {
-      const channel = String(variables.login)
+      const channel = asText(variables.login)
       this.recorder.add('gql', operationName, { clientId, variables }, [channel])
       if (!this.channels.has(channel)) {
         return ok({ data: { streamPlaybackAccessToken: null } })
@@ -193,7 +197,9 @@ export class VisionUpstreams {
       clip.unfinished = (clip.unfinished ?? 0) - 1
       return { ...about, playbackAccessToken: null, videoQualities: [] }
     }
-    const qualities = Object.keys(clip.files).toSorted((left, right) => Number(right) - Number(left))
+    const qualities = Object.keys(clip.files).toSorted(
+      (left, right) => Number(right) - Number(left)
+    )
     const fallback = `${address}/cdn/${slug}/fallback/${qualities.at(-1)}/index.mp4`
     const value = JSON.stringify({ clip_uri: fallback, slug })
     return {
@@ -211,7 +217,7 @@ export class VisionUpstreams {
     const clip = this.clips.get(slug)
     const isFallback = path[0] === 'fallback'
     const quality = isFallback ? path[1] : path[0].replace('.mp4', '')
-    const range = call.headers.range
+    const { range } = call.headers
     const signed =
       call.query.get('sig') === `signature-${slug}` && (call.query.get('token') ?? '') !== ''
     const name = signed ? clip?.files[quality] : null
@@ -277,7 +283,6 @@ export class VisionUpstreams {
     this.recorder.add('assets', source, { name: name ?? null })
     const broken = { status: 500, text: 'Broken' }
     const heroes = this.heroes()
-    const internal = (hero: Hero): string => `npc_dota_hero_${hero.tag}`
     if (source === 'images' || source === 'portraits') {
       const bytes = this.media.get(`portraits/${name}`)
       // The alternate portraits have a picture in their 404 too.
@@ -285,7 +290,7 @@ export class VisionUpstreams {
         ? file(this.read(`portraits/${heroes[0].tag}.png`), 'image/png', 404)
         : file(bytes, 'image/png')
     }
-    if (this.brokenSources.has(source as 'valve')) {
+    if (this.brokenSources.has(source)) {
       return broken
     }
     switch (source) {
@@ -299,7 +304,7 @@ export class VisionUpstreams {
         return ok({ result: { data: { heroes: list }, status: 1 } })
       }
       case 'odota': {
-        const list = heroes.map((hero) => [
+        const list = heroes.map((hero): [string, Json] => [
           String(hero.id),
           { id: hero.id, localized_name: hero.name, name: internal(hero) },
         ])
@@ -318,7 +323,7 @@ export class VisionUpstreams {
         return ok({ result: { heroes: list } })
       }
       case 'abilities': {
-        const abilities = heroes.map((hero) => [
+        const abilities = heroes.map((hero): [string, Json] => [
           internal(hero),
           { abilities: [`${hero.tag}_strike`], talents: [] },
         ])
