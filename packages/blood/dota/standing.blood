@@ -106,7 +106,12 @@ pub fn App.send_medal(app: App, token: str) needs { std.sys.Clock } {
         request = .Some(MedalRequest { number, steam_id: channel.streamer.steam_id, mmr: channel.streamer.mmr, refresh_at: now + MEDAL_EVERY_NS })
         channel.game.medal = request
     }
-    if request is .Some(wanted) { app.start(.Core { job: .SendMedal { token: token.clone(), request: wanted } }) }
+    let .Some(wanted) = request else { return }
+    // Only leaderboard places have to be looked up. Everything else is sent now, so that it reaches an
+    // overlay that joins later only once.
+    if wanted.mmr >= HIGHEST_MEDAL_MMR.to_f64() { return app.start(.Core { job: .SendMedal { token: token.clone(), request: wanted } }) }
+    let star: Option<Star> = if wanted.mmr > 0.0 { Star.of_mmr(wanted.mmr) } else { .None }
+    app.overlay(token, "update-medal", [if star is .Some(one) { Rank.Medal { mmr: wanted.mmr, star: one }.to_json() } else { .Null }])
 }
 
 pub fn App.show_medal(app: App, token: str, request: MedalRequest) needs { dota.Work } {
