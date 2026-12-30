@@ -21,15 +21,18 @@ import { startFakes } from './fakes/index.js'
 import type { Fakes } from './fakes/index.js'
 import { BOT_STEAM_ID } from './fakes/steam.js'
 import { EXTENSION_SECRET } from './fakes/twitch.js'
+import { readMedia } from './fakes/vision.js'
 import type { Db } from './library-types.js'
 import { createRedis, MongoClient } from './packages.js'
+import { DATABASE_URL, POSTGRES_ENV, POSTGRES_IMAGE, postgresClient } from './postgres.js'
+import type { Postgres } from './postgres.js'
 import type { Service, Version } from './versions.js'
 
 export const BOT_ID = '700000001'
 
 // oxlint-disable-next-line sonarjs/no-clear-text-protocols -- This name only exists in the closed network.
 const FAKES = 'http://fakes:8080'
-const PORTS = { dota: 5120, steam: 5035, 'twitch-chat': 5005, 'twitch-events': 5011 }
+const PORTS = { dota: 5120, steam: 5035, 'twitch-chat': 5005, 'twitch-events': 5011, vision: 5000 }
 const HEARTBEATS = ['', '_EVENTSUB', '_GC', '_REDIS', '_STEAM', '_SUPABASE']
 
 // Every address is a container beside the service and every credential is made up.
@@ -85,6 +88,28 @@ const ENVIRONMENT = {
     HEARTBEATS.map((name) => [`KUMA_PUSH_URL${name}`, `${FAKES}/push/kuma${name}`])
   ),
 }
+
+/** Only for Vision. Python has no variables for these addresses, so its preload reads them. */
+const VISION_ENVIRONMENT = {
+  DATABASE_URL,
+  HERO_ABILITIES_URL: `${FAKES}/heroes/abilities`,
+  HERO_IMAGE_URL: `${FAKES}/heroes/images/`,
+  HERO_LIST_FALLBACK_URL: `${FAKES}/heroes/odota`,
+  HERO_LIST_LEGACY_URL: `${FAKES}/heroes/spectral`,
+  HERO_LIST_URL: `${FAKES}/heroes/valve`,
+  HERO_PORTRAIT_URL: `${FAKES}/heroes/portraits/`,
+  // Production is ARM, where OpenCV has no IPP. On x86, IPP reads some rank badges differently.
+  OPENCV_IPP: 'disabled',
+  TWITCH_USHER_URL: `${FAKES}/usher`,
+}
+
+/** Puts the preload of the Python service in its way. */
+const pythonRedirect = () => ({
+  env: { PYTHONPATH: '/opt/compare:/app:/app/src' },
+  files: {
+    '/opt/compare/sitecustomize.py': readFileSync(new URL('redirect.py', import.meta.url), 'utf-8'),
+  },
+})
 
 const redirectOptions = (): string => {
   const source = readFileSync(new URL('redirect.ts', import.meta.url), 'utf-8')
@@ -146,6 +171,7 @@ export interface World {
   logs: () => Promise<string>
   mongo: Db | null
   name: string
+  postgres: Postgres | null
   redis: Redis | null
   redisName: string
   /** Stops the service as a new release would, and starts it again. */
@@ -228,24 +254,53 @@ export const startWorld = async (options: WorldOptions): Promise<World> => {
     return mongo.db()
   }
 
+  const startPostgres = async (): Promise<Postgres> => {
+    const tmpfs = ['/var/lib/postgresql/data']
+    await start('postgres', { env: POSTGRES_ENV, image: POSTGRES_IMAGE, tmpfs })
+    const postgres = postgresClient(`${prefix}-postgres`)
+    await until('PostgreSQL', async () => {
+      try {
+        await postgres.execute('SELECT 1')
+        return true
+      } catch {
+        return null
+      }
+    })
+    return postgres
+  }
+
   openWorlds.add(close)
   await createNetwork(prefix)
   try {
     const address = await joinNetwork(prefix, hostname(), 'fakes')
     const fakes = await startFakes(address)
     closers.push(fakes.close)
+    if (service === 'vision') {
+      fakes.vision.media = await readMedia()
+    }
     options.seed(fakes)
-    const [redis, mongo] = await Promise.all([
+    const [redis, mongo, postgres] = await Promise.all([
       service === 'dota' ? startRedis() : null,
       service === 'dota' || service === 'steam' ? startMongo() : null,
+      service === 'vision' ? startPostgres() : null,
     ])
 
     const startService = async (): Promise<void> => {
-      const node = version.redirect ? { NODE_OPTIONS: redirectOptions() } : null
-      const env = { ...ENVIRONMENT, ...version.env, ...options.env, ...node }
+      const isVision = service === 'vision'
+      const python = version.redirect && isVision ? pythonRedirect() : null
+      const node = version.redirect && !isVision ? { NODE_OPTIONS: redirectOptions() } : null
+      const env = {
+        ...ENVIRONMENT,
+        ...(isVision ? VISION_ENVIRONMENT : null),
+        ...version.env,
+        ...options.env,
+        ...node,
+        ...python?.env,
+      }
       const { command, image, volumes } = version
       const { cpus, memoryMb } = options
-      await start('service', { command, cpus, env, image, memoryMb, volumes })
+      const files = python?.files
+      await start('service', { command, cpus, env, files, image, memoryMb, volumes })
     }
 
     const waitUntilReady = async (isReady: () => Promise<boolean>): Promise<void> => {
@@ -274,6 +329,7 @@ export const startWorld = async (options: WorldOptions): Promise<World> => {
       logs: async (): Promise<string> => await containerLogs(serviceName),
       mongo,
       name: serviceName,
+      postgres,
       redis,
       redisName: `${prefix}-redis`,
       restart: async (isReady: () => Promise<boolean>): Promise<void> => {

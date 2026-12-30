@@ -3,6 +3,11 @@
     "binary": "/service",
     "image": "dotabod-compare/blood-{service}"
   },
+  "python": {
+    "binary": "/app/src",
+    "image": "dotabod-compare/python-{service}",
+    "redirect": true
+  },
   "node": {
     "binary": "/app/dist",
     "image": "dotabod-compare/node-{service}",
