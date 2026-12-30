@@ -16,6 +16,7 @@ export default defineConfig({
     '**/db/supabase-types.ts',
     // Recorded from the Python Vision service, whose `--check` compares them byte for byte.
     'packages/vision-rs/data/**',
+    'packages/blood/vision/data/**',
     ...agentIgnorePatterns,
   ],
   printWidth: 100,
