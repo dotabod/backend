@@ -46,6 +46,9 @@ logger.info("=== API Server logging initialized ===")
 NUM_WORKER_THREADS = int(os.environ.get('NUM_WORKER_THREADS', '5'))
 worker_threads = []
 _worker_start_lock = Lock()
+# One permit per new queue entry, so an idle worker picks it up without waiting out
+# its backoff. An Event could be cleared by one worker while another misses it.
+_queue_wakeups = threading.Semaphore(0)
 
 
 # Import the hero detection and hero data modules
@@ -360,8 +363,12 @@ def process_queue_worker():
                 consecutive_empty_checks += 1
                 # Exponential backoff: 5s, 10s, 15s, ... max 60s
                 sleep_time = min(5 * consecutive_empty_checks, 60)
-                logger.debug(f"[{thread_name}] No pending requests, sleeping for {sleep_time}s")
-                time.sleep(sleep_time)
+                logger.debug(f"[{thread_name}] No pending requests, waiting up to {sleep_time}s")
+                # The timeout still matters: delayed retries become due without a wake-up.
+                if _queue_wakeups.acquire(timeout=sleep_time):
+                    # A busy worker may have taken the entry already. Leftover permits
+                    # must not lengthen the backoff.
+                    consecutive_empty_checks = 0
                 continue
 
             # Process the request OUTSIDE the lock
@@ -1146,6 +1153,7 @@ def process_clip_request(clip_url, clip_id, debug=False, force=False, include_im
 
         # A fresh enqueue must start the worker; a dedup hit is already queued.
         if not queue_info.get('deduplicated'):
+            _queue_wakeups.release()
             start_worker_thread()
         return _build_queue_response(request_id, queue_info, 'clip')
 
@@ -1281,6 +1289,7 @@ def process_stream_request(username, num_frames=3, debug=False, include_image=Tr
 
         # A fresh enqueue must start the worker; a dedup hit is already queued.
         if not queue_info.get('deduplicated'):
+            _queue_wakeups.release()
             start_worker_thread()
         return _build_queue_response(request_id, queue_info, 'stream')
 
