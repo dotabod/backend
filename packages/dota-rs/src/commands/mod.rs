@@ -8,6 +8,7 @@ pub mod current;
 pub mod gate;
 pub mod history;
 pub mod live;
+pub mod lobby;
 pub mod number;
 pub mod parse;
 pub mod player;

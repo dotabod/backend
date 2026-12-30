@@ -266,7 +266,8 @@ mod tests {
     async fn explains_when_steam_does_not_answer() {
         let (i18n, streamer) = (english(), Streamer { token: "token".to_owned(), ..pro(&[]) });
         let packet = json!({ "hero": { "id": 1 }, "map": { "matchid": "77" } });
-        let game = Game(Some(json!({ "match": { "server_steam_id": "9029" } })));
+        let stored = json!({ "match": { "server_steam_id": "9029" } });
+        let game = Game { game: Some(stored), history: Vec::new() };
         let ask = Ask {
             i18n: &i18n,
             streamer: &streamer,

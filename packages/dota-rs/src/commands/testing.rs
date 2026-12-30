@@ -9,6 +9,7 @@ use dotabod_common::database::Database;
 use dotabod_common::i18n::I18n;
 use serde_json::{json, Value};
 
+use super::lobby::Games;
 use super::parse::{parse, Parsed};
 use crate::packet::Object;
 use crate::roster::{resolve, Lookup, Roster};
@@ -96,17 +97,26 @@ pub fn replay() -> Vec<Replay> {
 }
 
 /// The stored game, which is the same for every match.
-pub struct Game(pub Option<Value>);
+pub struct Game {
+    pub game: Option<Value>,
+    pub history: Vec<Value>,
+}
 
 impl Lookup for Game {
     type Error = Infallible;
 
     async fn game(&self, _match_id: &str) -> Result<Option<Value>, Infallible> {
-        Ok(self.0.clone())
+        Ok(self.game.clone())
     }
 
     async fn vision(&self, _match_id: &str) -> Option<Value> {
         None
+    }
+}
+
+impl Games for Game {
+    async fn history(&self, _account_id: u32) -> Result<Vec<Value>, Infallible> {
+        Ok(self.history.clone())
     }
 }
 
@@ -122,7 +132,8 @@ impl Replay {
 
     pub async fn load(&self) -> Case {
         let packet = self.0["packet"].as_object().cloned();
-        let game = Game(self.0.get("game").cloned());
+        let history = self.0["history"].as_array().cloned().unwrap_or_default();
+        let game = Game { game: self.0.get("game").cloned(), history };
         let roster = match &packet {
             Some(packet) => {
                 let Ok(roster) = resolve(packet, &game).await;

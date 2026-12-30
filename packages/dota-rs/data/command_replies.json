@@ -9413,5 +9413,2205 @@
       "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
       "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
     }
+  },
+  {
+    "text": "!smurfs",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!smurfs",
+    "steamId": false,
+    "multiAccount": true,
+    "replies": {
+      "en": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Эта учетная запись Steam уже подключена к другому пользователю Dotabod. Проверьте панель инструментов для получения дополнительной информации dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Esta conta steam já está conectada a outro usuário do Dotabod. Confira o painel de controle para mais informações: dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Bu Steam kullanıcısı zaten başka bir Dotabod kullanıcısıyla bağlantılı. Daha fazla bilgi için dotabod.com/dashboard/features ziyaret edin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!smurfs",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!smurfs",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lg",
+    "steamId": false,
+    "multiAccount": true,
+    "replies": {
+      "en": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Эта учетная запись Steam уже подключена к другому пользователю Dotabod. Проверьте панель инструментов для получения дополнительной информации dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Esta conta steam já está conectada a outro usuário do Dotabod. Confira o painel de controle para mais informações: dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Bu Steam kullanıcısı zaten başka bir Dotabod kullanıcısıyla bağlantılı. Daha fazla bilgi için dotabod.com/dashboard/features ziyaret edin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lg",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!smurfs",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "realtime": [],
+    "replies": {
+      "af-ZA": [["Lifetime games: Unknown", true]],
+      "ar-SA": [["Lifetime games: Unknown", true]],
+      "ca-ES": [["Lifetime games: Unknown", true]],
+      "cs-CZ": [["Celkem her: Neznámé", true]],
+      "da-DK": [["Lifetime games: Unknown", true]],
+      "de-DE": [["Gesamtspiele: Unbekannt", true]],
+      "el-GR": [["Lifetime games: Unknown", true]],
+      "en": [["Lifetime games: Unknown", true]],
+      "es-ES": [["Juegos de toda la vida: Desconocido", true]],
+      "fa-IR": [["تمام بازی ها: نامعلوم", true]],
+      "fi-FI": [["Pelejä yhteensä: Tuntematon", true]],
+      "fr-FR": [["Jeux à vie: Unknown", true]],
+      "he-IL": [["Lifetime games: Unknown", true]],
+      "hu-HU": [["Összes lejátszott játék: Ismeretlen", true]],
+      "it-IT": [["Partite totali: Sconosciuto", true]],
+      "ja-JP": [["Lifetime games: Unknown", true]],
+      "ko-KR": [["Lifetime games: Unknown", true]],
+      "nl-NL": [["Lifetime games: Unknown", true]],
+      "no-NO": [["Lifetime games: Unknown", true]],
+      "pl-PL": [["Gier na koncie: Nieznany", true]],
+      "pt-BR": [["Partidas totais jogadas: Desconhecido", true]],
+      "pt-PT": [["Partidas totais: Desconhecido", true]],
+      "ro-RO": [["Lifetime games: Unknown", true]],
+      "ru-RU": [["Количество игр: Неизвестно", true]],
+      "sr-SP": [["Lifetime games: Unknown", true]],
+      "sv-SE": [["Totala matcher: Okänd", true]],
+      "th-TH": [["Lifetime games: Unknown", true]],
+      "tl-PH": [["Lifetime games: Unknown", true]],
+      "tr-TR": [["Toplam oyunlar: Bilinmiyor", true]],
+      "uk-UA": [["Кількість ігор: Невідомо👻", true]],
+      "vi-VN": [["Lifetime games: Unknown", true]],
+      "zh-CN": [["Lifetime games: Unknown", true]],
+      "zh-TW": [["Lifetime games: Unknown", true]]
+    }
+  },
+  {
+    "text": "!lifetimes",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 7 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 0, "lifetime_games": 1234, "leaderboard_rank": 0, "rank_tier": 50 },
+      { "account_id": 1, "lifetime_games": 56, "leaderboard_rank": 0, "rank_tier": 50 },
+      { "account_id": 2, "lifetime_games": 1234567, "leaderboard_rank": 0, "rank_tier": 50 },
+      { "account_id": 3, "lifetime_games": 0, "leaderboard_rank": 0, "rank_tier": 50 }
+    ],
+    "replies": {
+      "af-ZA": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "ar-SA": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "ca-ES": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "cs-CZ": [["Celkem her: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "da-DK": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "de-DE": [["Gesamtspiele: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "el-GR": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "en": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "es-ES": [
+        ["Juegos de toda la vida: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]
+      ],
+      "fa-IR": [["تمام بازی ها: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "fi-FI": [
+        ["Pelejä yhteensä: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]
+      ],
+      "fr-FR": [["Jeux à vie: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "he-IL": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "hu-HU": [
+        ["Összes lejátszott játék: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]
+      ],
+      "it-IT": [["Partite totali: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "ja-JP": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "ko-KR": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "nl-NL": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "no-NO": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "pl-PL": [["Gier na koncie: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "pt-BR": [
+        ["Partidas totais jogadas: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]
+      ],
+      "pt-PT": [
+        ["Partidas totais: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]
+      ],
+      "ro-RO": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "ru-RU": [["Количество игр: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "sr-SP": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "sv-SE": [["Totala matcher: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "th-TH": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "tl-PH": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "tr-TR": [["Toplam oyunlar: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "uk-UA": [["Кількість ігор: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "vi-VN": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "zh-CN": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]],
+      "zh-TW": [["Lifetime games: Anti-Mage: 56 · Axe: 1,234 · Nature's Prophet: 1,234,567", true]]
+    }
+  },
+  {
+    "text": "!totals",
+    "packet": { "map": { "matchid": "7777777777" } },
+    "realtime": [],
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!smurfs",
+    "packet": { "map": { "matchid": "7777777777" } },
+    "game": { "match": {} },
+    "realtime": [],
+    "replies": {
+      "en": [["Lifetime games: Unknown", true]],
+      "ru-RU": [["Количество игр: Неизвестно", true]],
+      "pt-BR": [["Partidas totais jogadas: Desconhecido", true]],
+      "tr-TR": [["Toplam oyunlar: Bilinmiyor", true]]
+    }
+  },
+  {
+    "text": "!geo",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!geo",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ar-SA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ca-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "cs-CZ": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "da-DK": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "de-DE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "el-GR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "en": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "es-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fa-IR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fi-FI": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fr-FR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "he-IL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "hu-HU": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "it-IT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ja-JP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ko-KR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "nl-NL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "no-NO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pl-PL": [
+        [
+          "Z dniem 9. października 2025, firma Valve zablokowała dostęp do danych graczy w meczach na żywo.",
+          true
+        ]
+      ],
+      "pt-BR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pt-PT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ro-RO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ru-RU": [["9 октября 2025 года Valve отключила данные игроков в текущих матчах.", true]],
+      "sr-SP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "sv-SE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "th-TH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tl-PH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tr-TR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "uk-UA": [[" З 9 жовтня 2025 року, Valve вимкнула дані гравців в прямому етері.", true]],
+      "vi-VN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-CN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-TW": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]]
+    }
+  },
+  {
+    "text": "!geo",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 7 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 111, "country_code": "SE", "persona_name": "A" },
+      { "account_id": 99999, "country_code": null, "persona_name": "B" },
+      { "account_id": 222, "country_code": "us", "persona_name": "C" }
+    ],
+    "replies": {
+      "af-ZA": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "ar-SA": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "ca-ES": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "cs-CZ": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "da-DK": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "de-DE": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "el-GR": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "en": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "es-ES": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "fa-IR": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "fi-FI": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "fr-FR": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "he-IL": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "hu-HU": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "it-IT": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "ja-JP": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "ko-KR": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "nl-NL": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "no-NO": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "pl-PL": [["Rozgrywka z graczami z 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "pt-BR": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "pt-PT": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "ro-RO": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "ru-RU": [["Игра с игроками из 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "sr-SP": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "sv-SE": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "th-TH": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "tl-PH": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "tr-TR": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "uk-UA": [["Грає з гравцями з 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "vi-VN": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "zh-CN": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]],
+      "zh-TW": [["Playing with players from 🇸🇪 · ? · 🇺🇸 · ?", true]]
+    }
+  },
+  {
+    "text": "!country",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 7 }
+      ]
+    },
+    "realtime": [],
+    "replies": {
+      "en": [["Playing with players from ? · ? · ? · ?", true]],
+      "ru-RU": [["Игра с игроками из ? · ? · ? · ?", true]],
+      "pt-BR": [["Playing with players from ? · ? · ? · ?", true]],
+      "tr-TR": [["Playing with players from ? · ? · ? · ?", true]]
+    }
+  },
+  {
+    "text": "!location",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "realtime": [{ "account_id": 300, "country_code": "DE", "persona_name": "D" }],
+    "replies": {
+      "en": [["Playing with players from ? · ? · 🇩🇪", true]],
+      "ru-RU": [["Игра с игроками из ? · ? · 🇩🇪", true]],
+      "pt-BR": [["Playing with players from ? · ? · 🇩🇪", true]],
+      "tr-TR": [["Playing with players from ? · ? · 🇩🇪", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "history": [
+      {
+        "match": { "match_id": "5" },
+        "players": [
+          { "accountid": 100, "heroid": 7 },
+          { "accountid": 200, "heroid": 0 },
+          { "accountid": 300, "heroid": 8 },
+          { "accountid": 99999, "heroid": 9 }
+        ]
+      }
+    ],
+    "replies": {
+      "af-ZA": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "ar-SA": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "ca-ES": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "cs-CZ": [["Nehrajem PauseChamp · Zde je poslední hra: dotabod.com/streamer/matches", true]],
+      "da-DK": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "de-DE": [
+        ["Not playing PauseChamp · Dies ist das letzte Spiel: dotabod.com/streamer/matches", true]
+      ],
+      "el-GR": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "en": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "es-ES": [
+        [
+          "No esta jugando PauseChamp · Aqui esta el ultimo juego: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fa-IR": [["بازی نمیکنه PauseChamp · بازی قبل: dotabod.com/streamer/matches", true]],
+      "fi-FI": [["Ei pelaa PauseChamp · Tässä edellinen peli: dotabod.com/streamer/matches", true]],
+      "fr-FR": [
+        ["Ne joue pas PauseChamp · Voici la dernière partie : dotabod.com/streamer/matches", true]
+      ],
+      "he-IL": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "hu-HU": [
+        ["Nem vagyunk mérkőzésben PauseChamp · Legutóbbi meccs: dotabod.com/streamer/matches", true]
+      ],
+      "it-IT": [
+        ["Non sta giocando PauseChamp · Partita precedente: dotabod.com/streamer/matches", true]
+      ],
+      "ja-JP": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "ko-KR": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "nl-NL": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "no-NO": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "pl-PL": [
+        ["Aktualnie nie gramy PauseChamp · Oto ostatnia gra: dotabod.com/streamer/matches", true]
+      ],
+      "pt-BR": [
+        [
+          "Não está jogando PauseChamp · Aqui está a última partida: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-PT": [
+        ["Não está jogando PauseChamp · Última partida: dotabod.com/streamer/matches", true]
+      ],
+      "ro-RO": [["Nu se joacă PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "ru-RU": [["Не играет PauseChamp · ID последнего матча: dotabod.com/streamer/matches", true]],
+      "sr-SP": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "sv-SE": [
+        ["Spelar inte PauseChamp · Här är förra matchen: dotabod.com/streamer/matches", true]
+      ],
+      "th-TH": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "tl-PH": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp · Son maç dotabod.com/streamer/matches", true]],
+      "uk-UA": [["Не грає PauseChamp · ID останньої гри: dotabod.com/streamer/matches", true]],
+      "vi-VN": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "zh-CN": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "zh-TW": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]]
+    }
+  },
+  {
+    "text": "!lastgame",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "history": [
+      {
+        "match": { "match_id": "5" },
+        "players": [
+          { "accountid": 100, "heroid": 7 },
+          { "accountid": 200, "heroid": 0 },
+          { "accountid": 300, "heroid": 8 },
+          { "accountid": 99999, "heroid": 9 }
+        ]
+      }
+    ],
+    "replies": {
+      "en": [["Game was not found · Here's last game: dotabod.com/streamer/matches", true]],
+      "ru-RU": [["Игра не найдена · ID последнего матча: dotabod.com/streamer/matches", true]],
+      "pt-BR": [
+        ["Jogo não encontrado · Aqui está a última partida: dotabod.com/streamer/matches", true]
+      ],
+      "tr-TR": [["Oyun bulunamadı · Son maç dotabod.com/streamer/matches", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "af-ZA": [["Did not find a last match PauseChamp", true]],
+      "ar-SA": [["Did not find a last match PauseChamp", true]],
+      "ca-ES": [["Did not find a last match PauseChamp", true]],
+      "cs-CZ": [["Nenalezena data posledního zápasu PauseChamp", true]],
+      "da-DK": [["Did not find a last match PauseChamp", true]],
+      "de-DE": [["Did not find a last match PauseChamp", true]],
+      "el-GR": [["Did not find a last match PauseChamp", true]],
+      "en": [["Did not find a last match PauseChamp", true]],
+      "es-ES": [["No se ha encontrado la ultimo partido PauseChamp", true]],
+      "fa-IR": [["بازی قبلی پیدا نشد PauseChamp", true]],
+      "fi-FI": [["Edellistä ottelua ei löytynyt PauseChamp", true]],
+      "fr-FR": [["N'a pas trouvé le dernier match PauseChamp", true]],
+      "he-IL": [["Did not find a last match PauseChamp", true]],
+      "hu-HU": [["Előző meccs nem található PauseChamp", true]],
+      "it-IT": [["Non è stato trovato un match precedente PauseChamp", true]],
+      "ja-JP": [["Did not find a last match PauseChamp", true]],
+      "ko-KR": [["Did not find a last match PauseChamp", true]],
+      "nl-NL": [["Did not find a last match PauseChamp", true]],
+      "no-NO": [["Did not find a last match PauseChamp", true]],
+      "pl-PL": [["Nie znaleziono ostatniej gry PauseChamp", true]],
+      "pt-BR": [["Última partida não foi encontrada PauseChamp", true]],
+      "pt-PT": [["Última partida não encontrada PauseChamp", true]],
+      "ro-RO": [["Did not find a last match PauseChamp", true]],
+      "ru-RU": [["Не найдена последняя игра PauseChamp", true]],
+      "sr-SP": [["Did not find a last match PauseChamp", true]],
+      "sv-SE": [["Hittade inte förra matchen PauseChamp", true]],
+      "th-TH": [["Did not find a last match PauseChamp", true]],
+      "tl-PH": [["Did not find a last match PauseChamp", true]],
+      "tr-TR": [["Son bir eşleşme bulunamadı PauseChamp", true]],
+      "uk-UA": [["Не знайдено останню гру PauseChamp", true]],
+      "vi-VN": [["Did not find a last match PauseChamp", true]],
+      "zh-CN": [["Did not find a last match PauseChamp", true]],
+      "zh-TW": [["Did not find a last match PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "history": [
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      }
+    ],
+    "replies": {
+      "en": [["Did not find a last match PauseChamp", true]],
+      "ru-RU": [["Не найдена последняя игра PauseChamp", true]],
+      "pt-BR": [["Última partida não foi encontrada PauseChamp", true]],
+      "tr-TR": [["Son bir eşleşme bulunamadı PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "game": {
+      "match": { "match_id": "5" },
+      "players": [
+        { "accountid": 100, "heroid": 7 },
+        { "accountid": 200, "heroid": 0 },
+        { "accountid": 300, "heroid": 8 },
+        { "accountid": 99999, "heroid": 9 }
+      ]
+    },
+    "history": [
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      },
+      {
+        "match": { "match_id": "5" },
+        "players": [
+          { "accountid": 100, "heroid": 7 },
+          { "accountid": 200, "heroid": 0 },
+          { "accountid": 300, "heroid": 8 },
+          { "accountid": 99999, "heroid": 9 }
+        ]
+      }
+    ],
+    "replies": {
+      "af-ZA": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Zde je poslední hra: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Playing with 3 players from last game. Anti-Mage war Earthshaker · Nature's Prophet war Teal · Outworld Devourer war Juggernaut. Dies ist das letzte Spiel: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Playing with 3 players from last game. Anti-Mage jugó como Earthshaker · Nature's Prophet jugó como Teal · Outworld Devourer jugó como Juggernaut. Aqui esta el ultimo juego: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. بازی قبل: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Playing with 3 players from last game. Anti-Mage oli Earthshaker · Nature's Prophet oli Teal · Outworld Devourer oli Juggernaut. Tässä edellinen peli: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Playing with 3 players from last game. Anti-Mage était Earthshaker au match précédent · Nature's Prophet était Teal au match précédent · Outworld Devourer était Juggernaut au match précédent. Voici la dernière partie : dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Legutóbbi meccs: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Playing with 3 players from last game. Anti-Mage ha giocato come Earthshaker · Nature's Prophet ha giocato come Teal · Outworld Devourer ha giocato come Juggernaut. Partita precedente: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Playing with 3 players from last game. Anti-Mage grał jako Earthshaker · Nature's Prophet grał jako Teal · Outworld Devourer grał jako Juggernaut. Oto ostatnia gra: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Jogando com 3 jogadores da partida passada. Anti-Mage era Earthshaker · Nature's Prophet era Teal · Outworld Devourer era Juggernaut. Aqui está a última partida: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Última partida: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Playing with 3 players from last game. Anti-Mage был Earthshaker · Nature's Prophet был Teal · Outworld Devourer был Juggernaut. ID последнего матча: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Playing with 3 players from last game. Anti-Mage spelade som Earthshaker · Nature's Prophet spelade som Teal · Outworld Devourer spelade som Juggernaut. Här är förra matchen: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Playing with 3 players from last game. Anti-Mage Earthshaker olarak oynandı · Nature's Prophet Teal olarak oynandı · Outworld Devourer Juggernaut olarak oynandı. Son maç dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Playing with 3 players from last game. Anti-Mage грав на Earthshaker · Nature's Prophet грав на Teal · Outworld Devourer грав на Juggernaut. ID останньої гри: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Playing with 3 players from last game. Anti-Mage was Earthshaker · Nature's Prophet was Teal · Outworld Devourer was Juggernaut. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "game": { "match": { "match_id": "5" }, "players": [{ "accountid": 200, "heroid": 14 }] },
+    "history": [
+      { "match": { "match_id": "5" }, "players": [{ "accountid": 200, "heroid": 14 }] },
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      }
+    ],
+    "replies": {
+      "af-ZA": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "ar-SA": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "ca-ES": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "cs-CZ": [
+        ["Nature's Prophet was Pudge. Zde je poslední hra: dotabod.com/streamer/matches", true]
+      ],
+      "da-DK": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "de-DE": [
+        [
+          "Nature's Prophet war Pudge. Dies ist das letzte Spiel: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "el-GR": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "en": [["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]],
+      "es-ES": [
+        [
+          "Nature's Prophet jugó como Pudge. Aqui esta el ultimo juego: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fa-IR": [["Nature's Prophet was Pudge. بازی قبل: dotabod.com/streamer/matches", true]],
+      "fi-FI": [
+        ["Nature's Prophet oli Pudge. Tässä edellinen peli: dotabod.com/streamer/matches", true]
+      ],
+      "fr-FR": [
+        [
+          "Nature's Prophet était Pudge au match précédent. Voici la dernière partie : dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "he-IL": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "hu-HU": [
+        ["Nature's Prophet was Pudge. Legutóbbi meccs: dotabod.com/streamer/matches", true]
+      ],
+      "it-IT": [
+        [
+          "Nature's Prophet ha giocato come Pudge. Partita precedente: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ja-JP": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "ko-KR": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "nl-NL": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "no-NO": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "pl-PL": [
+        ["Nature's Prophet grał jako Pudge. Oto ostatnia gra: dotabod.com/streamer/matches", true]
+      ],
+      "pt-BR": [
+        [
+          "Nature's Prophet era Pudge. Aqui está a última partida: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-PT": [["Nature's Prophet was Pudge. Última partida: dotabod.com/streamer/matches", true]],
+      "ro-RO": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "ru-RU": [
+        ["Nature's Prophet был Pudge. ID последнего матча: dotabod.com/streamer/matches", true]
+      ],
+      "sr-SP": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "sv-SE": [
+        [
+          "Nature's Prophet spelade som Pudge. Här är förra matchen: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "th-TH": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "tl-PH": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "tr-TR": [
+        ["Nature's Prophet Pudge olarak oynandı. Son maç dotabod.com/streamer/matches", true]
+      ],
+      "uk-UA": [
+        ["Nature's Prophet грав на Pudge. ID останньої гри: dotabod.com/streamer/matches", true]
+      ],
+      "vi-VN": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "zh-CN": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ],
+      "zh-TW": [
+        ["Nature's Prophet was Pudge. Here's last game: dotabod.com/streamer/matches", true]
+      ]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "game": { "match": { "match_id": "5" }, "players": [{ "accountid": 5, "heroid": 14 }] },
+    "history": [
+      { "match": { "match_id": "5" }, "players": [{ "accountid": 5, "heroid": 14 }] },
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      }
+    ],
+    "replies": {
+      "af-ZA": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Nehrajeme s nikým z poslední hry. Zde je poslední hra: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Keiner aus dem letztem Spiel. Dies ist das letzte Spiel: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "No estamos jugando con alguien del ultimo juego.. Aqui esta el ultimo juego: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "با هیچ اکانت بایری از بازی قبل بازی نمیکنه! همه جدیدن. بازی قبل: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Ei pelaa kenenkään kanssa edellisestä pelistä. Tässä edellinen peli: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Ne joue pas avec quelqu'un de la dernière partie. Voici la dernière partie : dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Senkivel sem játszunk az előző meccsből.. Legutóbbi meccs: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Non è presente nessun giocatore della partita precedente. Partita precedente: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "W tej grze nie ma nikogo z poprzedniej gry. Oto ostatnia gra: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Não está jogando com nenhum jogador da partida anterior.. Aqui está a última partida: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-PT": [
+        ["Nenhum jogador da partida passada. Última partida: dotabod.com/streamer/matches", true]
+      ],
+      "ro-RO": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не найдено игроков из прошлой игры. ID последнего матча: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Spelar inte med någon från förra matchen. Här är förra matchen: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tr-TR": [
+        ["Bir önceki oyundan kimseyle oynamıyorsun. Son maç dotabod.com/streamer/matches", true]
+      ],
+      "uk-UA": [
+        ["Не знайдено гравців з минулої гри. ID останньої гри: dotabod.com/streamer/matches", true]
+      ],
+      "vi-VN": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Not playing with anyone from last game. Here's last game: dotabod.com/streamer/matches",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "history": [
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      },
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      }
+    ],
+    "replies": {
+      "en": [["Not playing with anyone from last game", true]],
+      "ru-RU": [["Не найдено игроков из прошлой игры", true]],
+      "pt-BR": [["Não está jogando com nenhum jogador da partida anterior.", true]],
+      "tr-TR": [["Bir önceki oyundan kimseyle oynamıyorsun", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": { "map": { "matchid": "7777777777" } },
+    "history": [
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      },
+      {
+        "match": { "match_id": "5" },
+        "players": [
+          { "accountid": 100, "heroid": 7 },
+          { "accountid": 200, "heroid": 0 },
+          { "accountid": 300, "heroid": 8 },
+          { "accountid": 99999, "heroid": 9 }
+        ]
+      }
+    ],
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 7 }
+      ]
+    },
+    "history": [
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      },
+      {
+        "match": { "match_id": "7777777777" },
+        "players": [
+          { "accountid": 111, "heroid": 2 },
+          { "accountid": 99999, "heroid": 1 },
+          { "accountid": 222, "heroid": 53 },
+          { "accountid": 0, "heroid": 7 }
+        ]
+      }
+    ],
+    "replies": {
+      "en": [["Not playing with anyone from last game", true]],
+      "ru-RU": [["Не найдено игроков из прошлой игры", true]],
+      "pt-BR": [["Não está jogando com nenhum jogador da partida anterior.", true]],
+      "tr-TR": [["Bir önceki oyundan kimseyle oynamıyorsun", true]]
+    }
+  },
+  {
+    "text": "!roshan",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!rosh",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Roshan is currently alive Happi", true]],
+      "ar-SA": [["Roshan is currently alive Happi", true]],
+      "ca-ES": [["Roshan is currently alive Happi", true]],
+      "cs-CZ": [["Roshan je nyní naživu Happi", true]],
+      "da-DK": [["Roshan is currently alive Happi", true]],
+      "de-DE": [["Roshan is currently alive Happi", true]],
+      "el-GR": [["Roshan is currently alive Happi", true]],
+      "en": [["Roshan is currently alive Happi", true]],
+      "es-ES": [["Roshan esta vivo ahora! Happi", true]],
+      "fa-IR": [["روشان الان زنده اس Happi", true]],
+      "fi-FI": [["Roshan on tällä hetkellä elossa Happi", true]],
+      "fr-FR": [["Roshan est en vie Happi", true]],
+      "he-IL": [["Roshan is currently alive Happi", true]],
+      "hu-HU": [["A Roshan életben van Happi", true]],
+      "it-IT": [["Roshan è vivo Happi", true]],
+      "ja-JP": [["Roshan is currently alive Happi", true]],
+      "ko-KR": [["Roshan is currently alive Happi", true]],
+      "nl-NL": [["Roshan is currently alive Happi", true]],
+      "no-NO": [["Roshan is currently alive Happi", true]],
+      "pl-PL": [["Roshan jest obecnie żywy Happi", true]],
+      "pt-BR": [["O roshan está vivo Happi", true]],
+      "pt-PT": [["Roshan no momento está vivo Happi", true]],
+      "ro-RO": [["Roshan este în viata Happi", true]],
+      "ru-RU": [["Рошан все еще жив Happi", true]],
+      "sr-SP": [["Roshan is currently alive Happi", true]],
+      "sv-SE": [["Roshan lever för tillfället Happi", true]],
+      "th-TH": [["Roshan is currently alive Happi", true]],
+      "tl-PH": [["Roshan is currently alive Happi", true]],
+      "tr-TR": [["Roshan şu anda yaşıyorHappi", true]],
+      "uk-UA": [["Наразі Рошан живий Happi", true]],
+      "vi-VN": [["Roshan is currently alive Happi", true]],
+      "zh-CN": [["Roshan is currently alive Happi", true]],
+      "zh-TW": [["Roshan is currently alive Happi", true]]
+    }
+  },
+  {
+    "text": "!aegis",
+    "packet": {
+      "hero": { "id": 1 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["No hero found", true]],
+      "ru-RU": [["Герой не найден", true]],
+      "pt-BR": [["Nenhum herói encontrado", true]],
+      "tr-TR": [["Kahraman bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!lgs",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lgs",
+    "replies": {
+      "af-ZA": [["Did not find a last match PauseChamp", true]],
+      "ar-SA": [["Did not find a last match PauseChamp", true]],
+      "ca-ES": [["Did not find a last match PauseChamp", true]],
+      "cs-CZ": [["Nenalezena data posledního zápasu PauseChamp", true]],
+      "da-DK": [["Did not find a last match PauseChamp", true]],
+      "de-DE": [["Did not find a last match PauseChamp", true]],
+      "el-GR": [["Did not find a last match PauseChamp", true]],
+      "en": [["Did not find a last match PauseChamp", true]],
+      "es-ES": [["No se ha encontrado la ultimo partido PauseChamp", true]],
+      "fa-IR": [["بازی قبلی پیدا نشد PauseChamp", true]],
+      "fi-FI": [["Edellistä ottelua ei löytynyt PauseChamp", true]],
+      "fr-FR": [["N'a pas trouvé le dernier match PauseChamp", true]],
+      "he-IL": [["Did not find a last match PauseChamp", true]],
+      "hu-HU": [["Előző meccs nem található PauseChamp", true]],
+      "it-IT": [["Non è stato trovato un match precedente PauseChamp", true]],
+      "ja-JP": [["Did not find a last match PauseChamp", true]],
+      "ko-KR": [["Did not find a last match PauseChamp", true]],
+      "nl-NL": [["Did not find a last match PauseChamp", true]],
+      "no-NO": [["Did not find a last match PauseChamp", true]],
+      "pl-PL": [["Nie znaleziono ostatniej gry PauseChamp", true]],
+      "pt-BR": [["Última partida não foi encontrada PauseChamp", true]],
+      "pt-PT": [["Última partida não encontrada PauseChamp", true]],
+      "ro-RO": [["Did not find a last match PauseChamp", true]],
+      "ru-RU": [["Не найдена последняя игра PauseChamp", true]],
+      "sr-SP": [["Did not find a last match PauseChamp", true]],
+      "sv-SE": [["Hittade inte förra matchen PauseChamp", true]],
+      "th-TH": [["Did not find a last match PauseChamp", true]],
+      "tl-PH": [["Did not find a last match PauseChamp", true]],
+      "tr-TR": [["Son bir eşleşme bulunamadı PauseChamp", true]],
+      "uk-UA": [["Не знайдено останню гру PauseChamp", true]],
+      "vi-VN": [["Did not find a last match PauseChamp", true]],
+      "zh-CN": [["Did not find a last match PauseChamp", true]],
+      "zh-TW": [["Did not find a last match PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!lgs",
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": "npc_dota_hero_furion",
+        "is_doubledown": true,
+        "is_party": true,
+        "kda": { "kills": 10, "deaths": 2, "assists": null },
+        "lobby_type": 0,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": false
+      }
+    ],
+    "replies": {
+      "af-ZA": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Poslední hra byla prohra · 10/2/0 za Nature's Prophet · 30m dlouhý · Skupinový zápas · Zdvojnásobení · Nehodnocená · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Letztes Spiel verloren · 10/2/0 auf Nature's Prophet · 30min. lang · Gruppenspiel · Double Down · Nicht Rangliste · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Ultimo juego: Perdido · 10/2/0 con Nature's Prophet · 30minutos · Mecha con grupo · Doble la apuesta · Sin clasificar · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "بازی قبلی: فقط غذا دادم و باختیم · 10/2/0 on Nature's Prophet · 30 دقیقه طول کشید · توی یک پارتی غذا میدیم · بریم دوبله رنک رو به فنا بدیم · بازی رنک نیست · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Hävisi edellisen pelin · 10/2/0 Nature's Prophet · kesti 30min · Ryhmäottelu · Tuplaus · Ei rankattu · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Dernier match perdu · 10/2/0 avec Nature's Prophet · Dure 30 minute(s) · Partie en groupe · Double down · Non classé · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Előző meccs: vereség · 10/2/0 Nature's Prophet-ként. · 30perc hosszú · Party meccs · Megduplázva · Unranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Ultima partita: persa · 10/2/0 con Nature's Prophet · 30 minuti · Match in gruppo · Doppio MMR · Non classificata · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Przegrano ostatnią grę · 10/2/0 jako Nature's Prophet · Czas trwania 30min · Mecz drużynowy · Podwojenie · Gra nierankingowa · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Partida anterior: Derrota · 10/2/0 com Nature's Prophet · 30 min de duração · Partida em equipe · Dobro de MMR · Não ranqueada · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Último jogo: derrota · 10/2/0 on Nature's Prophet · Duração de 30min · Partida em equipe · Dobro de mmr · Não ranqueada · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Lost last game · 10/2/0 la Nature's Prophet · 30m durata · Party match · Dublu jos · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Последняя игра: проигрыш · 10/2/0 на Nature's Prophet · длилась 30 мин. · Групповой матч · Двойная ставка · Нерейтинговая · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Förlorade förra matchen · 10/2/0 med Nature's Prophet · 30 min lång · Partymatch · Fördubbling · Inte rankad · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Son oyunu kaybetti · 10/2/0 Nature's Prophet · 30 dk boyunca · Parti maç · Double down · Derecesiz · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Остання гра: Поразка · 10/2/0 на Nature's Prophet · Тривала 30хв. · Груповий матч · Подвійна ставка рейтингу · Не рейтинговий матч · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Lost last game · 10/2/0 on Nature's Prophet · 30m long · Party match · Double down · Not ranked · dotabod.com/streamer/matches",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lgscore",
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": "npc_dota_hero_furion",
+        "is_doubledown": false,
+        "is_party": false,
+        "kda": null,
+        "lobby_type": 7,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": true
+      }
+    ],
+    "replies": {
+      "en": [["Won last game · 30m long · dotabod.com/streamer/matches", true]],
+      "ru-RU": [["Последняя игра: победа · длилась 30 мин. · dotabod.com/streamer/matches", true]],
+      "pt-BR": [
+        ["Partida anterior: Vitória · 30 min de duração · dotabod.com/streamer/matches", true]
+      ],
+      "tr-TR": [["Son oyunu kazandı · 30 dk boyunca · dotabod.com/streamer/matches", true]]
+    }
+  },
+  {
+    "text": "!lgs",
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": null,
+        "is_doubledown": false,
+        "is_party": false,
+        "kda": { "kills": 1 },
+        "lobby_type": 7,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": true
+      }
+    ],
+    "replies": {
+      "en": [["Won last game · 30m long · dotabod.com/streamer/matches", true]],
+      "ru-RU": [["Последняя игра: победа · длилась 30 мин. · dotabod.com/streamer/matches", true]],
+      "pt-BR": [
+        ["Partida anterior: Vitória · 30 min de duração · dotabod.com/streamer/matches", true]
+      ],
+      "tr-TR": [["Son oyunu kazandı · 30 dk boyunca · dotabod.com/streamer/matches", true]]
+    }
+  },
+  {
+    "text": "!lgs",
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": null,
+        "is_doubledown": false,
+        "is_party": false,
+        "kda": { "kills": 1, "deaths": 0, "assists": 3 },
+        "lobby_type": 7,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": true
+      }
+    ],
+    "replies": {
+      "en": [["Won last game · 1/0/3 on Unknown · 30m long · dotabod.com/streamer/matches", true]],
+      "ru-RU": [
+        [
+          "Последняя игра: победа · 1/0/3 на Неизвестно · длилась 30 мин. · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Partida anterior: Vitória · 1/0/3 com Desconhecido · 30 min de duração · dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Son oyunu kazandı · 1/0/3 Bilinmiyor · 30 dk boyunca · dotabod.com/streamer/matches",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!lg",
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": "npc_dota_hero_furion",
+        "is_doubledown": true,
+        "is_party": true,
+        "kda": { "kills": 10, "deaths": 2, "assists": null },
+        "lobby_type": 0,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": false
+      }
+    ],
+    "replies": {
+      "en": [["Not playing PauseChamp · Here's last game: dotabod.com/streamer/matches", true]],
+      "ru-RU": [["Не играет PauseChamp · ID последнего матча: dotabod.com/streamer/matches", true]],
+      "pt-BR": [
+        [
+          "Não está jogando PauseChamp · Aqui está a última partida: dotabod.com/streamer/matches",
+          true
+        ]
+      ],
+      "tr-TR": [["Oynamıyoruz PauseChamp · Son maç dotabod.com/streamer/matches", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": "npc_dota_hero_furion",
+        "is_doubledown": true,
+        "is_party": true,
+        "kda": { "kills": 10, "deaths": 2, "assists": null },
+        "lobby_type": 0,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": false
+      }
+    ],
+    "replies": {
+      "af-ZA": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "ar-SA": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "ca-ES": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "cs-CZ": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "da-DK": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "de-DE": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "el-GR": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "en": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "es-ES": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "fa-IR": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "fi-FI": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "fr-FR": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "he-IL": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "hu-HU": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "it-IT": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "ja-JP": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "ko-KR": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "nl-NL": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "no-NO": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "pl-PL": [
+        [
+          "Valve wyłączyło udostępnianie danych dla meczów powyżej 8500+ MMR · Spróbuj za pomocą !lgs",
+          true
+        ]
+      ],
+      "pt-BR": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "pt-PT": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "ro-RO": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "ru-RU": [
+        ["Valve отключила передачу данных для матчей с MMR выше 8500 · Try using !lgs", true]
+      ],
+      "sr-SP": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "sv-SE": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "th-TH": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "tl-PH": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "tr-TR": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "uk-UA": [["Valve вимкнула дані матчів для 8500+ ММР · Спробуйте використати !lgs", true]],
+      "vi-VN": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "zh-CN": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]],
+      "zh-TW": [["Valve disabled data for 8500+ mmr matches · Try using !lgs", true]]
+    }
+  },
+  {
+    "text": "!lg",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "rows": [
+      {
+        "created_at": "2026-05-22T11:00:00.500Z",
+        "hero_name": "npc_dota_hero_furion",
+        "is_doubledown": true,
+        "is_party": true,
+        "kda": { "kills": 10, "deaths": 2, "assists": null },
+        "lobby_type": 0,
+        "matchId": "5",
+        "updated_at": "2026-05-22T11:30:59.000Z",
+        "won": false
+      }
+    ],
+    "replies": {
+      "en": [["Game was not found · Here's last game: dotabod.com/streamer/matches", true]],
+      "ru-RU": [["Игра не найдена · ID последнего матча: dotabod.com/streamer/matches", true]],
+      "pt-BR": [
+        ["Jogo não encontrado · Aqui está a última partida: dotabod.com/streamer/matches", true]
+      ],
+      "tr-TR": [["Oyun bulunamadı · Son maç dotabod.com/streamer/matches", true]]
+    }
   }
 ]

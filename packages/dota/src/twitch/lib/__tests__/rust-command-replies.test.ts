@@ -7,6 +7,8 @@ import { z } from 'zod'
 import cases from '../../../../../dota-rs/data/command_replies.json' with { type: 'json' }
 import { commandHandler, makeMessage, resetState, state } from './setup-mocks.ts'
 
+await import('../../command-loader.ts')
+
 const ADMIN = 4
 // By language: each line, and whether it replies to the viewer.
 const repliesSchema = z.record(z.string(), z.array(z.tuple([z.string(), z.boolean()])))
@@ -20,14 +22,17 @@ for (const locale of readdirSync(locales)) {
 type Shared = Omit<(typeof cases)[number], 'replies'>
 
 const ask = async function ask(
-  { game, multiAccount, packet, realtime, rows, settings, steamId, text }: Shared,
+  { game, history, multiAccount, packet, realtime, rows, settings, steamId, text }: Shared,
   locale: string
 ) {
   resetState()
   commandHandler.cooldowns.clear()
   Object.assign(state, {
     delayedGame: game ?? null,
+    gameHistory: history ?? [],
     recentList: rows ?? [],
+    steamCards: realtime ?? [],
+    steamPlayerSummaries: realtime ?? [],
     steamSocketResponse: realtime ?? null,
   })
   const message = makeMessage({
