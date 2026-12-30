@@ -68,7 +68,7 @@ async fn hero(ask: &Ask<'_>, past: Past<'_>) -> Result<String, String> {
             && (account == streamer.steam_id
                 || streamer.accounts.iter().any(|own| Some(own.steam_id) == account))
     };
-    let Some(first) = ask.args.first() else {
+    if ask.args.is_empty() {
         if !ask.current.has_hero() {
             return Err(ask.not_playing());
         }
@@ -83,10 +83,8 @@ async fn hero(ask: &Ask<'_>, past: Past<'_>) -> Result<String, String> {
         let picking = found.hero.and_then(|hero| hero["id"].as_f64()).is_some_and(|id| id != 0.0);
         let name = found.hero_name();
         return Ok(hero_line(ask, &record.ok_or_else(not_found)?, picking, name, name));
-    };
-    let is_slot = COLORS.iter().any(|color| color.eq_ignore_ascii_case(first))
-        || (1..=COLORS.len()).any(|slot| slot.to_string() == *first);
-    if !is_slot {
+    }
+    if !is_slot(ask.args) {
         let hero = by_name(&ask.args.concat(), &[]).ok_or_else(not_found)?;
         let record = hero_record(ask, past, Some(hero.id), ask.streamer.steam_id, true).await;
         return Ok(hero_line(ask, &record.ok_or_else(not_found)?, true, &hero.name, ""));
@@ -103,6 +101,14 @@ async fn hero(ask: &Ask<'_>, past: Past<'_>) -> Result<String, String> {
     let name = name_or_color(hero_id, None).unwrap_or_default();
     let color = name_or_color(0, found.index).unwrap_or_default();
     Ok(hero_line(ask, &record.ok_or_else(not_found)?, own, name, color))
+}
+
+/// Whether a player is asked for by slot or color, and not a hero by name.
+pub fn is_slot(args: &[String]) -> bool {
+    args.first().is_some_and(|first| {
+        COLORS.iter().any(|color| color.eq_ignore_ascii_case(first))
+            || (1..=COLORS.len()).any(|slot| slot.to_string() == *first)
+    })
 }
 
 fn hero_line(ask: &Ask<'_>, record: &Record, own: bool, hero: &str, color: &str) -> String {

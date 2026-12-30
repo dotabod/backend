@@ -2,6 +2,7 @@
 
 use std::future::Future;
 
+use dotabod_common::mongo::{self, Mongo};
 use serde_json::{json, Value};
 
 use super::answers::Ask;
@@ -17,6 +18,19 @@ pub trait Notables: Sync {
 
     /// Returns whether there was such a player.
     fn remove(&self, player: Value) -> impl Future<Output = Result<bool, Self::Error>> + Send;
+}
+
+impl Notables for Mongo {
+    type Error = mongo::Error;
+
+    async fn save(&self, player: Value) -> Result<(), mongo::Error> {
+        let key = json!({ "account_id": player["account_id"], "channel": player["channel"] });
+        self.upsert("notablePlayers", key, player).await
+    }
+
+    async fn remove(&self, player: Value) -> Result<bool, mongo::Error> {
+        self.delete_one("notablePlayers", player).await
+    }
 }
 
 /// The answer to `!np add` and `!np remove`. `None` for anything else.
