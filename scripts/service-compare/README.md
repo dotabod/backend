@@ -89,15 +89,11 @@ Each round starts a new container with 1 CPU and 1 GiB (Vision 2 GiB), brings it
 | twitch-chat | One chat message that is passed on to dota | 50 a second, estimated |
 | twitch-events | One renamed user next to nine changes without effect. Reads 48,400 subscriptions at startup | 2 a second, estimated |
 | steam | One call by dota, next to the poll for live games every 30 seconds | 5 a second, estimated |
-| vision | One clip: a draft, a strategy screen or a running game | About 100 a day, estimated |
+| vision | One clip: a draft, a strategy screen or a running game | About 480 a day |
 
 The strategy clip is a minute of 1080p60 at 8 Mbit a second, like a real one. The other two are short, because Vision only downloads their start. Vision has seconds of work a few times an hour, so there is no steady load. It measures a minute of idle time, then five clips of each kind one at a time, then the 24 clips of 8 matches queued at once. CPU time is that of the whole container, and memory is the PSS of every process in it, so `tesseract` counts.
 
-The estimate of the rate:
-
-- `dota` sends up to three clips for each match of a streamer it considers 8500+ MMR with auto clipping on: the draft 46 s into `PLAYER_DRAFT` (only game modes that have one), the strategy screen 43.75 s into `STRATEGY_TIME`, and the running game 60 s into it (with `VISION_IN_GAME_ENABLED`).
-- No count of clips is logged in the repository. On 2026-08-07 the disk held 2,294 downloaded clips, the oldest from 2026-05-22. That is 30 a day. Only some clips are downloaded whole, at most about one a match by now, so it means at least a few dozen matches a day.
-- About 100 clips a day, 4 an hour, with several at once when matches start together. If all 225 live streamers qualified and played without a break, it would be about 900 an hour.
+The rate comes from the production logs of 2026-12-23 to 2026-12-30: 3,379 processed requests in seven days, at most 38 in one hour. Nearly half were running games. `dota` sends up to three clips for each match of a streamer it considers 8500+ MMR with auto clipping on: the draft 46 s into `PLAYER_DRAFT` (only game modes that have one), the strategy screen 43.75 s into `STRATEGY_TIME`, and the running game 60 s into it (with `VISION_IN_GAME_ENABLED`).
 
 Things to know when reading the numbers:
 
