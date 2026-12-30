@@ -108,7 +108,12 @@ impl Bench {
                 locale: "en".to_owned(),
                 mmr: 5000.0,
                 steam_id: Some(777),
-                accounts: vec![SteamAccount { steam_id: 777, mmr: 5000.0, leaderboard_rank: None, has_name: true }],
+                accounts: vec![SteamAccount {
+                    steam_id: 777,
+                    mmr: 5000.0,
+                    leaderboard_rank: None,
+                    has_name: true,
+                }],
                 ..Streamer::default()
             };
             streamers.loaded.lock().unwrap().insert((*token).to_owned(), (streamer, online));

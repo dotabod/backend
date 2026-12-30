@@ -98,7 +98,7 @@ where
     });
 }
 
-fn announce_patch(app: &App, version: &str) {
+fn announce_patch(app: &Arc<App>, version: &str) {
     for channel in app.channels.all() {
         let view = channel.view();
         if view.online && !view.disabled {
