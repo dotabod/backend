@@ -316,7 +316,7 @@ priv fn top_bar_ranks(r: Recognizer, frame: Image) -> Vec<Option<u64>>
         let area = boxes[at]
         let rank: Option<u64> = .None
         if inside_frame(frame, area).is_some() {
-            rank = r.font.read(frame, area.left, area.top, area.right, area.bottom)
+            rank = r.font_rank(frame, area)
             if rank.is_none() {
                 missing.push(area)
                 missing_at.push(at)

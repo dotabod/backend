@@ -225,7 +225,7 @@ impl Recognizer {
             .iter()
             .map(|&area| {
                 region(frame, area)?;
-                self.ranks()?.read(frame, area)
+                self.ranks.as_ref()?.read(frame, area)
             })
             .collect();
         let missing: Vec<usize> = (0..boxes.len()).filter(|&i| ranks[i].is_none()).collect();

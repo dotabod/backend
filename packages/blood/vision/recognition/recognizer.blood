@@ -8,22 +8,25 @@ namespace vision.recognition
 pub struct Recognizer {
     pub settings: Settings,
     templates: Templates,
-    font: RankFont,
+    font: Option<RankFont>,
 }
 
-/// The font could not be read.
-@derive(Show)
-pub struct BadFont { pub path: str }
-
-/// `font_path` is `radiance-regular.otf`, the font of the rank badges.
+/// `font_path` is `radiance-regular.otf`, the font of the rank badges. Without it every rank is left
+/// to Tesseract.
 pub fn Recognizer.new(font_path: str, move settings: Settings, move templates: Templates) -> Recognizer
-    needs { Native }
-    fails { BadFont }
+    needs { Native, std.sys.Clock, std.sys.Stdio }
 {
-    let .Some(font) = RankFont.load(font_path, settings.rank_font_size) else {
-        fail BadFont { path: font_path.clone() }
+    let font = RankFont.load(font_path, settings.rank_font_size)
+    if font.is_none() {
+        common.log.warn("Font-exact rank reader unavailable, using OCR only: $font_path", .Null)
     }
     Recognizer { settings, templates, font }
+}
+
+/// The rank that the font proves in a box, if there is a font.
+fn Recognizer.font_rank(r: Recognizer, frame: Image, area: Area) -> Option<u64> {
+    if r.font is .Some(font) { return font.read(frame, area.left, area.top, area.right, area.bottom) }
+    .None
 }
 
 // Every method but `is_preparing_screen` takes a frame as it was decoded, and applies

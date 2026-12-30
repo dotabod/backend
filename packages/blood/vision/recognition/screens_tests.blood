@@ -37,7 +37,7 @@ fn differences(got: std.json.Value, want: std.json.Value, at: str, mut found: Ve
 
 /// The recogniser with the made-up heroes. Every portrait file also serves the live bar, in the
 /// order of the hero list, which is the order Python takes.
-fn made_up() -> Recognizer needs { std.sys.Fs, Native } fails { BadFont } {
+fn made_up(font: str) -> Recognizer needs { std.sys.Fs, Native, std.sys.Clock, std.sys.Stdio } {
     let settings = Settings.default()
     let templates = Templates.new(settings)
     let heroes = member(case_json("screens.json"), "heroes")
@@ -56,7 +56,7 @@ fn made_up() -> Recognizer needs { std.sys.Fs, Native } fails { BadFont } {
             templates.add_portrait(case_image(text_of(member(variant, "file"))))
         }
     }
-    Recognizer.new(RADIANCE, settings, templates)?
+    Recognizer.new(font, settings, templates)
 }
 
 /// A recorded screen at the size the service reads it.
@@ -121,16 +121,30 @@ fn report(where: str, found: [str]) needs { std.sys.Stdio } {
     }
 }
 
+test "without the rank font Tesseract still reads ranks" {
+    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_without_font() }
+}
+
+fn check_without_font()
+    needs { std.sys.Fs, Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio, std.test.Asserts }
+{
+    let heroes = made_up("no-such-font.otf").heroes(screen("strategy"), [], false)
+    let ranked: u64 = 0
+    for at in 0..heroes.len() {
+        if heroes[at].rank.is_some() { ranked += 1 }
+    }
+    assert heroes.len() == 10 && ranked > 0
+}
+
 @timeout(ms: 400000)
 test "the recorded screens are read as Python reads them" {
-    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_screens()? }
+    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_screens() }
 }
 
 fn check_screens()
     needs { std.sys.Fs, Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio, std.test.Asserts }
-    fails { BadFont }
 {
-    let r = made_up()?
+    let r = made_up(RADIANCE)
     let cases = member(case_json("screens.json"), "screens")
     assert cases.len() >= 21
     let failed: u64 = 0
@@ -146,14 +160,13 @@ fn check_screens()
 }
 
 test "debug reads, the best frame and rescans are those of Python" {
-    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_sequences()? }
+    provide { std.sys.Host, Native, std.tasks.PoolTasks } { check_sequences() }
 }
 
 fn check_sequences()
     needs { std.sys.Fs, Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio, std.test.Asserts }
-    fails { BadFont }
 {
-    let r = made_up()?
+    let r = made_up(RADIANCE)
     let recorded = case_json("screens.json")
     let found: Vec<str> = []
 
