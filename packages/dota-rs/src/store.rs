@@ -1,0 +1,150 @@
+//! Match state kept in Redis. Port of `redis-client.ts`.
+//!
+//! Commands fail at once while Redis is away. Waiting would pile up one command per packet.
+
+use std::io;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use redis::aio::MultiplexedConnection;
+use redis::{cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, RedisResult};
+use serde_json::Value;
+use tokio::sync::Notify;
+use tokio::time::{sleep, timeout};
+
+#[derive(Clone, Copy)]
+pub struct Timing {
+    pub ping_every: Duration,
+    pub reply_within: Duration,
+    pub retry_after: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Self {
+            ping_every: Duration::from_secs(5),
+            reply_within: Duration::from_secs(10),
+            retry_after: Duration::from_millis(500),
+        }
+    }
+}
+
+pub struct Store {
+    client: Client,
+    connection: Mutex<Option<MultiplexedConnection>>,
+    suspect: Notify,
+    timing: Timing,
+}
+
+impl Store {
+    /// Fails if Redis cannot be reached now. Later outages are retried until it returns.
+    pub async fn connect(url: &str, timing: Timing) -> RedisResult<Arc<Self>> {
+        let store = Arc::new(Self {
+            client: Client::open(url)?,
+            connection: Mutex::default(),
+            suspect: Notify::new(),
+            timing,
+        });
+        let connection = store.open().await?;
+        *store.connection() = Some(connection);
+        let supervisor = Arc::downgrade(&store);
+        tokio::spawn(async move {
+            while let Some(store) = supervisor.upgrade() {
+                store.check().await;
+            }
+        });
+        Ok(store)
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.connection().is_some()
+    }
+
+    pub async fn get(&self, key: &str) -> RedisResult<Option<String>> {
+        self.run(cmd("GET").arg(key)).await
+    }
+
+    pub async fn get_number(&self, key: &str) -> RedisResult<Option<f64>> {
+        Ok(self.get(key).await?.and_then(|text| text.parse().ok()))
+    }
+
+    pub async fn set(&self, key: &str, value: &str) -> RedisResult<()> {
+        self.run(cmd("SET").arg(key).arg(value)).await
+    }
+
+    pub async fn set_for(&self, key: &str, seconds: u64, value: &str) -> RedisResult<()> {
+        self.run(cmd("SETEX").arg(key).arg(seconds).arg(value)).await
+    }
+
+    pub async fn get_json(&self, key: &str) -> RedisResult<Option<Value>> {
+        let text: Option<String> = self.run(cmd("JSON.GET").arg(key)).await?;
+        Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    pub async fn set_json(&self, key: &str, value: &Value) -> RedisResult<()> {
+        self.run(cmd("JSON.SET").arg(key).arg("$").arg(value.to_string())).await
+    }
+
+    /// Deletes all of the keys or none of them.
+    pub async fn delete(&self, keys: &[String]) -> RedisResult<()> {
+        let mut transaction = pipe();
+        transaction.atomic();
+        for key in keys {
+            transaction.del(key).ignore();
+        }
+        let mut connection = self.current()?;
+        self.watch(transaction.query_async(&mut connection).await)
+    }
+
+    async fn run<T: FromRedisValue>(&self, command: &Cmd) -> RedisResult<T> {
+        let mut connection = self.current()?;
+        self.watch(command.query_async(&mut connection).await)
+    }
+
+    /// Has a failed connection checked now instead of at the next ping.
+    fn watch<T>(&self, result: RedisResult<T>) -> RedisResult<T> {
+        if result.as_ref().is_err_and(|error| error.is_io_error() || error.is_timeout()) {
+            self.suspect.notify_one();
+        }
+        result
+    }
+
+    fn connection(&self) -> MutexGuard<'_, Option<MultiplexedConnection>> {
+        self.connection.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn current(&self) -> RedisResult<MultiplexedConnection> {
+        let connection = self.connection().clone();
+        connection.ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected).into())
+    }
+
+    async fn open(&self) -> RedisResult<MultiplexedConnection> {
+        let config = AsyncConnectionConfig::new()
+            .set_connection_timeout(Some(self.timing.reply_within))
+            .set_response_timeout(Some(self.timing.reply_within));
+        let mut connection =
+            self.client.get_multiplexed_async_connection_with_config(&config).await?;
+        // A server that accepts connections may still not answer.
+        cmd("PING").query_async::<()>(&mut connection).await?;
+        Ok(connection)
+    }
+
+    async fn check(&self) {
+        // Either way it is time to ping.
+        let _ = timeout(self.timing.ping_every, self.suspect.notified()).await;
+        let Err(error) = self.run::<()>(&cmd("PING")).await else {
+            return;
+        };
+        *self.connection() = None;
+        // Logged once per outage, not once per retry.
+        eprintln!("Redis connection lost: {error}");
+        let connection = loop {
+            sleep(self.timing.retry_after).await;
+            if let Ok(connection) = self.open().await {
+                break connection;
+            }
+        };
+        *self.connection() = Some(connection);
+        println!("Redis connection restored");
+    }
+}

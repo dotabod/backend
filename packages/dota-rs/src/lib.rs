@@ -12,3 +12,4 @@ pub mod reminders;
 pub mod session;
 pub mod settings;
 pub mod snapshot;
+pub mod store;
