@@ -1,0 +1,135 @@
+/// Finds the player a command asks about. Port of `find-gsi-by-account-id.ts` and
+/// `get-player-from-args.ts`.
+namespace dota.commands
+
+pub struct Found {
+    pub account_id: Option<u32> = .None,
+    pub hero_id: Option<u32> = .None,
+    /// The place in the roster. `None` for the streamer.
+    pub index: Option<u64> = .None,
+    pub is_streamer: bool = false,
+    /// Whether there is anything about a hero, even if none is picked yet.
+    pub has_hero: bool = false,
+    /// Where the packet has this player below `player`, `hero` and `items`. `None` if it does not.
+    pub place: Option<Vec<str>> = .None,
+}
+
+pub fn Found.hero_name(found: Found) -> str { dota.name_or_color(found.hero_id ?? 0, found.index) ?? "" }
+
+/// What Dota sent about the player, such as `gpm` in `player`.
+pub fn Ask.sent(ask: Ask, found: Found, part: str, key: str) -> Option<std.json.Value> {
+    let .Some(place) = found.place else { return .None }
+    let path: Vec<str> = [part.clone()]
+    for step in place { path.push(step.clone()) }
+    if key.len() > 0 { path.push(key.clone()) }
+    ask.reading.value(path)
+}
+
+/// The roster is only used when there are arguments.
+pub fn Ask.find_player(ask: Ask) -> Found fails { Answer } {
+    let asked: Option<Asked> = if ask.args.len() == 0 { .None } else { .Some(ask.requested() ?? fail Answer { text: ask.explain() }) }
+    if ask.reading.is_spectator() { return ask.find_spectated(if asked is .Some(one) { .Some(one.index) } else { .None }) }
+    let own_account = id_of(ask.reading.value(["player", "accountid"]))
+    let .Some(one) = asked else {
+        return Found { account_id: own_account, hero_id: id_of(ask.reading.value(["hero", "id"])), is_streamer: true, has_hero: ask.reading.has(["hero"]), place: .Some([]) }
+    }
+    let account_id = own_account
+    let hero_id = one.hero_id
+    if one.index < ask.roster.players.len() {
+        account_id = ask.roster.players[one.index].account_id
+        hero_id = ask.roster.players[one.index].hero_id
+    }
+    if account_id is .None && hero_id is .None { fail Answer { text: ask.missing_match_data() } }
+    Found { account_id, hero_id, index: .Some(one.index), has_hero: true }
+}
+
+/// Like `find_player`, for commands that need a match with an ID.
+pub fn Ask.find_in_match(ask: Ask) -> Found fails { Answer } {
+    let match_id = ask.match_id() ?? fail Answer { text: ask.not_playing() }
+    if !is_public(match_id) { fail Answer { text: ask.game_not_found() } }
+    let found = ask.find_player()?
+    if !found.has_hero { fail Answer { text: ask.missing_match_data() } }
+    found
+}
+
+priv fn Ask.find_spectated(ask: Ask, asked: Option<u64>) -> Found {
+    let account: Option<f64> = if asked is .Some(index) {
+        // Bots have account 0, so this finds the first bot for any of them, like Node.
+        if index < ask.roster.players.len() { .Some((ask.roster.players[index].account_id ?? 0).to_f64()) } else { .None }
+    } else {
+        let own = number_of(ask.reading.value(["player", "accountid"]))
+        if own is .Some(_) { own } else { ask.watched_account() }
+    }
+    let .Some(wanted) = account else { return Found {} }
+    let account_id = as_account(account)
+    for index in 0..dota.COLORS.len() {
+        let place: Vec<str> = [if index < 5 { "team2" } else { "team3" }, "player$index"]
+        if number_of(ask.reading.value(["player", place[0].clone(), place[1].clone(), "accountid"])) != .Some(wanted) { continue }
+        return Found {
+            account_id,
+            hero_id: id_of(ask.reading.value(["hero", place[0].clone(), place[1].clone(), "id"])),
+            index: .Some(index),
+            has_hero: ask.reading.has(["hero", place[0].clone(), place[1].clone()]),
+            place: .Some(place),
+        }
+    }
+    Found { account_id }
+}
+
+/// The account of the selected player, or else of the first one with a hero.
+priv fn Ask.watched_account(ask: Ask) -> Option<f64> {
+    let teams = [ask.reading.value(["hero", "team2"]) ?? .Null, ask.reading.value(["hero", "team3"]) ?? .Null]
+    if !teams[0].is_object() || !teams[1].is_object() { return .None }
+    for selected in [true, false] {
+        for at in 0..2 {
+            if teams[at] is .Object { keys, values } {
+                for of in 0..keys.len() {
+                    let fits = if selected { common.json.is_true(values.get(of), "selected_unit") } else { id_of(try_field(values.get(of), "id")) is .Some(_) }
+                    if fits { return number_of(ask.reading.value(["player", if at == 0 { "team2" } else { "team3" }, keys.get(of).clone(), "accountid"])) }
+                }
+            }
+        }
+    }
+    .None
+}
+
+priv struct Asked { index: u64, hero_id: Option<u32> }
+
+/// The place in the roster and the hero that the viewer typed: a slot, a color or a hero.
+priv fn Ask.requested(ask: Ask) -> Option<Asked> {
+    let heroes: Vec<u32> = [player.hero_id ?? 0 for player in ask.roster.players]
+    let hero_id: Option<u32> = if dota.hero_by_name(std.text.join(ask.args, ""), heroes) is .Some(hero) { .Some(hero.id) } else { .None }
+    if parse_number(ask.args[0]) is .Some(slot) {
+        // Nobody sits between two slots.
+        if slot >= 1.0 && slot <= 10.0 { return .Some(Asked { index: if slot.trunc() == slot { slot.to_u64() - 1 } else { dota.COLORS.len() }, hero_id }) }
+    }
+    let typed = common.text.trim(ask.args[0])
+    for index in 0..dota.COLORS.len() { if typed.eq_ignore_ascii_case(dota.COLORS[index]) { return .Some(Asked { index, hero_id }) } }
+    let wanted = hero_id ?? return .None
+    for index in 0..heroes.len() { if heroes[index] == wanted { return .Some(Asked { index, hero_id }) } }
+    .None
+}
+
+/// Says what can be typed: the heroes in the match, or the colors.
+priv fn Ask.explain(ask: Ask) -> str {
+    let names: Vec<str> = [if dota.hero_by_id(player.hero_id ?? 0) is .Some(hero) { hero.name.clone() } else { "" } for player in ask.roster.players]
+    let heroes = std.text.join(names, " · ")
+    if heroes.len() > 0 { return ask.t("invalidHero", [("command", ask.used.clone()), ("heroList", heroes)]) }
+    ask.t("invalidColorNew", [("colorList", std.text.join(dota.COLORS.to_vec(), " · ")), ("command", ask.used.clone())])
+}
+
+priv fn try_field(value: std.json.Value, key: str) -> Option<std.json.Value> { (try value.get(key)).ok() }
+
+/// Dota sends account IDs as text.
+priv fn number_of(value: Option<std.json.Value>) -> Option<f64> {
+    let .Some(one) = value else { return .None }
+    if one.as_str() is .Some(text) { parse_number(text) } else { one.as_f64() }
+}
+
+/// Zero and negative IDs mean "none".
+priv fn as_account(number: Option<f64>) -> Option<u32> {
+    let id = number ?? return .None
+    if id >= 1.0 && id <= std.u32.MAX.to_f64() { .Some(id.to_u32()) } else { .None }
+}
+
+priv fn id_of(value: Option<std.json.Value>) -> Option<u32> { as_account(number_of(value)) }
