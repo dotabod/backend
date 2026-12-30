@@ -1,0 +1,411 @@
+/// What every packet of a live stream sets off. Port of `newdata.ts` and the overlay half of
+/// `gsi-handler.ts`.
+namespace dota
+
+priv const DRAFT_STATE: str = "DOTA_GAMERULES_STATE_PLAYER_DRAFT"
+priv const TURBO: f64 = 23.0
+/// How long an account counts as playing after it was first seen.
+priv const SHARING_SECONDS: u64 = 60
+priv const TELL_SHARING_EVERY_NS: u64 = 300_000_000_000
+priv const STATS_TIMEOUT_MS: u64 = 10_000
+priv const STATS_RETRY_NS: u64 = 5_000_000_000
+
+/// One packet of a live stream, and who sent it.
+pub struct Tick { pub streamer: Streamer, pub packet: Packet }
+
+/// Acts on a packet. `view` was taken together with `Session.receive`, which returned `events`. Dota
+/// does not wait for this, so two packets of a streamer can overlap.
+pub fn App.act_on_packet(app: App, move view: View, events: Vec<Event>) needs { dota.Work } {
+    let View { streamer, packet, online, disabled, multi_account, .. } = move view
+    let tick = Tick { streamer, packet }
+    let reading = tick.packet.read()
+    // Before the events, or a match that ends in this packet would be missed.
+    if multi_account && !app.link_account(mut tick.streamer, reading) { return }
+    if disabled || !online { return }
+    for event in events { app.dispatch(tick, event) }
+    if !multi_account { let _ = app.link_account(mut tick.streamer, reading) }
+    app.check(tick.streamer.token, "setupOBSBlockers", try app.update_blocker(tick.streamer, reading))
+    app.check(tick.streamer.token, "newdata", try app.play(tick, reading))
+}
+
+pub fn App.dispatch(app: App, tick: Tick, event: Event) { app.start(.Core { job: .Handle { tick: tick.clone(), event: event.clone() } }) }
+
+/// Logs an error, unless every packet fails with it because Redis is away or just started.
+priv fn App.check(app: App, token: str, name: str, result: Result<(), common.store.Error>) needs { dota.Work } {
+    if result is .Err(.Failed { message }) { app.log_failure(token, name, message) }
+}
+
+pub fn App.log_failure(app: App, token: str, name: str, message: str) needs { dota.Work } {
+    if !app.store.is_ready() || message.contains("LOADING") { return }
+    common.log.error("Error handling event", common.json.object([("error", message.json()), ("eventName", name.json()), ("token", token.json())]))
+}
+
+priv fn App.play(app: App, tick: Tick, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    let token = tick.streamer.token
+    let is_dev = app.config.is_dev
+    // The first packet of a match does not list its state as changed.
+    if reading.text_is(["map", "game_state"], DRAFT_STATE) && reading.is_own_match(is_dev) {
+        let match_id = reading.match_id() ?? ""
+        let now = std.sys.Clock.now()
+        let is_new = app.core.memory.with { mut memory => memory.draft_starts.insert(match_id, now) }
+        if match_id.len() > 0 && is_new {
+            app.dispatch(tick, Event { name: "map:game_state", data: DRAFT_STATE.json() })
+        }
+    }
+    let winner = reading.text(["map", "win_team"]) ?? ""
+    if !reading.is_playing_match(is_dev) || (winner.len() > 0 && winner != "none") { return }
+    if app.hero_slot(token)? is .None {
+        if reading.number(["items", "teleport0", "purchaser"]) is .Some(slot) { return app.start_match(tick.streamer, slot.to_i64())? }
+    }
+    app.handle_new_events(tick, reading)
+    app.check(token, "newdata", try app.count_treads(tick.streamer, reading))
+    app.check(token, "newdata", try app.follow_match(tick.streamer, reading))
+    app.check(token, "newdata", try app.remind_midas(tick.streamer, reading))
+    app.check(token, "newdata", try app.remind_scroll(tick.streamer, reading))
+    app.check(token, "newdata", try app.announce_neutral_items(tick.streamer, reading))
+}
+
+/// The streamer's slot, once the first inventory showed it.
+pub fn App.hero_slot(app: App, token: str) -> Option<i64> needs { dota.Work } fails { common.store.Error } {
+    let known: Option<Option<i64>> = .None
+    let _ = app.edit(token) { mut channel => known = channel.game.hero_slot }
+    if known is .Some(slot) { return slot }
+    let stored = app.store.get_number("$token:playingHeroSlot")?
+    let slot: Option<i64> = if stored is .Some(number) { .Some(number.to_i64()) } else { .None }
+    let _ = app.edit(token) { mut channel => channel.game.hero_slot = .Some(slot) }
+    slot
+}
+
+/// The first inventory shows that the match has begun.
+priv fn App.start_match(app: App, streamer: Streamer, slot: i64) needs { dota.Work } fails { common.store.Error } {
+    // Until this works every packet comes back here, and would announce the match again.
+    app.store.set("${streamer.token}:playingHeroSlot", "$slot")?
+    let is_first = false
+    let _ = app.edit(streamer.token) { mut channel =>
+        is_first = channel.game.hero_slot == .Some(.None)
+        if is_first { channel.game.hero_slot = .Some(.Some(slot)) }
+    }
+    if !is_first || streamer.steam_id is .None { return }
+    let commands: Vec<str> = []
+    for (command, setting) in dota.commands.MATCH_COMMANDS { if streamer.is_on(setting) { commands.push(command.clone()) } }
+    if commands.len() > 0 {
+        app.say_now(streamer, .Chatter("commandsReady"), app.t(streamer, "matchFound", common.json.object([("commandList", std.text.join(commands, " · ").json())])))
+    }
+    app.start(.Command { job: .RunAutomatic { token: streamer.token.clone() } })
+}
+
+/// Both need the match that Redis tracks at this moment. A bet can open between two packets.
+priv fn App.follow_match(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    let stored = app.store.get_all(["${streamer.token}:matchId", sharing_key(streamer.token)])?
+    let tracked = stored[0].clone() ?? ""
+    let active = stored[1].clone() ?? ""
+    app.check(streamer.token, "newdata", try app.load_match_data(streamer, reading, tracked, active))
+    app.open_bets(streamer, reading, stored[0])?
+}
+
+/// Finds the kind of match, which decides whether MMR changes.
+priv fn App.load_match_data(app: App, streamer: Streamer, reading: Reading, match_id: str, active: str) needs { dota.Work } fails { common.store.Error } {
+    if !is_real_match(match_id) { return }
+    let steam_id = streamer.steam_id ?? return
+    if app.is_shared(streamer, reading, match_id, steam_id, active) { return }
+    let now = std.sys.Clock.now()
+    let is_due = false
+    let _ = app.edit(streamer.token) { mut channel =>
+        is_due = channel.game.lobby_checked != match_id && now >= channel.game.lobby_retry_at
+        if is_due { channel.game.lobby_retry_at = now + STATS_RETRY_NS }
+    }
+    if !is_due { return }
+    let prefix = "$match_id:${streamer.token}"
+    let stored = app.store.get_all(["$prefix:steamServerId", "$prefix:lobbyType"])?
+    let server = stored[0].clone() ?? ""
+    // Nothing stores the server while Dotabod does not add streamers as friends.
+    if server.len() > 0 && stored[1] is .None && !streamer.is_high_mmr() {
+        let request = common.json.object([("match_id", match_id.json()), ("refetchCards", true.json()), ("steam_server_id", server.json()), ("token", streamer.token.json())])
+        let game = app.steam.request("getRealTimeStats", [request], STATS_TIMEOUT_MS) ?? return
+        let lobby = common.json.at(game, ["match", "lobby_type"])
+        if lobby.is_number() {
+            app.store.set_all([("$prefix:lobbyType", lobby.encode()), ("$prefix:gameMode", common.json.at(game, ["match", "game_mode"]).encode())])?
+        }
+    }
+    let _ = app.edit(streamer.token) { mut channel => channel.game.lobby_checked = match_id.clone() }
+}
+
+/// Custom games and menus have match ID 0.
+priv fn is_real_match(match_id: str) -> bool { (std.num.parse_u64(match_id) ?? 0) != 0 }
+
+priv fn sharing_key(token: str) -> str { "token:$token:activeSteam32Ids" }
+
+/// Whether another person already uses the streamer's setup in this minute. Warns about it.
+priv fn App.is_shared(app: App, streamer: Streamer, reading: Reading, match_id: str, steam_id: u32, active: str) -> bool needs { dota.Work } {
+    let own = "$steam_id"
+    let ids = [id.as_str() ?? "" for id in common.json.items(std.json.Value.parse(active) ?? .Null)]
+    if !ids.contains(own) {
+        ids.push(own.clone())
+        let stored = try app.store.set_for(sharing_key(streamer.token), SHARING_SECONDS, texts_json(ids).encode())
+        if stored is .Err(_) {
+            app.check(streamer.token, "account sharing", stored)
+            return false
+        }
+    }
+    // Switching between the streamer's own accounts is not sharing.
+    if ids[0] == own || ids.all({ id => streamer.has_account(id) }) { return false }
+    let now = std.sys.Clock.now()
+    let is_new = false
+    let _ = app.edit(streamer.token) { mut channel =>
+        channel.game.sharing_told.retain { told => now - told.1 <= TELL_SHARING_EVERY_NS }
+        is_new = !channel.game.sharing_told.any({ told => told.0 == steam_id })
+        if is_new { channel.game.sharing_told.push((steam_id, now)) }
+    }
+    if is_new { app.warn_about_sharing(streamer, reading.filled(["player", "name"]) ?? "Unknown", match_id, ids) }
+    true
+}
+
+priv fn Streamer.has_account(streamer: Streamer, id: str) -> bool {
+    for account in streamer.accounts { if "${account.steam_id}" == id { return true } }
+    false
+}
+
+/// `ids` are the accounts that play, the one that may go on first and the new one last.
+priv fn App.warn_about_sharing(app: App, streamer: Streamer, name: str, match_id: str, ids: Vec<str>) needs { dota.Work } {
+    let own = "${streamer.steam_id ?? 0}"
+    common.log.warn("[ACCOUNT_SHARING] Multiple Steam accounts detected for token - blocking additional account", common.json.object([
+        ("accountName", name.json()), ("allActiveSteamIds", texts_json(ids)), ("blockedSteam32Id", (streamer.steam_id ?? 0).to_u64().json()),
+        ("primarySteam32Id", ids[0].json()), ("token", streamer.token.json()),
+    ]))
+    common.disable.notify(app.database, streamer.token, .AccountSharing, common.json.object([
+        ("account_name", name.json()), ("all_active_steam_ids", texts_json(ids)),
+        ("block_reason", "Multiple Steam accounts sending GSI data to same token".json()), ("blocked_steam32_id", own.json()),
+        ("conflict_detected_at", common.time.now_iso().json()), ("current_match_id", match_id.json()), ("primary_steam32_id", ids[0].json()),
+    ]))
+    app.say(streamer, .None, app.t(streamer, "accountSharing.blocked", common.json.object([("accountName", name.json())])))
+}
+
+pub fn texts_json(texts: [str]) -> std.json.Value {
+    let list: Vec<std.json.Value> = []
+    for text in texts { list.push(text.json()) }
+    common.json.list(list)
+}
+
+/// Counts the mana saved with Power Treads, and keeps it in Redis.
+priv fn App.count_treads(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    let change = reading.treads_toggle()
+    if change is .Some(_) {
+        let has_treads = false
+        reading.each_item(["item_power_treads"], false) { _ => has_treads = true }
+        if !has_treads || !streamer.chatter_is_on("powerTreads") { change = .None }
+    }
+    let unsaved: Option<Treads> = .None
+    let _ = app.edit(streamer.token) { mut channel =>
+        if change is .Some(grown) { channel.game.treads.toggle(grown, reading.number(["hero", "mana"]) ?? 0.0) }
+        if change is .Some(_) || channel.game.treads_unsaved { unsaved = .Some(channel.game.treads) }
+    }
+    let treads = unsaved ?? return
+    let data = common.json.object([("manaAtLastToggle", to_number(treads.mana_at_last_toggle)), ("manaSaved", to_number(treads.mana_saved)), ("treadToggles", treads.toggles.json())])
+    let saved = try app.store.set_json("${streamer.token}:treadtoggle", common.json.object([("treadsData", data)]))
+    let _ = app.edit(streamer.token) { mut channel => channel.game.treads_unsaved = saved is .Err(_) }
+    saved?
+}
+
+/// What may lie idle, as this packet shows it.
+@derive(Copy)
+priv enum Watched { Midas { charges: Option<f64> }, Scroll { has_one: bool } }
+
+priv fn App.remind_midas(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    let charges = reading.midas_charges() ?? return
+    let notice = app.track_idle(streamer.token, .Midas { charges })? ?? return
+    let text = match notice {
+        .Idle => app.t(streamer, "chatters.midas", common.json.object([("emote", "massivePIDAS".json())])),
+        .Resolved { seconds } => app.t(streamer, "midasUsed", common.json.object([("emote", "Madge".json()), ("seconds", seconds.json())])),
+    }
+    app.say(streamer, .Chatter("midas"), text)
+}
+
+priv fn App.remind_scroll(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    if !reading.is_past_opening() { return }
+    let name = "@${streamer.name}"
+    let notice = app.track_idle(streamer.token, .Scroll { has_one: reading.has_scroll() })? ?? return
+    let text = match notice {
+        .Idle => app.t(streamer, "chatters.noTp", common.json.object([("channel", name.json()), ("emote", "HECANT".json())])),
+        .Resolved { seconds } => app.t(streamer, reading.scroll_message(), common.json.object([("channel", name.json()), ("emote", "Okayeg 👍".json()), ("seconds", seconds.json())])),
+    }
+    app.say(streamer, .Chatter("noTp"), text)
+}
+
+/// Redis is only read once per match and written when something changes. If it fails, the next packet
+/// starts from what is stored, so that a reminder is neither lost nor repeated.
+priv fn App.track_idle(app: App, token: str, watched: Watched) -> Option<Notice> needs { dota.Work } fails { common.store.Error } {
+    let is_midas = watched is .Midas { .. }
+    let key = "$token:${if is_midas { "passiveMidas" } else { "passiveTp" }}"
+    let is_known = false
+    let _ = app.edit(token) { mut channel => is_known = channel.game.idle(is_midas) is .Some(_) }
+    if !is_known {
+        let stored = app.store.get_json(key)? ?? .Null
+        let idle = Idle { since: integer_at(stored, "firstNoticedPassive") ?? 0, told: integer_at(stored, "told") ?? 0 }
+        let _ = app.edit(token) { mut channel => if channel.game.idle(is_midas) is .None { channel.game.set_idle(is_midas, .Some(idle)) } }
+    }
+    let now = common.time.now_ms()
+    let notice: Option<Notice> = .None
+    let changed: Option<Idle> = .None
+    let _ = app.edit(token) { mut channel =>
+        if channel.game.idle(is_midas) is .Some(before) {
+            let idle = before
+            notice = match watched { .Midas { charges } => idle.midas(charges, now), .Scroll { has_one } => idle.scroll(has_one, now) }
+            if idle != before {
+                channel.game.set_idle(is_midas, .Some(idle))
+                changed = .Some(idle)
+            }
+        }
+    }
+    let idle = changed ?? return .None
+    let saved = try app.store.set_json(key, common.json.object([("firstNoticedPassive", idle.since.json()), ("told", idle.told.json())]))
+    if saved is .Err(_) { let _ = app.edit(token) { mut channel => channel.game.set_idle(is_midas, .None) } }
+    saved?
+    notice
+}
+
+priv fn Game.idle(game: Game, is_midas: bool) -> Option<Idle> { if is_midas { game.midas } else { game.scroll } }
+priv fn Game.set_idle(mut game: Game, is_midas: bool, idle: Option<Idle>) { if is_midas { game.midas = idle } else { game.scroll = idle } }
+
+priv fn App.announce_neutral_items(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    let is_due = false
+    let _ = app.edit(streamer.token) { mut channel => is_due = channel.game.neutral_items.is_due(reading) }
+    if !is_due || !streamer.may_say(.Chatter("neutralItems")) { return }
+    let is_turbo = app.is_turbo(streamer.token)?
+    let tiers: Vec<u64> = []
+    let _ = app.edit(streamer.token) { mut channel => tiers = channel.game.neutral_items.take(reading.number(["map", "clock_time"]) ?? 0.0, is_turbo) }
+    for tier in tiers { app.say(streamer, .Chatter("neutralItems"), app.t(streamer, "neutralItems.tierAvailable", common.json.object([("tier", tier.json())]))) }
+}
+
+/// Timers run twice as fast in this game mode.
+pub fn App.is_turbo(app: App, token: str) -> bool needs { dota.Work } fails { common.store.Error } {
+    let match_id = app.store.get("$token:matchId")? ?? return false
+    app.store.get_number("$match_id:$token:gameMode")? == .Some(TURBO)
+}
+
+// Overlays
+
+/// Tells the overlay what to hide, and notices that a match is over.
+priv fn App.update_blocker(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
+    let token = streamer.token
+    let scene = reading.scene()
+    let next: Option<Block> = if scene is .Hides { block } { .Some(block) } else { .None }
+    let match_id = reading.match_id() ?? "0"
+    let last: Option<Option<Block>> = .None
+    let is_news = false
+    let _ = app.edit(token) { mut channel =>
+        last = channel.game.block
+        // Leaving is no news for an overlay that hides nothing.
+        is_news = if scene is .LeftMatch { (last ?? .None) is .Some(_) } else { last != .Some(next) }
+        if is_news { channel.game.block = .Some(next) }
+        if next == .Some(.Playing) && match_id != "0" { channel.game.snapshot.record(match_id, reading) }
+    }
+    if !is_news { return }
+    if next == .Some(.Playing) { app.send_minimap(streamer, reading) }
+    if next is .Some(.Playing) | .Some(.Spectator) | .Some(.Arcade) {
+        app.send_medal(token)
+        app.send_record(token, false)
+    }
+    app.send_block(token, reading, next)
+    if next == .Some(.Spectator) { app.send_notable_players(streamer, reading) }
+    if next == .Some(.Playing) { app.send_timers(streamer)? }
+    // Some clients send nothing after the end of a match, so this is the last chance to close it.
+    if next is .Some(_) { return }
+    let tracked = app.store.get("$token:matchId") catch {
+        error => {
+            // Without Redis the match cannot be closed. Come back here with the next packet.
+            let _ = app.edit(token) { mut channel => channel.game.block = last }
+            fail error
+        },
+    }
+    let match_to_close = tracked ?? ""
+    if scene is .LeftMatch { app.clear_extension(streamer) } else if match_to_close == "" { return }
+    app.close_bets(token, .None, .None)
+}
+
+priv fn App.send_block(app: App, token: str, reading: Reading, block: Option<Block>) {
+    let fields: Vec<(str, std.json.Value)> = []
+    if reading.value(["map", "matchid"]) is .Some(match_id) { fields.push(("matchId", match_id)) }
+    fields.push(("state", (reading.text(["map", "game_state"]) ?? "").json()))
+    if reading.value(["player", "team_name"]) is .Some(team) { fields.push(("team", team)) }
+    fields.push(("type", if block is .Some(kind) { kind.name().json() } else { .Null }))
+    app.overlay(token, "block", [common.json.object(fields)])
+}
+
+/// Roshan and Aegis, for an overlay that was opened again or a streamer who came back.
+priv fn App.send_timers(app: App, streamer: Streamer) needs { dota.Work } fails { common.store.Error } {
+    if app.store.get_json("${streamer.token}:aegis")? is .Some(stored) { if Aegis.from_json(stored) is .Some(aegis) { app.send_aegis(streamer, aegis) } }
+    if app.store.get_json("${streamer.token}:roshan")? is .Some(stored) { if Roshan.from_json(stored) is .Some(roshan) { app.send_roshan(streamer, roshan) } }
+}
+
+pub fn App.send_aegis(app: App, streamer: Streamer, aegis: Aegis) needs { std.sys.Clock } {
+    let current = aegis.clone()
+    current.refresh(common.time.now_ms())
+    if current.seconds > 0.0 && streamer.is_on("aegis") { app.overlay(streamer.token, "aegis-picked-up", [current.overlay_json()]) }
+}
+
+pub fn App.send_roshan(app: App, streamer: Streamer, roshan: Roshan) needs { std.sys.Clock } {
+    let current = roshan.clone()
+    current.refresh(common.time.now_ms())
+    if streamer.is_on("rosh") { app.overlay(streamer.token, "roshan-killed", [current.to_json()]) }
+}
+
+/// Only testers have the overlay that hides the minimap.
+priv fn App.send_minimap(app: App, streamer: Streamer, reading: Reading) {
+    if !streamer.beta_tester || !streamer.is_on("minimap-blocker") { return }
+    for list in MINIMAP_LISTS { app.overlay(streamer.token, "DATA_$list", [common.json.list([])]) }
+    app.overlay(streamer.token, "STATUS", [minimap_status(reading)])
+}
+
+/// Hides the item tooltips of the Twitch extension once the match is over.
+priv fn App.clear_extension(app: App, streamer: Streamer) needs { dota.Work } {
+    let key = "${streamer.token}:lastMessage"
+    let problem = try {
+        if app.store.get(key)? == .Some("null") || streamer.twitch_id.len() == 0 { return }
+        let sent = try app.twitch.broadcast(streamer.twitch_id, "null")
+        if sent is .Err(error) { "$error" } else { app.store.set(key, "null")?; "" }
+    } catch { error => "$error" }
+    if problem.len() > 0 { common.log.error("err sendExtensionPubSubBroadcastMessageIfChanged", common.json.object([("error", problem.json())])) }
+}
+
+/// Sends the current state to an overlay that just connected.
+pub fn App.overlay_connected(app: App, token: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    if view.disabled || !view.online { return }
+    let reading = view.read()
+    if view.received is .Some(_) { app.send_minimap(view.streamer, reading) }
+    app.send_medal(token)
+    app.send_record(token, false)
+    let _ = app.edit(token) { mut channel => channel.game.block = .Some(.None) }
+    if app.is_fresh(view) { app.check(token, "setupOBSBlockers", try app.update_blocker(view.streamer, reading)) } else { app.hide_nothing(token) }
+}
+
+priv fn App.hide_nothing(app: App, token: str) {
+    app.overlay(token, "block", [common.json.object([("matchId", .Null), ("state", "GSI_STALE".json()), ("team", .Null), ("type", .Null)])])
+    app.overlay(token, "notable-players", [common.json.list([])])
+}
+
+/// Hides the overlays of streamers whose Dota stopped sending, and frees old packets. Call every 15
+/// seconds.
+pub fn App.expire_packets(app: App) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    for token in app.tokens() {
+        let received: Option<u64> = .None
+        let is_shown = false
+        let _ = app.edit(token) { mut channel =>
+            channel.session.expire(now)
+            received = channel.session.received_at()
+            is_shown = (channel.game.block ?? .None) is .Some(_) && !channel.disabled && channel.session.is_online()
+        }
+        let is_fresh = if received is .Some(at) { app.health.is_fresh(at, now) } else { false }
+        if !is_shown || is_fresh { continue }
+        let _ = app.edit(token) { mut channel => channel.game.block = .Some(.None) }
+        app.hide_nothing(token)
+    }
+}
+
+/// Called when the Steam service has stored a complete roster.
+pub fn App.roster_stored(app: App, token: str, match_id: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    if view.disabled || !view.online || view.multi_account { return }
+    if (app.store.get("$token:matchId") ?? .None) == .Some(match_id.clone()) { app.send_notable_players(view.streamer, view.read()) }
+}

@@ -1,0 +1,121 @@
+/// The items a hero wears, and announcements of new features. Port of `cosmetics.ts`,
+/// `capture-cosmetics.ts`, `announce-cosmetics.ts` and `announce-features.ts`.
+namespace dota
+
+priv const ICONS: str = "https://steamcdn-a.akamaihd.net/apps/570/icons/econ/"
+priv const COSMETICS_SETTING: str = "cosmeticsAnnounce"
+
+/// Whether a new feature is on. Streamers can choose for each one, or for all of them at once.
+pub fn Streamer.wants_feature(streamer: Streamer, setting: str) -> bool {
+    streamer.settings.get(setting, streamer.subscription).as_bool() ?? streamer.is_on("autoOptInNewFeatures")
+}
+
+/// Finds an item in the sorted list. Parts of the default model are not in it.
+priv fn cosmetic(defindex: u64) -> Option<std.json.Value> {
+    let bytes: [u8] = COSMETICS
+    let start: u64 = 0
+    let end = bytes.len()
+    while start < end {
+        let from = (start + end) / 2
+        while from > start && bytes[from - 1] != '\n' { from -= 1 }
+        let to = std.bytes.find_byte(bytes, from, end, '\n')
+        let line = COSMETICS[from..to].clone()
+        let tab = line.find("\t") ?? return .None
+        let number = std.num.parse_u64(line[0..tab]) ?? return .None
+        if number == defindex { return .Some(cosmetic_json(number, line.split("\t"))) }
+        if number < defindex { start = to + 1 } else { end = std.num.max(from, start + 1) - 1 }
+    }
+    .None
+}
+
+priv fn cosmetic_json(defindex: u64, parts: [str]) -> std.json.Value {
+    let fields: Vec<(str, std.json.Value)> = [("defindex", defindex.json()), ("name", parts[1].json()), ("slot", parts[2].json())]
+    if parts[3].len() > 0 { fields.push(("rarity", parts[3].json())) }
+    if parts[4] != "-" { fields.push(("marketHashName", (if parts[4].len() > 0 { parts[4].clone() } else { parts[1].clone() }).json())) }
+    fields.push(("marketable", (parts[5] == "1").json()))
+    if parts[6] != "-" { fields.push(("icon", (if parts[6].starts_with("http") { parts[6].clone() } else { "$ICONS${parts[6]}" }).json())) }
+    common.json.object(fields)
+}
+
+priv fn is_digits(text: str) -> bool {
+    let bytes: [u8] = text
+    for byte in bytes { if !std.text.is_ascii_digit(byte) { return false } }
+    true
+}
+
+/// Reads `{ "wearable0": 5867, "style0": 1 }`.
+priv fn Reading.worn_items(reading: Reading) -> Vec<std.json.Value> {
+    let items: Vec<std.json.Value> = []
+    reading.at(["wearables"]) { wearables =>
+        let each = wearables.fields()
+        while each.next(wearables) is .Some(field) {
+            let key = field.key_str()
+            let is_item = key.starts_with("wearable") && key.len() > 8 && is_digits(key[8..])
+            if is_item { if field.value.as_u64() is .Some(id) { if cosmetic(id) is .Some(item) { items.push(item) } } }
+        }
+    }
+    items
+}
+
+/// Stores what the hero in the latest packet wears, for the streamer's page. Returns how many items
+/// that are.
+pub fn App.capture_cosmetics(app: App, view: View) -> u64 needs { dota.Work } fails { common.database.Error } { app.store_worn_items(view.streamer, view.read())? }
+
+priv fn App.store_worn_items(app: App, streamer: Streamer, reading: Reading) -> u64 needs { dota.Work } fails { common.database.Error } {
+    let hero_id = reading.hero_id() ?? return 0
+    let match_id = reading.match_id() ?? return 0
+    let items = reading.worn_items()
+    if items.len() == 0 { return 0 }
+    app.database.upsert("cosmetic_loadouts", "userId,heroId", common.json.object([
+        ("heroId", hero_id.to_u64().json()), ("heroName", text_or_null(name_or_color(hero_id, .None))), ("items", common.json.list(items)), ("matchId", match_id.json()),
+        ("updated_at", common.time.now_iso().json()), ("userId", streamer.token.json()),
+    ]))?
+    items.len()
+}
+
+/// Stores the hero's items once everyone can see the hero, and tells chat once per match and hero.
+/// Safe to call at any time.
+pub fn App.announce_cosmetics(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } {
+    // Earlier, naming the hero would help stream snipers.
+    let state = reading.text(["map", "game_state"]) ?? ""
+    if !(state == "DOTA_GAMERULES_STATE_STRATEGY_TIME" || state == "DOTA_GAMERULES_STATE_PRE_GAME" || state == "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS") { return }
+    if !reading.is_playing_match(app.config.is_dev) { return }
+    let problem = try { app.announce_items(streamer, reading)?; "" } catch {
+        common.store.Error.Down => "Redis is not connected",
+        common.store.Error.Failed { message } => message,
+        common.database.Error { message, .. } => message,
+    }
+    if problem.len() > 0 { common.log.error("[cosmetics] failed to announce captured set", common.json.object([("error", problem.json()), ("token", streamer.token.json())])) }
+}
+
+priv fn App.announce_items(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error, common.database.Error } {
+    let count = app.store_worn_items(streamer, reading)?
+    if count == 0 || !streamer.wants_feature(COSMETICS_SETTING) { return }
+    let hero_id = reading.hero_id() ?? return
+    let key = "${streamer.token}:cosmeticsAnnounced"
+    let stamp = "${reading.match_id() ?? ""}:$hero_id"
+    if app.store.get(key)? == .Some(stamp.clone()) { return }
+    app.store.set(key, stamp)?
+    app.say(streamer, .None, app.t(streamer, "cosmetics.captured", common.json.object([
+        ("count", count.json()), ("heroName", text_or_null(name_or_color(hero_id, .None))), ("url", "dotabod.com/${streamer.name}/set".json()),
+    ])))
+}
+
+/// Tells a streamer once that the bot posts cosmetics now. The database remembers it, so that it
+/// survives the loss of Redis.
+pub fn App.announce_feature(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error, common.database.Error } {
+    let match_id = reading.match_id() ?? return
+    let was_told = true
+    let _ = app.edit(streamer.token) { mut channel => was_told = channel.game.feature_told }
+    if was_told || !streamer.wants_feature(COSMETICS_SETTING) { return }
+    let row = common.json.object([("key", "featureAnnounced:cosmetics".json()), ("updated_at", common.time.now_iso().json()), ("userId", streamer.token.json()), ("value", true.json())])
+    let is_first = app.database.insert_once("settings", "userId,key", row)?
+    let _ = app.edit(streamer.token) { mut channel => channel.game.feature_told = true }
+    if !is_first { return }
+    let bell = common.json.object([("isRead", false.json()), ("type", "NEW_FEATURE".json()), ("userId", streamer.token.json())])
+    if (try app.database.insert("notifications", bell)) is .Err(error) {
+        common.log.error("[feature-announce] failed to create dashboard notification", common.json.object([("error", error.json()), ("id", "cosmetics".json())]))
+    }
+    app.say(streamer, .None, app.t(streamer, "newFeatures.announce.cosmetics", common.json.object([("url", "dotabod.com/dashboard/whats-new".json())])))
+    app.store.set("${streamer.token}:featureAnnouncedMatch", match_id)?
+}

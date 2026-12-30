@@ -11,6 +11,9 @@ pub struct Packet {
 
 pub fn Packet.new(move json: str) -> Packet { Packet { json } }
 
+/// The packet as Dota sent it. Empty without one.
+pub fn Packet.text(packet: Packet) -> str { packet.json.clone() }
+
 /// A packet that is not valid JSON has no values.
 pub fn Packet.read(packet: Packet) -> Reading from { packet } { Reading { doc: parsed(packet.json), changes: parsed(packet.changes) } }
 

@@ -1,0 +1,97 @@
+/// What the matches remember besides the streamers, and the work they do in jobs of their own.
+namespace dota
+
+pub enum CoreJob {
+    /// A packet of a live stream, with what changed in it. See `App.act_on_packet`.
+    Packet { view: View, events: Vec<Event> },
+    /// A change or game event that has a handler.
+    Handle { tick: Tick, event: Event },
+    /// Says something later, such as a kill streak that may still grow.
+    Say { token: str, gate: Gate, text: str },
+    ThankForRunes { token: str, value: f64 },
+    CheckSmoke { token: str },
+    TranslateChat { token: str, target: Target },
+    OpenBet { token: str, opening: Opening },
+    ReopenBet { token: str, swap: HeroSwap },
+    /// Viewers have seen the end of the match.
+    FinishMatch { token: str, ended: Ended },
+    AnnounceStreamers { token: str, match_id: str },
+    CheckExit { token: str, match_id: str },
+    /// Asks Steam again how a match ended that the streamer left.
+    AskForResult { token: str, unresolved: Unresolved, checks: u64 },
+    SendMedal { token: str, request: MedalRequest },
+    SendRecord { token: str },
+    HideNotablePlayers { token: str },
+    FireClip { member: str },
+}
+
+pub fn run_core_job(app: App, move job: CoreJob) needs { dota.Work } {
+    match move job {
+        .Packet { view, events } => app.act_on_packet(move view, events),
+        .Handle { tick, event } => app.handle(tick, event),
+        .Say { token, gate, text } => if app.view(token) is .Some(view) { app.say(view.streamer, gate, text) },
+        .ThankForRunes { token, value } => app.thank_for_runes(token, value),
+        .CheckSmoke { token } => app.check_smoke(token),
+        .TranslateChat { token, target } => app.translate_chat(token, target),
+        .OpenBet { token, opening } => app.open_bet(token, opening),
+        .ReopenBet { token, swap } => app.reopen_bet(token, swap),
+        .FinishMatch { token, ended } => app.finish_match(token, ended),
+        .AnnounceStreamers { token, match_id } => app.announce_streamers(token, match_id),
+        .CheckExit { token, match_id } => app.check_exit(token, match_id),
+        .AskForResult { token, unresolved, checks } => app.ask_for_result(token, unresolved, checks),
+        .SendMedal { token, request } => app.show_medal(token, request),
+        .SendRecord { token } => app.show_current_record(token),
+        .HideNotablePlayers { token } => app.overlay(token, "notable-players", [.Null]),
+        .FireClip { member } => app.fire_clip(member),
+    }
+}
+
+/// The rank of a viewer, and until when it counts.
+@derive(Copy)
+priv struct KnownProfile { profile: Option<Profile>, until: u64 }
+
+priv struct Memory {
+    /// Matches whose draft was seen.
+    draft_starts: MatchIds,
+    /// Matches with a clip of the draft.
+    draft_clips: MatchIds,
+    /// Matches with a clip from the middle of the game.
+    game_clips: MatchIds,
+    /// By lowercase name.
+    profiles: Map<str, KnownProfile>,
+    /// When an event without a handler was last logged.
+    unknown_events: Map<str, u64>,
+    /// When Valve last did not have a stored match, in Unix milliseconds.
+    missing: Map<str, i64>,
+}
+
+pub struct Core { priv memory: std.sync.Mutex<Memory> }
+
+pub fn Core.new() -> Core {
+    Core { memory: std.sync.Mutex.new<Memory>(Memory {
+        draft_starts: MatchIds.new(),
+        draft_clips: MatchIds.new(),
+        game_clips: MatchIds.new(),
+        profiles: Map.new(),
+        unknown_events: Map.new(),
+        missing: Map.new(),
+    }) }
+}
+
+pub fn Core.release(move core: Core) {
+    let Core { memory } = move core
+    let _ = std.sync.Mutex.into_inner(move memory)
+}
+
+/// How many matches are remembered, for the telemetry.
+pub fn Core.match_maps(core: Core) -> std.json.Value {
+    let (drafts, clips) = core.memory.with { mut memory => (memory.draft_starts.len(), memory.game_clips.len()) }
+    common.json.object([("draftStart", drafts.json()), ("gameInProgressClip", clips.json())])
+}
+
+@derive(Copy, Eq)
+pub enum Team { Radiant, Dire }
+
+pub fn Team.parse(text: str) -> Option<Team> { match text { "radiant" => .Some(.Radiant), "dire" => .Some(.Dire), _ => .None } }
+pub fn Team.name(team: Team) -> str { match team { .Radiant => "radiant", .Dire => "dire" } }
+pub fn Team.other(team: Team) -> Team { match team { .Radiant => .Dire, .Dire => .Radiant } }

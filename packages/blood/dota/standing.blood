@@ -1,0 +1,125 @@
+/// Looks up ranks and leaderboard places. Port of the lookups in `ranks.ts`.
+namespace dota
+
+priv const CARD_MS: u64 = 10_000
+/// The standing is asked again after each match, so this only limits how far it drifts meanwhile.
+priv const STANDING_SECONDS: u64 = 1_800
+priv const MEDAL_EVERY_NS: u64 = 60_000_000_000
+priv const MEDAL_RETRY_NS: u64 = 10_000_000_000
+priv const PROFILE_NS: u64 = 1_800_000_000_000
+/// Someone without a rank may be setting it up right now.
+priv const NO_PROFILE_NS: u64 = 30_000_000_000
+
+/// `None` without MMR. Uses an answer of Steam that is up to half an hour old.
+pub fn App.rank(app: App, mmr: f64, steam_id: Option<u32>) -> Option<Rank> needs { dota.Work } fails { common.store.Error } {
+    if steam_id is .Some(id) && mmr >= HIGHEST_MEDAL_MMR.to_f64() {
+        if app.store.get_json("$id:medal")? is .Some(stored) { return .Some(.Immortal { mmr: number_at(stored, "mmr") ?? mmr, standing: number_at(stored, "standing"), lookup_failed: false }) }
+    }
+    app.fresh_rank(mmr, steam_id)
+}
+
+/// Like `rank`, but always asks Steam.
+pub fn App.fresh_rank(app: App, mmr: f64, steam_id: Option<u32>) -> Option<Rank> needs { dota.Work } {
+    if mmr.is_nan() || mmr <= 0.0 { return .None }
+    if mmr < HIGHEST_MEDAL_MMR.to_f64() { return if Star.of_mmr(mmr) is .Some(star) { .Some(.Medal { mmr, star }) } else { .None } }
+    let .Some(id) = steam_id else { return .Some(.Immortal { mmr, standing: .None, lookup_failed: false }) }
+    let card = app.steam.request("getCard", [id.to_u64().json()], CARD_MS) ?? return .Some(.Immortal { mmr, standing: .None, lookup_failed: true })
+    let place = card.get("leaderboard_rank") ?? return .Some(.Immortal { mmr, standing: .None, lookup_failed: true })
+    if place.is_null() || place.as_f64() == .Some(0.0) { return .Some(.Immortal { mmr, standing: .None, lookup_failed: false }) }
+    if place.as_f64() is .None { return .Some(.Immortal { mmr, standing: .None, lookup_failed: true }) }
+    let rank = Rank.Immortal { mmr, standing: place.as_f64(), lookup_failed: false }
+    let saved = try {
+        app.store.set_json("$id:medal", rank.to_json())?
+        app.store.expire("$id:medal", STANDING_SECONDS)?
+        true
+    } catch { common.store.Error.Down | common.store.Error.Failed { .. } => false }
+    .Some(if saved { rank } else { Rank.Immortal { mmr, standing: .None, lookup_failed: true } })
+}
+
+/// The answer to `!mmr`. `None` without MMR.
+pub fn App.describe_rank(app: App, locale: str, mmr: f64, steam_id: Option<u32>, show_mmr: bool) -> Option<str> needs { dota.Work } fails { common.store.Error } {
+    let rank = app.rank(mmr, steam_id)? ?? return .None
+    let own = common.i18n.number_text(mmr)
+    match rank {
+        .Immortal { standing, .. } => {
+            let parts: Vec<str> = []
+            if show_mmr { parts.push("$own MMR") }
+            parts.push("Immortal")
+            if standing is .Some(place) { if place != 0.0 { parts.push("#${common.i18n.number_text(place)}") } }
+            .Some(std.text.join(parts, " · "))
+        },
+        .Medal { star, .. } => {
+            if !show_mmr { return .Some(star.title()) }
+            let (next_mmr, wins) = next_rank(mmr, star)
+            let count = if next_mmr - mmr <= SOLO_MMR { 1.0 } else { wins }
+            let next_at = app.translations.with { mut i18n => i18n.t(locale, "rank.nextRankAt", .Null) }
+            let options = common.json.object([("count", to_number(count)), ("emote", "peepoClap".json())])
+            let next_in = app.translations.with { mut i18n => i18n.t(locale, "rank.nextRankIn", options) }
+            .Some("$own · ${star.title()} · $next_at ${common.i18n.number_text(next_mmr)}${if count == 1.0 { " · " } else { " " }}$next_in")
+        },
+    }
+}
+
+/// The rank of a viewer who also uses Dotabod.
+@derive(Copy, Eq)
+pub struct Profile {
+    pub tier: u32,
+    /// Zero if they are not on the leaderboard.
+    pub leaderboard_rank: u32,
+}
+
+/// The rank of the Dotabod user with this Twitch name. Remembered for up to 30 minutes.
+pub fn App.rank_profile(app: App, name: str) -> Option<Profile> needs { dota.Work } {
+    let key = lower(name)
+    let now = std.sys.Clock.now()
+    let known: Option<KnownProfile> = app.core.memory.with { mut memory => memory.profiles.lookup(key) }
+    if known is .Some(one) { if now < one.until { return one.profile } }
+    let profile = app.load_profile(name) catch {
+        error => {
+            common.log.error("Error fetching Dotabod rank profile:", common.json.object([("error", error.json())]))
+            .None
+        },
+    }
+    let has_rank = if profile is .Some(one) { one.tier > 0 || one.leaderboard_rank > 0 } else { false }
+    app.core.memory.with { mut memory =>
+        memory.profiles.retain { _, one => now < one.until }
+        memory.profiles.insert(key.clone(), KnownProfile { profile, until: now + (if has_rank { PROFILE_NS } else { NO_PROFILE_NS }) })
+    }
+    profile
+}
+
+priv fn App.load_profile(app: App, name: str) -> Option<Profile> needs { dota.Work } fails { common.database.Error } {
+    let users = app.database.select("users", [("select", "id,steam32Id"), ("name", "ilike.$name"), ("limit", "2")])?
+    // The name is a pattern in which `_` stands for any letter, so it can match several users.
+    if users.len() != 1 { return .None }
+    let owner = if id_at(users[0], "steam32Id") is .Some(id) { ("steam32Id", "eq.$id") } else { ("userId", "eq.${common.json.text(users[0], "id")}") }
+    let account = app.database.first("steam_accounts", [("select", "leaderboard_rank,mmr"), owner, ("order", "mmr.desc"), ("limit", "1")])? ?? return .None
+    .Some(Profile { tier: mmr_to_tier(number_at(account, "mmr") ?? 0.0), leaderboard_rank: id_at(account, "leaderboard_rank") ?? 0 })
+}
+
+/// Sends the streamer's medal to their overlays.
+pub fn App.send_medal(app: App, token: str) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let request: Option<MedalRequest> = .None
+    let _ = app.edit(token) { mut channel =>
+        let number: u64 = if channel.game.medal is .Some(last) { last.number + 1 } else { 0 }
+        request = .Some(MedalRequest { number, steam_id: channel.streamer.steam_id, mmr: channel.streamer.mmr, refresh_at: now + MEDAL_EVERY_NS })
+        channel.game.medal = request
+    }
+    if request is .Some(wanted) { app.start(.Core { job: .SendMedal { token: token.clone(), request: wanted } }) }
+}
+
+pub fn App.show_medal(app: App, token: str, request: MedalRequest) needs { dota.Work } {
+    let found = try app.rank(request.mmr, request.steam_id)
+    let failed = found is .Err(_) || found is .Ok(.Some(.Immortal { lookup_failed: true, .. }))
+    let retry_at = std.sys.Clock.now() + MEDAL_RETRY_NS
+    let is_latest = false
+    let _ = app.edit(token) { mut channel =>
+        if channel.game.medal is .Some(latest) { is_latest = latest.number == request.number }
+        if is_latest && failed { channel.game.medal = .Some(MedalRequest { refresh_at: retry_at, ..request }) }
+    }
+    match found {
+        .Ok(rank) => if is_latest { app.overlay(token, "update-medal", [if rank is .Some(medal) { medal.to_json() } else { .Null }]) },
+        .Err(error) => if app.store.is_ready() { common.log.error("[MMR] emitBadgeUpdate Error getting rank detail", common.json.object([("e", "$error".json())])) },
+    }
+}

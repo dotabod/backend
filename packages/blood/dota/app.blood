@@ -80,6 +80,7 @@ pub struct CannotStart { pub why: str }
 /// Fails only if the address of Redis is invalid. Outages, also at the start, end by themselves.
 pub fn App.new(move parts: Parts) -> App needs { dota.Work } fails { CannotStart } {
     let Parts { config, twitch, moderator, translator, commands, translations } = move parts
+    errdefer commands.release()
     let store = common.store.Store.connect(config.redis_url, common.store.Timing {}) catch { error => fail CannotStart { why: "$error" } }
     errdefer store.release()
     let blocked = Blocked.new() catch { error => fail CannotStart { why: "$error" } }

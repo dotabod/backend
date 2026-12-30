@@ -1,0 +1,125 @@
+namespace dota.commands
+
+fn chat(text: str, info: str) -> Message fails { std.NotFound, std.json.Bad } {
+    let details = std.json.Value.parse("{\"channelId\":\"7\",\"commandMessageId\":\"m2\",\"messageId\":\"m1\",\"userInfo\":$info}")?
+    Message.read([common.json.string("streamer"), common.json.string("viewer"), common.json.string(text), details]) ?? fail std.NotFound {}
+}
+
+priv fn channel_with(settings: [(str, std.json.Value)], subscribed: bool, online: bool) -> dota.View {
+    let streamer = dota.Streamer { name: "Streamer", twitch_id: "1", locale: "en", subscription: if subscribed { .Some(pro()) } else { .None } }
+    for (key, value) in settings { streamer.settings.set(key, value) }
+    dota.View { streamer, packet: dota.Packet.new(""), received: .None, online, disabled: false, multi_account: false }
+}
+
+/// The command that ran, the key of the answer, or nothing.
+fn typed(mut gate: Gate, view: dota.View, name: str, role: Role, text: str, now: u64) -> str {
+    match gate.decide(view, name, role, text, now) {
+        .Ignore => "",
+        .Reply { key, .. } => key,
+        .Run { command, parsed, .. } => "${command.name}/${parsed.command} ${std.text.join(parsed.args, " ")}".trim(),
+    }
+}
+
+test "runs commands by name and alias and checks permissions" {
+    let gate = Gate {}
+    gate.set_admins(["TheAdmin"])
+    let view = channel_with([], true, true)
+    assert typed(mut gate, view, "a", .Moderator, "!History", 0) == "recent/history"
+    assert typed(mut gate, view, "a", .Moderator, "!won 77 x", 0) == "won/won 77 x"
+    assert typed(mut gate, view, "a", .Moderator, "!totally_not_a_command", 0) == "" && typed(mut gate, view, "a", .Moderator, "just chatting", 0) == ""
+    assert typed(mut gate, view, "a", .Subscriber, "!won", 0) == "" && typed(mut gate, view, "a", .Broadcaster, "!won", 0) == "won/won"
+    assert typed(mut gate, view, "a", .Broadcaster, "!test user", 0) == "" && typed(mut gate, view, "theadmin", .Viewer, "!test user", 0) == "test/test user"
+}
+
+test "a viewer without permission still starts the cooldown" {
+    let gate = Gate {}
+    gate.set_admins(["TheAdmin"])
+    let view = channel_with([], true, true)
+    assert typed(mut gate, view, "a", .Viewer, "!refresh", 0) == "" && typed(mut gate, view, "b", .Moderator, "!refresh", 0) == ""
+    assert typed(mut gate, view, "THEADMIN", .Viewer, "!refresh", 0) == "refresh/refresh"
+    assert typed(mut gate, view, "b", .Moderator, "!refresh", 15_000_000_000) == "refresh/refresh"
+}
+
+test "answers offline every time" {
+    let gate = Gate {}
+    let view = channel_with([], true, false)
+    for _ in 0..2 { assert typed(mut gate, view, "a", .Viewer, "!gm", 0) == "notLive" }
+    assert typed(mut gate, view, "a", .Viewer, "!wl", 0) == "wl/wl"
+}
+
+test "explains a command that needs a subscription once per cooldown" {
+    let gate = Gate {}
+    gate.set_admins(["theadmin"])
+    let view = channel_with([], false, true)
+    assert typed(mut gate, view, "a", .Moderator, "!only off", 0) == "subscriptionRequired"
+    assert typed(mut gate, view, "a", .Viewer, "!np", 0) == "subscriptionRequired" && typed(mut gate, view, "a", .Viewer, "!np", 0) == ""
+    assert typed(mut gate, view, "theadmin", .Viewer, "!np", 0) == "np/np"
+}
+
+test "says nothing when the streamer switched a command off" {
+    let gate = Gate {}
+    gate.set_admins(["theadmin"])
+    let off: (str, std.json.Value) = ("commandGM", common.json.boolean(false))
+    assert typed(mut gate, channel_with([off.clone()], true, true), "a", .Moderator, "!gm", 0) == ""
+    assert typed(mut gate, channel_with([off.clone()], false, true), "a", .Moderator, "!gm", 0) == ""
+    assert typed(mut gate, channel_with([off], true, true), "theadmin", .Viewer, "!gm", 0) == "gm/gm"
+}
+
+test "reads messages" {
+    let mods = chat("hi", r#"{"isMod":true,"isSubscriber":true,"userId":"5"}"#)?
+    assert mods.role is .Moderator && mods.user_id == "5" && mods.message_id == "m1" && mods.command_id == "m2" && mods.is_staff()
+    assert chat("hi", r#"{"isBroadcaster":true,"isMod":true}"#)?.role is .Broadcaster && !chat("hi", r#"{"isSubscriber":true}"#)?.is_staff()
+    let old = Message.read([common.json.string("#a"), common.json.string("b"), common.json.string("c"), std.json.Value.parse(r#"{"channelId":"7","messageId":"m1"}"#)?])
+    assert old is .Some(one) && one.channel == "a" && one.command_id == "m1" && one.role is .Viewer
+    assert Message.read([common.json.string("a"), common.json.string("b")]) is .None
+}
+
+test "stays silent when disabled except to be enabled" {
+    let off = channel_with([("commandDisable", common.json.boolean(true))], true, true).streamer
+    assert is_silenced(off, "!np") && is_silenced(off, "!Toggle")
+    for text in ["!toggle", "!enable now", "!disable"] { assert !is_silenced(off, text) }
+    assert !is_silenced(channel_with([], true, true).streamer, "!np")
+}
+
+test "reads the required rank" {
+    let stored = common.json.string(r#"{"enabled":true,"minimumRank":"Legend","minimumRankTier":50}"#)
+    assert required_rank(channel_with([("rankOnly", stored.clone())], true, true).streamer) is .Some(rank) && rank.tier == 50.0 && rank.name == "Legend"
+    assert required_rank(channel_with([], true, true).streamer) is .None && required_rank(channel_with([("rankOnly", stored)], false, true).streamer) is .None
+}
+
+test "limits warnings" {
+    let rooms = Rooms {}
+    let command = chat("!np", "{}")?
+    assert !rooms.reports_missing(chat("hi", "{}")?, 5) && rooms.reports_missing(command, 5) && !rooms.reports_missing(command, 5 + MISSING_USER_EVERY_NS)
+    rooms.is_known("streamer")
+    assert rooms.reports_missing(command, 5 + MISSING_USER_EVERY_NS)
+    assert rooms.explains_rank("a", 5) && rooms.explains_rank("b", 5) && !rooms.explains_rank("a", 5 + RANK_WARNING_EVERY_NS) && rooms.explains_rank("a", 6 + RANK_WARNING_EVERY_NS)
+}
+
+test "lets one viewer in" {
+    let rooms = Rooms {}
+    let viewer = chat("hi", "{}")?
+    assert !rooms.was_let_in(viewer)
+    rooms.let_next_in("7")
+    assert !rooms.was_let_in(chat("hi", r#"{"isSubscriber":true}"#)?) && rooms.was_let_in(viewer) && !rooms.was_let_in(viewer)
+    assert rooms.toggle_mods_only("7") && !rooms.toggle_mods_only("7") && rooms.toggle_mods_only("7")
+}
+
+test "suspects accounts that follow within nine days and warns every five minutes" {
+    let hour: i64 = 3_600_000_000_000
+    let created = std.time.Timestamp { ns: 1_767_225_600_000_000_000 }
+    for (hours, expected) in [(2i64, true), (120i64, true), (216i64, true), (240i64, false), (-48i64, false)] {
+        assert is_suspicious(created, std.time.Timestamp { ns: created.ns + hours * hour }) == expected
+    }
+    let rooms = Rooms {}
+    assert rooms.warns_about("a", 0) is .None
+    rooms.remember_account("a", true, 0)
+    rooms.remember_account("b", false, 0)
+    assert rooms.warns_about("a", 1) == .Some(false) && rooms.warns_about("a", ALT_WARNING_EVERY_NS) == .Some(true) && rooms.warns_about("a", ALT_WARNING_EVERY_NS) == .Some(false)
+    assert rooms.warns_about("b", ALT_WARNING_EVERY_NS) == .Some(false)
+}
+
+test "decodes HTML entities" {
+    assert decode_entities("Dr. Dre &amp; Friends") == .Some("Dr. Dre & Friends") && decode_entities("Everybody&#39;s &#x26; Bad") == .Some("Everybody's & Bad")
+    assert decode_entities("&#; &#x; &#12 &amp;lt;") == .Some("&#; &#x; &#12 &lt;") && decode_entities("&#9999999;") is .None
+}
