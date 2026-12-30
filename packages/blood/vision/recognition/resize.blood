@@ -1,0 +1,209 @@
+/// `cv2.resize` of 8-bit pictures, with the fixed-point arithmetic of OpenCV.
+namespace vision.recognition
+
+@derive(Copy, Eq)
+pub enum Filter { Linear, Cubic, Lanczos4 }
+
+pub fn Image.resize(img: Image, width: u64, height: u64, filter: Filter) -> Image {
+    let data = resize_pixels(img.data, img.width, img.height, 3, width, height, filter)
+    Image { width, height, data }
+}
+
+pub fn Gray.resize(gray: Gray, width: u64, height: u64, filter: Filter) -> Gray {
+    let data = resize_pixels(gray.data, gray.width, gray.height, 1, width, height, filter)
+    Gray { width, height, data }
+}
+
+/// Where each output pixel of one direction comes from.
+priv struct Axis {
+    /// `taps` source indices for each output, inside the source.
+    from: Vec<u64>,
+    /// Their weights, in units of 1/2048.
+    weight: Vec<i32>,
+}
+
+/// `zero_outside` is how OpenCV treats the horizontal direction of a linear resize: past an edge
+/// it takes the edge pixel alone.
+priv fn axis(source: u64, target: u64, filter: Filter, zero_outside: bool) -> Axis {
+    let taps = filter.taps()
+    let scale = 1.0 / (target.to_f64() / source.to_f64())
+    let from: Vec<u64> = Vec.with_capacity<u64>(target * taps)
+    let weight: Vec<i32> = Vec.with_capacity<i32>(target * taps)
+    for out in 0..target {
+        let position = ((out.to_f64() + 0.5) * scale - 0.5).to_f32()
+        let whole = std.f64.floor(position.to_f64()).to_i64()
+        let part = position - whole.to_f32()
+        if zero_outside && filter == .Linear {
+            if whole < 0 {
+                whole = 0
+                part = 0.0f32
+            }
+            if whole >= source.to_i64() - 1 {
+                whole = source.to_i64() - 1
+                part = 0.0f32
+            }
+        }
+        let weights = filter.weights(part)
+        for tap in 0..taps {
+            let at = whole + tap.to_i64() - (taps / 2 - 1).to_i64()
+            from.push(if at < 0 { 0 } else if at >= source.to_i64() { source - 1 } else { at.to_u64() })
+            weight.push(std.f64.round_ties_even((weights[tap] * 2048.0f32).to_f64()).to_i64().to_i32())
+        }
+    }
+    Axis { from, weight }
+}
+
+priv fn Filter.taps(filter: Filter) -> u64 {
+    match filter {
+        .Linear => 2,
+        .Cubic => 4,
+        .Lanczos4 => 8,
+    }
+}
+
+/// The weights at a distance of `x` (0 to 1) past the source pixel.
+priv fn Filter.weights(filter: Filter, x: f32) -> Vec<f32> {
+    match filter {
+        .Linear => [1.0f32 - x, x],
+        .Cubic => {
+            let a = -0.75f32
+            let first = ((a * (x + 1.0f32) - 5.0f32 * a) * (x + 1.0f32) + 8.0f32 * a) * (x + 1.0f32) - 4.0f32 * a
+            let second = ((a + 2.0f32) * x - (a + 3.0f32)) * x * x + 1.0f32
+            let rest = 1.0f32 - x
+            let third = ((a + 2.0f32) * rest - (a + 3.0f32)) * rest * rest + 1.0f32
+            [first, second, third, 1.0f32 - first - second - third]
+        }
+        .Lanczos4 => lanczos4(x),
+    }
+}
+
+priv fn lanczos4(x: f32) -> Vec<f32> {
+    let s45 = 0.70710678118654752440084436210485
+    let turns = [
+        [1.0f64, 0.0f64], [0.0 - s45, 0.0 - s45], [0.0, 1.0], [s45, 0.0 - s45],
+        [-1.0, 0.0], [s45, s45], [0.0, -1.0], [0.0 - s45, s45],
+    ]
+    let quarter = 3.14159265358979323846 * 0.25
+    let start = 0.0 - (x + 3.0f32).to_f64() * quarter
+    let sine = std.f64.sin(start)
+    let cosine = std.f64.cos(start)
+    let out: Vec<f32> = []
+    let sum = 0.0f32
+    for i in 0..8u64 {
+        let distance = x + 3.0f32 - i.to_f32()
+        let value = if distance >= 0.000001f32 || distance <= -0.000001f32 {
+            let y = 0.0 - distance.to_f64() * quarter
+            ((turns[i][0] * sine + turns[i][1] * cosine) / (y * y)).to_f32()
+        } else {
+            1.0e30f32
+        }
+        sum += value
+        out.push(value)
+    }
+    let scale = 1.0f32 / sum
+    for i in 0..8u64 { out[i] = out[i] * scale }
+    out
+}
+
+priv fn resize_pixels(
+    source: [u8],
+    width: u64,
+    height: u64,
+    channels: u64,
+    to_width: u64,
+    to_height: u64,
+    filter: Filter,
+) -> Vec<u8> {
+    if filter == .Linear && width == to_width * 2 && height == to_height * 2 {
+        return halve(source, width, channels, to_width, to_height)
+    }
+    let taps = filter.taps()
+    let across = axis(width, to_width, filter, true)
+    let down = axis(height, to_height, filter, false)
+    let row = to_width * channels
+    // The horizontal pass of the source rows in use, at their index modulo `taps`.
+    let rows = Vec.filled(row * taps, 0i32)
+    let held = Vec.filled(taps, std.u64.MAX)
+    let out = Vec.filled(row * to_height, 0u8)
+    // Cubic resizing is vectorised in OpenCV, in floating point and eight values at a time.
+    let vectorised = if filter == .Cubic { row - row % 8 } else { 0 }
+    for y in 0..to_height {
+        let slots = Vec.filled(taps, 0u64)
+        for tap in 0..taps {
+            let line = down.from[y * taps + tap]
+            let slot = line % taps
+            slots[tap] = slot * row
+            if held[slot] != line {
+                held[slot] = line
+                stretch(source[line * width * channels..(line + 1) * width * channels], across, taps, channels,
+                    mut rows.slice_mut(slot * row, (slot + 1) * row))
+            }
+        }
+        let weights = down.weight[y * taps..(y + 1) * taps]
+        let line = out.slice_mut(y * row, (y + 1) * row)
+        if filter == .Linear {
+            let first = weights[0]
+            let second = weights[1]
+            for x in 0..row {
+                let upper = (first * (rows[slots[0] + x] >> 4)) >> 16
+                let lower = (second * (rows[slots[1] + x] >> 4)) >> 16
+                line[x] = byte((upper + lower + 2) >> 2)
+            }
+        } else {
+            for x in vectorised..row {
+                let sum = 0i32
+                for tap in 0..taps { sum += rows[slots[tap] + x] * weights[tap] }
+                line[x] = byte((sum + 2097152) >> 22)
+            }
+            if vectorised > 0 { cubic_column(rows, slots, weights, mut line, vectorised) }
+        }
+    }
+    out
+}
+
+priv fn cubic_column(rows: [i32], slots: [u64], weights: [i32], mut line: [u8], count: u64) {
+    let scale = 1.0f32 / 4194304.0f32
+    let b0 = weights[0].to_f32() * scale
+    let b1 = weights[1].to_f32() * scale
+    let b2 = weights[2].to_f32() * scale
+    let b3 = weights[3].to_f32() * scale
+    for x in 0..count {
+        let sum = std.f32.fma(rows[slots[0] + x].to_f32(), b0, std.f32.fma(rows[slots[1] + x].to_f32(), b1,
+            std.f32.fma(rows[slots[2] + x].to_f32(), b2, rows[slots[3] + x].to_f32() * b3)))
+        line[x] = byte(std.f64.round_ties_even(sum.to_f64()).to_i64().to_i32())
+    }
+}
+
+priv fn stretch(source: [u8], across: Axis, taps: u64, channels: u64, mut out: [i32]) {
+    let width = out.len() / channels
+    for x in 0..width {
+        for c in 0..channels {
+            let sum = 0i32
+            for tap in 0..taps {
+                sum += source[across.from[x * taps + tap] * channels + c].to_i32() * across.weight[x * taps + tap]
+            }
+            out[x * channels + c] = sum
+        }
+    }
+}
+
+/// A linear resize to exactly half the size averages each square of four pixels.
+priv fn halve(source: [u8], width: u64, channels: u64, to_width: u64, to_height: u64) -> Vec<u8> {
+    let row = width * channels
+    let out: Vec<u8> = Vec.with_capacity<u8>(to_width * to_height * channels)
+    for y in 0..to_height {
+        for x in 0..to_width {
+            for c in 0..channels {
+                let at = y * 2 * row + x * 2 * channels + c
+                let sum = source[at].to_u32() + source[at + channels].to_u32() + source[at + row].to_u32()
+                    + source[at + row + channels].to_u32()
+                out.push(((sum + 2) >> 2).to_u8())
+            }
+        }
+    }
+    out
+}
+
+fn byte(value: i32) -> u8 {
+    if value < 0 { 0u8 } else if value > 255 { 255u8 } else { value.to_u8() }
+}

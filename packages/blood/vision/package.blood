@@ -4,6 +4,8 @@ Package {
     deps: [
         Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
+    test_caps: [.Fs]
+    test_deps: [Dep { name: "image", source: .Blood }]
     ffi: Ffi {
         symbols: ["vr_*"]
         common: Link {

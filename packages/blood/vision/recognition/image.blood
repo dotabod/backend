@@ -1,4 +1,5 @@
-/// Pictures in memory, and the image operations of OpenCV that recognition needs.
+/// Pictures in memory, and the pixel operations of OpenCV 4.11 that recognition needs. Each gives
+/// the same 8-bit values as OpenCV.
 namespace vision.recognition
 
 /// A picture of 8-bit pixels in blue, green, red order, row after row without gaps. It is what a
@@ -14,4 +15,222 @@ pub fn Image.new(width: u64, height: u64, move data: Vec<u8>) -> Image
     requires data.len() == width * height * 3
 {
     Image { width, height, data }
+}
+
+/// A picture with one value for each pixel.
+pub struct Gray {
+    pub width: u64,
+    pub height: u64,
+    pub data: Vec<u8>,
+}
+
+/// A black picture.
+pub fn Image.blank(width: u64, height: u64) -> Image {
+    Image { width, height, data: Vec.filled(width * height * 3, 0u8) }
+}
+
+/// A copy of a rectangle, cut off at the right and bottom edges like a NumPy slice.
+pub fn Image.crop(img: Image, x: u64, y: u64, width: u64, height: u64) -> Image {
+    let left = min_u64(x, img.width)
+    let top = min_u64(y, img.height)
+    let wide = min_u64(width, img.width - left)
+    let high = min_u64(height, img.height - top)
+    let data: Vec<u8> = Vec.with_capacity<u8>(wide * high * 3)
+    for row in top..top + high {
+        let at = (row * img.width + left) * 3
+        for byte in img.data[at..at + wide * 3] { data.push(byte) }
+    }
+    Image { width: wide, height: high, data }
+}
+
+/// `cv2.cvtColor` with `COLOR_BGR2GRAY`.
+pub fn Image.gray(img: Image) -> Gray {
+    let data: Vec<u8> = Vec.with_capacity<u8>(img.width * img.height)
+    for at in 0..img.width * img.height {
+        let blue = img.data[at * 3].to_u32()
+        let green = img.data[at * 3 + 1].to_u32()
+        let red = img.data[at * 3 + 2].to_u32()
+        data.push(((blue * 3735 + green * 19235 + red * 9798 + 16384) >> 15).to_u8())
+    }
+    Gray { width: img.width, height: img.height, data }
+}
+
+/// `adjust_levels`: stretches the range between two levels over 0 to 255, then applies a gamma.
+/// The arithmetic is in 32 bits, as NumPy does it.
+pub fn Gray.adjust_levels(gray: Gray, black: f32, white: f32, gamma: f32) -> Gray {
+    let scale = 255.0f32 / (white - black)
+    let exponent = 1.0f32 / gamma
+    let table = Vec.filled(256, 0u8)
+    for value in 0..256u64 {
+        let stretched = clamp_f32((value.to_f32() - black) * scale, 0.0f32, 255.0f32)
+        let curved = std.f32.pow(stretched / 255.0f32, exponent) * 255.0f32
+        table[value] = clamp_f32(curved, 0.0f32, 255.0f32).to_u8()
+    }
+    gray.mapped(table)
+}
+
+/// `cv2.threshold` with `THRESH_BINARY`, or `THRESH_BINARY_INV` if `inverted`.
+pub fn Gray.threshold(gray: Gray, level: u8, inverted: bool) -> Gray {
+    let table = Vec.filled(256, 0u8)
+    for value in 0..256u64 {
+        table[value] = if (value > level.to_u64()) != inverted { 255u8 } else { 0u8 }
+    }
+    gray.mapped(table)
+}
+
+/// `cv2.bitwise_not`.
+pub fn Gray.invert(gray: Gray) -> Gray {
+    let table = Vec.filled(256, 0u8)
+    for value in 0..256u64 { table[value] = (255 - value).to_u8() }
+    gray.mapped(table)
+}
+
+priv fn Gray.mapped(gray: Gray, table: [u8]) -> Gray {
+    let data: Vec<u8> = Vec.with_capacity<u8>(gray.data.len())
+    for value in gray.data { data.push(table[value.to_u64()]) }
+    Gray { width: gray.width, height: gray.height, data }
+}
+
+/// `cv2.convertScaleAbs` with an alpha of 1.5 and no offset.
+pub fn brighten(pixels: [u8]) -> Vec<u8> {
+    let table = Vec.filled(256, 0u8)
+    for value in 0..256u64 {
+        let scaled = std.f64.round_ties_even(value.to_f64() * 1.5)
+        table[value] = if scaled > 255.0 { 255u8 } else { scaled.to_u8() }
+    }
+    let out: Vec<u8> = Vec.with_capacity<u8>(pixels.len())
+    for value in pixels { out.push(table[value.to_u64()]) }
+    out
+}
+
+/// `cv2.GaussianBlur` of an 8-bit colour picture with a 5 by 5 kernel: weights 1, 4, 6, 4, 1 in
+/// each direction, and the border mirrored without repeating the edge pixel.
+@overflow(wrap)
+pub fn Image.blur5(img: Image) -> Image {
+    let row = img.width * 3
+    // The horizontal pass, exact in 16 bits.
+    let across = Vec.filled(row * img.height, 0u16)
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let at = x.to_i64()
+            let a = mirrored(at - 2, img.width)
+            let b = mirrored(at - 1, img.width)
+            let d = mirrored(at + 1, img.width)
+            let e = mirrored(at + 2, img.width)
+            let line = y * row
+            for c in 0..3u64 {
+                across[line + x * 3 + c] = img.data[line + a * 3 + c].to_u16()
+                    + 4 * img.data[line + b * 3 + c].to_u16()
+                    + 6 * img.data[line + x * 3 + c].to_u16()
+                    + 4 * img.data[line + d * 3 + c].to_u16()
+                    + img.data[line + e * 3 + c].to_u16()
+            }
+        }
+    }
+    let data = Vec.filled(row * img.height, 0u8)
+    for y in 0..img.height {
+        let at = y.to_i64()
+        let a = mirrored(at - 2, img.height) * row
+        let b = mirrored(at - 1, img.height) * row
+        let d = mirrored(at + 1, img.height) * row
+        let e = mirrored(at + 2, img.height) * row
+        for x in 0..row {
+            let sum = across[a + x].to_u32() + 4 * across[b + x].to_u32() + 6 * across[y * row + x].to_u32()
+                + 4 * across[d + x].to_u32() + across[e + x].to_u32()
+            data[y * row + x] = ((sum + 128) >> 8).to_u8()
+        }
+    }
+    Image { width: img.width, height: img.height, data }
+}
+
+/// An index outside `0..size`, mirrored back into it (`BORDER_REFLECT_101`).
+fn mirrored(at: i64, size: u64) -> u64 {
+    if size == 1 { return 0 }
+    let last = size.to_i64() - 1
+    let i = at
+    while i < 0 || i > last {
+        if i < 0 { i = 0 - i }
+        if i > last { i = 2 * last - i }
+    }
+    i.to_u64()
+}
+
+/// The half of the Gaussian kernel of 33 weights that `cv2.GaussianBlur` uses for a sigma of 4,
+/// from the centre outwards.
+priv const GAUSS4: [f32; 17] = [
+    0.09973909705877304f32, 0.09667044878005981f32, 0.08801944553852081f32, 0.07528702169656754f32,
+    0.06049482151865959f32, 0.04566388577222824f32, 0.032380543649196625f32, 0.02157009392976761f32,
+    0.013498219661414623f32, 0.007935193367302418f32, 0.004382230341434479f32, 0.0022734710946679115f32,
+    0.0011080013355240226f32, 0.0005072799394838512f32, 0.0002181783929700032f32,
+    0.00008815203909762204f32, 0.00003345874210936017f32,
+]
+
+/// `cv2.GaussianBlur` with a sigma of 4 on 32-bit values.
+pub fn blur_sigma4(values: [f32], width: u64, height: u64) -> Vec<f32> {
+    let across = Vec.filled(width * height, 0.0f32)
+    for y in 0..height {
+        for x in 0..width {
+            let sum = 0.0f32
+            for k in 0..33u64 {
+                let from = mirrored(x.to_i64() + k.to_i64() - 16, width)
+                sum += GAUSS4[if k < 16 { 16 - k } else { k - 16 }] * values[y * width + from]
+            }
+            across[y * width + x] = sum
+        }
+    }
+    let out = Vec.filled(width * height, 0.0f32)
+    for y in 0..height {
+        for x in 0..width {
+            let sum = GAUSS4[0] * across[y * width + x]
+            for k in 1..17u64 {
+                let below = mirrored(y.to_i64() + k.to_i64(), height)
+                let above = mirrored(y.to_i64() - k.to_i64(), height)
+                sum += GAUSS4[k] * (across[below * width + x] + across[above * width + x])
+            }
+            out[y * width + x] = sum
+        }
+    }
+    out
+}
+
+/// Hue (0 to 179), saturation and value of each pixel, as `cv2.cvtColor` with `COLOR_BGR2HSV`.
+pub fn Image.hsv(img: Image) -> Vec<u8> {
+    let saturation = Vec.filled(256, 0i32)
+    let hue = Vec.filled(256, 0i32)
+    for i in 1..256u64 {
+        saturation[i] = std.f64.round_ties_even(1044480.0 / i.to_f64()).to_i64().to_i32()
+        hue[i] = std.f64.round_ties_even(737280.0 / (6.0 * i.to_f64())).to_i64().to_i32()
+    }
+    let out = Vec.filled(img.data.len(), 0u8)
+    for at in 0..img.width * img.height {
+        let b = img.data[at * 3].to_i32()
+        let g = img.data[at * 3 + 1].to_i32()
+        let r = img.data[at * 3 + 2].to_i32()
+        let value = max_i32(b, max_i32(g, r))
+        let spread = value - min_i32(b, min_i32(g, r))
+        let s = (spread * saturation[value.to_u64()] + 2048) >> 12
+        let turn = if value == r {
+            g - b
+        } else if value == g {
+            b - r + 2 * spread
+        } else {
+            r - g + 4 * spread
+        }
+        let h = (turn * hue[spread.to_u64()] + 2048) >> 12
+        if h < 0 { h += 180 }
+        out[at * 3] = h.to_u8()
+        out[at * 3 + 1] = s.to_u8()
+        out[at * 3 + 2] = value.to_u8()
+    }
+    out
+}
+
+fn min_u64(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
+
+priv fn min_i32(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+
+priv fn max_i32(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
+
+priv fn clamp_f32(x: f32, low: f32, high: f32) -> f32 {
+    if x < low { low } else if x > high { high } else { x }
 }

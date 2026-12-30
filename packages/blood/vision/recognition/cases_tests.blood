@@ -1,0 +1,52 @@
+/// Reads the cases that `tests/port_cases/record.py` recorded from the Python service.
+namespace vision.recognition
+
+fn case_json(name: str) -> std.json.Value needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("../vision-rs/data/$name") ?? "{}"
+    std.json.Value.parse(text) ?? .Null
+}
+
+/// The member `key`, or `Null`.
+fn member(value: std.json.Value, key: str) -> std.json.Value { value.get(key) ?? .Null }
+
+/// The element `at`, or `Null`.
+fn item(value: std.json.Value, at: u64) -> std.json.Value { value.at(at) ?? .Null }
+
+fn text_of(value: std.json.Value) -> str { value.as_str() ?? "" }
+
+fn number_of(value: std.json.Value) -> f64 { value.as_f64() ?? std.f64.NAN }
+
+fn integer_of(value: std.json.Value) -> u64 { value.as_u64() ?? std.u64.MAX }
+
+fn read_png(name: str) -> image.Image needs { std.sys.Fs } {
+    let bytes = std.sys.Fs.read_regular_bounded("../vision-rs/data/$name", 20000000) ?? std.bytes.Bytes.new()
+    image.png_decode(bytes.view_of(), image.Caps.default(), .Libpng) ?? image.Image { w: 0, h: 0, pixels: [] }
+}
+
+fn case_image(name: str) -> Image needs { std.sys.Fs } {
+    let png = read_png(name)
+    let data: Vec<u8> = []
+    for at in 0..png.w.to_u64() * png.h.to_u64() {
+        data.push(png.pixels[at * 4 + 2])
+        data.push(png.pixels[at * 4 + 1])
+        data.push(png.pixels[at * 4])
+    }
+    Image.new(png.w.to_u64(), png.h.to_u64(), data)
+}
+
+fn case_gray(name: str) -> Gray needs { std.sys.Fs } {
+    let png = read_png(name)
+    let data: Vec<u8> = []
+    for at in 0..png.w.to_u64() * png.h.to_u64() { data.push(png.pixels[at * 4]) }
+    Gray { width: png.w.to_u64(), height: png.h.to_u64(), data }
+}
+
+/// How many bytes differ, or the difference of the lengths.
+fn differing(got: [u8], want: [u8]) -> u64 {
+    if got.len() != want.len() { return 1000000000 }
+    let count: u64 = 0
+    for at in 0..got.len() {
+        if got[at] != want[at] { count += 1 }
+    }
+    count
+}
