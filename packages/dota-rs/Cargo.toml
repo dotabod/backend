@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 fixed_decimal = "0.7"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 icu_locale_core = "2"
 icu_plurals = "2"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
@@ -18,6 +19,7 @@ serde = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 socketioxide = { version = "0.19", features = ["extensions"] }
 tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 tower-http = { version = "0.6", features = ["cors"] }
 
 [dev-dependencies]

@@ -95,12 +95,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: git diff --exit-code Cargo.lock
       - uses: ./.github/actions/setup
-      - name: Connect the Socket.IO client that overlays use
+      - name: Test sockets against the JavaScript Socket.IO client and server
         working-directory: .
-        run: pnpm exec vitest run rust-overlay
+        run: pnpm exec vitest run rust-overlay rust-socket-client
         env:
           # Built by cargo test.
           RUST_OVERLAY_SERVER: ${{ github.workspace }}/packages/dota-rs/target/debug/examples/overlay_server
+          RUST_SOCKET_PROBE: ${{ github.workspace }}/packages/dota-rs/target/debug/examples/socket_probe
 
   dota-rust-resources:
     if: github.event_name == 'workflow_dispatch' && inputs.compare_dota_rust
