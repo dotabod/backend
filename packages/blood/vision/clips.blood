@@ -1,0 +1,551 @@
+/// Twitch clips: what `clip_utils.py` does, with the same requests, retries and fallbacks.
+namespace vision.clips
+
+const CLIENT_ID: str = "kimne78kx3ncx6brgo4mv6wki5h1ko"
+const USER_AGENT: str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+const QUERY: str = "query VideoAccessToken_Clip($$slug: ID!) { clip(slug: $$slug) { id playbackAccessToken(params: {platform: \"web\", playerBackend: \"mediaplayer\", playerType: \"site\"}) { signature value } videoQualities { sourceURL quality frameRate } durationSeconds title broadcaster { displayName } createdAt } }"
+/// Larger than any clip, so that downloads are not cut off.
+const MAX_CLIP_BYTES: u64 = 1_073_741_824
+
+pub struct Source {
+    pub gql_url: str,
+    /// Holds clips, and frames in `frames/`.
+    pub temp: str,
+    /// The system's directory for files that are removed at once.
+    pub scratch: str,
+    /// Wait before the second lookup. Later waits grow from it.
+    pub retry_delay_ms: u64 = 2_000,
+}
+
+pub struct Clip {
+    pub id: str,
+    pub url: str,
+    pub download_url: str,
+    pub duration: f64,
+    pub broadcaster: std.json.Value,
+    /// The rendition that is downloaded.
+    pub quality: std.json.Value,
+}
+
+/// The message is what Python's exception says where callers look at it.
+pub struct Failed { pub message: str }
+
+/// The clip ID in a `clips.twitch.tv` address.
+pub fn clip_id(url: str) -> Option<str> {
+    let host = "clips.twitch.tv/"
+    let rest = url.clone()
+    loop {
+        let .Ok(at) = try rest.find(host) else { return .None }
+        rest = rest[at + host.len()..rest.len()].clone()
+        let end = rest.len()
+        for (at, c) in std.text.char_indices(rest) {
+            if c == '/' || is_space(c) {
+                end = at
+                break
+            }
+        }
+        let slug = rest[0..end].clone()
+        if slug.len() == 0 || slug.starts_with("-") { continue }
+        // A dash counts as part of the ID only when something follows it.
+        if slug.ends_with("-") && (try slug.find("-")) is .Ok(dash) {
+            if dash + 1 == slug.len() { return .Some(slug[0..dash].clone()) }
+        }
+        return .Some(slug)
+    }
+}
+
+/// `\s` of Python's regular expressions.
+fn is_space(n: u32) -> bool {
+    n == 32 || (n >= 9 && n <= 13) || (n >= 28 && n <= 31) || n == 133 || n == 160 || n == 5760
+        || (n >= 8192 && n <= 8202) || n == 8232 || n == 8233 || n == 8239 || n == 8287 || n == 12288
+}
+
+/// `urllib.parse.quote`.
+pub fn quote(text: str) -> str {
+    let hex = "0123456789ABCDEF"
+    let out: Vec<u8> = []
+    for byte in std.bytes.of_str(text) {
+        let c = byte
+        let kept = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+            || c == '_' || c == '.' || c == '-' || c == '~' || c == '/'
+        if kept {
+            out.push(c)
+        } else {
+            out.push('%')
+            out.push(std.bytes.of_str(hex)[(c >> 4).to_u64()])
+            out.push(std.bytes.of_str(hex)[(c & 15).to_u64()])
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Looks the clip up and picks a rendition that exists, waiting for Twitch to catch up.
+pub fn details(source: Source, url: str, max_retries: u64) -> Clip
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+    fails { Failed }
+{
+    let .Some(id) = clip_id(url) else { fail Failed { message: "Could not extract clip ID from URL: $url" } }
+    let delay = source.retry_delay_ms
+    let attempt: u64 = 0
+    loop {
+        attempt += 1
+        vision.log.info("clip_utils", "Sending GQL request for clip: $id (attempt $attempt/$max_retries)")
+        match try lookup(source, url, id) {
+            .Ok(.Some(clip)) => return clip,
+            .Ok(.None) => {
+                if attempt >= max_retries {
+                    let message = "Could not obtain playback token or video qualities for clip: $id"
+                    vision.log.error("clip_utils", "Error getting clip details using API", message)
+                    fail Failed { message }
+                }
+                vision.log.info("clip_utils", "Clip may be newly created, waiting $delay ms before retry $attempt/$max_retries")
+                wait(delay)
+                delay = delay * 3 / 2
+            },
+            .Err(failed) => {
+                if attempt >= max_retries {
+                    vision.log.error("clip_utils", "Error getting clip details using API", failed.message)
+                    fail failed
+                }
+                vision.log.warn("clip_utils", "Error on attempt $attempt/$max_retries: ${failed.message}. Waiting $delay ms before retry.")
+                wait(delay)
+                // The wait stays near 15 seconds, so that ten attempts take about two minutes.
+                delay = delay * 3 / 2
+                let longest = source.retry_delay_ms * 15 / 2
+                if delay > longest { delay = longest }
+            },
+        }
+    }
+}
+
+fn wait(ms: u64) needs { std.tasks.Tasks } {
+    // Cancelled only while shutting down, where not waiting is right.
+    let _ = try std.tasks.sleep(std.time.millis(ms.to_i64()))
+}
+
+/// `None` while Twitch has the clip but not yet its token or renditions.
+fn lookup(source: Source, url: str, id: str) -> Option<Clip>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio }
+    fails { Failed }
+{
+    let body = common.json.object([
+        ("operationName", common.json.string("VideoAccessToken_Clip")),
+        ("query", common.json.string(QUERY)),
+        ("variables", common.json.object([("slug", common.json.string(id))])),
+    ]).encode()
+    let request = try {
+        http.ClientRequest.post(source.gql_url)
+            .with_header("Client-ID", CLIENT_ID)?
+            .with_header("User-Agent", USER_AGENT)?
+            .with_json_body(body)
+    } catch {
+        _ => fail Failed { message: "Invalid request header" },
+    }
+    let response = try { http.Client.execute(request)? } catch {
+        error => fail Failed { message: describe(error) },
+    }
+    if response.status >= 400 { fail Failed { message: "${response.status} Error from the clip lookup" } }
+    let .Ok(data) = try std.json.Value.parse(std.text.from_utf8_lossy(response.body)) else {
+        fail Failed { message: "The clip lookup did not answer with JSON" }
+    }
+    let not_found = "Clip not found or inaccessible: $id"
+    if !data.is_object() { fail Failed { message: "Unexpected answer from the clip lookup" } }
+    if !vision.pyjson.has(data, "data") { fail Failed { message: not_found } }
+    let inner = vision.pyjson.get(data, "data")
+    if !inner.is_object() { fail Failed { message: "Unexpected answer from the clip lookup" } }
+    let clip = vision.pyjson.get(inner, "clip")
+    if !vision.pyjson.truthy(clip) { fail Failed { message: not_found } }
+
+    let token = vision.pyjson.get(clip, "playbackAccessToken")
+    let renditions = vision.pyjson.get(clip, "videoQualities")
+    if !vision.pyjson.truthy(token) || !vision.pyjson.truthy(renditions) {
+        vision.log.warn("clip_utils", "Missing playback token or qualities for clip: $id")
+        return .None
+    }
+    let (download_url, quality) = resolve(renditions, token)?
+
+    let broadcaster = std.json.Value.Null
+    if vision.pyjson.has(clip, "broadcaster") {
+        let who = vision.pyjson.get(clip, "broadcaster")
+        if !who.is_object() { fail Failed { message: "The clip has no broadcaster" } }
+        broadcaster = vision.pyjson.get(who, "displayName")
+    }
+    .Some(Clip {
+        id: id.clone(),
+        url: url.clone(),
+        download_url,
+        duration: vision.pyjson.get(clip, "durationSeconds").as_f64() ?? 0.0,
+        broadcaster,
+        quality,
+    })
+}
+
+/// The first rendition the CDN has, because Twitch also lists ones that were never made.
+fn resolve(renditions: std.json.Value, token: std.json.Value) -> (str, std.json.Value)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio }
+    fails { Failed }
+{
+    let .Some(value) = vision.pyjson.get(token, "value").as_str() else { fail Failed { message: "The clip token has no value" } }
+    let .Some(signature) = vision.pyjson.get(token, "signature").as_str() else { fail Failed { message: "The clip token has no signature" } }
+    let signed = "?token=${quote(value)}&sig=$signature"
+
+    let candidates: Vec<(str, std.json.Value)> = []
+    for rendition in common.json.items(renditions) {
+        if vision.pyjson.get(rendition, "sourceURL").as_str() is .Some(address) {
+            if address.starts_with("http") { candidates.push(("$address$signed", vision.pyjson.get(rendition, "quality"))) }
+        }
+    }
+    // The token's own address is the one that is certain to exist.
+    match try std.json.Value.parse(value) {
+        .Ok(claims) => if vision.pyjson.get(claims, "clip_uri").as_str() is .Some(address) {
+            if address.starts_with("http") {
+                let fallback = "$address$signed"
+                let listed = false
+                for i in 0..candidates.len() { if candidates[i].0 == fallback { listed = true } }
+                if !listed { candidates.push((fallback, quality_in(address))) }
+            }
+        },
+        .Err(_) => vision.log.warn("clip_utils", "Could not parse clip_uri from token value"),
+    }
+    if candidates.len() == 0 { fail Failed { message: "No valid sourceURL or clip_uri available for clip" } }
+
+    for i in 0..candidates.len() {
+        let quality = candidates[i].1.encode()
+        let timeout = http.ClientTimeout { connect_ms: 10_000, headers_ms: 10_000, total_ms: 30_000, idle_ms: 10_000 }
+        match try open(candidates[i].0, "bytes=0-0", timeout) {
+            .Ok(response) => {
+                let (status, _headers, body) = http.OpenedResponse.into_parts(move response)
+                close(move body)
+                if status == 404 {
+                    vision.log.warn("clip_utils", "Rendition missing (404) for quality $quality, trying next candidate")
+                    continue
+                }
+                vision.log.info("clip_utils", "Resolved available download URL at quality $quality (status $status)")
+                return (candidates[i].0.clone(), candidates[i].1.clone())
+            },
+            .Err(failed) => vision.log.warn("clip_utils", "Probe failed for quality $quality: ${failed.message}; trying next candidate"),
+        }
+    }
+    fail Failed { message: "Clip renditions not yet available (all candidates returned 404); clip is likely still transcoding" }
+}
+
+/// The number in `/720/index.mp4`.
+fn quality_in(address: str) -> std.json.Value {
+    let parts = address.split("/")
+    for i in 1..parts.len() {
+        if !parts[i].starts_with("index.mp4") { continue }
+        let number = parts[i - 1].clone()
+        if digits(number) { return common.json.string(number) }
+    }
+    std.json.Value.Null
+}
+
+fn digits(text: str) -> bool {
+    for byte in std.bytes.of_str(text) {
+        if byte < '0' || byte > '9' { return false }
+    }
+    text.len() > 0
+}
+
+/// The error without the address, which carries the clip's access token.
+fn describe(error: http.ClientError) -> str {
+    match error {
+        http.ClientError.Request { kind, .. } => "$kind",
+        http.ClientError.Response { status, kind, .. } => "$kind (status $status)",
+    }
+}
+
+fn open(url: str, range: str, timeout: http.ClientTimeout) -> http.OpenedResponse
+    needs { http.Client }
+    fails { Failed }
+{
+    let request = try {
+        let request = http.ClientRequest.get(url).with_header("User-Agent", USER_AGENT)?
+        if range.len() == 0 { move request } else { request.with_header("Range", range)? }
+    } catch {
+        _ => fail Failed { message: "Invalid request header" },
+    }
+    try {
+        http.Client.open(request.with_timeout(timeout).with_max_response_bytes(MAX_CLIP_BYTES))?
+    } catch {
+        error => fail Failed { message: describe(error) },
+    }
+}
+
+fn close(move body: http.BodyHandle) needs { http.Client } {
+    // The connection is thrown away when this fails, which is all there is to do.
+    let _ = try http.Client.close_body(move body)
+}
+
+/// Writes the rest of a response to `path`.
+fn save(mut body: http.BodyHandle, path: str) needs { http.Client, std.sys.Fs } fails { Failed } {
+    let file = try { std.sys.Fs.open(path, .Truncate)? } catch {
+        _ => fail Failed { message: "Could not create $path" },
+    }
+    let written = try copy(mut body, file)
+    let closed = try std.sys.Fs.close(move file)
+    written?
+    if closed is .Err(_) { fail Failed { message: "Could not write $path" } }
+}
+
+fn copy(mut body: http.BodyHandle, file: std.os.Fd) needs { http.Client, std.sys.Fs } fails { Failed } {
+    loop {
+        let chunk = try { http.Client.read_body(mut body, 65_536)? } catch {
+            error => fail Failed { message: describe(error) },
+        }
+        try { std.sys.Fs.write_all(file, chunk.data)? } catch {
+            _ => fail Failed { message: "Could not write the download" },
+        }
+        if chunk.done { return }
+    }
+}
+
+/// Fetches into `path` and gives the status. With `checked`, an error status writes nothing and fails.
+fn fetch(url: str, range: str, path: str, checked: bool) -> u16
+    needs { http.Client, std.sys.Fs }
+    fails { Failed }
+{
+    // No limit on the whole download, only on each wait.
+    let timeout = http.ClientTimeout { connect_ms: 30_000, headers_ms: 30_000, total_ms: 0, idle_ms: 30_000 }
+    let (status, _headers, body) = http.OpenedResponse.into_parts(open(url, range, timeout)?)
+    if checked && status >= 400 {
+        close(move body)
+        fail Failed { message: "$status Error while downloading the clip" }
+    }
+    let saved = try save(mut body, path)
+    close(move body)
+    saved?
+    status
+}
+
+fn present(path: str) -> bool needs { std.sys.Fs } {
+    (try std.sys.Fs.exists(path)).ok() ?? false
+}
+
+fn discard(path: str) needs { std.sys.Fs } {
+    // Already gone, or left for the sweeper of temp files.
+    let _ = try std.sys.Fs.remove(path)
+}
+
+fn random_name() -> str needs { std.sys.Random } {
+    // A name without randomness would be shared, and one download would overwrite another.
+    let bytes = std.sys.Random.bytes(16) ?? []
+    assert bytes.len() == 16
+    std.enc.hex_str(bytes)
+}
+
+fn frames_dir(source: Source) -> str needs { std.sys.Fs } fails { Failed } {
+    let dir = "${source.temp}/frames"
+    try { std.sys.Fs.make_dir_all(dir)? } catch {
+        _ => fail Failed { message: "Could not create $dir" },
+    }
+    dir
+}
+
+/// The ID can come from a request, so a file named after it must stay in its directory.
+fn plain_name(id: str) -> bool {
+    for byte in std.bytes.of_str(id) {
+        if byte == '/' || byte == 0 { return false }
+    }
+    true
+}
+
+/// The whole clip on disk. A file at the final path is always complete.
+pub fn download(source: Source, clip: Clip) -> str
+    needs { http.Client, std.sys.Fs, std.sys.Random, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    fails { Failed }
+{
+    if !plain_name(clip.id) { fail Failed { message: "Invalid clip ID" } }
+    let path = "${source.temp}/${clip.id}.mp4"
+    if present(path) {
+        vision.log.info("clip_utils", "Clip already exists at $path, skipping download")
+        return path
+    }
+    // It ends in `.mp4` so that the sweeper removes what a crash leaves behind.
+    let partial = "${source.temp}/${random_name()}.part.mp4"
+    vision.log.info("clip_utils", "Downloading clip to $path")
+    let done = try {
+        let _ = fetch(clip.download_url, "", partial, true)?
+        try { std.sys.Fs.rename(partial, path)? } catch {
+            _ => fail Failed { message: "Could not rename the download to $path" },
+        }
+    }
+    if done is .Err(failed) {
+        discard(partial)
+        vision.log.error("clip_utils", "Error downloading clip", failed.message)
+        fail failed
+    }
+    path
+}
+
+/// One frame every `interval` seconds, counted back from the end. Frames of an earlier call are
+/// reused.
+pub fn extract_frames(source: Source, video_path: str, quality: std.json.Value, interval: u64) -> Vec<str>
+    needs { vision.media.Media, std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    fails { Failed }
+{
+    let dir = frames_dir(source)?
+    let parts = video_path.split("/")
+    let id = parts[parts.len() - 1].split(".")[0].clone()
+    let prefix = "${id}_frame_"
+
+    let existing: Vec<str> = []
+    for entry in (try std.sys.Fs.list(dir)).ok() ?? [] {
+        if entry.name.starts_with(prefix) && entry.name.ends_with(".jpg") { existing.push("$dir/${entry.name}") }
+    }
+    if existing.len() > 0 {
+        existing.sort()
+        vision.log.info("clip_utils", "Found ${existing.len()} existing frames for this clip, reusing them")
+        return existing
+    }
+
+    let .Some(video) = vision.media.Video.open(video_path) else {
+        let message = "Could not open video file: $video_path"
+        vision.log.error("clip_utils", "Error extracting frames", message)
+        fail Failed { message }
+    }
+    let fps = video.fps()
+    let duration = if fps > 0.0 { video.frame_count().to_f64() / fps } else { 0.0 }
+    let full_size = quality.as_str() is .Some("1080")
+
+    let times: Vec<f64> = []
+    let time = duration
+    while time >= 0.0 {
+        times.push(time)
+        time -= interval.to_f64()
+    }
+    vision.log.info("clip_utils", "Extracting ${times.len()} frames")
+
+    let paths: Vec<str> = []
+    for i in 0..times.len() {
+        let time = times[times.len() - 1 - i]
+        video.seek((time * fps).to_i64())
+        let .Some(frame) = video.read() else {
+            vision.log.warn("clip_utils", "Could not read frame at timestamp ${time}s")
+            continue
+        }
+        let frame = if full_size { move frame } else { vision.media.resize(move frame, 1920, 1080) }
+        let number = "$i"
+        let path = "$dir/$prefix${padded(number)}.jpg"
+        if !vision.media.write_jpeg(path, frame) {
+            vision.log.warn("clip_utils", "Failed to save frame at $path")
+            continue
+        }
+        paths.push(path)
+    }
+    video.close()
+    if paths.len() == 0 { vision.log.error("clip_utils", "No frames were successfully extracted", "") }
+    paths
+}
+
+/// `{:05d}`.
+fn padded(number: str) -> str {
+    if number.len() >= 5 { number.clone() } else { "${"00000"[number.len()..5]}$number" }
+}
+
+/// The first frame of the clip as a 1080p picture, downloading as little of the clip as works.
+pub fn single_frame(source: Source, clip: Clip) -> str
+    needs { http.Client, vision.media.Media, std.sys.Fs, std.sys.Random, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    fails { Failed }
+{
+    if !plain_name(clip.id) { fail Failed { message: "Invalid clip ID" } }
+    let path = "${frames_dir(source)?}/${clip.id}.jpg"
+    if present(path) {
+        vision.log.info("clip_utils", "Frame already exists at $path, reusing it")
+        return path
+    }
+    vision.log.info("clip_utils", "Fetching single frame at timestamp 0s from clip ${clip.id}")
+
+    let temp = "${source.scratch}/tmp${random_name()}.mp4"
+    let saved = try first_frame(clip.download_url, temp, path)
+    discard(temp)
+    if saved is .Err(failed) {
+        vision.log.error("clip_utils", "Error extracting single frame", failed.message)
+        fail failed
+    }
+    path
+}
+
+
+fn first_frame(url: str, temp: str, path: str)
+    needs { http.Client, vision.media.Media, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { Failed }
+{
+    if fetch(url, "bytes=0-524287", temp, false)? != 206 {
+        vision.log.warn("clip_utils", "Server doesn't support range requests. Falling back to alternative method.")
+        let _ = fetch(url, "bytes=0-5242879", temp, false)?
+    }
+
+    // More of the file, until it opens or gives a frame. The last resort is all of it.
+    let whole = false
+    match probe(temp) {
+        .Frame(picture) => return save_picture(path, move picture)?,
+        .NoFrame => {
+            vision.log.info("clip_utils", "Header downloaded but can't read frames yet, downloading more data from beginning")
+            let _ = fetch(url, "bytes=0-10485760", temp, false)?
+            if probe(temp) is .Frame(picture) { return save_picture(path, move picture)? }
+            whole = true
+        },
+        .Unopened => {
+            vision.log.warn("clip_utils", "Couldn't open video with header only, downloading more data")
+            let _ = fetch(url, "bytes=0-10485759", temp, false)?
+            if !opens(temp) {
+                vision.log.warn("clip_utils", "Still couldn't open video, attempting one final approach")
+                let _ = fetch(url, "bytes=0-20971519", temp, false)?
+                whole = !opens(temp)
+            }
+        },
+    }
+    if whole {
+        vision.log.warn("clip_utils", "Optimized approaches failed. Downloading entire clip as last resort.")
+        let _ = fetch(url, "", temp, true)?
+    }
+
+    let .Some(video) = vision.media.Video.open(temp) else {
+        fail Failed { message: "Could not open video file even after downloading the entire clip: $temp" }
+    }
+    let frame = video.read()
+    if frame is .None {
+        vision.log.warn("clip_utils", "Could not read first frame, trying alternate frames")
+        for position in [1i64, 5, 10, 30] {
+            video.seek(position)
+            frame = video.read()
+            if frame is .Some(_) { break }
+        }
+    }
+    video.close()
+    let .Some(picture) = move frame else { fail Failed { message: "Could not read any frames from the video" } }
+    save_picture(path, move picture)?
+}
+
+/// How far the file on disk gets.
+enum Probe {
+    Unopened,
+    NoFrame,
+    Frame(vision.recognition.Image),
+}
+
+fn probe(path: str) -> Probe needs { vision.media.Media } {
+    let .Some(video) = vision.media.Video.open(path) else { return .Unopened }
+    let frame = video.read()
+    video.close()
+    match move frame {
+        .Some(picture) => .Frame(move picture),
+        .None => .NoFrame,
+    }
+}
+
+fn opens(path: str) -> bool needs { vision.media.Media } {
+    let .Some(video) = vision.media.Video.open(path) else { return false }
+    video.close()
+    true
+}
+
+fn save_picture(path: str, move picture: vision.recognition.Image)
+    needs { vision.media.Media, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { Failed }
+{
+    let picture = vision.media.resize(move picture, 1920, 1080)
+    if !vision.media.write_jpeg(path, picture) { fail Failed { message: "Failed to save frame to $path" } }
+    vision.log.info("clip_utils", "Successfully extracted first frame to $path")
+}
