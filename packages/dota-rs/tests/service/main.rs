@@ -3,4 +3,5 @@
 mod background;
 mod database;
 mod redis;
+mod server;
 mod verification;

@@ -19,6 +19,7 @@ pub mod process;
 pub mod reminders;
 pub mod roster;
 pub mod scheduled;
+pub mod server;
 pub mod session;
 pub mod settings;
 pub mod setup_signals;
