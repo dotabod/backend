@@ -1,23 +1,31 @@
 /// Takes packets from Dota. Port of `validate-token.ts` and `event-handler.ts`.
 namespace dota
 
-/// Whose packet it is. `Err` holds the answer for one without a usable token.
-priv fn token_of(doc: std.json.Doc) -> Result<str, PacketReply> {
-    let auth = doc.root().get("auth") ?? return .Err(.Invalid)
-    let token = auth.get("token") ?? return .Err(.Invalid)
-    if token.as_str() is .Some(text) { return if text.len() > 0 { .Ok(text) } else { .Err(.Invalid) } }
-    // Missing, null and 0 are on Node's list of blocked tokens. Other types are not.
-    .Err(if token.is_null() || token.as_f64() == .Some(0.0) { .Invalid } else { .Missing })
+/// Whose packet it is.
+pub enum Sender {
+    User { token: str },
+    /// Missing, empty, null and 0 are on Node's list of blocked tokens.
+    Nobody,
+    /// Another type, which is not on that list.
+    Unreadable,
+}
+
+pub fn sender_of(doc: std.json.Doc) -> Sender {
+    let auth = doc.root().get("auth") ?? return .Nobody
+    let token = auth.get("token") ?? return .Nobody
+    if token.as_str() is .Some(text) { return if text.len() > 0 { .User { token: text } } else { .Nobody } }
+    if token.is_null() || token.as_f64() == .Some(0.0) { .Nobody } else { .Unreadable }
 }
 
 /// Handles a packet and returns the answer, or `None` if the user has to be looked up first. Then the
 /// answer follows as `Outgoing.Packet`.
-pub fn receive(app: App, conn: common.web.Conn, move json: str) -> Option<PacketReply> needs { std.sys.Clock } {
+pub fn receive(app: App, conn: common.web.Conn, sender: Sender, move json: str) -> Option<PacketReply> needs { std.sys.Clock } {
     // Bad tokens count too, because this measures the tunnel.
     app.health.record()
-    let token = match token_of(std.json.Doc.parse(json) ?? std.json.Doc.new()) {
-        .Ok(token) => token,
-        .Err(answer) => return .Some(answer),
+    let token = match sender {
+        .User { token } => token.clone(),
+        .Nobody => return .Some(.Invalid),
+        .Unreadable => return .Some(.Missing),
     }
     match app.known(.Token { token: token.clone() }) {
         .Some(.Found { token: own }) => .Some(app.accept_packet(own, move json)),

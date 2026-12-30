@@ -33,6 +33,8 @@ pub struct Realtime {
     priv topic: str,
     priv join: str,
     priv retry_ms: u64,
+    /// The wait grows to this after several failures in a row.
+    pub retry_at_most_ms: u64,
 }
 
 /// `subscriptions` lists an event (`INSERT`, `UPDATE`, `DELETE` or `*`) and a table each.
@@ -64,20 +66,23 @@ pub fn Realtime.new(url: str, secret: str, name: str, subscriptions: [(str, str)
         w.field_str("ref", "1")
         w.field_str("topic", topic)
     }
-    Realtime { url: "$host/realtime/v1/websocket", secret: secret.clone(), topic, join: w.finish(), retry_ms }
+    Realtime { url: "$host/realtime/v1/websocket", secret: secret.clone(), topic, join: w.finish(), retry_ms, retry_at_most_ms: retry_ms }
 }
 
 /// Connects again and again, and passes on what happens until `on` returns false.
 pub fn Realtime.run(realtime: Realtime, on: (move Event) -> bool)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls, std.tasks.Tasks }
 {
+    let failures: u64 = 0
     while on(.Starting) {
-        let ended = try realtime.session(on)
+        let ended = try realtime.session(mut failures, on)
+        failures += 1
         match ended {
             .Ok(_) => return,
             .Err(lost) => if !on(.Lost { reason: lost.reason }) { return },
         }
-        std.tasks.sleep(std.time.millis(realtime.retry_ms.to_i64())) ?? return
+        let wait_ms = std.num.min(realtime.retry_ms * failures, realtime.retry_at_most_ms)
+        std.tasks.sleep(std.time.millis(wait_ms.to_i64())) ?? return
     }
 }
 
@@ -85,8 +90,8 @@ priv struct Lost { reason: str }
 
 priv fn lost(reason: str) -> Lost { Lost { reason: reason.clone() } }
 
-/// Returns once `on` returned false.
-priv fn Realtime.session(realtime: Realtime, on: (move Event) -> bool)
+/// Returns once `on` returned false. Joining sets `failures` back to 0.
+priv fn Realtime.session(realtime: Realtime, mut failures: u64, on: (move Event) -> bool)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls } fails { Lost }
 {
     let config = http.WsDialConfig { allow_insecure: true, allow_private_ips: true, connect_timeout_ms: CONNECT_MS }
@@ -115,20 +120,20 @@ priv fn Realtime.session(realtime: Realtime, on: (move Event) -> bool)
         let .Some(got) = event else { fail lost("closed") }
         answered = true
         match got {
-            .Message(.Text(text)) => if !realtime.receive(text, on)? { return },
+            .Message(.Text(text)) => if !realtime.receive(text, mut failures, on)? { return },
             .Closed(_) => fail lost("closed"),
             .Opened { .. } | .Message(_) | .Ping(_) | .Pong(_) => (),
         }
     }
 }
 
-priv fn Realtime.receive(realtime: Realtime, text: str, on: (move Event) -> bool) -> bool fails { Lost } {
+priv fn Realtime.receive(realtime: Realtime, text: str, mut failures: u64, on: (move Event) -> bool) -> bool fails { Lost } {
     let message = std.json.Value.parse(text) ?? return true
     if common.json.text(message, "topic") != realtime.topic { return true }
     let payload = message.get("payload") ?? .Null
     let status = common.json.text(payload, "status")
     match common.json.text(message, "event") {
-        "phx_reply" => if status == "ok" { on(.Joined) } else { fail lost("the server refused the subscription") },
+        "phx_reply" => if status == "ok" { failures = 0; on(.Joined) } else { fail lost("the server refused the subscription") },
         "phx_error" | "phx_close" => fail lost("the server closed the subscription"),
         "system" => if status == "error" { fail lost("the server refused the subscription") } else { true },
         "postgres_changes" => if read_change(payload.get("data") ?? .Null) is .Some(change) { on(.Changed { change }) } else { true },

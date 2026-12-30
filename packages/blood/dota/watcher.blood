@@ -8,13 +8,16 @@ priv const LISTEN: [(str, str); 10] = [
     ("INSERT", "win_loss_adjustments"), ("*", "steam_accounts"),
 ]
 priv const RECONNECT_MS: u64 = 1_000
+priv const RECONNECT_AT_MOST_MS: u64 = 10_000
 /// The database can report one change twice.
 priv const TOGGLE_NS: u64 = 5_000_000_000
 
 /// Listens until the process stops.
 pub fn watch(app: App) needs { dota.Work, http.HostLookup } {
     let name = if app.config.environment == "production" { "dota" } else { "dev-dota" }
-    common.realtime.Realtime.new(app.config.database_url, app.config.database_secret, name, LISTEN, RECONNECT_MS).run { move event =>
+    let changes = common.realtime.Realtime.new(app.config.database_url, app.config.database_secret, name, LISTEN, RECONNECT_MS)
+    changes.retry_at_most_ms = RECONNECT_AT_MOST_MS
+    changes.run { move event =>
         match move event {
             .Starting => (),
             .Joined => common.log.info("[SUPABASE] Subscription status on dota:", common.json.object([("status", "SUBSCRIBED".json())])),
@@ -278,7 +281,7 @@ priv fn App.gift_received(app: App, gift: std.json.Value) needs { dota.Work } {
 }
 
 /// Thanks for a gift, with its length and message if there are any.
-priv fn App.gift_text(app: App, streamer: Streamer, gift: std.json.Value) -> str needs { std.sys.Clock, std.sys.Stdio } {
+pub fn App.gift_text(app: App, streamer: Streamer, gift: std.json.Value) -> str needs { std.sys.Clock, std.sys.Stdio } {
     let sender = common.json.text(gift, "senderName")
     let parts: Vec<str> = [if sender.len() == 0 { app.t(streamer, "giftSubAnonymous", .Null) } else { app.t(streamer, "giftSub", common.json.object([("senderName", sender.json())])) }]
     let sent = gift.get("giftQuantity") ?? .Null

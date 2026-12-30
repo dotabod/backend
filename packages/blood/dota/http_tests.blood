@@ -9,7 +9,7 @@ fn answer_routes(mut hub: common.web.Hub) needs { std.sys.Net, std.sys.Poll, std
         let asker = Asker.of(request)
         let reply = match move route_of(request) {
             .Ready { reply } => reply,
-            .Packet { json } => if json == "{}" || json.contains("live") { PacketReply.Ok.reply() } else { PacketReply.Missing.reply() },
+            .Packet { json, .. } => if json == "{}" || json.contains("live") { PacketReply.Ok.reply() } else { PacketReply.Missing.reply() },
             .Payload => payload_reply(),
             .Tooltips { .. } => json_reply(200, "{\"status\":\"ok\"}"),
             .Resubscribe { token } => if token != "known" { unknown_user() } else if subscribed { too_many_requests(299_500) } else { subscribed = true; json_reply(200, "{\"status\":\"ok\"}") },
@@ -99,7 +99,7 @@ priv fn read(headers: str, body: str) -> str {
     provide { std.sys.Clock.Fixed } {
         let text = "POST / HTTP/1.1\r\nHost: a\r\n${headers}Content-Length: ${body.len()}\r\n\r\n$body"
         match route_of(common.web.Request.parse(text) ?? return "not HTTP") {
-            .Packet { json } => json.clone(),
+            .Packet { json, .. } => json.clone(),
             .Ready { reply } => "${reply.status}",
             _ => "another route",
         }
