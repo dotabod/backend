@@ -1,0 +1,10 @@
+/// Creates and repairs the EventSub subscriptions of every streamer.
+Package {
+    name: "twitch-events"
+    entry: "twitch_events.main"
+    deps: [
+        Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+    ]
+}

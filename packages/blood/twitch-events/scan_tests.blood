@@ -1,0 +1,101 @@
+namespace twitch_events
+
+priv bundle Machine = { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off }
+priv const PATH: str = "/helix/eventsub/subscriptions"
+
+priv fn test_app() -> App needs { std.sys.Clock } {
+    let config = common.twitch.Config { client_id: "client", client_secret: "secret", bot_id: "9", conduit_id: "conduit", api_url: "http://twitch/helix", auth_url: "http://auth/oauth2" }
+    let db = common.database.Database.new("http://db", "key")
+    let app = App.new(db, common.twitch.Twitch.new(move config, db.clone()), "conduit")
+    app.page_retry_ms = 1
+    app
+}
+
+priv fn page(kinds: [str]) -> str {
+    let out = ""
+    for at in 0..kinds.len() {
+        if at > 0 { out.push(",") }
+        out.push("{\"id\":\"id-$at\",\"type\":\"${kinds[at]}\",\"status\":\"enabled\",\"condition\":{\"broadcaster_user_id\":\"1\"},\"transport\":{\"method\":\"conduit\"}}")
+    }
+    "{\"data\":[$out],\"pagination\":{}}"
+}
+
+priv fn serve_accounts() needs { http.ClientStubCtrl } {
+    http.ClientStubCtrl.on_post("/oauth2/token", 200, r#"{"access_token":"app"}"#)
+    // The first page has one account and the second is empty.
+    http.ClientStubCtrl.on(.Get, .Target { target: "/rest/v1/accounts?select=providerAccountId&provider=eq.twitch&requires_refresh=neq.true&scope=ilike.%25channel%3Abot%25&order=providerAccountId.asc&limit=1000" }, 200, r#"[{"providerAccountId":"1"}]"#)
+    http.ClientStubCtrl.on(.Get, .Target { target: "/rest/v1/accounts?select=providerAccountId&provider=eq.twitch&requires_refresh=neq.true&scope=ilike.%25channel%3Abot%25&providerAccountId=gt.1&order=providerAccountId.asc&limit=1000" }, 200, "[]")
+    http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, r#"[{"requires_refresh":false}]"#)
+}
+
+priv fn count(method: http.Method) -> u64 needs { http.ClientStubCtrl } {
+    let count: u64 = 0
+    for sent in http.ClientStubCtrl.requests() { if sent.method == method && sent.url.contains(PATH) { count += 1 } }
+    count
+}
+
+test "creates only what the scan did not find" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        serve_accounts()
+        http.ClientStubCtrl.on_get(PATH, 200, page(["stream.offline", "user.update", "channel.chat.message", "channel.new.type"]))
+        http.ClientStubCtrl.on_post(PATH, 202, r#"{"data":[{"id":"made","status":"enabled"}]}"#)
+        let app = test_app()
+        assert (check_health(app).ok() ?? 99) == 1
+        assert count(.Post) == 1
+        assert (check_health(app).ok() ?? 99) == 0
+        assert count(.Get) == 1
+        app.release()
+    }
+}
+
+test "a failing scan repairs nothing until it has failed three times, and then asks once" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        serve_accounts()
+        http.ClientStubCtrl.on_get(PATH, 500, "")
+        http.ClientStubCtrl.on_post(PATH, 409, r#"{"message":"subscription already exists"}"#)
+        let app = test_app()
+        for _ in 0..2 { assert check_health(app) is .Err(_) }
+        assert count(.Get) == 12
+        assert count(.Post) == 0
+        assert (check_health(app).ok() ?? 99) == 0
+        assert count(.Post) == 4
+        assert (check_health(app).ok() ?? 99) == 0
+        assert count(.Post) == 4
+        app.release()
+    }
+}
+
+/// Waits until `count` requests are in line. Gives up after five seconds.
+priv fn wait_for_line(limiter: Limiter, count: u64) {
+    let never = std.sync.WaitFlag.new()
+    for _ in 0..5000 {
+        if limiter.len() == count { break }
+        let _ = never.wait_timeout(1_000_000)
+    }
+    never.close()
+}
+
+test "requests run one at a time in the order they came" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        let limiter = Limiter.new()
+        let order = std.sync.Channel.unbounded<u64>()
+        let started = std.sync.WaitFlag.new()
+        std.tasks.for_n_unordered(6, 6, { at =>
+            // The first one runs until all others are in line, and each joins after the one before.
+            if at > 0 {
+                let _ = started.wait_timeout(5_000_000_000)
+                wait_for_line(limiter, at - 1)
+            }
+            let _ = limiter.run<()> { =>
+                if at == 0 {
+                    started.notify_all()
+                    wait_for_line(limiter, 5)
+                }
+                let _ = order.try_send(at)
+                .Ok(())
+            }
+        })
+        limiter.release()
+        assert order.into_vec() == [0, 1, 2, 3, 4, 5]
+    }
+}

@@ -1,0 +1,95 @@
+namespace common.twitch
+
+priv const ACCOUNT: str = r#"[{"access_token":"old","refresh_token":"refresh","expires_in":99999999,"scope":"user:manage:whispers channel:manage:moderators","obtainment_timestamp":null,"requires_refresh":false}]"#
+
+priv fn start() -> Twitch {
+    let config = Config { client_id: "client", client_secret: "secret", bot_id: "9", api_url: "http://twitch/helix", auth_url: "http://auth/oauth2" }
+    Twitch.new(config, common.database.Database.new("http://db", "key"))
+}
+
+priv fn paths() -> str needs { http.ClientStubCtrl } {
+    let out = ""
+    for sent in http.ClientStubCtrl.requests() { out.push("${http.method_name(sent.method)} ${sent.url}\n") }
+    out
+}
+
+priv bundle Machine = { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off }
+
+test "signs extension messages like Node" {
+    let data = provide { std.sys.Host } { std.sys.Fs.read_text("common/data/extension-token.json")? }
+    let case = std.json.Value.parse(data)?
+    for secret in ["secret", "urlSafeSecret"] {
+        assert sign(common.json.text(case, secret), "40754777", "843245458", 1_798_623_626) == common.json.text(case, "token")
+    }
+}
+
+test "refreshes a rejected token once and saves the new one" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, ACCOUNT)
+        http.ClientStubCtrl.on_patch("/rest/v1/accounts", 200, "[]")
+        http.ClientStubCtrl.on_post("/oauth2/token", 200, r#"{"access_token":"new","refresh_token":"again","expires_in":100,"scope":["user:manage:whispers"]}"#)
+        http.ClientStubCtrl.on_post("/helix/whispers", 401, r#"{"message":"Invalid OAuth token"}"#)
+        let twitch = start()
+        let shown = try { twitch.whisper("5", "hi")?; "sent" } catch { error => "$error" }
+        // Twitch still refuses the new token here, which is not tried a third time.
+        assert shown == "Twitch answered with status 401: Invalid OAuth token"
+        let sent = paths()
+        assert sent.split("POST http://twitch/helix/whispers").len() == 3
+        assert sent.split("PATCH http://db/rest/v1/accounts?providerAccountId=eq.9&provider=eq.twitch").len() == 2
+        assert !sent.contains("secret") || sent.contains("client_secret=secret")
+        twitch.release()
+    }
+}
+
+test "a rejected refresh token marks the account and asks nobody again" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, ACCOUNT.replace("99999999", "0").replace("null", "\"2020-01-01T00:00:00\""))
+        http.ClientStubCtrl.on_patch("/rest/v1/accounts", 200, "[]")
+        http.ClientStubCtrl.on_post("/oauth2/token", 400, r#"{"message":"Invalid refresh token"}"#)
+        let twitch = start()
+        let first = try { twitch.whisper("5", "hi")?; "sent" } catch { error => "$error" }
+        let asked = http.ClientStubCtrl.requests().len()
+        let second = try { twitch.whisper("5", "hi")?; "sent" } catch { error => "$error" }
+        assert first == "Twitch rejected the refresh token with status 400: Invalid refresh token"
+        assert second == "the user has to sign in again"
+        assert http.ClientStubCtrl.requests().len() == asked
+        twitch.release()
+    }
+}
+
+test "sends nothing without the scope" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, ACCOUNT)
+        let twitch = start()
+        let shown = try { let _ = twitch.create_clip("9", 0)?; "sent" } catch { error => "$error" }
+        assert shown == "the user did not grant clips:edit"
+        assert !paths().contains("helix")
+        twitch.release()
+    }
+}
+
+test "counts a missing account as a banned bot and remembers it" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, "[]")
+        let twitch = start()
+        assert twitch.bot_is_banned()
+        assert twitch.bot_is_banned()
+        assert http.ClientStubCtrl.requests().len() == 1
+        twitch.set_bot_banned(false)
+        assert !twitch.bot_is_banned()
+        twitch.release()
+    }
+}
+
+test "creates a conduit only if there is none" {
+    provide { Machine, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/oauth2/token", 200, r#"{"access_token":"app"}"#)
+        http.ClientStubCtrl.on_get("/helix/eventsub/conduits", 200, r#"{"data":[]}"#)
+        http.ClientStubCtrl.on_post("/helix/eventsub/conduits", 200, r#"{"data":[{"id":"made","shard_count":1}]}"#)
+        let twitch = start()
+        assert twitch.conduit_id(false) == .Some("made")
+        assert twitch.conduit_id(false) == .Some("made")
+        assert http.ClientStubCtrl.requests().len() == 3
+        twitch.release()
+    }
+}

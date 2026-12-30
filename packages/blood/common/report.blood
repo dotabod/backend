@@ -1,0 +1,198 @@
+/// Sends errors to Sentry when `SENTRY_DSN` is set. Port of `error-reporter.ts`.
+///
+/// `common.log.error` reports by itself. Only fields known to be safe leave the host, and all
+/// text is scrubbed, because user IDs double as overlay and GSI tokens.
+///
+/// A trap ends the process at once and is only on stderr, because Blood has no hook for it.
+namespace common.report
+
+priv const REPEAT_NS: u64 = 60_000_000_000
+priv const REQUEST_MS: u64 = 5_000
+priv const PAUSE_NS: u64 = 60_000_000_000
+priv const MAX_OPERATIONS: u64 = 500
+priv const MAX_WAITING: u64 = 64
+priv const EXIT_NS: u64 = 2_000_000_000
+
+priv const SAFE_FIELDS: [str; 18] = [
+    "attempt", "code", "command", "commandKey", "count", "dropReasonCode", "eventName", "handlerName", "heroId",
+    "heroName", "matchId", "match_id", "reason", "settingKey", "stage", "state", "status", "type",
+]
+
+pub struct Source {
+    pub dsn: str = "",
+    pub environment: str = "production",
+    pub release: str = "",
+    pub service: str = "unknown",
+}
+
+/// Reads the variables that the images of the Node services set.
+pub fn Source.from_env() -> Source needs { std.sys.Env } {
+    let read = Source { dsn: env("SENTRY_DSN"), release: env("COMMIT_HASH") }
+    if env("DOTABOD_ENV").len() > 0 { read.environment = env("DOTABOD_ENV") }
+    // Such as packages/dota.
+    for part in env("SERVICE_CONTEXT").split("/") { if part.len() > 0 { read.service = part.clone() } }
+    read
+}
+
+/// An environment variable, or an empty text.
+pub fn env(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
+
+pub shareable service Reporter {
+    /// Queues an error. Never blocks and never fails.
+    fn report(message: str, fields: std.json.Value)
+    /// Sends what is queued until `close`. Call it on a task of its own.
+    fn deliver()
+    /// Makes `deliver` return once the queue is empty, and waits for that up to two seconds.
+    fn close()
+}
+
+/// Reports nothing.
+pub layer Reporter.Off: Reporter {
+    fn report(_message: str, _fields: std.json.Value) {}
+    fn deliver() {}
+    fn close() {}
+}
+
+@derive(Copy)
+priv struct Repeated { skipped: u64, until: u64 }
+
+pub layer Reporter.Sentry(move source: Source): Reporter needs { std.sys.Clock, std.sys.Random, std.sys.Stdio, http.Client } {
+    let queue: std.sync.Channel<str> = std.sync.Channel.new<str>(MAX_WAITING)
+    let recent: std.sync.Mutex<Map<str, Repeated>> = std.sync.Mutex.new<Map<str, Repeated>>(Map.new())
+    let done: std.sync.WaitFlag = std.sync.WaitFlag.new()
+    defer release(move queue, move recent)
+
+    fn report(message: str, fields: std.json.Value) {
+        if source.dsn.len() == 0 { return }
+        let operation = common.scrub.text(message)
+        if count_skipped(recent, operation, std.sys.Clock.now()) is .Some(skipped) {
+            let id = std.enc.hex_str(std.sys.Random.bytes(16) ?? [])
+            // Full only if Sentry is down, and then the container logs have to do.
+            let _ = queue.try_send(envelope(source, id, std.sys.Clock.wall(), operation, fields, skipped))
+        }
+    }
+
+    fn deliver() {
+        defer done.notify_all()
+        let .Some(address) = envelope_address(source.dsn) else { return }
+        let paused_until: u64 = 0
+        while (try queue.recv()) is .Ok(body) {
+            if std.sys.Clock.now() < paused_until { continue }
+            let request = http.ClientRequest.post(address).with_bytes_body(std.bytes.of_str(body))
+            try {
+                let reply = http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: REQUEST_MS }))?
+                if reply.status == 429 {
+                    let seconds = std.num.min(std.num.parse_u64(reply.headers.get("Retry-After") ?? "") ?? PAUSE_NS / 1_000_000_000, 86_400)
+                    paused_until = std.sys.Clock.now() + seconds * 1_000_000_000
+                }
+            } catch {
+                http.ClientError.Request { kind, .. } => std.sys.Stdio.eprintln("Could not report an error to Sentry: $kind"),
+                http.ClientError.Response { kind, .. } => std.sys.Stdio.eprintln("Could not report an error to Sentry: $kind"),
+            }
+        }
+    }
+
+    fn close() {
+        queue.close()
+        if source.dsn.len() > 0 { let _ = done.wait_timeout(EXIT_NS) }
+    }
+}
+
+priv fn release(move queue: std.sync.Channel<str>, move recent: std.sync.Mutex<Map<str, Repeated>>) {
+    queue.release()
+    let _ = std.sync.Mutex.into_inner(move recent)
+}
+
+/// An outage can log the same failure thousands of times. One report a minute is enough, with the
+/// number left out attached to the next one. `None` means to skip this one.
+priv fn count_skipped(recent: std.sync.Mutex<Map<str, Repeated>>, operation: str, now: u64) -> Option<u64> {
+    recent.with { mut seen =>
+        let skipped: u64 = 0
+        let wait = false
+        if seen.index_of_str_opt(operation) is .Some(at) {
+            seen.with_value_mut(at) { mut repeated =>
+                skipped = repeated.skipped
+                wait = now < repeated.until
+                if wait { repeated.skipped += 1 }
+            }
+        }
+        if wait { return .None }
+        if seen.len() >= MAX_OPERATIONS { seen.clear() }
+        seen.insert(operation.clone(), Repeated { skipped: 0, until: now + REPEAT_NS })
+        .Some(skipped)
+    }
+}
+
+/// Three lines of JSON: the header, the header of the only item, and that item.
+priv fn envelope(source: Source, id: str, at: std.time.Timestamp, operation: str, fields: std.json.Value, skipped: u64) -> str {
+    let short = operation[0..operation.floor_char_boundary(std.num.min(200, operation.len()))]
+    let event = std.json.Writer.new()
+    event.object { mut w =>
+        w.field_object("contexts") { mut c => c.field_object("runtime") { mut r => r.field_str("name", "blood") } }
+        w.field_str("environment", source.environment)
+        w.field_str("event_id", id)
+        w.field_object("extra") { mut extra =>
+            for key in SAFE_FIELDS {
+                if fields.get_view(key) is .Some(value) {
+                    if scalar(value) is .Some(text) {
+                        // A match ID is public and is the first thing anyone looks up.
+                        let is_match = key == "matchId" || key == "match_id"
+                        let safe = if is_match { text[0..text.floor_char_boundary(std.num.min(20, text.len()))].clone() } else { common.scrub.text(text) }
+                        extra.field_str(key, safe)
+                    }
+                }
+            }
+            if failure(fields) is .Some(text) { extra.field_str("error", text) } else { extra.field_null("error") }
+            extra.field_u64("skipped", skipped)
+        }
+        w.field_array("fingerprint") { mut parts => parts.str(source.service); parts.str(operation) }
+        w.field_str("level", "error")
+        w.field_str("message", operation)
+        w.field_str("platform", "native")
+        if source.release.len() > 0 { w.field_str("release", source.release) }
+        w.field_str("server_name", source.service)
+        w.field_object("tags") { mut tags =>
+            tags.field_str("operation", short)
+            tags.field_str("service", source.service)
+        }
+        w.field_f64("timestamp", (at.ns / 1_000_000).to_f64() / 1000.0)
+    }
+    "{\"event_id\":\"$id\",\"sent_at\":\"${common.time.iso(at)}\"}\n{\"type\":\"event\"}\n${event.finish()}"
+}
+
+/// Turns `https://key@host/12` into the address that takes envelopes for project 12.
+priv fn envelope_address(dsn: str) -> Option<str> {
+    let start = (dsn.find("://") ?? return .None) + 3
+    let at = dsn.find_from("@", start) ?? return .None
+    let slash = dsn.len()
+    while slash > at && dsn.byte(slash - 1) != '/' { slash -= 1 }
+    if slash <= at { return .None }
+    let key = dsn[start..at]
+    let public = key[0..key.find(":") ?? key.len()]
+    .Some("${dsn[0..start]}${dsn[at + 1..slash - 1]}/api/${dsn[slash..]}/envelope/?sentry_version=7&sentry_key=$public")
+}
+
+priv fn scalar(value: std.json.Value) -> Option<str> {
+    match value {
+        .Str { value: text } => .Some(text.clone()),
+        .Number { .. } | .Bool { .. } => .Some(value.encode()),
+        .Null | .List { .. } | .Object { .. } => .None,
+    }
+}
+
+/// The error that was logged, as text or as an object from the database or Twitch. Other parts of
+/// such an object can quote row contents.
+priv fn failure(fields: std.json.Value) -> Option<str> {
+    for key in ["error", "e", "err"] {
+        if fields.get_view(key) is .Some(error) {
+            if error.as_str() is .Some(text) { return .Some(common.scrub.text(text)) }
+            if error.get_view("message") is .Some(message) {
+                if message.as_str() is .Some(text) {
+                    let code = if error.get_view("code") is .Some(code) { scalar(code) ?? "no code" } else { "no code" }
+                    return .Some(common.scrub.text("$code: $text"))
+                }
+            }
+        }
+    }
+    .None
+}

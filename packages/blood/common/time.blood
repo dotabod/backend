@@ -1,0 +1,40 @@
+/// Times as JavaScript and the database write them.
+namespace common.time
+
+/// Formats like `toISOString`, always with milliseconds.
+pub fn iso(at: std.time.Timestamp) -> str {
+    // Also right before 1970, where the remainder is negative.
+    let part = (at.ns % 1_000_000_000 + 1_000_000_000) % 1_000_000_000
+    let whole = std.time.format_rfc3339(std.time.Timestamp { ns: at.ns - part })
+    let millis = part / 1_000_000 + 1000
+    let digits = "$millis"
+    "${whole[0..19]}.${digits[1..4]}Z"
+}
+
+pub fn now_iso() -> str needs { std.sys.Clock } { iso(std.sys.Clock.wall()) }
+
+/// Milliseconds since 1970, like `Date.now()`.
+pub fn now_ms() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1_000_000 }
+
+/// Reads a time from the database. Columns without a time zone hold UTC.
+pub fn parse(text: str) -> Option<std.time.Timestamp> {
+    if (try std.time.parse_rfc3339(text)) is .Ok(at) { return .Some(at) }
+    (try std.time.parse_rfc3339("${text}Z")).ok()
+}
+
+/// Ticks like `setInterval`: counted from the start, however long the work in between takes.
+pub struct Interval { priv every_ns: u64, priv due: u64 }
+
+pub fn Interval.new(every_ms: u64) -> Interval needs { std.sys.Clock } {
+    let every_ns = every_ms * 1_000_000
+    Interval { every_ns, due: std.sys.Clock.now() + every_ns }
+}
+
+/// Waits for the next tick and skips those that passed. Returns `false` if the task was cancelled.
+pub fn Interval.wait(mut interval: Interval) -> bool needs { std.sys.Clock, std.tasks.Tasks } {
+    let now = std.sys.Clock.now()
+    while interval.due < now { interval.due += interval.every_ns }
+    std.tasks.sleep(std.time.nanos(interval.due - now)) ?? return false
+    interval.due += interval.every_ns
+    true
+}

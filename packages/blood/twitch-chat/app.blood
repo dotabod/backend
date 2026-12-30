@@ -1,0 +1,108 @@
+namespace twitch_chat
+
+pub enum Job {
+    /// Sends the queued messages of one command, in order.
+    Deliver { queue: str },
+    /// Answers `!ping` while dota is away.
+    AnswerPing { say: Say },
+    Whisper { to: str, text: str },
+    Online { event: std.json.Value },
+    Offline { id: str },
+    UpdateUser { event: std.json.Value },
+    Initialize { reason: str },
+    Listen { instance: u64, counter: u64, url: str },
+    AssignShard { session: str, conduit: str },
+}
+
+/// A chat message to send.
+pub struct Say {
+    pub broadcaster: str,
+    pub text: str,
+    /// The message to reply to, or empty.
+    pub reply_to: str = "",
+    /// The message with the command that this answers, or empty.
+    pub command: str = "",
+    pub part: u64 = 0,
+}
+
+/// An event for every connected service.
+pub struct Outgoing { pub name: str, pub args: Vec<std.json.Value> }
+
+pub struct Queue { pub parts: Vec<str>, pub waiting: std.VecDeque<Say> }
+
+/// A disable that just happened, so that it is not repeated for every message.
+@derive(Copy)
+pub struct Reserved { pub at_ms: i64, pub number: u64 }
+
+pub struct State {
+    /// Replies on their way to Twitch.
+    pub pending: Set<str> = Set.new(),
+    /// When each reply was sent.
+    pub sent: Map<str, i64> = Map.new(),
+    pub queues: Map<str, Queue> = Map.new(),
+    pub disabled: Map<(str, str, str), Reserved> = Map.new(),
+    pub reservations: u64 = 0,
+    pub online: Map<str, i64> = Map.new(),
+    pub revocations: Map<str, i64> = Map.new(),
+}
+
+pub struct App {
+    pub db: common.database.Database,
+    pub twitch: common.twitch.Twitch,
+    pub pool: common.work.Pool<Job>,
+    pub outbox: std.sync.Channel<Outgoing>,
+    pub waker: common.web.Waker,
+    /// Connected services. Without any, dota is away.
+    pub clients: std.sync.Atomic<u64>,
+    /// The connection to twitch-events.
+    pub events: common.socket_client.Client,
+    /// What twitch-events answers about the conduit.
+    pub conduits: std.sync.Channel<std.json.Value>,
+    pub state: std.sync.Mutex<State>,
+    pub eventsub: std.sync.Mutex<EventSub>,
+    /// Whether EventSub delivers.
+    pub listening: std.sync.Atomic<bool>,
+    pub initializing: std.sync.Atomic<bool>,
+    pub eventsub_url: str,
+}
+
+pub fn App.new(db: common.database.Database, move twitch: common.twitch.Twitch, events_host: str, eventsub_url: str) -> App {
+    App {
+        db: db.clone(),
+        twitch,
+        pool: common.work.Pool.new<Job>(128),
+        outbox: std.sync.Channel.unbounded<Outgoing>(),
+        waker: common.web.Waker.new(),
+        clients: std.sync.Atomic.new<u64>(0),
+        events: common.socket_client.Client.new(events_host, 5015),
+        conduits: std.sync.Channel.unbounded<std.json.Value>(),
+        state: std.sync.Mutex.new<State>(State {}),
+        eventsub: std.sync.Mutex.new<EventSub>(EventSub {}),
+        listening: std.sync.Atomic.new<bool>(false),
+        initializing: std.sync.Atomic.new<bool>(false),
+        eventsub_url: eventsub_url.clone(),
+    }
+}
+
+pub fn App.release(move app: App) {
+    let App { twitch, pool, outbox, waker, events, conduits, state, eventsub, .. } = move app
+    twitch.release()
+    pool.release()
+    outbox.release()
+    waker.release()
+    events.release()
+    conduits.release()
+    let _ = std.sync.Mutex.into_inner(move state)
+    let _ = std.sync.Mutex.into_inner(move eventsub)
+}
+
+pub fn App.has_clients(app: App) -> bool { app.clients.load(.Acquire) > 0 }
+
+pub fn App.emit(app: App, name: str, args: [std.json.Value]) {
+    let list: Vec<std.json.Value> = []
+    for at in 0..args.len() { list.push(args[at].clone()) }
+    let _ = app.outbox.try_send(Outgoing { name: name.clone(), args: list })
+    app.waker.wake()
+}
+
+pub fn account_query(id: str) -> Vec<(str, str)> { [("select", "userId"), ("providerAccountId", "eq.$id"), ("provider", "eq.twitch")] }

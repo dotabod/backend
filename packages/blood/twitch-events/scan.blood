@@ -1,0 +1,153 @@
+/// Reads all subscriptions that Twitch has. Port of `fetch-existing-subscriptions.ts`.
+namespace twitch_events
+
+priv const PAGE_ATTEMPTS: u64 = 6
+priv const RETRY_AT_MOST_MS: i64 = 120_000
+
+priv struct Metrics {
+    fetched: u64 = 0,
+    total: u64 = 0,
+    pages: u64 = 0,
+    began: u64,
+    logged: u64,
+    broadcasters: Set<str> = Set.new(),
+    statuses: Map<str, u64> = Map.new(),
+}
+
+/// Scans until one completes. Callers that overlap share the scan in progress.
+pub fn ensure_loaded(app: App) -> Result<(), Failure> needs { common.Work } {
+    // An empty list is more likely a bad response than an account with no subscriptions.
+    let loaded = app.known.with { mut known => known.complete && known.users.len() > 0 }
+    if loaded { return .Ok(()) }
+    let result = try { app.scans.run_cloned("scan", { => scan(app) })? } catch { std.tasks.Cancelled { .. } => .Err(failure("stopped")) }
+    result
+}
+
+priv fn scan(app: App) -> Result<(), Failure> needs { common.Work } {
+    let now = std.sys.Clock.now()
+    let metrics = Metrics { began: now, logged: now }
+    app.known.with { mut known => known.cleanup.clear() }
+    common.log.info("[TWITCHEVENTS] Fetching existing subscriptions", .Null)
+    let cursor = ""
+    while true {
+        let fetched = fetch_page(app, cursor)
+        match fetched {
+            .Err(error) => {
+                app.known.with { mut known => known.failures += 1 }
+                return .Err(error)
+            },
+            .Ok(page) => {
+                store_page(app, mut metrics, page)
+                cursor = common.json.at(page, ["pagination", "cursor"]).as_str() ?? ""
+            },
+        }
+        metrics.pages += 1
+        log_progress(app, mut metrics)
+        if cursor.len() == 0 { break }
+    }
+    app.known.with { mut known =>
+        known.complete = true
+        known.failures = 0
+        known.conflicts.clear()
+    }
+    log_summary(app, metrics)
+    .Ok(())
+}
+
+/// Backs off outside the limiter, so other requests can run in the meantime.
+priv fn fetch_page(app: App, cursor: str) -> Result<std.json.Value, Failure> needs { common.Work } {
+    let attempt: u64 = 1
+    let replace = false
+    while true {
+        let result = app.limiter.run<std.json.Value> { => request_page(app, cursor, replace) }
+        let .Err(error) = result else { return result }
+        if attempt >= PAGE_ATTEMPTS { return result }
+        let (status, retry_at): (u16, i64) = if error is .Other { status, retry_at_ms, .. } { (status, retry_at_ms) } else { (0, 0) }
+        let backoff = (app.page_retry_ms << (attempt - 1)).to_i64()
+        let delay = std.num.min(std.num.max(backoff, retry_at - common.time.now_ms()), RETRY_AT_MOST_MS)
+        common.log.warn("[TWITCHEVENTS] Subscription page failed, retrying", common.json.object([("attempt", attempt.json()), ("delayMs", delay.json()), ("error", "$error".json())]))
+        std.tasks.sleep(std.time.millis(delay)) ?? return result
+        attempt += 1
+        replace = status == 401
+    }
+    .Err(failure("stopped"))
+}
+
+priv fn request_page(app: App, cursor: str, replace: bool) -> Result<std.json.Value, Failure> needs { common.Work } {
+    let answer = try {
+        if replace { let _ = app.twitch.renew_app_token("")? }
+        app.twitch.subscriptions(cursor)?
+    } catch { error => return .Err(failure("$error")) }
+    app.limiter.update(answer.limits)
+    if !answer.is_success() {
+        let retry_at_ms: i64 = if answer.status == 429 { (answer.limits.reset ?? 0) * 1000 } else { 0 }
+        return .Err(.Other { message: "Subscription page request failed with status ${answer.status}", status: answer.status, retry_at_ms })
+    }
+    let page = std.json.Value.parse(answer.body) ?? .Null
+    // One bad entry must not fail the page, but a page without a list is not a page.
+    if page.get_view("data") is .Some(data) { if data.is_array() { return .Ok(page) } }
+    .Err(failure("Subscription page has no list"))
+}
+
+priv fn store_page(app: App, mut metrics: Metrics, page: std.json.Value) {
+    if metrics.total == 0 { metrics.total = (page.get("total") ?? .Null).as_u64() ?? 0 }
+    app.known.with { mut known =>
+        for one in common.json.items(page.get("data") ?? .Null) { store(mut known, mut metrics, one) }
+    }
+}
+
+priv fn store(mut known: Known, mut metrics: Metrics, one: std.json.Value) {
+    let name = common.json.text(one, "type")
+    // Types that Twitch added later are not ours.
+    let kind = type_index(name) ?? return
+    if name.starts_with("user.authorization.") { return }
+    let id = common.json.text(one, "id")
+    let broadcaster = common.json.at(one, ["condition", "broadcaster_user_id"]).as_str() ?? common.json.at(one, ["condition", "user_id"]).as_str() ?? ""
+    if broadcaster.len() == 0 || common.json.at(one, ["transport", "method"]).as_str() == .Some("webhook") {
+        known.cleanup.push(id)
+        return
+    }
+    let status = common.json.text(one, "status")
+    metrics.statuses.insert(status.clone(), (metrics.statuses.lookup(status) ?? 0) + 1)
+    // Its conduit is gone, so it can never deliver again. Leave it out, so that it gets created on the
+    // current conduit.
+    if status == "conduit_deleted" { return }
+    let _ = metrics.broadcasters.insert(broadcaster.clone())
+    known.record(broadcaster, kind, id)
+    metrics.fetched += 1
+}
+
+priv fn cleanup_len(app: App) -> u64 { app.known.with { mut known => known.cleanup.len() } }
+
+priv fn log_progress(app: App, mut metrics: Metrics) needs { common.Work } {
+    let now = std.sys.Clock.now()
+    if metrics.fetched % 1000 != 0 && now - metrics.logged <= 5_000_000_000 { return }
+    metrics.logged = now
+    let seconds = seconds_since(metrics.began)
+    let share = if metrics.total > 0 { metrics.fetched.to_f64() / metrics.total.to_f64() } else { 0.0 }
+    let fields: Vec<(str, std.json.Value)> = [
+        ("broadcasters", metrics.broadcasters.len().json()),
+        ("cleanup", cleanup_len(app).json()),
+        ("pages", metrics.pages.json()),
+        ("percent", (if metrics.total > 0 { "${round(share * 100.0)}%" } else { "?" }).json()),
+        ("processed", metrics.fetched.json()),
+        ("rateLimit", app.limiter.status()),
+        ("timeElapsed", elapsed_text(seconds).json()),
+        ("total", if metrics.total > 0 { metrics.total.json() } else { "unknown".json() }),
+    ]
+    if share > 0.0 { fields.push(("timeEstimate", "~${round(std.num.max(0.0, seconds / share - seconds) / 60.0)} minutes remaining".json())) }
+    common.log.info("[TWITCHEVENTS] Subscription fetch progress", common.json.object(fields))
+}
+
+priv fn log_summary(app: App, metrics: Metrics) needs { common.Work } {
+    let seconds = seconds_since(metrics.began)
+    let timing = common.json.object([
+        ("averageRate", "${round(metrics.fetched.to_f64() / seconds)} subs/sec".json()),
+        ("pagesProcessed", metrics.pages.json()),
+        ("totalTime", "${(seconds / 60.0).floor().to_i64()}m ${round(seconds - (seconds / 60.0).floor() * 60.0)}s".json()),
+    ])
+    let total = common.json.object([("broadcasters", metrics.broadcasters.len().json()), ("cleanupNeeded", cleanup_len(app).json()), ("subscriptions", metrics.fetched.json())])
+    common.log.info("[TWITCHEVENTS] Finished loading subscriptions", common.json.object([
+        ("rateLimit", app.limiter.status()), ("statusBreakdown", counts_json(metrics.statuses)), ("timing", timing), ("total", total),
+    ]))
+}

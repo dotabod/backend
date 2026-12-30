@@ -1,0 +1,28 @@
+namespace common.mongo
+
+test "reads an address like the Node driver" {
+    let full = Address.parse("mongodb://us%40er:p%3Ass@db.example:27018,other:1/dotabod?authSource=admin&tls=true")?
+    assert "${full.user} ${full.password} ${full.host} ${full.port}" == "us@er p:ss db.example 27018"
+    assert "${full.database} ${full.auth_source} ${full.tls}" == "dotabod admin true"
+    let short = Address.parse("mongodb://mongodb:27017/dotabod")?
+    assert "${short.user}|${short.database}|${short.auth_source}|${short.tls}" == "|dotabod|dotabod|false"
+    assert Address.parse("mongodb://host")?.database == "test"
+}
+
+test "an unusable address does not show its password" {
+    for url in ["mongodb+srv://u:secret@host/db", "nonsense:secret", "mongodb://u:secret@:1/db", "mongodb://u:secret@host:99999/db"] {
+        let shown = try { let _ = Address.parse(url)?; "accepted" } catch { error => "$error" }
+        assert shown.starts_with("MONGO_URL ")
+        assert !shown.contains("secret")
+    }
+}
+
+/// The example of RFC 7677.
+test "proves the password with SCRAM-SHA-256" {
+    let address = Address.parse("mongodb://user:pencil@host/admin")?
+    let nonce = "rOprNGfwEbeRWgbNEkqO"
+    let challenge = "r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"
+    let proof = answer_challenge(address, true, "n=user,r=$nonce", nonce, challenge)?
+    assert proof.message == "c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$$k0,p=dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ="
+    assert proof.signature == "6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4="
+}
