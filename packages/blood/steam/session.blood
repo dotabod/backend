@@ -87,7 +87,7 @@ priv fn Session.recover(mut session: Session, app: App, move end: End) needs { s
             common.log.info("[STEAM] steam error", common.json.object([("eresult", result.to_i64().json()), ("message", message.json())]))
             if result == INVALID_PASSWORD { app.settings.account.forget_token() }
             session.identity = .None
-            if !app.settings.production {
+            if app.settings.environment != .Production {
                 // In development a refused logon is not tried again.
                 app.steam.set_link(.Down)
                 while true {

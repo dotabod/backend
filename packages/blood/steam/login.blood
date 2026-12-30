@@ -216,6 +216,7 @@ priv fn Session.log_on(mut session: Session, app: App, mut connection: Connectio
     let .Some(identity) = session.identity.clone() else { fail .Busy }
     session.steam_id = identity.steam_id
     session.session_id = 0
+    session.last_job = 0
     session.ended = false
     session.inbox.clear()
     if identity.password.len() > 0 {

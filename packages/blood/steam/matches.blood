@@ -46,7 +46,7 @@ pub fn realtime_stats(app: App, request: u64, data: std.json.Value) needs { stea
     let refresh_all = common.json.is_true(data, "forceRefetchAll")
     let server_id = common.json.text(data, "steam_server_id")
     if server_id.len() == 0 { return app.answer(request, .Err(NOT_FOUND)) }
-    if app.settings.production {
+    if app.settings.environment == .Production {
         let saved = app.mongo.find_one("delayedGames", by_match_id(match_id)) catch { error => return app.answer(request, .Err("$error")) }
         if !refresh_all {
             if saved is .Some(game) { if known(game, app.settings.environment).is_complete() { return app.answer(request, .Ok(from_database(game))) } }
@@ -121,7 +121,7 @@ priv fn limited_ms(attempt: u64) -> u64 { std.num.min(5_000u64 << std.num.min(at
 
 priv fn save(app: App, fetch: MatchFetch, game: std.json.Value, has_heroes: bool) needs { steam.Work } fails { common.mongo.Error } {
     if has_heroes {
-        if app.settings.production { save_game(app, fetch.match_id, game)? }
+        if app.settings.environment == .Production { save_game(app, fetch.match_id, game)? }
         if !fetch.refresh_all { app.tell(.HeroesSaved { match_id: fetch.match_id.clone(), token: fetch.token.clone() }) }
     } else if !fetch.needs_heroes {
         save_game(app, fetch.match_id, game)?

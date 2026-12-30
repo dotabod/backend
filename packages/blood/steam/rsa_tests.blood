@@ -1,8 +1,19 @@
 namespace steam.rsa
 
 /// A key made for this test only. The numbers were checked with OpenSSL.
-priv const MODULUS: str = "c1fb5b005b3e142caf6d5bb93311246383716f1c6957a15d23aedd60d91944070ffe9c25f44fbcecb8066826f32d415e7244bd933b2d919ca0acdbb0b19284843da433026a8172b082be459cc849c5491d1452e90619088590bda6efa0ef246d05617692b2836ffd42f9883bf1b8be3c46b11934e00930c9d50478b165483a33"
+pub const MODULUS: str = "c1fb5b005b3e142caf6d5bb93311246383716f1c6957a15d23aedd60d91944070ffe9c25f44fbcecb8066826f32d415e7244bd933b2d919ca0acdbb0b19284843da433026a8172b082be459cc849c5491d1452e90619088590bda6efa0ef246d05617692b2836ffd42f9883bf1b8be3c46b11934e00930c9d50478b165483a33"
 priv const PRIVATE: str = "19df518ae1a08d064cbb9441464b620417d2f853dcc50053b0dfb0cd2b0790a8347cec0cafe236bb87ebead64f16d92224b1806b73b82734b1c57c63bbbb640b17a73da26814b82042ff745a732e285112d6f3d8c054190241aa46bb1c440e649fc4ee8a8e25ef4e54c05fcf2bfe6e40adb1e79d7a64755121b893256e729231"
+
+/// The text of an encrypted message, or an empty text.
+pub fn decrypt(encrypted: str) -> str {
+    let n = std.bigint.BigInt.parse_radix(MODULUS, 16) ?? return ""
+    let message = raise(std.enc.base64_decode_vec(encrypted, .Standard) ?? [], n, PRIVATE) ?? []
+    if message.len() != 128 || message[0] != 0 || message[1] != 2 { return "" }
+    let end = std.bytes.find_byte(message, 2, message.len(), 0)
+    // The filling must have at least eight bytes.
+    if end < 10 || end == message.len() { return "" }
+    std.text.from_utf8_lossy(message.view_of()[end + 1..])
+}
 
 test "encrypts like OpenSSL" {
     let message = pad("hunter2", 128, Vec.filled<u8>(128, 0xab)) ?? []
@@ -12,12 +23,7 @@ test "encrypts like OpenSSL" {
 }
 
 test "the private key gets the password back" {
-    let encrypted = provide { std.sys.Random.Live } { encrypt("pässword", MODULUS, "010001") ?? "" }
-    let message = raise(std.enc.base64_decode_vec(encrypted, .Standard)?, std.bigint.BigInt.parse_radix(MODULUS, 16)?, PRIVATE) ?? []
-    assert message.len() == 128 && message[0] == 0 && message[1] == 2
-    let end = std.bytes.find_byte(message, 2, message.len(), 0)
-    assert end >= 10
-    assert std.bytes.to_str(message.view_of()[end + 1..])? == "pässword"
+    provide { std.sys.Random.Live } { assert decrypt(encrypt("pässword", MODULUS, "010001") ?? "") == "pässword" }
 }
 
 test "refuses a key that cannot work" {

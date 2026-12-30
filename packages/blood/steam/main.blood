@@ -17,7 +17,6 @@ pub fn main() {
                 refresh_token: common.report.env("STEAM_REFRESH_TOKEN").trim(),
             },
             environment: match environment { "production" => .Production, "development" => .Development, _ => .Other },
-            production: environment == "production",
             api: if api.len() > 0 { api } else { "https://api.steampowered.com" },
             api_key: common.report.env("STEAM_WEB_API"),
             mongo_url: common.report.env("MONGO_URL"),
@@ -37,7 +36,7 @@ priv fn start(app: App, heartbeats: [str; 2], commit: str) needs { steam.Work } 
         app.pool.run { move job => run_job(app, move job) },
         serve(app, PORT, commit) catch { error => common.service.crash("$error") },
         if keep_logged_on(app) { common.service.exit_after_reporting(1) },
-        if app.settings.production { follow_matches(app) },
+        if app.settings.environment == .Production { follow_matches(app) },
         common.heartbeat.run("uptime heartbeat", heartbeats[0], 0, { => common.heartbeat.Status { up: true, message: "OK" } }),
         common.heartbeat.run("steam gc heartbeat", heartbeats[1], GC_PATIENCE_MS, { =>
             let up = app.steam.link() != .Down

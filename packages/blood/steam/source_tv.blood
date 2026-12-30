@@ -7,16 +7,16 @@ priv const PAGE_NS: u64 = 500_000_000
 priv const LAST_PAGE: u32 = 90
 
 /// Leaves out matches that several pages list.
-priv struct Collector {
+pub struct Collector {
     lobbies: Set<u64> = Set.new(),
     matches: Set<u64> = Set.new(),
     games: Vec<SourceTvGame> = [],
 }
 
 @derive(Copy, Show)
-priv struct NoId { page: u32 }
+pub struct NoId { page: u32 }
 
-priv fn Collector.add(mut collector: Collector, page: SourceTvPage) fails { NoId } {
+pub fn Collector.add(mut collector: Collector, page: SourceTvPage) fails { NoId } {
     let missing = NoId { page: page.start ?? 0 }
     for game in page.games {
         let lobby = game.lobby ?? fail missing
