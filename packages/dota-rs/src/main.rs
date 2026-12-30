@@ -10,9 +10,11 @@ use dotabod_common::i18n::I18n;
 use dotabod_common::realtime::Realtime;
 use dotabod_common::{health, log, report, signal, Object};
 use dotabod_dota::app::{App, Inputs};
+use dotabod_dota::commands::run::Commands;
 use dotabod_dota::config::Config;
 use dotabod_dota::locales::Locales;
-use dotabod_dota::server::{serve, PORT};
+use dotabod_dota::profanity::Moderator;
+use dotabod_dota::server::{serve, IDLE_TIMEOUT, PORT};
 use dotabod_dota::service::Service;
 use dotabod_dota::watcher::{self, Watcher};
 use dotabod_dota::{inputs, jobs, overlay_socket};
@@ -48,12 +50,15 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
     app.restore_clips().await;
     app.blocked.load(&app.database).await;
 
-    inputs::listen(&app, steam, chat, events);
+    let moderator = Moderator::from_env(app.http.clone());
+    let commands = Commands::start(Arc::clone(&app), moderator).await?;
+    inputs::listen(&app, commands, steam, chat, events);
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     log::info(&format!("[GSI] Dota 2 GSI listening on *:{PORT}"), json!({}));
     jobs::start(&app, &service, locales, started);
     let overlays = overlay_socket::router(Arc::clone(&service), overlays);
-    Ok(serve(listener, service, overlays).await?)
+    serve(listener, service, overlays, IDLE_TIMEOUT).await;
+    Ok(())
 }
 
 /// Whether the service itself runs is seen from outside. These tell what it cannot reach.

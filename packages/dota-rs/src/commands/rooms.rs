@@ -11,6 +11,7 @@ use super::answers::Ask;
 use super::table::Role;
 use crate::streamer::Streamer;
 
+pub const VERIFY_URL: &str = "dotabod.com/verify";
 const MISSING_USER_EVERY: Duration = Duration::from_secs(10);
 const RANK_WARNING_EVERY: Duration = Duration::from_secs(30);
 

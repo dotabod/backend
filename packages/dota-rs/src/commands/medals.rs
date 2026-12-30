@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use super::answers::Ask;
 use crate::heroes::name_or_color;
+use crate::players::Card;
 
 const RANKS: [&str; 7] =
     ["Herald", "Guardian", "Crusader", "Archon", "Legend", "Ancient", "Divine"];
@@ -42,15 +43,7 @@ pub fn clipping_note(ask: &Ask<'_>) -> Option<String> {
     (!knows_others).then(|| ask.t("clippingDisabled", json!({})))
 }
 
-/// A player's rank, in the order of the roster.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Card {
-    pub rank_tier: f64,
-    /// Zero without a place on the leaderboard.
-    pub leaderboard_rank: f64,
-}
-
-/// `names` are rows of the `medals` collection, and `average` is the average rank as text.
+/// `cards` are in the order of the roster. `names` are rows of the `medals` collection, and `average` is the average rank as text.
 pub fn list(ask: &Ask<'_>, cards: &[Card], names: &[Value], average: &str) -> String {
     let mut medals: Vec<(String, Vec<&str>)> = Vec::new();
     for (index, player) in ask.roster.players.iter().enumerate() {
@@ -58,11 +51,12 @@ pub fn list(ask: &Ask<'_>, cards: &[Card], names: &[Value], average: &str) -> St
         let medal = cards.get(index).map_or_else(
             || "undefined".to_owned(),
             |card| {
-                let known =
-                    names.iter().find(|row| row["rank_tier"].as_f64() == Some(card.rank_tier));
+                let known = names
+                    .iter()
+                    .find(|row| row["rank_tier"].as_f64() == Some(card.rank_tier.into()));
                 match known.and_then(|row| row["name"].as_str()) {
                     None => ask.t("unknown", json!({})),
-                    Some(_) if card.leaderboard_rank > 0.0 => format!("#{}", card.leaderboard_rank),
+                    Some(_) if card.leaderboard_rank > 0 => format!("#{}", card.leaderboard_rank),
                     Some(name) => name.to_owned(),
                 }
             },
@@ -189,9 +183,11 @@ mod tests {
             .collect();
         let cards: Vec<_> = [(80, 7), (80, 0), (11, 0), (0, 0), (80, 400), (11, 0), (50, 0)]
             .iter()
-            .map(|(tier, place)| Card {
-                rank_tier: f64::from(*tier),
-                leaderboard_rank: f64::from(*place),
+            .map(|(rank_tier, leaderboard_rank)| Card {
+                account_id: 0,
+                rank_tier: *rank_tier,
+                leaderboard_rank: *leaderboard_rank,
+                lifetime_games: 0,
             })
             .collect();
         let players = roster(&[(1, 1), (2, 2), (3, 3), (4, 0), (5, 5), (6, 6), (7, 7), (8, 8)]);

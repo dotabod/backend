@@ -1,11 +1,10 @@
 //! Fits answers into Twitch's message limit. Port of `chat-replies.ts`.
 
-/// Twitch allows 500. The other two are for the mark that lets the same text be sent twice.
-const LIMIT: usize = 500 - 2;
+use crate::chat::LINE_LIMIT;
 
 /// Twitch counts characters like JavaScript does.
 fn fits(text: &str) -> bool {
-    text.encode_utf16().count() <= LIMIT
+    text.encode_utf16().count() <= LINE_LIMIT
 }
 
 /// Shortens `part` until the whole line, as made by `format`, fits.

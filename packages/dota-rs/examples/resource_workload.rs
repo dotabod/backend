@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use axum::routing::get;
 use dotabod_dota::blocked_tokens::BlockedTokens;
 use dotabod_dota::changes::{Event, EventIndex};
+use dotabod_dota::error::Error;
 use dotabod_dota::http::{router, Reply, Site};
 use dotabod_dota::ingress::{Gateway, Handler, Lookup};
 use dotabod_dota::ingress_health::IngressHealth;
@@ -61,8 +62,8 @@ impl Site for Bench {
 
     fn resubscribe(&self, _twitch_id: &str) {}
 
-    async fn tooltips(&self, _twitch_id: &str) -> Option<Value> {
-        None
+    async fn tooltips(&self, _twitch_id: &str) -> Result<Option<Value>, Error> {
+        Ok(None)
     }
 }
 

@@ -36,12 +36,17 @@ impl Tables {
 }
 
 pub async fn start() -> (Shared, Arc<Database>) {
+    let (tables, url) = listen().await;
+    (tables, Arc::new(Database::new(&url, "secret").unwrap()))
+}
+
+pub async fn listen() -> (Shared, String) {
     let tables = Shared::default();
     let app = Router::new().fallback(answer).with_state(Arc::clone(&tables));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
-    (tables, Arc::new(Database::new(&url, "secret").unwrap()))
+    (tables, url)
 }
 
 async fn answer(State(tables): State<Shared>, request: Request) -> Response {

@@ -12,7 +12,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast;
 use tokio::time::{sleep, timeout};
 
-const TIMING: Timing = Timing {
+pub const TIMING: Timing = Timing {
     ping_every: Duration::from_millis(50),
     reply_within: Duration::from_millis(200),
     retry_after: Duration::from_millis(20),
@@ -27,11 +27,15 @@ pub struct FakeRedis {
 
 impl FakeRedis {
     pub async fn start() -> (Arc<Self>, Arc<Store>) {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("redis://{}", listener.local_addr().unwrap());
-        let redis = Self::serve_on(listener);
+        let (redis, url) = Self::listen().await;
         let store = Store::connect(&url, TIMING).await.unwrap();
         (redis, store)
+    }
+
+    pub async fn listen() -> (Arc<Self>, String) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("redis://{}", listener.local_addr().unwrap());
+        (Self::serve_on(listener), url)
     }
 
     fn serve_on(listener: TcpListener) -> Arc<Self> {

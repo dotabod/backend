@@ -5,18 +5,18 @@
 //! created. From then on the database announces new, returning and leaving streamers, and a check
 //! every five minutes repairs what was missed.
 
-pub mod event;
 pub mod http;
-pub mod limiter;
 pub mod sockets;
-pub mod subscriptions;
 
 mod accounts;
+mod event;
 mod health_check;
+mod limiter;
 mod reconcile;
 mod revoke;
 mod scan;
 mod subscribe;
+mod subscriptions;
 mod users;
 mod watcher;
 

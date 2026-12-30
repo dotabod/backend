@@ -8,9 +8,8 @@ use super::control::{State, Step};
 use super::history::matches_url;
 use super::number::parse_number;
 use super::table::Action;
+use crate::record::{PARTY_MMR, SOLO_MMR};
 
-const SOLO: f64 = 25.0;
-const PARTY: f64 = 20.0;
 const HIGHEST: f64 = 20_000.0;
 
 /// A new MMR for the streamer.
@@ -53,11 +52,11 @@ async fn fix(action: Action, ask: &Ask<'_>, state: State<'_>, database: &Databas
     };
     let [won, party, double] = ["won", "is_party", "is_doubledown"].map(|key| last[key] == true);
     let (context, change, column) = if action == Action::Fixdbl {
-        let change = if party { PARTY } else { SOLO };
+        let change = if party { PARTY_MMR } else { SOLO_MMR };
         let change = if won == double { -change } else { change };
         (if double { "single" } else { "double" }, change, json!({ "is_doubledown": !double }))
     } else {
-        let change = if double { PARTY } else { PARTY / 2.0 };
+        let change = if double { PARTY_MMR } else { PARTY_MMR / 2.0 };
         let change = if won == party { change } else { -change };
         (if party { "solo" } else { "party" }, change, json!({ "is_party": !party }))
     };
