@@ -1,7 +1,10 @@
-"""Records what the Python service does with names, for the Rust port to compare with.
+"""Records what the Python service does with player names and with the renditions of a live
+stream, for the Rust port to compare with.
 
-    python tests/port_cases/service_cases.py            writes packages/vision-rs/data/align.json
+    python tests/port_cases/service_cases.py            writes align.json and streams.json
     python tests/port_cases/service_cases.py --check    runs Python again and compares
+
+Both files are in packages/vision-rs/data.
 
 Run it where the service's Python packages are installed, as in its image.
 """
@@ -14,11 +17,23 @@ import random
 import shutil
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1] / "src"
-TARGET = HERE.parents[2] / "vision-rs" / "data" / "align.json"
+DATA = HERE.parents[2] / "vision-rs" / "data"
+
+# Attributes of a rendition, and the values that are tried for each. None leaves it out.
+RENDITIONS = {
+    "RESOLUTION": [None, "1920x1080", "1280x720", "852x480", "1080x1920"],
+    "FRAME-RATE": [None, "30.000", "60.000", "59.940", "29.970", "31"],
+    "STABLE-VARIANT-ID": [None, None, "1080p60", "720p60", "720p30", "480p30", "chunked",
+                          "audio_only", "Audio_Only", "1080p60-2", "1080p60_alt", "160p"],
+    "IVS-GROUPS": [None, None, None, "portrait", "Portrait", "landscape"],
+    "BANDWIDTH": ["500", "128000", "3000000", "8000000"],
+}
 
 NAMES = [
     "Morning Star", "Star Morning", "QuietFox", "Quiet", "Blue Lantern", "Lantern Blue Co",
@@ -123,21 +138,71 @@ def record(api):
     return {"ratios": ratios, "alignments": alignments}
 
 
+def record_streams():
+    """The rendition that `get_stream_url` picks from made-up master playlists."""
+    import streamlink
+    from streamlink.plugins.twitch import TwitchHLSStream
+
+    served = {"/media.m3u8": "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n0.ts\n"}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            name = self.path if self.path == "/master.m3u8" else "/media.m3u8"
+            body = served[name].encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    session = streamlink.Streamlink()
+    _, plugin_class, url = session.resolve_url("https://www.twitch.tv/someone")
+    master = f"http://127.0.0.1:{server.server_port}/master.m3u8"
+
+    rng = random.Random(11)
+    cases = []
+    for _ in range(400):
+        lines = ["#EXTM3U"]
+        for index in range(rng.randint(1, 6)):
+            chosen = {key: rng.choice(values) for key, values in RENDITIONS.items()}
+            attributes = [f'{key}="{value}"' if key in ("STABLE-VARIANT-ID", "IVS-GROUPS")
+                          else f"{key}={value}" for key, value in chosen.items() if value]
+            lines += ["#EXT-X-STREAM-INF:" + ",".join(attributes), f"{index}.m3u8"]
+        served["/master.m3u8"] = playlist = "\n".join(lines) + "\n"
+        plugin = plugin_class(session, url)
+        plugin._get_streams = lambda: TwitchHLSStream.parse_variant_playlist(
+            session, master, check_streams=True)
+        streams = plugin.streams()
+        stream = streams.get("1080p60") or streams.get("best")
+        cases.append([playlist, stream.url.rsplit("/", 1)[1] if stream else None])
+    server.shutdown()
+    return cases
+
+
+def write(name, cases, check):
+    text = json.dumps(cases, ensure_ascii=False, separators=(",", ":")) + "\n"
+    target = DATA / name
+    if not check:
+        target.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {name}")
+    elif target.read_text(encoding="utf-8") != text:
+        raise SystemExit(f"{name} differs from what Python does now")
+    else:
+        print(f"{name} matches")
+
+
 def main():
     check = "--check" in sys.argv[1:]
     with tempfile.TemporaryDirectory() as work:
         api = load_python(Path(work))
         # Through JSON once, as it would be stored: the keys of the mapping become strings.
         cases = json.loads(json.dumps(record(api), ensure_ascii=False))
-    text = json.dumps(cases, ensure_ascii=False, separators=(",", ":")) + "\n"
-    if check:
-        if TARGET.read_text(encoding="utf-8") != text:
-            raise SystemExit(f"{TARGET.name} differs from what Python does now")
-        print("align.json matches")
-    else:
-        TARGET.write_text(text, encoding="utf-8", newline="\n")
-        print(f"wrote {TARGET.name}: {len(cases['ratios'])} ratios, "
-              f"{len(cases['alignments'])} alignments")
+        write("align.json", cases, check)
+        write("streams.json", record_streams(), check)
 
 
 if __name__ == "__main__":

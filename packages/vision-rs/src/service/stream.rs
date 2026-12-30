@@ -2,9 +2,10 @@
 //! `capture_multiple_frames` of `stream_utils.py`.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
+use regex::Regex;
 use reqwest::header::{ORIGIN, REFERER, USER_AGENT};
 use reqwest::Client;
 use serde_json::{json, Value};
@@ -17,7 +18,13 @@ use super::video::Video;
 use crate::Recognizer;
 
 const LOG: Logger = Logger("stream_utils");
+static WEIGHED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(\d+)(k|p)(\d+)?(\+)?(?:[a_](\d+)k)?(_alt(\d)?)?$").expect("a valid pattern")
+});
 const PLAYER: &str = "https://player.twitch.tv";
+/// streamlink adds `sys.maxsize >> 16` to the weight of video that is not upright. The sum is
+/// too large to keep the small penalty of an `_alt` name, so the two rank the same.
+const LANDSCAPE: f64 = (i64::MAX >> 16) as f64;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const TOKEN_HASH: &str = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9";
 const WANTED: &str = "1080p60";
@@ -97,12 +104,15 @@ impl Twitch<'_> {
             .send()
             .await
             .map_err(failed)?;
-        let text = response.error_for_status().map_err(failed)?.text().await.map_err(failed)?;
-        Ok(ordered(&text))
+        let response = response.error_for_status().map_err(failed)?;
+        let base = response.url().clone();
+        let text = response.text().await.map_err(failed)?;
+        let absolute = |url: String| base.join(&url).map(String::from).ok();
+        Ok(ordered(&text).into_iter().filter_map(absolute).collect())
     }
 }
 
-/// The attributes of an HLS tag, such as `NAME="720p60",FRAME-RATE=60.000`.
+/// The attributes of an HLS tag, such as `BANDWIDTH=1,FRAME-RATE=60.000`.
 fn attributes(list: &str) -> HashMap<&str, &str> {
     let mut found = HashMap::new();
     let mut rest = list;
@@ -120,46 +130,100 @@ fn attributes(list: &str) -> HashMap<&str, &str> {
     found
 }
 
-/// How streamlink ranks a quality by its name, such as `1080p60`.
-fn weight(name: &str) -> f64 {
-    let number = |text: &str| text.parse::<f64>().unwrap_or(0.0);
-    let name = name.split_once(' ').map_or(name, |(name, _)| name);
-    match name.split_once('p') {
-        Some((height, rate)) => number(height) + number(rate),
-        None => number(name.trim_end_matches('k')) / 2.8,
+/// The name that streamlink's Twitch plugin gives a rendition.
+fn name_of(attributes: &HashMap<&str, &str>) -> Option<String> {
+    let given = |name| attributes.get(name).copied().unwrap_or_default();
+    let rate: Option<f64> = given("FRAME-RATE").parse().ok();
+    let size = given("RESOLUTION").split_once('x');
+    let height: Option<u32> = size.and_then(|(_, height)| height.parse().ok()).filter(|&h| h > 0);
+    let pixels = |rate: Option<f64>| {
+        let rate = rate.map_or_else(String::new, |rate| rate.ceil().to_string());
+        height.map(|height| format!("{height}p{rate}"))
+    };
+    let upright = given("IVS-GROUPS").eq_ignore_ascii_case("portrait");
+    if let Some(pixels) = pixels(rate).filter(|_| upright) {
+        return Some(format!("{pixels}_portrait"));
     }
+    let id = given("STABLE-VARIANT-ID").to_lowercase();
+    if id.starts_with("audio") {
+        return Some("audio_only".to_owned());
+    }
+    if !id.is_empty() {
+        return Some(id);
+    }
+    // Only fast video says its rate here.
+    pixels(rate.filter(|&rate| rate > 30.0)).or_else(|| {
+        let bits: u64 = given("BANDWIDTH").parse().ok().filter(|&bits| bits > 0)?;
+        Some(format!("{}k", bits / 1000))
+    })
 }
 
-/// The streams of a master playlist: `1080p60` if there is one, then from best to worst.
+/// How streamlink ranks a name such as `1080p60` or `720p_alt`. Other names come last.
+fn weight(name: &str) -> f64 {
+    let Some(found) = WEIGHED.captures(name) else { return LANDSCAPE };
+    let number = |group| found.get(group).and_then(|text| text.as_str().parse::<f64>().ok());
+    let value = |group| number(group).unwrap_or(0.0);
+    let alternate = found.get(6).map_or(0.0, |_| 0.01 * number(7).unwrap_or(1.0));
+    let size = if &found[2] == "k" {
+        value(1) / 2.8
+    } else {
+        let plus = if found.get(4).is_some() { 1.0 } else { 0.0 };
+        value(1) + value(3) + plus + value(5) / 2.8
+    };
+    LANDSCAPE + (size - alternate)
+}
+
+/// Adds a stream as streamlink adds one whose name is taken: with `_alt`, twice at most.
+fn free_name(mut name: String, streams: &[(String, String)]) -> Option<String> {
+    let taken = |name: &str| streams.iter().any(|(held, _)| held == name);
+    if taken(&name) {
+        name.push_str("_alt");
+        let others = streams.iter().filter(|(held, _)| held.starts_with(&name)).count();
+        if others >= 2 {
+            return None;
+        }
+        if others > 0 {
+            name += &(others + 1).to_string();
+        }
+    }
+    Some(name)
+}
+
+/// The videos of a master playlist, the one that Python opens first: `1080p60` if there is
+/// one, else the best. Audio and upright video are never the best.
 fn ordered(playlist: &str) -> Vec<String> {
-    let mut names = HashMap::new();
-    let mut streams: Vec<(String, String)> = Vec::new();
+    let mut parsed: Vec<(String, String)> = Vec::new();
     let mut pending = None;
     for line in playlist.lines().map(str::trim) {
-        if let Some(list) = line.strip_prefix("#EXT-X-MEDIA:") {
-            let found = attributes(list);
-            if let (Some(group), Some(name)) = (found.get("GROUP-ID"), found.get("NAME")) {
-                names.insert((*group).to_owned(), (*name).to_owned());
-            }
-        } else if let Some(list) = line.strip_prefix("#EXT-X-STREAM-INF:") {
-            let found = attributes(list);
-            let named = found.get("VIDEO").and_then(|group| names.get(*group)).cloned();
-            let measured = found.get("RESOLUTION").and_then(|size| {
-                let height = size.split_once('x')?.1;
-                let rate: f64 = found.get("FRAME-RATE").and_then(|r| r.parse().ok()).unwrap_or(0.0);
-                let rate = if rate > 30.0 { format!("{rate:.0}") } else { String::new() };
-                Some(format!("{height}p{rate}"))
-            });
-            pending = Some(named.or(measured).unwrap_or_default());
+        if let Some(list) = line.strip_prefix("#EXT-X-STREAM-INF:") {
+            pending = name_of(&attributes(list));
         } else if !line.is_empty() && !line.starts_with('#') {
-            if let Some(name) = pending.take() {
-                streams.push((name, line.to_owned()));
+            let Some(name) = pending.take() else { continue };
+            if let Some(name) = free_name(name, &parsed) {
+                parsed.push((name, line.to_owned()));
             }
         }
     }
-    let wanted = |name: &str| name == WANTED || name.starts_with("1080p60 ");
+    // streamlink names them again, and cuts a name at the first odd character. Where two
+    // names become one, the later stream takes it.
+    let odd = |c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '+';
+    let mut streams: Vec<(String, String)> = Vec::new();
+    for (name, url) in parsed {
+        let name = name.strip_suffix("_alt").unwrap_or(&name).to_owned();
+        let Some(mut name) = free_name(name, &streams) else { continue };
+        name.truncate(name.find(odd).unwrap_or(name.len()));
+        match streams.iter_mut().find(|(held, _)| *held == name) {
+            Some(found) => found.1 = url,
+            None => streams.push((name, url)),
+        }
+    }
+    streams.retain(|(name, _)| {
+        !name.is_empty() && !name.starts_with("audio") && !name.ends_with("_portrait")
+    });
+    // Of two that rank the same, Python takes the later one.
+    streams.reverse();
     streams.sort_by(|a, b| {
-        wanted(&b.0).cmp(&wanted(&a.0)).then(weight(&b.0).total_cmp(&weight(&a.0)))
+        (b.0 == WANTED).cmp(&(a.0 == WANTED)).then(weight(&b.0).total_cmp(&weight(&a.0)))
     });
     streams.into_iter().map(|(_, url)| url).collect()
 }
@@ -279,14 +343,10 @@ async fn grab(mut video: Video) -> (Video, bool) {
 mod tests {
     use super::*;
 
-    fn playlist(qualities: &[(&str, &str, &str, &str)]) -> String {
+    fn playlist(renditions: &[(&str, &str)]) -> String {
         let mut text = "#EXTM3U\n".to_owned();
-        for (group, name, resolution, rate) in qualities {
-            text += &format!(
-                "#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"{group}\",NAME=\"{name}\"\n\
-                 #EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"a,b\",RESOLUTION={resolution},\
-                 VIDEO=\"{group}\",FRAME-RATE={rate}\nhttps://x/{group}\n"
-            );
+        for (attributes, url) in renditions {
+            text += &format!("#EXT-X-STREAM-INF:CODECS=\"a,b\",{attributes}\n{url}\n");
         }
         text
     }
@@ -294,16 +354,41 @@ mod tests {
     #[test]
     fn prefers_1080p60_and_then_the_best() {
         let text = playlist(&[
-            ("chunked", "1080p60 (source)", "1920x1080", "60.000"),
-            ("720p60", "720p60", "1280x720", "60.000"),
+            ("STABLE-VARIANT-ID=\"720p60\"", "a"),
+            ("STABLE-VARIANT-ID=\"1080p60\"", "b"),
         ]);
-        assert_eq!(ordered(&text), ["https://x/chunked", "https://x/720p60"]);
-        let low = playlist(&[
-            ("chunked", "480p30 (source)", "852x480", "30.000"),
-            ("720p60", "720p60", "1280x720", "60.000"),
-            ("720p30", "720p", "1280x720", "30.000"),
+        assert_eq!(ordered(&text), ["b", "a"]);
+        // Without an ID the size gives the name, and the rate only above 30.
+        let unnamed = playlist(&[
+            ("RESOLUTION=852x480,FRAME-RATE=30.000", "a"),
+            ("RESOLUTION=1280x720,FRAME-RATE=59.940", "b"),
+            ("RESOLUTION=1280x720,FRAME-RATE=30.000", "c"),
         ]);
-        assert_eq!(ordered(&low), ["https://x/720p60", "https://x/720p30", "https://x/chunked"]);
+        assert_eq!(ordered(&unnamed), ["b", "c", "a"]);
         assert!(ordered("#EXTM3U\n").is_empty());
+    }
+
+    #[test]
+    fn chooses_what_streamlink_chooses() {
+        let cases = include_str!("../../data/streams.json");
+        let cases: Vec<(String, Option<String>)> = serde_json::from_str(cases).expect("cases");
+        for (text, chosen) in cases {
+            assert_eq!(ordered(&text).first(), chosen.as_ref(), "{text}");
+        }
+    }
+
+    #[test]
+    fn passes_over_audio_and_upright_video() {
+        let text = playlist(&[
+            ("RESOLUTION=1080x1920,FRAME-RATE=60,IVS-GROUPS=\"portrait\"", "upright"),
+            ("STABLE-VARIANT-ID=\"audio_only\"", "audio"),
+            ("STABLE-VARIANT-ID=\"chunked\"", "source"),
+            ("STABLE-VARIANT-ID=\"480p30\"", "a"),
+            ("STABLE-VARIANT-ID=\"480p30\"", "b"),
+            ("STABLE-VARIANT-ID=\"480p30\"", "c"),
+            ("STABLE-VARIANT-ID=\"480p30\"", "d"),
+        ]);
+        // `_alt` ranks with the plain name, and `_alt2` below both.
+        assert_eq!(ordered(&text), ["b", "a", "c", "source"]);
     }
 }
