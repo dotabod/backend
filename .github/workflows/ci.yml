@@ -71,11 +71,28 @@ jobs:
             tests/test_error_reporting.py tests/test_hero_confidence.py \
             tests/test_postgresql_client.py
 
+  rust:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/dota-rs
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: cargo test
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        run: cargo fmt --check
+
   # Branch protection, image builds and Dependabot automerge depend on this one check, so jobs
   # can be split or renamed without touching repository settings. Add every new job to `needs`.
   test:
     if: always()
-    needs: [quality, unit, python]
+    needs: [quality, unit, python, rust]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
