@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use axum::http::{HeaderValue, Method};
 use axum::Router;
+use dotabod_common::MAX_WAITING;
 use futures_util::FutureExt;
 use jiff::civil::Date;
 use serde::Serialize;
@@ -64,6 +65,7 @@ impl Overlays {
         let (sockets, io) = SocketIo::builder()
             .ping_interval(Duration::from_secs(15))
             .ping_timeout(Duration::from_secs(60))
+            .max_buffer_size(MAX_WAITING)
             .build_svc();
         let routes = Router::new().route_service("/socket.io/", sockets);
         (Self(io.clone()), Server { io, routes })
@@ -87,7 +89,7 @@ impl Overlays {
         // Nobody can be connected before the server runs.
         let Some(overlays) = self.0.of("/") else { return };
         // Never waits, because all sockets are in this process. Only fails for sockets that are
-        // closing or too slow. They get the state on reconnect.
+        // closing or have not read anything for long. They get the state on reconnect.
         let _ = overlays.to(room).emit(event, data).now_or_never();
     }
 }

@@ -3,6 +3,7 @@ use std::time::Duration;
 use dotabod_common::socket_client::Incoming;
 use dotabod_steam::proto::{gcmsg, ProfileCard, SourceTvGame, SourceTvGames, SourceTvPlayer};
 use dotabod_steam::{Environment, Link};
+use futures_util::future::join_all;
 use mongodb::bson::{doc, Bson, DateTime, Document};
 use prost::Message;
 use serde_json::{json, Value};
@@ -65,6 +66,15 @@ async fn gives_up_on_answers_that_do_not_come() {
         assert_eq!(service.ask(name, &[argument]).await, failed(error), "{name}");
         assert_eq!(started.elapsed().as_secs(), seconds, "{name}");
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn answers_many_requests_that_end_together() {
+    let service = start(Environment::Other, World::default()).await;
+    service.reach(Link::Ready).await;
+    let account = [json!(5)];
+    let answers = join_all((0..500).map(|_| service.ask("getCard", &account))).await;
+    assert!(answers.iter().all(|answer| *answer == failed("Error getting medal")));
 }
 
 #[tokio::test(start_paused = true)]

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use dotabod_common::log;
+use dotabod_common::{log, MAX_WAITING};
 use mongodb::bson::Bson;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -64,6 +64,7 @@ pub fn build(config: Config) -> (Router, Session, Steam) {
     let (server, sockets) = SocketIo::builder()
         .max_payload(LARGEST_MESSAGE as u64)
         .ws_max_message_size(LARGEST_MESSAGE)
+        .max_buffer_size(MAX_WAITING)
         .build_svc();
     if production {
         tokio::spawn(source_tv::run(steam.clone(), Arc::clone(&store)));

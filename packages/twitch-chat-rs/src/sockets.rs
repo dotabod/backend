@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use axum::http::Method;
 use axum::Router;
-use dotabod_common::log;
+use dotabod_common::{log, MAX_WAITING};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use socketioxide::extract::{AckSender, SocketRef, TryData};
@@ -21,9 +21,6 @@ use crate::Chat;
 
 const ROOM: &str = "twitch-chat-messages";
 const PING_TIMEOUT: Duration = Duration::from_secs(60);
-/// A client that hangs loses what does not fit, so this has to last until its ping times out.
-/// Only messages that really wait take memory.
-const MAX_WAITING: usize = 65_536;
 
 /// Channel, text, message to reply to, command and position in its answer. Dota leaves out the
 /// last two when no command is involved.
