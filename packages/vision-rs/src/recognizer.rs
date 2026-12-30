@@ -1,5 +1,8 @@
 use std::borrow::Cow;
 
+use dotabod_common::log;
+use serde_json::json;
+
 use crate::glyphs::RankReader;
 use crate::ocr::Engines;
 use crate::ops::color;
@@ -30,7 +33,12 @@ pub struct Recognizer {
 
 impl Recognizer {
     pub fn new(settings: Settings, templates: Templates) -> Self {
-        let ranks = RankReader::new(settings.rank_font_size).ok();
+        let ranks = RankReader::new(settings.rank_font_size)
+            .inspect_err(|error| {
+                let fields = json!({ "error": error.to_string() });
+                log::warn("Font-exact rank reader unavailable, using OCR only", fields);
+            })
+            .ok();
         let engines = Engines::default();
         Self { settings, templates, correlator: Correlator::new(), ranks, engines }
     }
