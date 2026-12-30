@@ -14,6 +14,8 @@ pub mod commands;
 pub mod config;
 pub mod cosmetics;
 pub mod error;
+#[cfg(test)]
+mod fake_api;
 pub mod game;
 pub mod game_data;
 pub mod game_events;
@@ -54,3 +56,4 @@ pub mod translation;
 pub mod unresolved;
 pub mod verification;
 pub mod watcher;
+mod words;

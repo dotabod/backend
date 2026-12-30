@@ -14,6 +14,7 @@ form_urlencoded = "1"
 futures-util.workspace = true
 jiff.workspace = true
 redis = { version = "1", default-features = false, features = ["tokio-comp"] }
+regex-lite = "0.1"
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -550,6 +550,7 @@ dependencies = [
  "futures-util",
  "jiff",
  "redis",
+ "regex-lite",
  "reqwest",
  "serde",
  "serde_json",
