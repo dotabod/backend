@@ -6,14 +6,10 @@ pub struct Resolved { pub match_id: str, pub hero_name: Option<str>, pub won: bo
 @derive(Copy) pub struct Card { pub rank_tier: u32, pub leaderboard_rank: u32 }
 pub struct MatchPlayers { pub players: Vec<Player>, pub cards: Vec<Card> }
 pub struct Notable { pub description: str }
-pub struct Record { pub message: Option<str> }
-pub struct RecordOptions { pub with_mmr: bool = false, pub ranked_first: Option<bool> = .None }
 pub struct MmrChange { pub token: str, pub steam_id: Option<u32>, pub current: f64, pub new: f64, pub force: bool, pub tell_chat: bool }
 @derive(Copy, Eq) pub enum Team { Radiant, Dire }
 pub fn Team.parse(text: str) -> Option<Team> { match text { "radiant" => .Some(.Radiant), "dire" => .Some(.Dire), _ => .None } }
 pub fn Team.other(team: Team) -> Team { match team { .Radiant => .Dire, .Dire => .Radiant } }
-pub fn App.roster(_app: App, _view: View) -> Roster needs { dota.Work } fails { common.mongo.Error } { Roster {} }
-pub fn App.record(_app: App, _streamer: Streamer, _options: RecordOptions) -> Record needs { dota.Work } { Record { message: .None } }
 pub fn App.rank_profile(_app: App, _name: str) -> Option<Profile> needs { dota.Work } { .None }
 pub fn App.describe_rank(_app: App, _locale: str, _mmr: f64, _steam_id: Option<u32>, _show_mmr: bool) -> Option<str> needs { dota.Work } fails { common.store.Error } { .None }
 pub fn App.match_players(_app: App, _locale: str, _match_id: Option<str>, _players: [Player]) -> MatchPlayers needs { dota.Work } fails { NoAnswer } { MatchPlayers { players: [], cards: [] } }

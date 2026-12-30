@@ -117,16 +117,19 @@ priv fn answer_from_app(app: dota.App, ask: Ask, action: Action, view: dota.View
                 ask.t_with("streamersInMatch", [("count", common.json.number(count)), ("emote", common.json.string("Okayge"))])
             },
             .Test => { inspect(app, ask, view, mut answers); return .None },
-            .Version => {
-                let (steam, chat, events) = all { version_of(app.steam), version_of(app.chat), version_of(app.events) }
-                ask.versions([app.commands.config.commit.clone(), steam, chat, events])
-            },
+            .Version => ask.versions(running_versions(app)),
             .Wl => record_of(app, ask, view)? ?? return .None,
             // Answered above.
             _ => return .None,
         }
     } catch { Answer { text: early } => early, Broken { reason } => fail Broken { reason } }
     .Some(text)
+}
+
+/// Of all services, in the order of `SERVICES`.
+priv fn running_versions(app: dota.App) -> [str; 4] needs { std.sys.Clock, std.tasks.Tasks } {
+    let (steam, chat, events) = all { version_of(app.steam), version_of(app.chat), version_of(app.events) }
+    [app.commands.config.commit.clone(), steam, chat, events]
 }
 
 /// The two latest stored games of a player, newest first. `None` if MongoDB does not answer.
