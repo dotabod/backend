@@ -296,7 +296,8 @@ mod tests {
 
     #[test]
     fn stays_silent_for_removed_values() {
-        let packet = json!({ "map": {}, "previously": { "map": { "paused": true }, "hero": true } });
+        let packet =
+            json!({ "map": {}, "previously": { "map": { "paused": true }, "hero": true } });
         assert!(events(packet, "previously", &["map:paused", "hero:id"]).is_empty());
     }
 
@@ -314,10 +315,7 @@ mod tests {
             "items": { "slot0": { "name": "empty" }, "slot1": { "name": "item_tango" } }
         }));
         fill_missing_changes(&before, &mut packet);
-        assert_eq!(
-            packet["previously"],
-            json!({ "map": { "win_team": "none" }, "draft": true })
-        );
+        assert_eq!(packet["previously"], json!({ "map": { "win_team": "none" }, "draft": true }));
         assert_eq!(packet["added"], json!({ "items": { "slot1": { "name": true } } }));
     }
 
