@@ -17,6 +17,15 @@ pub fn get_str<'a>(packet: &'a Object, path: &[&str]) -> Option<&'a str> {
     get(packet, path)?.as_str()
 }
 
+/// Writes a number like JavaScript does. A database column for whole numbers refuses `25.0`.
+pub fn to_number(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() < 9e15 {
+        Value::from(value as i64)
+    } else {
+        Value::from(value)
+    }
+}
+
 /// Watching a replay or a live match.
 pub fn is_spectator(packet: &Object) -> bool {
     get_str(packet, &["player", "team_name"]) == Some("spectator")

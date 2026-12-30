@@ -37,6 +37,7 @@ use crate::ingress_health::IngressHealth;
 use crate::match_ids::MatchIds;
 use crate::overlay_socket::{self, Overlays};
 use crate::queue::Queue;
+use crate::ranks::Profiles;
 use crate::setup_signals::SetupSignals;
 use crate::store::Store;
 use crate::streamer::Streamer;
@@ -66,6 +67,7 @@ pub struct App {
     pub health: IngressHealth,
     /// For anything that has no client of its own. Set a timeout on each request.
     pub http: reqwest::Client,
+    pub(crate) profiles: Profiles,
     pub(crate) whispers: mpsc::UnboundedSender<(String, String)>,
     looking_up: Mutex<HashSet<String>>,
     translations: Mutex<Arc<I18n>>,
@@ -133,6 +135,7 @@ impl App {
             mongo: Mongo::new(&config.mongo_url),
             twitch: Twitch::new(config.twitch.clone(), Arc::clone(&database))?,
             http: reqwest::Client::new(),
+            profiles: Profiles::default(),
             looking_up: Mutex::default(),
             translations: Mutex::new(Arc::new(translations)),
             config,
