@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use dotabod_common::twitch;
 
+use crate::store::Timing;
+
 /// Reads the player names and heroes from clips.
 #[derive(Clone, Debug)]
 pub struct Vision {
@@ -19,6 +21,7 @@ pub struct Config {
     pub database_url: String,
     pub database_secret: String,
     pub redis_url: String,
+    pub redis_timing: Timing,
     pub mongo_url: String,
     pub steam_url: String,
     pub chat_url: String,
@@ -43,6 +46,7 @@ impl Config {
             database_url: text("DB_URL"),
             database_secret: text("DB_SECRET"),
             redis_url: format!("redis://{}:6379", text("HOST_REDIS")),
+            redis_timing: Timing::default(),
             mongo_url: text("MONGO_URL"),
             steam_url: format!("ws://{}:5035", text("HOST_STEAM")),
             chat_url: format!("ws://{}:5005", text("HOST_TWITCH_CHAT")),

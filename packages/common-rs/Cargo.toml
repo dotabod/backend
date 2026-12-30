@@ -15,8 +15,11 @@ fixed_decimal = "0.7"
 futures-util.workspace = true
 icu_locale_core = "2"
 icu_plurals = "2"
+# Only for this feature, which lets threads share the plural rules.
+icu_provider = { version = "2", default-features = false, features = ["sync"] }
 jiff = { workspace = true, features = ["serde"] }
 regex-lite = "0.1"
+mongodb = { version = "3", default-features = false, features = ["bson-3", "compat-3-3-0", "dns-resolver", "rustls-tls"] }
 reqwest.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

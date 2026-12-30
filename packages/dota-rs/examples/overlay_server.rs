@@ -7,8 +7,8 @@ use dotabod_dota::accounts::Who;
 use dotabod_dota::overlay_socket::{router, Client, Overlays, Service, Window};
 use serde_json::{json, Value};
 
-#[derive(Default)]
 struct Fake {
+    overlays: Overlays,
     seen: AtomicU64,
 }
 
@@ -22,12 +22,13 @@ impl Service for Fake {
         self.seen.fetch_add(1, Ordering::Relaxed);
     }
 
-    async fn overlay_connected(&self, overlays: &Overlays, token: &str) {
-        overlays.send(token, "block", &json!({ "type": "playing" })).await;
-        overlays.send(token, "notable-players", &json!([])).await;
+    async fn overlay_connected(&self, token: &str) {
+        let overlays = &self.overlays;
+        overlays.send(token, "block", &json!({ "type": "playing" }));
+        overlays.send(token, "notable-players", &json!([]));
         let record = (json!([{ "win": 1 }]), Value::Null, 30);
-        overlays.send(token, "update-wl", &record).await;
-        overlays.send_record("7", &record).await;
+        overlays.send(token, "update-wl", &record);
+        overlays.send_record("7", &record);
     }
 
     async fn win_loss(&self, _token: &str, window: Window) -> Option<Value> {
@@ -37,7 +38,8 @@ impl Service for Fake {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let (app, _overlays) = router(Arc::new(Fake::default()));
+    let (overlays, server) = Overlays::new();
+    let app = router(Arc::new(Fake { overlays, seen: AtomicU64::new(0) }), server);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a free port");
     println!("{}", listener.local_addr().expect("an address").port());
     axum::serve(listener, app).await.expect("a running server");

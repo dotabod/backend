@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use axum::http::{HeaderValue, Method};
 use axum::Router;
+use futures_util::FutureExt;
 use jiff::civil::Date;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -17,7 +18,7 @@ use socketioxide::SocketIo;
 use tower_http::cors::{AllowHeaders, CorsLayer};
 
 use crate::accounts::Who;
-use crate::ingress::ALLOWED_ORIGINS;
+use crate::http::ALLOWED_ORIGINS;
 
 const MAX_STATS_DAYS: f64 = 365.0;
 
@@ -43,11 +44,7 @@ pub trait Service: Send + Sync + 'static {
     fn overlay_seen(&self, token: &str);
 
     /// Sends the current state to an overlay that just connected.
-    fn overlay_connected(
-        &self,
-        overlays: &Overlays,
-        token: &str,
-    ) -> impl Future<Output = ()> + Send;
+    fn overlay_connected(&self, token: &str) -> impl Future<Output = ()> + Send;
 
     /// What to answer a profile or the dashboard. `None` if it could not be loaded.
     fn win_loss(&self, token: &str, window: Window) -> impl Future<Output = Option<Value>> + Send;
@@ -56,24 +53,40 @@ pub trait Service: Send + Sync + 'static {
 #[derive(Clone)]
 pub struct Overlays(SocketIo);
 
+/// The other end of `Overlays`. Messages sent before it runs reach nobody.
+pub struct Server {
+    io: SocketIo,
+    routes: Router,
+}
+
 impl Overlays {
+    pub fn new() -> (Self, Server) {
+        let (sockets, io) = SocketIo::builder()
+            .ping_interval(Duration::from_secs(15))
+            .ping_timeout(Duration::from_secs(60))
+            .build_svc();
+        let routes = Router::new().route_service("/socket.io/", sockets);
+        (Self(io.clone()), Server { io, routes })
+    }
+
     /// Sends to every overlay of a streamer. A tuple becomes several arguments.
-    pub async fn send<T: Serialize + ?Sized>(&self, token: &str, event: &str, data: &T) {
-        self.send_to(token.to_owned(), event, data).await;
+    pub fn send<T: Serialize + ?Sized>(&self, token: &str, event: &str, data: &T) {
+        self.send_to(token.to_owned(), event, data);
     }
 
     /// Sends to the public profiles and dashboards that show a win/loss record.
-    pub async fn send_record<T: Serialize + ?Sized>(&self, twitch_id: &str, data: &T) {
-        self.send_to(record_room(twitch_id), "update-wl", data).await;
+    pub fn send_record<T: Serialize + ?Sized>(&self, twitch_id: &str, data: &T) {
+        self.send_to(record_room(twitch_id), "update-wl", data);
     }
 
     pub fn count(&self) -> usize {
         self.0.sockets().len()
     }
 
-    async fn send_to<T: Serialize + ?Sized>(&self, room: String, event: &str, data: &T) {
-        // Only fails for sockets that are closing or too slow. They get the state on reconnect.
-        let _ = self.0.to(room).emit(event, data).await;
+    fn send_to<T: Serialize + ?Sized>(&self, room: String, event: &str, data: &T) {
+        // Never waits, because all sockets are in this process. Only fails for sockets that are
+        // closing or too slow. They get the state on reconnect.
+        let _ = self.0.to(room).emit(event, data).now_or_never();
     }
 }
 
@@ -112,13 +125,7 @@ impl fmt::Display for InvalidToken {
     }
 }
 
-pub fn router<S: Service>(service: Arc<S>) -> (Router, Overlays) {
-    let (sockets, io) = SocketIo::builder()
-        .ping_interval(Duration::from_secs(15))
-        .ping_timeout(Duration::from_secs(60))
-        .build_svc();
-    let overlays = Overlays(io.clone());
-
+pub fn router<S: Service>(service: Arc<S>, Server { io, routes }: Server) -> Router {
     let authenticate = {
         let service = Arc::clone(&service);
         move |socket: SocketRef, TryData(auth): TryData<Value>| {
@@ -132,13 +139,7 @@ pub fn router<S: Service>(service: Arc<S>) -> (Router, Overlays) {
             }
         }
     };
-    let connect = {
-        let overlays = overlays.clone();
-        move |socket: SocketRef| {
-            let (service, overlays) = (Arc::clone(&service), overlays.clone());
-            async move { connected(service, overlays, socket).await }
-        }
-    };
+    let connect = move |socket: SocketRef| connected(Arc::clone(&service), socket);
     io.ns("/", connect.with(authenticate));
 
     let origins = ALLOWED_ORIGINS.map(HeaderValue::from_static);
@@ -146,7 +147,7 @@ pub fn router<S: Service>(service: Arc<S>) -> (Router, Overlays) {
         .allow_origin(origins)
         .allow_methods([Method::GET, Method::POST])
         .allow_headers(AllowHeaders::mirror_request());
-    (Router::new().route_service("/socket.io/", sockets).layer(cors), overlays)
+    routes.layer(cors)
 }
 
 async fn authenticate<S: Service>(service: &S, auth: &Value) -> Option<Client> {
@@ -163,7 +164,7 @@ async fn authenticate<S: Service>(service: &S, auth: &Value) -> Option<Client> {
     service.find(who).await
 }
 
-async fn connected<S: Service>(service: Arc<S>, overlays: Overlays, socket: SocketRef) {
+async fn connected<S: Service>(service: Arc<S>, socket: SocketRef) {
     let client = socket.extensions.get::<Client>();
     let (Some(client), Some(kind)) = (client, socket.extensions.get::<Kind>()) else {
         return;
@@ -171,7 +172,7 @@ async fn connected<S: Service>(service: Arc<S>, overlays: Overlays, socket: Sock
     let Client { token, twitch_id } = client;
     match kind {
         Kind::Diagnostic => {
-            overlays.send(&token, "diagnostic-overlay-probe", &()).await;
+            let _ = socket.to(token).emit("diagnostic-overlay-probe", &()).await;
             let _ = socket.emit("diagnostic-ready", &json!({ "status": "ok" }));
         }
         Kind::RecordPreview | Kind::Profile => {
@@ -196,7 +197,7 @@ async fn connected<S: Service>(service: Arc<S>, overlays: Overlays, socket: Sock
                 });
             }
             service.overlay_seen(&token);
-            service.overlay_connected(&overlays, &token).await;
+            service.overlay_connected(&token).await;
         }
     }
 }
