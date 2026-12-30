@@ -47,22 +47,15 @@ priv fn Player.is_known(player: Player) -> bool { player.account_id is .Some(_) 
 pub fn resolve_roster(reading: Reading, game: (str) -> Option<std.json.Value> fails E, vision: (str) -> Option<std.json.Value>) -> Roster fails E {
     let match_id = reading.match_id() ?? ""
     let is_match = match_id.len() > 0 && match_id != "0"
-    let asked_vision = false
-    let seen = Roster {}
     let roster = from_spectator(reading)
     if roster.players.len() == 0 && is_match {
         if game(match_id)? is .Some(stored) { roster = read_game(stored) }
-        if roster.players.len() == 0 {
-            asked_vision = true
-            if vision(match_id) is .Some(answer) { seen = read_vision(answer, reading) }
-            roster = seen.clone()
-        }
+        if roster.players.len() == 0 { if vision(match_id) is .Some(answer) { roster = read_vision(answer, reading) } }
     }
     if roster.players.len() == 0 { roster = from_own_packet(reading) }
     // SourceTV accounts are certain, so never attach a name read from an image to them.
-    if (roster.source is .Spectator | .OwnPacket) && roster.lacks_names() {
-        if !asked_vision && is_match { if vision(match_id) is .Some(answer) { seen = read_vision(answer, reading) } }
-        roster.add_names(seen)
+    if is_match && (roster.source is .Spectator | .OwnPacket) && roster.lacks_names() {
+        if vision(match_id) is .Some(answer) { roster.add_names(read_vision(answer, reading)) }
     }
     roster.known()
 }
