@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use dotabod_dota::realtime::{Kind, Realtime};
+use dotabod_common::realtime::{Kind, Realtime};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::net::{TcpListener, TcpStream};

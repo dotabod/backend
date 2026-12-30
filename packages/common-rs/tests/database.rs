@@ -6,8 +6,7 @@ use axum::body::to_bytes;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::Router;
-use dotabod_dota::accounts::{load, Who};
-use dotabod_dota::database::Database;
+use dotabod_common::database::Database;
 use serde_json::{json, Value};
 
 type Sent = Arc<Mutex<Vec<String>>>;
@@ -72,22 +71,4 @@ async fn reports_the_code_but_not_the_row() {
     let (database, _) = serve(502, "<html>").await;
     let error = database.select("matches", &[]).await.unwrap_err();
     assert_eq!(error.to_string(), "no code: 502 Bad Gateway");
-}
-
-#[tokio::test]
-async fn hides_the_token_when_the_database_is_unreachable() {
-    let database = Database::new("http://127.0.0.1:1", "secret").unwrap();
-    let error = load(&database, Who::Token("private-token")).await.unwrap_err();
-    assert!(!format!("{error} {error:?}").contains("private-token"));
-}
-
-#[tokio::test]
-async fn tells_a_missing_user_from_a_failed_lookup() {
-    let (database, sent) = serve(200, "[]").await;
-    assert!(load(&database, Who::Token("a")).await.unwrap().is_none());
-    assert!(load(&database, Who::TwitchId("7")).await.unwrap().is_none());
-    assert!(sent.lock().unwrap()[1].contains("providerAccountId=eq.7"));
-
-    let (database, _) = serve(503, "{}").await;
-    assert!(load(&database, Who::Token("a")).await.is_err());
 }

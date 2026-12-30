@@ -1,8 +1,8 @@
 //! Loads a streamer from the database. Port of `get-db-user.ts`.
 
+use dotabod_common::database::{Database, Error};
 use serde_json::Value;
 
-use crate::database::{Database, Error};
 use crate::settings::{Settings, Subscription};
 use crate::streamer::{SteamAccount, Streamer};
 

@@ -1,0 +1,24 @@
+[package]
+name = "dotabod-common"
+description = "What the Rust services share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fixed_decimal = "0.7"
+futures-util.workspace = true
+icu_locale_core = "2"
+icu_plurals = "2"
+jiff.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+
+[dev-dependencies]
+axum.workspace = true
+
+[lints]
+workspace = true

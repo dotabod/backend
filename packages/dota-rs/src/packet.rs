@@ -1,8 +1,7 @@
 //! Read-only questions about one GSI packet.
 
-use serde_json::{Map, Value};
-
-pub type Object = Map<String, Value>;
+pub use dotabod_common::Object;
+use serde_json::Value;
 
 /// Follows `path` through nested objects. A missing key and a non-object parent are both `None`.
 pub fn get<'a>(packet: &'a Object, path: &[&str]) -> Option<&'a Value> {

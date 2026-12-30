@@ -7,13 +7,13 @@ import statistics
 
 from compare_resources import drive_dota, line
 
-PACKAGES = Path(__file__).resolve().parents[2] / "packages"
+ROOT = Path(__file__).resolve().parents[2]
 COMMANDS = {
-    "node": (PACKAGES / "dota", [
+    "node": (ROOT / "packages" / "dota", [
         "node", "--expose-gc", "--experimental-test-module-mocks", "--import", "tsx",
         "--max-semi-space-size=32", "src/__tests__/resource-workload.ts", "dota",
     ]),
-    "rust": (PACKAGES / "dota-rs", ["target/release/examples/resource_workload"]),
+    "rust": (ROOT, ["target/release/examples/resource_workload"]),
 }
 
 

@@ -8,7 +8,7 @@ use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralOperands, PluralRules, PluralRulesOptions};
 use serde_json::Value;
 
-use crate::packet::Object;
+use crate::Object;
 
 const FALLBACK: &str = "en";
 /// A translation that nests itself must not overflow the stack.

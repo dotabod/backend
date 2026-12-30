@@ -78,30 +78,26 @@ jobs:
   rust:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: packages/dota-rs
     steps:
       - uses: actions/checkout@v7
       - name: Test
-        run: cargo test
+        run: cargo test --workspace --all-targets
       - name: Lint
         if: ${{ !cancelled() }}
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Check formatting
         if: ${{ !cancelled() }}
-        run: cargo fmt --check
+        run: cargo fmt --all --check
       - name: Check that the lockfile is current
         if: ${{ !cancelled() }}
         run: git diff --exit-code Cargo.lock
       - uses: ./.github/actions/setup
       - name: Test sockets against the JavaScript Socket.IO client and server
-        working-directory: .
         run: pnpm exec vitest run rust-overlay rust-socket-client
         env:
           # Built by cargo test.
-          RUST_OVERLAY_SERVER: ${{ github.workspace }}/packages/dota-rs/target/debug/examples/overlay_server
-          RUST_SOCKET_PROBE: ${{ github.workspace }}/packages/dota-rs/target/debug/examples/socket_probe
+          RUST_OVERLAY_SERVER: ${{ github.workspace }}/target/debug/examples/overlay_server
+          RUST_SOCKET_PROBE: ${{ github.workspace }}/target/debug/examples/socket_probe
 
   dota-rust-resources:
     if: github.event_name == 'workflow_dispatch' && inputs.compare_dota_rust
@@ -111,8 +107,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Build the Rust workload
-        working-directory: packages/dota-rs
-        run: cargo build --release --example resource_workload
+        run: cargo build --release -p dotabod-dota --example resource_workload
       - name: Send both versions the same packets
         run: python3 .github/scripts/compare_dota_rust.py
 

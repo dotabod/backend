@@ -4,10 +4,10 @@
 //! The JSON is what Node stores in Redis and sends to the overlay, so either version can
 //! carry on with a match the other one started.
 
+use dotabod_common::i18n::I18n;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 
-use crate::i18n::I18n;
 use crate::packet::{get, Object};
 use crate::roster::Roster;
 

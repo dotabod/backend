@@ -1,7 +1,7 @@
 //! Compares translations with what i18next produced. `packages/dota` checks the same file.
 //! Set `TRANSLATION_CASES` to compare against another set of cases.
 
-use dotabod_dota::i18n::I18n;
+use dotabod_common::i18n::I18n;
 use serde_json::Value;
 
 #[test]

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use dotabod_dota::socket_client::{Incoming, SocketClient};
+use dotabod_common::socket_client::{Incoming, SocketClient};
 use serde_json::{json, Value};
 
 #[tokio::main(flavor = "current_thread")]

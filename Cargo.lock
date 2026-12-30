@@ -291,7 +291,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dotabod-dota"
+name = "dotabod-common"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -300,13 +300,24 @@ dependencies = [
  "icu_locale_core",
  "icu_plurals",
  "jiff",
- "redis",
  "reqwest",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
+name = "dotabod-dota"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dotabod-common",
+ "jiff",
+ "redis",
  "serde",
  "serde_json",
  "socketioxide",
  "tokio",
- "tokio-tungstenite",
  "tower",
  "tower-http 0.6.11",
 ]
