@@ -1,0 +1,285 @@
+/// Reads the rank badge by comparing it with the letters of its own font: `glyph_matcher.py` and
+/// `_read_rank_font_exact`. Python's comments there explain each step.
+namespace vision.recognition
+
+priv const PAD: i64 = 20
+priv const MIN_ANCHOR: f64 = 0.62
+priv const MIN_GLYPH: f64 = 0.70
+priv const GROUPED_MIN_GLYPH: f64 = 0.80
+priv const PAD_LEFT: u64 = 14
+priv const PAD_RIGHT: u64 = 22
+priv const PAD_TOP: u64 = 8
+priv const PAD_BOTTOM: u64 = 8
+priv const JITTER: i64 = 2
+
+/// The ink of a text, and where it starts from the point the text was drawn at.
+pub struct Glyph {
+    pub width: u64,
+    pub height: u64,
+    pub pixels: Vec<f32>,
+    pub dx: i64,
+    pub dy: i64,
+    /// How far the pen moves, in pixels.
+    pub advance: f64,
+}
+
+pub struct RankFont {
+    /// "Rank", "Rank:", "Ранг" and "Ранг:".
+    labels: Vec<Glyph>,
+    /// The pen movement of each label with the space after it.
+    label_advances: Vec<f64>,
+    digits: Vec<Glyph>,
+    space: f64,
+}
+
+/// The letters of the rank badge, drawn once. Missing if the font cannot be read.
+pub fn RankFont.load(font_path: str, size: u64) -> Option<RankFont> needs { Native } {
+    let labels: Vec<Glyph> = []
+    let label_advances: Vec<f64> = []
+    for label in ["Rank", "Rank:", "Ранг", "Ранг:"] {
+        labels.push(draw(font_path, size, label)?)
+        label_advances.push(draw(font_path, size, "$label ")?.advance)
+    }
+    let digits: Vec<Glyph> = []
+    for digit in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
+        digits.push(draw(font_path, size, digit)?)
+    }
+    // A space has no ink, so only its width is kept.
+    let space = draw(font_path, size, " ")?.advance
+    .Some(RankFont { labels, label_advances, digits, space })
+}
+
+/// `GlyphMatcher.template` and `advance`.
+pub fn draw(font_path: str, size: u64, text: str) -> Option<Glyph> needs { Native } {
+    let path = std.bytes.of_str(font_path)
+    let letters = std.bytes.of_str(text)
+    let canvas = Vec.filled(262144, 0u8)
+    let width = 0i32
+    let height = 0i32
+    let length = 0i32
+    let status = Native.render_text(path, size.to_i32(), letters, mut canvas,
+        mut width, mut height, mut length)
+    if status != 0 { return .None }
+    let wide = width.to_u64()
+    let high = height.to_u64()
+    let left = wide
+    let right: u64 = 0
+    let top = high
+    let bottom: u64 = 0
+    for y in 0..high {
+        for x in 0..wide {
+            // 10 / 255 is below the threshold of 0.04, and 11 / 255 above it.
+            if canvas[y * wide + x] <= 10 { continue }
+            if x < left { left = x }
+            if x + 1 > right { right = x + 1 }
+            if y < top { top = y }
+            if y + 1 > bottom { bottom = y + 1 }
+        }
+    }
+    let pixels: Vec<f32> = []
+    if right > 0 {
+        for y in top..bottom {
+            for x in left..right { pixels.push(canvas[y * wide + x].to_f32() / 255.0f32) }
+        }
+    }
+    .Some(Glyph {
+        width: if right > 0 { right - left } else { 0 },
+        height: if right > 0 { bottom - top } else { 0 },
+        pixels,
+        dx: left.to_i64() - PAD,
+        dy: top.to_i64() - PAD,
+        advance: length.to_f64() / 64.0,
+    })
+}
+
+/// Text ink on a background that changes slowly (`text_signal`).
+priv struct Ink {
+    width: u64,
+    height: u64,
+    values: Vec<f32>,
+}
+
+priv fn text_signal(picture: Image) -> Ink {
+    let gray = picture.gray()
+    let values: Vec<f32> = []
+    for value in gray.data { values.push(value.to_f32()) }
+    let background = blur_sigma4(values, gray.width, gray.height)
+    let largest = 0.0f32
+    for at in 0..values.len() {
+        let ink = values[at] - background[at]
+        values[at] = if ink < 0.0001f32 { 0.0f32 } else { ink }
+        if values[at] > largest { largest = values[at] }
+    }
+    for at in 0..values.len() { values[at] = values[at] / (largest + 0.000001f32) }
+    Ink { width: gray.width, height: gray.height, values }
+}
+
+/// The band cut off four pixels below and right of the last ink. Missing if it is blank.
+priv fn Ink.trimmed(band: Ink) -> Option<Ink> {
+    let right: u64 = 0
+    let bottom: u64 = 0
+    for y in 0..band.height {
+        for x in 0..band.width {
+            if band.values[y * band.width + x] == 0.0f32 { continue }
+            if x + 5 > right { right = x + 5 }
+            if y + 5 > bottom { bottom = y + 5 }
+        }
+    }
+    if right == 0 { return .None }
+    let width = if right < band.width { right } else { band.width }
+    let height = if bottom < band.height { bottom } else { band.height }
+    let values: Vec<f32> = []
+    for y in 0..height {
+        for x in 0..width { values.push(band.values[y * band.width + x]) }
+    }
+    .Some(Ink { width, height, values })
+}
+
+/// The best place of a glyph.
+@derive(Copy)
+priv struct Found {
+    score: f64,
+    x: u64,
+    y: u64,
+}
+
+/// The best `TM_CCOEFF_NORMED` of `glyph` over a window of the band, which is at least as large as
+/// the glyph.
+priv fn best_place(band: Ink, glyph: Glyph, left: u64, top: u64, right: u64, bottom: u64) -> Found
+    requires glyph.width > 0 && right >= left + glyph.width && bottom >= top + glyph.height
+{
+    let area = (glyph.width * glyph.height).to_f64()
+    let total = 0.0
+    for value in glyph.pixels { total += value.to_f64() }
+    let mean = total / area
+    let spread = 0.0
+    for value in glyph.pixels { spread += (value.to_f64() - mean) * (value.to_f64() - mean) }
+    let norm = std.f64.sqrt(spread)
+    let best = Found { score: -2.0, x: left, y: top }
+    for y in top..bottom - glyph.height + 1 {
+        for x in left..right - glyph.width + 1 {
+            let cross = 0.0
+            let sum = 0.0
+            let squares = 0.0
+            for row in 0..glyph.height {
+                let from = (y + row) * band.width + x
+                for column in 0..glyph.width {
+                    let value = band.values[from + column].to_f64()
+                    cross += value * glyph.pixels[row * glyph.width + column].to_f64()
+                    sum += value
+                    squares += value * value
+                }
+            }
+            let variance = std.f64.max(squares - sum * sum / area, 0.0)
+            let flat = variance <= std.f64.min(0.5, 0.0000011920928955078125 * squares)
+            let score = if spread / area < 0.000000000000000222044604925 {
+                1.0
+            } else {
+                normalised(cross - sum * mean, if flat { 0.0 } else { std.f64.sqrt(variance) * norm })
+            }
+            let score32 = score.to_f32().to_f64()
+            if score32 > best.score { best = Found { score: score32, x, y } }
+        }
+    }
+    best
+}
+
+/// A digit read next to the pen.
+@derive(Copy)
+priv struct Digit {
+    value: u64,
+    score: f64,
+    /// How far from the pen it was found.
+    shift: i64,
+}
+
+priv fn match_digit(font: RankFont, band: Ink, pen: f64, line: i64) -> Option<Digit> {
+    let best: Option<Digit> = .None
+    for value in 0..font.digits.len() {
+        let glyph = font.digits[value]
+        let x = std.f64.round_ties_even(pen + glyph.dx.to_f64()).to_i64()
+        let y = line + glyph.dy
+        let left = at_least_zero(x - JITTER)
+        let top = at_least_zero(y - JITTER)
+        let right = at_most(x + glyph.width.to_i64() + JITTER, band.width)
+        let bottom = at_most(y + glyph.height.to_i64() + JITTER, band.height)
+        if glyph.width == 0 || right < left + glyph.width || bottom < top + glyph.height { continue }
+        let found = best_place(band, glyph, left, top, right, bottom)
+        if best is .Some(digit) && digit.score >= found.score { continue }
+        best = .Some(Digit { value, score: found.score, shift: found.x.to_i64() - x })
+    }
+    best
+}
+
+priv fn at_least_zero(value: i64) -> u64 { if value < 0 { 0 } else { value.to_u64() } }
+
+priv fn at_most(value: i64, limit: u64) -> u64 {
+    if value < 0 { 0 } else if value.to_u64() > limit { limit } else { value.to_u64() }
+}
+
+/// Digits in a row, as one number.
+priv struct Run {
+    number: u64,
+    count: u64,
+    first: u64,
+    weakest: f64,
+}
+
+/// `read_glyphs`: up to `limit` digits from the pen. `gap` is the space after the first digit of a
+/// grouped number.
+priv fn read_digits(font: RankFont, band: Ink, start: f64, line: i64, limit: u64, gap: f64) -> Run {
+    let run = Run { number: 0, count: 0, first: 0, weakest: 2.0 }
+    let pen = start
+    for place in 0..limit {
+        if place == 1 { pen += gap }
+        let .Some(digit) = match_digit(font, band, pen, line) else { break }
+        if digit.score < MIN_GLYPH || digit.shift > JITTER || digit.shift < 0 - JITTER { break }
+        if run.count == 0 { run.first = digit.value }
+        run.number = run.number * 10 + digit.value
+        run.count += 1
+        if digit.score < run.weakest { run.weakest = digit.score }
+        pen += digit.shift.to_f64() + font.digits[digit.value].advance
+    }
+    run
+}
+
+/// The rank in the box of one badge, or nothing when the letters do not prove it
+/// (`_read_rank_font_exact`). The box may reach outside the picture.
+pub fn RankFont.read(font: RankFont, frame: Image, x1: i64, y1: i64, x2: i64, y2: i64) -> Option<u64> {
+    let left = at_least_zero(x1 - PAD_LEFT.to_i64())
+    let top = at_least_zero(y1 - PAD_TOP.to_i64())
+    let right = at_most(x2 + PAD_RIGHT.to_i64(), frame.width)
+    let bottom = at_most(y2 + PAD_BOTTOM.to_i64(), frame.height)
+    if right <= left || bottom <= top { return .None }
+    let band = text_signal(frame.crop(left, top, right - left, bottom - top)).trimmed()?
+    let rank: Option<u64> = .None
+    let score = 0.0
+    for at in 0..font.labels.len() {
+        let label = font.labels[at]
+        // Python stops the whole read when a label does not fit in the band.
+        if label.width == 0 || label.width > band.width || label.height > band.height { return .None }
+        let anchor = best_place(band, label, 0, 0, band.width, band.height)
+        if anchor.score < MIN_ANCHOR { continue }
+        let line = anchor.y.to_i64() - label.dy
+        let pen = (anchor.x.to_i64() - label.dx).to_f64() + font.label_advances[at]
+        // A number of four digits is written as "3 761".
+        let grouped = read_digits(font, band, pen, line, 4, font.space)
+        let number: u64 = 0
+        let total = 0.0
+        if grouped.count == 4 && grouped.first != 0 && grouped.weakest >= GROUPED_MIN_GLYPH
+            && grouped.number >= 1000 && grouped.number <= 5000 {
+            number = grouped.number
+            total = grouped.weakest + anchor.score
+        } else {
+            let plain = read_digits(font, band, pen, line, 3, 0.0)
+            if plain.number == 0 { continue }
+            number = plain.number
+            total = plain.weakest + anchor.score
+        }
+        if number >= 1 && number <= 5000 && (rank.is_none() || total > score) {
+            rank = .Some(number)
+            score = total
+        }
+    }
+    rank
+}

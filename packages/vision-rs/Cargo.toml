@@ -7,10 +7,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-dotabod-common.workspace = true
+freetype-rs = "0.39"
+realfft = "3"
+regex = "1"
+rustfft = "6"
 serde = { workspace = true, features = ["derive"] }
+tesseract = "0.16"
 
 [dev-dependencies]
+png = "0.18"
 serde_json.workspace = true
 
 [lints]

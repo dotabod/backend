@@ -2,11 +2,22 @@
 //! and the screen check of `stream_utils.py` do with one decoded frame. It opens no sockets,
 //! files or databases, apart from the Tesseract models and the bundled font.
 
+#[cfg(test)]
+mod cases;
+mod glyphs;
 mod image;
+mod in_game;
+mod matching;
+mod names;
+mod ocr;
+mod ops;
 mod recognizer;
 mod results;
+mod screens;
 mod settings;
+mod strategy;
 mod templates;
+mod text;
 
 pub use image::Image;
 pub use recognizer::Recognizer;

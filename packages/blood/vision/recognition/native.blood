@@ -1,7 +1,18 @@
-/// The C functions of recognition, over FreeType and Tesseract. A service provides this in `main`,
-/// and a test in itself: `provide { vision.recognition.Native } { ... }`.
+/// The functions of `native.c`.
 namespace vision.recognition
 
 pub shareable extern service Native {
-    fn version() -> u32 = "vr_version"
+    fn render_text(
+        font_path: [u8],
+        size: i32,
+        text: [u8],
+        mut canvas: [u8],
+        mut width: i32,
+        mut height: i32,
+        mut length: i32,
+    ) -> i32 = "vr_text_render"
+    fn ocr_open(language: [u8], allowed: [u8], refused: [u8], page_mode: i32) -> u64 = "vr_ocr_open"
+    fn ocr_read(engine: u64, pixels: [u8], width: i32, height: i32, table: i32) -> i64 = "vr_ocr_read"
+    fn ocr_take(engine: u64, mut out: [u8]) = "vr_ocr_take"
+    fn ocr_close(engine: u64) = "vr_ocr_close"
 }
