@@ -27,6 +27,8 @@ pub struct Config {
     pub chat_url: String,
     pub events_url: String,
     pub vision: Option<Vision>,
+    /// Replaces the list of patches on dota2.com.
+    pub patch_url: Option<String>,
     /// Whether Vision can also read clips from the middle of a match.
     pub reads_game_clips: bool,
     /// Holds a folder with a `translation.json` for each language.
@@ -52,6 +54,7 @@ impl Config {
             chat_url: format!("ws://{}:5005", text("HOST_TWITCH_CHAT")),
             events_url: format!("ws://{}:5015", text("HOST_TWITCH_EVENTS")),
             vision: vision_url.map(|url| Vision { url, key: text("VISION_API_KEY") }),
+            patch_url: read("DOTA_PATCH_URL"),
             reads_game_clips: text("VISION_IN_GAME_ENABLED") == "true",
             locales: PathBuf::from("locales"),
             twitch: twitch::Config::from_env(),

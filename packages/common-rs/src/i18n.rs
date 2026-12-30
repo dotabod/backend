@@ -29,6 +29,10 @@ impl I18n {
         let mut languages = HashMap::new();
         let mut plurals = HashMap::new();
         for (code, tree) in resources {
+            // i18next looks for Tagalog under its newer name, "fil", so Node answers in English.
+            if code.starts_with("tl") {
+                continue;
+            }
             let mut messages = HashMap::new();
             flatten("", tree, &mut messages);
             languages.insert(code.clone(), Language { messages });

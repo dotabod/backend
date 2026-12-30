@@ -1,0 +1,31 @@
+{
+  "parsed": [
+    { "number": 4200, "text": "4200" },
+    { "number": 0, "text": "" },
+    { "number": 7, "text": " 7\u00A0" },
+    { "number": -3.5, "text": "-3.5" },
+    { "number": 5, "text": "+5." },
+    { "number": 0.5, "text": ".5" },
+    { "number": 1000, "text": "1e3" },
+    { "number": 255, "text": "0xFF" },
+    { "number": 5, "text": "0b101" },
+    { "number": null, "text": "0x+5" },
+    { "number": null, "text": "0x" },
+    { "number": null, "text": "-0x5" },
+    { "number": null, "text": "1,000" },
+    { "number": null, "text": "1_000" },
+    { "number": null, "text": "nan" },
+    { "number": null, "text": "inf" },
+    { "number": null, "text": "infinity" },
+    { "number": null, "text": "5k" },
+    { "number": null, "text": "e5" },
+    { "number": null, "text": "." }
+  ],
+  "thousands": [
+    { "number": 7, "text": "7" },
+    { "number": 999, "text": "999" },
+    { "number": 1000, "text": "1,000" },
+    { "number": 12345, "text": "12,345" },
+    { "number": 1234567, "text": "1,234,567" }
+  ]
+}

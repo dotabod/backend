@@ -329,7 +329,7 @@ impl<S: Streamers> Watcher<S> {
         let account = SteamAccount {
             steam_id,
             mmr,
-            leaderboard_rank: rank.and_then(|n| n.try_into().ok()),
+            leaderboard_rank: rank.and_then(|rank| rank.try_into().ok()),
             has_name: !text(new, "name").is_empty(),
         };
         let is_playing = self.streamers.edit(owner, |streamer| {

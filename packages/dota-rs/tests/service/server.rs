@@ -46,8 +46,9 @@ impl Service for Fake {
 async fn connect() -> TcpStream {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let (_, server) = Overlays::new();
-    tokio::spawn(serve(listener, Arc::new(Fake), router(Arc::new(Fake), server)));
+    let (_, overlays) = Overlays::new();
+    let overlays = router(Arc::new(Fake), overlays);
+    tokio::spawn(serve(listener, Arc::new(Fake), overlays));
     TcpStream::connect(address).await.unwrap()
 }
 

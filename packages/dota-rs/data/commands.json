@@ -1,0 +1,486 @@
+{
+  "clusters": [
+    ["today", "lgs", "wl"],
+    ["np", "gm", "avg", "smurfs", "ranked"],
+    ["mmr", "profile", "opendota", "dotabuff"],
+    ["hero", "items", "aghs", "shard", "innate", "builds"],
+    ["gpm", "xpm", "apm"],
+    ["rosh", "spectators", "winprobability"]
+  ],
+  "commands": [
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "aghs",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandAghs"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "apm",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandAPM"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "avg",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandAvg"
+    },
+    {
+      "aliases": ["joinbeta", "leavebeta", "betaoff", "betaon"],
+      "cooldown": 0,
+      "name": "beta",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "commands",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandCommands"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "count",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": null
+    },
+    {
+      "aliases": ["dota2pt", "build", "builds", "getbuild"],
+      "cooldown": 15000,
+      "name": "d2pt",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandBuilds"
+    },
+    {
+      "aliases": ["streamdelay"],
+      "cooldown": 15000,
+      "name": "delay",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandDelay"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "dotabod",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "dotabuff",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandDotabuff"
+    },
+    {
+      "aliases": ["fixdd"],
+      "cooldown": 0,
+      "name": "fixdbl",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": ["fixsolo"],
+      "cooldown": 0,
+      "name": "fixparty",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "friends",
+      "onlyOnline": false,
+      "permission": 4,
+      "setting": null
+    },
+    {
+      "aliases": ["country", "location"],
+      "cooldown": 15000,
+      "name": "geo",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandGeo"
+    },
+    {
+      "aliases": ["medals", "ranks"],
+      "cooldown": 15000,
+      "name": "gm",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandGM"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "gpm",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandGPM"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "hero",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandHero"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "innate",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandInnate"
+    },
+    {
+      "aliases": ["item"],
+      "cooldown": 15000,
+      "name": "items",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandItems"
+    },
+    {
+      "aliases": ["lastgame"],
+      "cooldown": 15000,
+      "name": "lg",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandLG"
+    },
+    {
+      "aliases": ["lastgamescore", "lgscore", "lgwl"],
+      "cooldown": 15000,
+      "name": "lgs",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandLGS"
+    },
+    {
+      "aliases": ["translation", "translatedby"],
+      "cooldown": 15000,
+      "name": "locale",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 0,
+      "name": "lost",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandLost"
+    },
+    {
+      "aliases": ["matchid"],
+      "cooldown": 15000,
+      "name": "match",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": null
+    },
+    {
+      "aliases": ["rank", "medal"],
+      "cooldown": 15000,
+      "name": "mmr",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandMmr"
+    },
+    {
+      "aliases": ["modsonlyoff", "modsonlyon"],
+      "cooldown": 0,
+      "name": "modsonly",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandModsonly"
+    },
+    {
+      "aliases": ["unmute"],
+      "cooldown": 0,
+      "name": "mute",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "np",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandNP"
+    },
+    {
+      "aliases": ["offline"],
+      "cooldown": 0,
+      "name": "online",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 0,
+      "name": "only",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandOnly"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "opendota",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandOpendota"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "ping",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "pleb",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandPleb"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "profile",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandProfile"
+    },
+    {
+      "aliases": ["isranked"],
+      "cooldown": 15000,
+      "name": "ranked",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandRanked"
+    },
+    {
+      "aliases": ["history", "matches"],
+      "cooldown": 10000,
+      "name": "recent",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandWon"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "refresh",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 0,
+      "name": "resetwl",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": ["rosh", "aegis"],
+      "cooldown": 15000,
+      "name": "roshan",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandRosh"
+    },
+    {
+      "aliases": ["cosmetics", "loadout"],
+      "cooldown": 15000,
+      "name": "set",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandSet"
+    },
+    {
+      "aliases": ["delay=", "setstreamdelay", "streamdelay="],
+      "cooldown": 0,
+      "name": "setdelay",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": ["mmr=", "mmrset"],
+      "cooldown": 0,
+      "name": "setmmr",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "shard",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandShard"
+    },
+    {
+      "aliases": ["lifetimes", "totals", "games", "smurf"],
+      "cooldown": 15000,
+      "name": "smurfs",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandSmurfs"
+    },
+    {
+      "aliases": ["lastfm", "music", "nowplaying"],
+      "cooldown": 15000,
+      "name": "song",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandLastFm"
+    },
+    {
+      "aliases": ["specs"],
+      "cooldown": 15000,
+      "name": "spectators",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandSpectators"
+    },
+    {
+      "aliases": ["stat", "kda", "lh", "gold", "networth", "level"],
+      "cooldown": 15000,
+      "name": "stats",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandItems"
+    },
+    {
+      "aliases": ["steamid", "account"],
+      "cooldown": 15000,
+      "name": "steam",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandSteam"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "streamers",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandStreamers"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "test",
+      "onlyOnline": false,
+      "permission": 4,
+      "setting": null
+    },
+    {
+      "aliases": ["td"],
+      "cooldown": 15000,
+      "name": "today",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandToday"
+    },
+    {
+      "aliases": ["disable", "enable"],
+      "cooldown": 0,
+      "name": "toggle",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": null
+    },
+    {
+      "aliases": ["pending"],
+      "cooldown": 10000,
+      "name": "unresolved",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandWon"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "version",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": null
+    },
+    {
+      "aliases": ["win%", "wp"],
+      "cooldown": 15000,
+      "name": "winprobability",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandWinProbability"
+    },
+    {
+      "aliases": ["score", "winrate", "wr"],
+      "cooldown": 15000,
+      "name": "wl",
+      "onlyOnline": false,
+      "permission": 0,
+      "setting": "commandWL"
+    },
+    {
+      "aliases": [],
+      "cooldown": 0,
+      "name": "won",
+      "onlyOnline": false,
+      "permission": 2,
+      "setting": "commandWon"
+    },
+    {
+      "aliases": [],
+      "cooldown": 15000,
+      "name": "xpm",
+      "onlyOnline": true,
+      "permission": 0,
+      "setting": "commandXPM"
+    }
+  ],
+  "matchCommands": [
+    ["!np", "commandNP"],
+    ["!smurfs", "commandSmurfs"],
+    ["!gm", "commandGM"],
+    ["!lg", "commandLG"],
+    ["!avg", "commandAvg"],
+    ["!items", "commandItems"],
+    ["!wp", "commandWinProbability"],
+    ["!stats", "commandItems"]
+  ]
+}

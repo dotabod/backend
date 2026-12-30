@@ -147,27 +147,35 @@ interface SteamSocketResponse {
   teams?: { players: SteamRealtimePlayerFixture[] }[]
 }
 
+interface SteamCardFixture {
+  account_id: number
+  leaderboard_rank: number
+  lifetime_games: number
+  rank_tier: number
+}
+
 interface SteamPlayerSummaryFixture {
   account_id: number
   country_code: string | null
   persona_name: string | null
 }
 
-type SteamSocketCallback = (
-  error: Error | string | null,
-  response: SteamSocketResponse | SteamPlayerSummaryFixture[] | null
-) => void
+type SteamListFixture = SteamCardFixture[] | SteamPlayerSummaryFixture[]
+type SteamFixture = SteamListFixture | SteamSocketResponse
 
-type SteamSocketEmitArguments = [event: string, args: Json, callback: SteamSocketCallback]
+type SteamSocketCallback = (error: Error | string | null, response: SteamFixture | null) => void
 
-interface RecentMatchesQueryResult {
-  data: TwitchHarnessState['recentList']
-  error: null
-}
+type SteamSocketEmitArguments =
+  | [event: string, args: Json, callback: SteamSocketCallback]
+  | [event: string, args: Json, refetch: boolean, callback: SteamSocketCallback]
 
 interface SingleQueryResult {
   data: SessionMatchRow | { id: string } | null
   error: QueryError | null
+}
+
+interface LimitedQuery {
+  single: () => Promise<{ data: TwitchHarnessState['recentList'][number] | null; error: null }>
 }
 
 interface SupabaseBuilder {
@@ -175,7 +183,7 @@ interface SupabaseBuilder {
   gte: (column: string, value: string) => SupabaseBuilder
   in: () => SupabaseBuilder
   is: () => SupabaseBuilder
-  limit: () => Promise<RecentMatchesQueryResult>
+  limit: () => LimitedQuery
   neq: () => SupabaseBuilder
   not: () => SupabaseBuilder
   order: () => SupabaseBuilder
@@ -183,6 +191,14 @@ interface SupabaseBuilder {
   single: () => Promise<SingleQueryResult>
   update: (values: MutationValues) => SupabaseBuilder
   upsert: (values: MutationValues, options?: UpsertOptions) => Promise<{ data: null; error: null }>
+}
+
+interface NotablePlayerFixture {
+  account_id: number
+  addedBy?: string
+  channel: string
+  createdAt?: Date
+  name?: string
 }
 
 interface TwitchHarnessState {
@@ -200,6 +216,7 @@ interface TwitchHarnessState {
   streamStatusEffectCalls: ('socket' | 'update')[]
   steamSocketResponse: SteamSocketResponse | null
   steamSocketError: Error | null
+  steamCards: SteamCardFixture[]
   steamPlayerSummaries: SteamPlayerSummaryFixture[]
   predictions: Prediction[]
   resolvePredictionCalls: {
@@ -241,7 +258,11 @@ interface TwitchHarnessState {
   }[]
   // Result returned by the mocked MongoDB `delayedGames` findOne (ranked, spectators, ...).
   delayedGame: DelayedGameFixture | null
+  // What the mocked `delayedGames` find returns, newest first.
+  gameHistory: DelayedGameFixture[]
   notablePlayers: { account_id: number; name: string; country_code: string }[]
+  // Writes to the mocked `notablePlayers` collection. Only account 7 can be removed.
+  notablePlayerCalls: { kind: 'remove' | 'save'; player: NotablePlayerFixture }[]
   // Optional override for the mocked `moderateText` — return a custom redacted
   // string. Default passthrough returns the input as-is.
   moderateTextOverride: ((text?: string | string[]) => string | string[] | undefined) | null
@@ -304,6 +325,7 @@ export const state: TwitchHarnessState = {
   delayedGame: null,
   dotabodRankProfile: null,
   emitWLUpdateCalls: 0,
+  gameHistory: [],
   getPredictionsCalls: [],
   getPredictionsError: null,
   getPredictionsTransientFailures: 0,
@@ -313,6 +335,7 @@ export const state: TwitchHarnessState = {
   loggerErrorCalls: [],
   loggerInfoCalls: [],
   moderateTextOverride: null,
+  notablePlayerCalls: [],
   notablePlayers: [],
   olderMatch: null,
   predictions: [],
@@ -327,6 +350,7 @@ export const state: TwitchHarnessState = {
   rpcCalls: [],
   sessionMatch: null,
   socketEmitCalls: [],
+  steamCards: [],
   steamPlayerSummaries: [],
   steamSocketError: null,
   steamSocketResponse: null,
@@ -370,7 +394,11 @@ const createSupabaseFromBuilder = function createSupabaseFromBuilder(): Supabase
       },
       in: () => builder,
       is: () => builder,
-      limit: async () => await Promise.resolve({ data: state.recentList, error: null }),
+      limit: (): LimitedQuery =>
+        Object.assign(Promise.resolve({ data: state.recentList, error: null }), {
+          single: async () =>
+            await Promise.resolve({ data: state.recentList.at(0) ?? null, error: null }),
+        }),
       neq: () => builder,
       not: () => builder,
       order: () => builder,
@@ -576,16 +604,30 @@ reinstallSharedUtilsMock()
 const realRanks = await import('../../../dota/lib/ranks')
 
 const createMongoCursorFixture = function createMongoCursorFixture(collectionName: string) {
-  return {
-    toArray: async () =>
-      await Promise.resolve(collectionName === 'notablePlayers' ? state.notablePlayers : []),
+  const documents = new Map<string, DelayedGameFixture[] | TwitchHarnessState['notablePlayers']>([
+    ['delayedGames', state.gameHistory],
+    ['notablePlayers', state.notablePlayers],
+  ])
+  const cursor = {
+    limit: () => cursor,
+    sort: () => cursor,
+    toArray: async () => await Promise.resolve(documents.get(collectionName) ?? []),
   }
+  return cursor
 }
 
 const createMongoCollectionFixture = function createMongoCollectionFixture(collectionName: string) {
   return {
+    deleteOne: async (player: NotablePlayerFixture) => {
+      state.notablePlayerCalls.push({ kind: 'remove', player })
+      return await Promise.resolve({ deletedCount: player.account_id === 7 ? 1 : 0 })
+    },
     find: () => createMongoCursorFixture(collectionName),
     findOne: async () => await Promise.resolve(state.delayedGame),
+    updateOne: async (_filter: NotablePlayerFixture, update: { $set: NotablePlayerFixture }) => {
+      state.notablePlayerCalls.push({ kind: 'save', player: update.$set })
+      await Promise.resolve()
+    },
   }
 }
 
@@ -717,6 +759,11 @@ await import('../../commands/unresolved')
 Object.defineProperty(steamSocket, 'emit', {
   configurable: true,
   value: (...emitArguments: SteamSocketEmitArguments) => {
+    // Only getCards takes two arguments before its callback.
+    if (emitArguments.length === 4) {
+      emitArguments[3](state.steamSocketError, state.steamCards)
+      return
+    }
     const [event, , callback] = emitArguments
     if (state.steamSocketError !== null) {
       callback(state.steamSocketError, null)
@@ -809,6 +856,7 @@ export const resetState = function resetState() {
   state.streamStatusEffectCalls = []
   state.steamSocketResponse = null
   state.steamSocketError = null
+  state.steamCards = []
   state.steamPlayerSummaries = []
   state.predictions = []
   state.resolvePredictionCalls = []
@@ -834,6 +882,8 @@ export const resetState = function resetState() {
   state.subscriberOnlyMode = false
   state.chatSettingsUpdates = []
   state.delayedGame = null
+  state.gameHistory = []
+  state.notablePlayerCalls = []
   state.notablePlayers = []
   state.moderateTextOverride = null
   state.trackDisableReasonCalls = []
