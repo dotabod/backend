@@ -11,12 +11,6 @@ pub struct MultiAccount { pub steam_id: u32, pub checked_at: u64 }
 @derive(Copy)
 pub struct MedalRequest { pub number: u64, pub steam_id: Option<u32>, pub mmr: f64, pub refresh_at: u64 }
 
-/// A line of in-game chat that waits for the translator.
-pub struct Spoken { pub player_id: i64, pub text: str }
-
-/// An earlier line, which explains short replies.
-pub struct EarlierLine { pub text: str, pub at: u64 }
-
 pub struct Game {
     pub multi_account: Option<MultiAccount> = .None,
     /// A Steam account is being looked up or stored.
@@ -57,8 +51,10 @@ pub struct Game {
     pub treads_unsaved: bool = false,
     pub neutral_items: NeutralItems = NeutralItems {},
     pub bounty_heroes: Vec<str> = [],
-    pub chat_waiting: Vec<Spoken> = [],
-    pub chat_earlier: Vec<EarlierLine> = [],
+    /// In-game chat that waits for the translator, by player.
+    pub chat_waiting: Vec<(i64, str)> = [],
+    /// Earlier texts, which explain short replies, and when they were translated.
+    pub chat_earlier: Vec<(str, u64)> = [],
     /// The announcement of the cosmetics page was sent, now or earlier.
     pub feature_told: bool = false,
 }

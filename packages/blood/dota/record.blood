@@ -1,0 +1,118 @@
+/// Wins and losses of the current stream or a chosen period. Port of `get-wl.ts`.
+namespace dota
+
+/// When the streamer last started over with `!resetwl`.
+pub const RESET_KEY: str = "wlResetAt"
+priv const PERIOD_KEYS: [str; 2] = ["wlStatsDays", "wlStatsStartDate"]
+
+pub struct RecordOptions {
+    /// Replaces the period from the settings.
+    pub window: Window = Window {},
+    /// Whether to mention the MMR won and lost.
+    pub with_mmr: bool = false,
+    /// Which kind of match to name first. `None` if it is unknown.
+    pub ranked_first: Option<bool> = .None,
+}
+
+pub struct Record {
+    /// The answer to `!wl`. `None` if the matches could not be read.
+    pub message: Option<str>,
+    /// The list the overlay expects.
+    pub lines: std.json.Value,
+    pub days: Option<i64>,
+    /// The length of a challenge, which has a fixed start.
+    pub days_total: Option<i64>,
+}
+
+/// In Unix milliseconds.
+pub fn Streamer.session_start(streamer: Streamer) -> i64 needs { std.sys.Clock } { session_start(streamer.started_ms(), common.time.now_ms()) }
+
+priv fn Streamer.started_ms(streamer: Streamer) -> Option<i64> { if streamer.stream_started is .Some(at) { .Some(at.ns / 1_000_000) } else { .None } }
+
+pub fn App.record(app: App, streamer: Streamer, options: RecordOptions) -> Record needs { dota.Work } {
+    let now = common.time.now_ms()
+    let window = options.window
+    let choice = PeriodChoice {
+        days: window.days ?? streamer.settings.get(PERIOD_KEYS[0], streamer.subscription).as_f64(),
+        first_day: (window.first_day ?? streamer.settings.get(PERIOD_KEYS[1], streamer.subscription).as_str()) ?? "",
+        reset_at: streamer.settings.stored(RESET_KEY).as_str() ?? "",
+        stream_started: streamer.started_ms(),
+    }
+    let period = Period.new(choice, now)
+    if period.is_over && window.days is .None && window.first_day is .None && streamer.token.len() > 0 { app.end_challenge(streamer.token) }
+    let nothing = Record { message: .None, lines: common.json.list([Tally {}.line("U")]), days: period.covered_days(.None, now), days_total: period.total }
+    if streamer.twitch_id.len() == 0 { return nothing }
+
+    let start = date_text(period.start)
+    let user = "eq.${streamer.token}"
+    let since = "gte.$start"
+    let (grouped, corrections, first) = all {
+        try app.database.call("get_grouped_bets", common.json.object([("channel_id", streamer.twitch_id.json()), ("start_date", start.json())])),
+        app.database.select("win_loss_adjustments", [("select", "won,lobby_type,delta"), ("user_id", user.clone()), ("created_at", since.clone())]) ?? [],
+        if period.is_rolling() { app.first_match(user, since) } else { Option<i64>.None },
+    }
+    nothing.days = period.covered_days(first, now)
+    let .Ok(matches) = grouped else { return nothing }
+    let (ranked, unranked) = count_results(matches, corrections)
+    let lines: Vec<std.json.Value> = []
+    if !ranked.is_empty() { lines.push(ranked.line("R")) }
+    if !unranked.is_empty() || ranked.is_empty() { lines.push(unranked.line("U")) }
+    let message = app.describe_record(streamer, options, ranked, unranked, nothing)
+    Record { message: .Some(message), lines: common.json.list(lines), days: nothing.days, days_total: nothing.days_total }
+}
+
+/// In Unix milliseconds.
+priv fn App.first_match(app: App, user: str, since: str) -> Option<i64> needs { dota.Work } {
+    let query = [
+        ("select", "created_at"), ("userId", user.clone()), ("won", "not.is.null"), ("lobby_type", "in.(0,7)"),
+        ("created_at", since.clone()), ("order", "created_at.asc"), ("limit", "1"),
+    ]
+    let row = (app.database.first("matches", query) ?? .None) ?? return .None
+    let at = common.time.parse(common.json.text(row, "created_at")) ?? return .None
+    .Some(at.ns / 1_000_000)
+}
+
+priv fn App.describe_record(app: App, streamer: Streamer, options: RecordOptions, ranked: Tally, unranked: Tally, covered: Record) -> str {
+    let parts: Vec<str> = []
+    if !ranked.is_empty() {
+        let text = "${app.t(streamer, "ranked", .Null)} ${ranked.won} W - ${ranked.lost} L"
+        if options.with_mmr { text.push(" | ${if ranked.mmr >= 0.0 { "+" } else { "" }}${common.i18n.number_text(ranked.mmr)} MMR") }
+        parts.push(text)
+    }
+    if !unranked.is_empty() { parts.push("${app.t(streamer, "unranked", .Null)} ${unranked.won} W - ${unranked.lost} L") }
+    if options.ranked_first == .Some(false) { parts.reverse() }
+    if parts.len() == 0 { parts.push("0 W - 0 L") }
+    parts.push(match (covered.days, covered.days_total) {
+        (.None, _) => app.t(streamer, "wl.statsWindow_stream", .Null),
+        (.Some(days), .Some(total)) => app.t(streamer, "wl.statsChallenge", common.json.object([("count", total.json()), ("elapsed", days.json())])),
+        (.Some(days), .None) => app.t(streamer, "wl.statsWindow", common.json.object([("count", days.json())])),
+    })
+    std.text.join(parts, " · ")
+}
+
+/// Goes back to counting each stream once a challenge is over.
+priv fn App.end_challenge(app: App, token: str) needs { dota.Work } {
+    let rows: Vec<std.json.Value> = []
+    let now = common.time.now_iso()
+    for key in PERIOD_KEYS { rows.push(common.json.object([("key", key.json()), ("updated_at", now.json()), ("userId", token.json()), ("value", .Null)])) }
+    if (try app.database.upsert("settings", "userId,key", common.json.list(rows))) is .Err(error) {
+        return common.log.error("[WL] Error clearing completed challenge", common.json.object([("error", error.json()), ("userId", token.json())]))
+    }
+    let _ = app.edit(token) { mut channel => for key in PERIOD_KEYS { channel.streamer.settings.set(key, .Null) } }
+}
+
+/// Sends the record to overlays and public profiles. Without `allow_offline`, only while the stream
+/// is live.
+pub fn App.send_record(app: App, token: str, allow_offline: bool) {
+    if allow_offline || app.is_online(token) { app.start(.Core { job: .SendRecord { token: token.clone() } }) }
+}
+
+pub fn App.show_current_record(app: App, token: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let record = app.record(view.streamer, RecordOptions {})
+    let args = [record.lines, days_json(record.days), days_json(record.days_total)]
+    if app.is_online(token) { app.overlay(token, "update-wl", args) }
+    if view.streamer.twitch_id.len() > 0 { app.show_record(view.streamer.twitch_id, args) }
+}
+
+priv fn days_json(days: Option<i64>) -> std.json.Value { if days is .Some(count) { count.json() } else { .Null } }

@@ -1,0 +1,154 @@
+/// Results given by moderators or by Valve after a match, and reminders about missing ones. Port of
+/// `resolve-match.ts`, `unresolved-matches.ts` and `remind-unresolved-matches.ts`.
+namespace dota
+
+priv const DETAILS_MS: u64 = 15_000
+/// Moderators already get a message when the streamer disconnects, so this one comes later.
+priv const REMIND_AFTER_MS: i64 = 600_000
+/// Longer than any stream.
+priv const REMEMBER_REMINDER_SECONDS: u64 = 86_400
+
+/// A match of this stream that has a result.
+pub struct Resolved { pub match_id: str, pub hero_name: Option<str>, pub won: bool }
+
+/// Sets or corrects the result of an earlier match of this stream. Returns the answer for the
+/// moderator `by`.
+pub fn App.resolve_match(app: App, token: str, match_id: str, won: bool, by: str) -> str needs { dota.Work } fails { common.database.Error } {
+    let view = app.view(token) ?? return ""
+    let streamer = view.streamer
+    if view.read().match_id() == .Some(match_id.clone()) { return app.t(streamer, "bets.cannotResolveCurrentMatch", .Null) }
+    let since = "gte.${date_text(streamer.session_start())}"
+    let found = app.database.first("matches", match_row(token, match_id, [("created_at", since), ("select", "id,predictionId,steam32Id,lobby_type,is_party,won")]))?
+    let previous: Option<bool> = if found is .Some(row) { bool_at(row, "won") } else { .None }
+    let fields: Vec<(str, std.json.Value)> = [
+        ("matchId", match_id.json()), ("name", streamer.name.json()), ("previousWon", if previous is .Some(result) { result.json() } else { .Null }), ("resolvedBy", by.json()), ("won", won.json()),
+    ]
+    common.log.info("[BETS] Retroactive resolution requested", common.json.object(fields))
+    let context = (if won { "won" } else { "lost" }).json()
+    let .Some(row) = found else {
+        let is_older = app.database.first("matches", match_row(token, match_id, [("select", "id")]))? is .Some(_)
+        return app.t(streamer, if is_older { "bets.retroactiveMatchExpired" } else { "bets.retroactiveMatchNotFound" }, common.json.object([("emote", "PauseChamp".json()), ("matchId", match_id.json())]))
+    }
+    if previous == .Some(won) {
+        return app.t(streamer, "bets.retroactiveAlreadyMatches", common.json.object([("context", context), ("emote", "PauseChamp".json()), ("matchId", match_id.json())]))
+    }
+    let is_correction = previous is .Some(_)
+    let changes: Vec<(str, std.json.Value)> = [("updated_at", common.time.now_iso().json()), ("won", won.json())]
+    let lobby_type: i64 = integer_at(row, "lobby_type") ?? RANKED
+    // Steam forgets older matches, so a correction leaves the other columns alone.
+    if !is_correction {
+        let valve = ((app.match_details(match_id) ?? .Null).get("matches") ?? .Null).at(0) ?? .Null
+        lobby_type = integer_at(valve, "lobby_type") ?? lobby_type
+        changes.push(("dire_score", valve.get("dire_score") ?? .Null))
+        changes.push(("game_mode", (integer_at(valve, "game_mode") ?? 22).json()))
+        changes.push(("lobby_type", lobby_type.json()))
+        changes.push(("radiant_score", valve.get("radiant_score") ?? .Null))
+    }
+    let _ = app.database.update("matches", [("id", "eq.${common.json.text(row, "id")}"), ("select", "id")], common.json.object(changes))?
+    if lobby_type == RANKED {
+        app.count_result(streamer, LateResult { match_id: match_id.clone(), steam_id: id_at(row, "steam32Id"), is_party: common.json.is_true(row, "is_party"), won, is_correction })
+    }
+    // Twitch does not let a paid out prediction be changed.
+    let prediction = common.json.text(row, "predictionId")
+    if !is_correction && prediction.len() > 0 { let _ = app.close_prediction_by_id(streamer, prediction, match_id, won) }
+    app.send_record(token, false)
+    fields.push(("isCorrection", is_correction.json()))
+    common.log.info("[BETS] Retroactive resolution completed successfully", common.json.object(fields))
+    app.t(streamer, if is_correction { "bets.retroactiveCorrection" } else { "bets.retroactiveResolutionSuccess" }, common.json.object([("context", context), ("matchId", match_id.json()), ("username", by.json())]))
+}
+
+/// A result that came some time after the match.
+pub struct LateResult {
+    pub match_id: str,
+    /// The account that played.
+    pub steam_id: Option<u32>,
+    pub is_party: bool,
+    pub won: bool,
+    /// The opposite result was stored before.
+    pub is_correction: bool,
+}
+
+/// Changes the MMR of the account that played.
+pub fn App.count_result(app: App, streamer: Streamer, result: LateResult) needs { dota.Work } {
+    if result.steam_id is .None { return }
+    let size = if result.is_party { PARTY_MMR } else { SOLO_MMR }
+    // The opposite result was already counted.
+    if result.is_correction { size *= 2.0 }
+    let current = streamer.mmr
+    for account in streamer.accounts { if result.steam_id == .Some(account.steam_id) { current = account.mmr } }
+    let change = MmrChange { token: streamer.token.clone(), steam_id: result.steam_id, current, new: current + (if result.won { size } else { -size }) }
+    if (try app.update_mmr(change)) is .Err(error) {
+        common.log.error("[MMR] Could not store the new MMR", common.json.object([("error", error.json()), ("matchId", result.match_id.json())]))
+    }
+}
+
+/// The newest first. Leaves out `except`.
+pub fn App.resolved_matches(app: App, streamer: Streamer, limit: u64, except: Option<str>) -> Vec<Resolved> needs { dota.Work } {
+    let query = [
+        ("select", "matchId,hero_name,won"), ("userId", "eq.${streamer.token}"), ("won", "not.is.null"), ("created_at", "gte.${date_text(streamer.session_start())}"),
+        ("matchId", "neq.${except ?? ""}"), ("order", "created_at.desc"), ("limit", "$limit"),
+    ]
+    let rows = app.database.select("matches", query) catch {
+        error => {
+            common.log.warn("[BETS] findResolvedMatchesInSession query failed", common.json.object([("error", error.json()), ("userId", streamer.token.json())]))
+            return []
+        },
+    }
+    let found: Vec<Resolved> = []
+    for row in rows { if bool_at(row, "won") is .Some(won) { found.push(Resolved { match_id: common.json.text(row, "matchId"), hero_name: text_at(row, "hero_name"), won }) } }
+    found
+}
+
+/// Steam's short summary of a match, or `None` if it has none.
+pub fn App.match_details(app: App, match_id: str) -> Option<std.json.Value> needs { dota.Work } {
+    let id = std.num.parse_u64(match_id) ?? return .None
+    let answer = app.steam.request("getMatchMinimalDetails", [common.json.object([("match_id", id.json())])], DETAILS_MS) catch {
+        error => {
+            common.log.info("[BETS] Could not get match details for retroactive resolution", common.json.object([("error", "$error".json()), ("matchId", match_id.json())]))
+            return .None
+        },
+    }
+    .Some(answer)
+}
+
+/// Matches of this stream without a result, the newest first. `current_match` is still being played,
+/// so it is left out.
+pub fn App.unresolved(app: App, streamer: Streamer, current_match: str) -> Vec<Unresolved> needs { dota.Work } fails { common.database.Error } {
+    let query = [
+        ("select", UNRESOLVED_COLUMNS.clone()), ("userId", "eq.${streamer.token}"), ("won", "is.null"), ("matchId", "neq.$current_match"),
+        ("created_at", "gte.${date_text(streamer.session_start())}"), ("order", "created_at.desc"), ("limit", "10"),
+    ]
+    [Unresolved { match_id: common.json.text(row, "matchId"), row: row.clone() } for row in app.database.select("matches", query)?]
+}
+
+/// Each match gets one reminder. Also used for matches that can never be resolved.
+pub fn App.mark_reminded(app: App, token: str, match_id: str) needs { dota.Work } fails { common.store.Error } {
+    app.store.set_for(reminded_key(token, match_id), REMEMBER_REMINDER_SECONDS, "1")?
+}
+
+/// Reminds the moderators of live streams once about each match without a result.
+pub fn App.remind_unresolved(app: App) needs { dota.Work } {
+    for token in app.tokens() {
+        let view = app.view(token) ?? continue
+        // Otherwise a match would count as announced although nothing was said.
+        if !view.online || !view.streamer.may_say(.Setting("tellChatBets")) { continue }
+        if (try app.remind_one(view)) is .Err(error) {
+            common.log.error("[BETS] Error reminding unresolved matches", common.json.object([("e", "$error".json()), ("name", view.streamer.name.json())]))
+        }
+    }
+}
+
+priv fn App.remind_one(app: App, view: View) needs { dota.Work } fails { common.store.Error } {
+    let streamer = view.streamer
+    let now = common.time.now_ms()
+    let due: Vec<Unresolved> = []
+    for one in app.unresolved(streamer, view.read().match_id() ?? "") ?? [] {
+        let ended_at = one.ended_at() ?? continue
+        if now - ended_at >= REMIND_AFTER_MS && (app.store.get(reminded_key(streamer.token, one.match_id))? ?? "") == "" { due.push(one.clone()) }
+    }
+    if due.len() == 0 { return }
+    let list = std.text.join([one.describe(now) for one in due], ", ")
+    // Without the stream delay, because a restart would lose a waiting message.
+    app.say_now(streamer, .Setting("tellChatBets"), app.t(streamer, "bets.unresolvedReminder", common.json.object([("count", due.len().json()), ("emote", "PauseChamp".json()), ("matchList", list.json())])))
+    for one in due { app.mark_reminded(streamer.token, one.match_id)? }
+}

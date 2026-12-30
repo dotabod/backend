@@ -1,0 +1,191 @@
+/// Creates clips of the draft and the match for Vision. Port of `clip-schedule.ts` and
+/// `create-ready-clip.ts`.
+///
+/// Scheduled clips are also kept in Redis, because a restart would otherwise lose the only look at
+/// the players' names. Node can read what this writes and the other way around.
+namespace dota
+
+priv const SCHEDULE: str = "dota:clip-schedule"
+/// Later than this the clip would show something else.
+priv const TOO_LATE_MS: i64 = 90_000
+priv const POLL_MS: u64 = 5_000
+
+/// What a clip shows. Each one is read by another part of Vision.
+@derive(Copy, Eq)
+pub enum Screen {
+    /// Only names.
+    Draft,
+    /// Names, ranks and heroes, for the 30 seconds before the match.
+    Strategy,
+    /// Only heroes, during the whole match.
+    Game,
+}
+
+pub fn Screen.of_state(state: str) -> Option<Screen> {
+    match state {
+        "DOTA_GAMERULES_STATE_PLAYER_DRAFT" => .Some(.Draft),
+        "DOTA_GAMERULES_STATE_STRATEGY_TIME" => .Some(.Strategy),
+        "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" => .Some(.Game),
+        _ => .None,
+    }
+}
+
+priv struct Plan {
+    path: str,
+    label: str,
+    state: str,
+    /// From the start of the game state to the end of the clip.
+    delay_ms: u64,
+    /// In seconds, or 0 for Twitch's 30. At most 60.
+    duration: u64 = 60,
+    /// Twitch reports a clip as ready some seconds before it can be downloaded.
+    first_wait_ms: u64 = 20_000,
+    attempts: u64 = 3,
+    polls: u64 = 4,
+    /// 0 for never.
+    give_up_ms: u64 = 0,
+}
+
+priv fn Screen.plan(screen: Screen) -> Plan {
+    match screen {
+        // A new clip starts processing from scratch, so wait for the first one long enough. The draft
+        // is only visible for a short time.
+        .Draft => Plan { path: "detect_draft", label: "[Draft Clip]", state: "DOTA_GAMERULES_STATE_PLAYER_DRAFT", delay_ms: 46_000, duration: 0, first_wait_ms: 0, attempts: 2, polls: 5, give_up_ms: 45_000 },
+        // Measured: the clip then starts about 15 seconds before the panel disappears. To adjust it,
+        // read the countdown in the first frame of several clips with `scripts/clip-debug`.
+        .Strategy => Plan { path: "detect", label: "[Clip]", state: "DOTA_GAMERULES_STATE_STRATEGY_TIME", delay_ms: 43_750 },
+        .Game => Plan { path: "detect_in_game", label: "[In-Game Clip]", state: "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS", delay_ms: 60_000 },
+    }
+}
+
+/// A scheduled clip as stored in Redis.
+priv struct ClipTask {
+    screen: Screen,
+    twitch_id: str,
+    match_id: Option<str>,
+    execute_at: i64,
+    /// For the log.
+    context: std.json.Value,
+}
+
+priv fn ClipTask.read(member: str) -> Option<ClipTask> {
+    let stored = std.json.Value.parse(member) ?? return .None
+    let screen: Screen = match common.json.text(stored, "detectPath") { "detect_draft" => .Draft, "detect" => .Strategy, "detect_in_game" => .Game, _ => return .None }
+    .Some(ClipTask { screen, twitch_id: text_at(stored, "accountId")?, match_id: text_at(stored, "matchId"), execute_at: number_at(stored, "executeAt")?.to_i64(), context: stored.get("logContext") ?? .Null })
+}
+
+priv fn ClipTask.fields(task: ClipTask, more: [(str, std.json.Value)]) -> std.json.Value {
+    let out = std.json.object()
+    if task.context is .Object { keys, values } { for at in 0..keys.len() { out.push(keys.get(at), values.get(at)) } }
+    for (key, value) in more { out.push(key, value) }
+    out.finish()
+}
+
+/// Creates a clip once viewers see the screen.
+pub fn App.schedule_clip(app: App, streamer: Streamer, match_id: str, screen: Screen) needs { dota.Work } {
+    let plan = screen.plan()
+    // Without the general delay, which is only there for chat.
+    let delay = plan.delay_ms + streamer.chat_delay_ms(true)
+    let execute_at = common.time.now_ms() + delay.to_i64()
+    let opts: Vec<(str, std.json.Value)> = [("initialDelayMs", plan.first_wait_ms.json()), ("maxAttempts", plan.attempts.json()), ("pollAttempts", plan.polls.json()), ("pollIntervalMs", POLL_MS.json())]
+    if plan.duration > 0 { opts.push(("durationSeconds", plan.duration.json())) }
+    if plan.give_up_ms > 0 { opts.push(("deadlineMs", plan.give_up_ms.json())) }
+    let context: Vec<(str, std.json.Value)> = [("name", streamer.name.json()), ("state", plan.state.json())]
+    let fields: Vec<(str, std.json.Value)> = [
+        ("accountId", streamer.twitch_id.json()), ("detectPath", plan.path.json()), ("executeAt", execute_at.json()), ("id", app.unique_id().json()),
+        ("logPrefix", plan.label.json()), ("opts", common.json.object(opts)),
+    ]
+    if match_id.len() > 0 { context.push(("matchId", match_id.json())); fields.push(("matchId", match_id.json())) }
+    fields.push(("logContext", common.json.object(context)))
+    let member = common.json.object(fields).encode()
+    if (try app.store.add_timed(SCHEDULE, member, execute_at)) is .Err(error) {
+        common.log.error("[ClipSchedule] Failed to persist scheduled clip", common.json.object([("error", "$error".json())]))
+    }
+    if screen == .Draft { common.log.info("[Draft Clip] Draft started, creating clip in 46 seconds + stream delay", common.json.object(context)) }
+    let _ = app.later(delay, .Core { job: .FireClip { member } })
+}
+
+/// Schedules the clips again that a restart interrupted. Call once at the start.
+pub fn App.restore_clips(app: App) needs { dota.Work } {
+    let members = app.store.timed(SCHEDULE) catch {
+        error => return common.log.error("[ClipSchedule] Failed to read persisted clips on startup", common.json.object([("error", "$error".json())])),
+    }
+    let now = common.time.now_ms()
+    let restored: u64 = 0
+    for member in members {
+        let due = if ClipTask.read(member) is .Some(task) { task.execute_at } else { std.i64.MIN }
+        if due >= now - TOO_LATE_MS {
+            restored += 1
+            let _ = app.later(std.num.max(due - now, 0).to_u64(), .Core { job: .FireClip { member: member.clone() } })
+        } else if (try app.store.remove_timed(SCHEDULE, member)) is .Err(error) {
+            common.log.error("[ClipSchedule] Failed to remove persisted clip", common.json.object([("error", "$error".json())]))
+        }
+    }
+    if members.len() > 0 { common.log.info("[ClipSchedule] Re-armed persisted clip tasks after startup", common.json.object([("dropped", (members.len() - restored).json()), ("rearmed", restored.json())])) }
+}
+
+pub fn App.fire_clip(app: App, member: str) needs { dota.Work } {
+    let .Some(task) = ClipTask.read(member) else { return common.log.error("[ClipSchedule] Could not parse scheduled clip member", .Null) }
+    match try app.store.remove_timed(SCHEDULE, member) {
+        // Already created before a restart.
+        .Ok(was_there) => if !was_there { return },
+        .Err(error) => common.log.error("[ClipSchedule] zRem failed; running clip task anyway", task.fields([("error", "$error".json())])),
+    }
+    let plan = task.screen.plan()
+    // Twitch often fails to process a clip.
+    let .Some(clip_id) = app.ready_clip(task, plan) else { return common.log.warn("${plan.label} no usable clip after retries; skipping vision submission", task.fields([])) }
+    let .Some(vision) = app.config.vision else { return common.log.error("${plan.label} No VISION_API_HOST set", task.fields([])) }
+    let match_id = task.match_id.clone() ?? "undefined"
+    let query = common.database.query_text([("clip_id", clip_id.clone()), ("match_id", match_id)])
+    if (try vision.get("${plan.path}?$query")) is .Err(error) {
+        common.log.error("${plan.label} Error sending clip processing request", task.fields([("clipId", clip_id.json()), ("error", error.why.json())]))
+    }
+}
+
+/// Creates a clip and waits until Twitch has processed it.
+priv fn App.ready_clip(app: App, task: ClipTask, plan: Plan) -> Option<str> needs { dota.Work } {
+    let began = std.sys.Clock.now()
+    for attempt in 1..=plan.attempts {
+        if plan.is_too_late(began, 0) { return .None }
+        let id = ""
+        match try app.twitch.create_clip(task.twitch_id, plan.duration) {
+            .Ok(created) => id = created.clone(),
+            .Err(.StreamNotLive) => {
+                common.log.info("${plan.label} createClip skipped — channel offline", task.fields([("attempt", attempt.json())]))
+                return .None
+            },
+            .Err(.MissingScope { .. }) => {
+                common.log.warn("${plan.label} createClip skipped — token missing clips:edit scope", task.fields([("attempt", attempt.json())]))
+                return .None
+            },
+            .Err(error) => {
+                common.log.error("${plan.label} createClip failed", task.fields([("attempt", attempt.json()), ("error", "$error".json())]))
+                let wait = if error.status() == 429 { POLL_MS * attempt } else { POLL_MS }
+                if attempt == plan.attempts || plan.is_too_late(began, wait) { return .None }
+                std.tasks.sleep(std.time.millis(wait.to_i64())) ?? return .None
+                continue
+            },
+        }
+        let fields: Vec<(str, std.json.Value)> = [("attempt", attempt.json()), ("clipId", id.json())]
+        common.log.info("${plan.label} clip created", task.fields(fields))
+        std.tasks.sleep(std.time.millis(plan.first_wait_ms.to_i64())) ?? return .None
+        for poll in 1..=plan.polls {
+            if plan.is_too_late(began, 0) { return .None }
+            match try app.twitch.clip_duration(id) {
+                .Ok(duration) => if (duration ?? 0.0) > 0.0 {
+                    common.log.info("${plan.label} clip ready", task.fields(fields))
+                    return .Some(id)
+                },
+                .Err(error) => common.log.warn("${plan.label} Error checking clip readiness", task.fields([fields[0].clone(), fields[1].clone(), ("error", "$error".json()), ("poll", poll.json())])),
+            }
+            if poll < plan.polls { std.tasks.sleep(std.time.millis(POLL_MS.to_i64())) ?? return .None }
+        }
+        common.log.warn("${plan.label} clip did not transcode; recreating", task.fields(fields))
+    }
+    .None
+}
+
+/// Whether the time is up after another `wait_ms`.
+priv fn Plan.is_too_late(plan: Plan, began: u64, wait_ms: u64) -> bool needs { std.sys.Clock } {
+    plan.give_up_ms > 0 && (std.sys.Clock.now() - began) / 1_000_000 + wait_ms > plan.give_up_ms
+}

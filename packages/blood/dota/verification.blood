@@ -1,0 +1,124 @@
+/// Checks recorded match results against Valve. Port of `verify-recent-matches.ts` and
+/// `match-store.ts`.
+namespace dota
+
+priv const HOUR_MS: i64 = 3_600_000
+/// Older matches are left to the `verify-matches` program.
+priv const CANDIDATE_MS: i64 = 172_800_000
+/// Lets the bot finish its own changes to MMR and the prediction first.
+priv const SETTLE_MS: i64 = 120_000
+/// A match that Valve does not have yet is usually still being played.
+priv const RECHECK_MS: i64 = 600_000
+priv const VERIFY_ANSWER_MS: u64 = 15_000
+priv const CHECKS_PER_RUN: u64 = 100
+priv const SPACING_MS: i64 = 500
+
+/// Checks each recent match once it has finished: confirms its result, fills in a missing one and
+/// corrects a wrong one.
+pub fn App.verify_matches(app: App) needs { dota.Work } {
+    if !app.steam.is_connected() { return }
+    let now = common.time.now_ms()
+    app.core.memory.with { mut memory => memory.missing.retain { _, checked_at => now - checked_at < CANDIDATE_MS } }
+    let query = [
+        ("select", STORED_MATCH_COLUMNS.clone()), ("verified_at", "is.null"), ("created_at", "gte.${date_text(now - CANDIDATE_MS)}"), ("created_at", "lt.${date_text(now)}"),
+        ("order", "created_at.asc,id.asc"), ("limit", "500"),
+    ]
+    let rows = app.database.select("matches", query) catch {
+        error => return common.log.error("[VERIFY] Verifying recent matches failed", common.json.object([("error", "Could not load matches to verify: $error".json())])),
+    }
+    let counts: Map<str, u64> = Map.new()
+    let checked: u64 = 0
+    for found in rows {
+        if checked == CHECKS_PER_RUN { break }
+        let row = StoredMatch.read(found)
+        if !app.is_due(row, now) { continue }
+        if checked > 0 { std.tasks.sleep(std.time.millis(SPACING_MS)) ?? break }
+        checked += 1
+        let result = app.verify(row, now)
+        if result.len() > 0 { counts.insert(result.clone(), (counts.lookup(result) ?? 0) + 1) }
+        // Asking for the others would fail too.
+        if result == "unavailable" { break }
+    }
+    if counts.len() == 0 { return }
+    let fields = std.json.object()
+    counts.for_each { name, count => fields.push(name, count.json()) }
+    common.log.info("[VERIFY] Checked recent matches against Valve", fields.finish())
+}
+
+/// Milliseconds since a stored time. An unreadable one counts as new.
+priv fn age_of(at: str, now: i64) -> i64 { if common.time.parse(at) is .Some(time) { now - time.ns / 1_000_000 } else { 0 } }
+
+priv fn App.is_due(app: App, row: StoredMatch, now: i64) -> bool {
+    if app.view(row.user_id) is .Some(view) { if view.read().match_id() == .Some(row.match_id.clone()) { return false } }
+    if row.won is .Some(_) { return age_of(row.updated_at, now) >= SETTLE_MS }
+    let missing_since: Option<i64> = app.core.memory.with { mut memory => memory.missing.lookup(row.id) }
+    if missing_since is .Some(checked_at) { now - checked_at >= RECHECK_MS } else { true }
+}
+
+/// Returns what came of it, or an empty text if nothing was written.
+priv fn App.verify(app: App, row: StoredMatch, now: i64) -> str needs { dota.Work } {
+    let request = common.json.object([("match_id", common.json.number(std.num.parse_u64(row.match_id) ?? 0))])
+    let answer = app.steam.request("getMatchMinimalDetails", [request], VERIFY_ANSWER_MS) catch {
+        error => {
+            common.log.info("[VERIFY] Valve match request failed", common.json.object([("error", "$error".json()), ("matchId", row.match_id.json())]))
+            return "unavailable"
+        },
+    }
+    let .Some(valve) = ValveMatch.read(answer, row.match_id) else {
+        // Valve has every scored match within minutes of its end.
+        let gives_up = age_of(row.created_at, now) >= 6 * HOUR_MS
+        app.core.memory.with { mut memory => if gives_up { let _ = memory.missing.remove(row.id) } else { memory.missing.insert(row.id.clone(), now) } }
+        if !gives_up { return "" }
+        app.mark_verified(row.id, "not_found")
+        return "not_found"
+    }
+    let result = match decide(row, valve) {
+        .Mark { verification } => {
+            app.mark_verified(row.id, verification)
+            verification
+        },
+        .Write { correction } => {
+            if !app.write_result(row, correction) { return "" }
+            app.apply_result(row, correction)
+            correction.verification
+        },
+    }
+    app.core.memory.with { mut memory => let _ = memory.missing.remove(row.id) }
+    result
+}
+
+/// If this fails, the match is checked again on the next run.
+priv fn App.mark_verified(app: App, id: str, verification: str) needs { dota.Work } {
+    let changes = common.json.object([("verification", verification.json()), ("verified_at", common.time.now_iso().json())])
+    let _ = app.database.update("matches", [("id", "eq.$id"), ("select", "id")], changes) ?? []
+}
+
+/// Returns whether the result was written. That only happens while the row still holds the value it
+/// was decided from, so a moderator's `!won` in the meantime counts.
+priv fn App.write_result(app: App, row: StoredMatch, correction: Correction) -> bool needs { dota.Work } {
+    let now = common.time.now_iso().json()
+    let changes = common.json.object([
+        ("dire_score", correction.dire_score.json()), ("game_mode", correction.game_mode.json()), ("lobby_type", correction.lobby_type.json()), ("radiant_score", correction.radiant_score.json()),
+        ("updated_at", now.clone()), ("verification", correction.verification.json()), ("verified_at", now), ("won", correction.won.json()),
+    ])
+    let unchanged = if row.won is .Some(won) { "eq.$won" } else { "is.null" }
+    if (app.database.update("matches", [("id", "eq.${row.id}"), ("won", unchanged), ("select", "id")], changes) ?? []).len() == 0 { return false }
+    let fields = common.json.object([
+        ("matchId", row.match_id.json()), ("previousWon", if row.won is .Some(won) { won.json() } else { .Null }), ("userId", row.user_id.json()),
+        ("verification", correction.verification.json()), ("won", correction.won.json()),
+    ])
+    if correction.verification == "corrected" { common.log.error("[VERIFY] Match result written from Valve data", fields) } else { common.log.info("[VERIFY] Match result written from Valve data", fields) }
+    true
+}
+
+/// Updates MMR, the prediction and the overlay, like a moderator's `!won` would. Streamers who are
+/// not in memory get their result without the rest.
+priv fn App.apply_result(app: App, row: StoredMatch, correction: Correction) needs { dota.Work } {
+    let view = app.view(row.user_id) ?? return
+    let is_correction = correction.verification == "corrected"
+    if correction.lobby_type == RANKED && row.steam_id is .Some(_) && row.steam_id == view.streamer.steam_id {
+        app.count_result(view.streamer, LateResult { match_id: row.match_id.clone(), steam_id: row.steam_id, is_party: row.is_party, won: correction.won, is_correction })
+    }
+    if !is_correction { if row.prediction_id is .Some(prediction) { let _ = app.close_prediction_by_id(view.streamer, prediction, row.match_id, correction.won) } }
+    app.send_record(row.user_id, false)
+}

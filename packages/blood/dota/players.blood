@@ -1,0 +1,170 @@
+/// Who plays in a match, and what Steam and Vision know about them. Port of `get-players.ts`,
+/// `calculate-avg.ts`, `player-summaries.ts` and `get-streamers-in-match.ts`.
+namespace dota
+
+priv const PROFILES_MS: u64 = 10_000
+priv const VISION_MS: u64 = 30_000
+/// The proxy answers 502 to 504 for a moment while Vision restarts.
+priv const GATEWAY_RETRY_MS: i64 = 1_000
+
+/// Who is in the match of the latest packet. Fails if MongoDB does not answer.
+pub fn App.roster(app: App, view: View) -> Roster needs { dota.Work } fails { common.mongo.Error } { app.roster_of(view.read())? }
+
+pub fn App.roster_of(app: App, reading: Reading) -> Roster needs { dota.Work } fails { common.mongo.Error } {
+    resolve_roster(reading, { match_id => app.stored_game(match_id)? }, { match_id => app.ask_vision(match_id) })?
+}
+
+/// The stored `delayedGames` document.
+pub fn App.stored_game(app: App, match_id: str) -> Option<std.json.Value> needs { dota.Work } fails { common.mongo.Error } {
+    app.mongo.find_one("delayedGames", common.json.object([("match.match_id", match_id.json())]))?
+}
+
+/// Vision's answer, or `None` if it has none or cannot be reached.
+priv fn App.ask_vision(app: App, match_id: str) -> Option<std.json.Value> needs { dota.Work } {
+    let vision = app.config.vision?
+    let answer = try vision.get("match/$match_id")
+    if answer is .Ok(reply) {
+        if reply.status >= 502 && reply.status <= 504 {
+            std.tasks.sleep(std.time.millis(GATEWAY_RETRY_MS)) ?? return .None
+            answer = try vision.get("match/$match_id")
+        }
+    }
+    match answer {
+        .Ok(reply) => {
+            if reply.is_ok() { return (try std.json.Value.parse(std.text.from_utf8_lossy(reply.bytes()))).ok() }
+            if reply.status >= 500 { common.log.error("Vision API request failed", common.json.object([("matchId", match_id.json()), ("status", reply.status.to_u64().json())])) }
+        },
+        .Err(error) => common.log.error("Vision API lookup failed", common.json.object([("error", error.why.json()), ("matchId", match_id.json())])),
+    }
+    .None
+}
+
+pub struct NoVision { pub why: str }
+
+pub fn Vision.get(vision: Vision, path: str) -> http.ClientResponse needs { http.Client } fails { NoVision } {
+    try {
+        http.Client.execute(http.ClientRequest.get("${vision.url}/$path").with_header("X-API-Key", vision.key)?.with_timeout(http.ClientTimeout { total_ms: VISION_MS }))?
+    } catch {
+        http.ClientError.Request { kind, .. } => fail NoVision { why: "$kind" },
+        http.ClientError.Response { kind, .. } => fail NoVision { why: "$kind" },
+        _ => fail NoVision { why: "invalid Vision key" },
+    }
+}
+
+@derive(Copy)
+pub struct Card { pub account_id: u32, pub rank_tier: u32, pub leaderboard_rank: u32, pub lifetime_games: u32 }
+
+priv fn Card.read(card: std.json.Value) -> Card {
+    Card { account_id: count_at(card, "account_id"), rank_tier: count_at(card, "rank_tier"), leaderboard_rank: count_at(card, "leaderboard_rank"), lifetime_games: count_at(card, "lifetime_games") }
+}
+
+priv fn count_at(value: std.json.Value, key: str) -> u32 { std.f64.max(number_at(value, key) ?? 0.0, 0.0).to_u32() }
+
+pub struct MatchPlayers {
+    pub players: Vec<Player>,
+    /// In the order of `players`, or empty if Steam did not answer.
+    pub cards: Vec<Card>,
+    pub average_mmr: Option<f64>,
+    pub game_mode: Option<i64>,
+}
+
+/// Such as `5000 · Divine☆2`, or `#120` for a match of players on the leaderboard.
+pub fn MatchPlayers.average(found: MatchPlayers) -> str {
+    let mmr = average_of([tier_to_mmr(card.rank_tier) for card in found.cards])
+    let place = average_of([card.leaderboard_rank.to_f64() for card in found.cards])
+    let known = found.average_mmr ?? 0.0
+    let suffix = if known != 0.0 { " · ${common.i18n.number_text(known)} MMR" } else { "" }
+    if place > 0.0 { return "#${common.i18n.number_text(place)}$suffix" }
+    let tier = mmr_to_tier(mmr)
+    if tier == 0 || tier == IMMORTAL_TIER { "Immortal$suffix" } else { "${common.i18n.number_text(mmr)} · ${rank_title(tier)}$suffix" }
+}
+
+/// Ends a lookup with this answer for the viewer.
+pub struct NoAnswer { pub text: str }
+
+pub fn App.no_answer(app: App, locale: str, key: str) -> NoAnswer {
+    NoAnswer { text: app.translations.with { mut i18n => i18n.t(locale, key, common.json.object([("emote", "PauseChamp".json())])) } }
+}
+
+/// Uses the stored game if `players` is empty.
+pub fn App.match_players(app: App, locale: str, match_id: Option<str>, players: [Player]) -> MatchPlayers needs { dota.Work } fails { NoAnswer } {
+    let id = match_id ?? ""
+    if id.len() == 0 { fail app.no_answer(locale, "notPlaying") }
+    if (std.num.parse_f64(id) ?? 0.0) == 0.0 { fail app.no_answer(locale, "gameNotFound") }
+    let stored = app.stored_game(id) catch { _ => fail app.no_answer(locale, "gameNotFound") }
+    if stored is .None && players.len() == 0 { fail app.no_answer(locale, "missingMatchData") }
+    let game = stored ?? .Null
+    let known = if players.len() > 0 { players.to_vec() } else { Roster.of_game(game).players }
+    MatchPlayers {
+        cards: app.cards_of(known),
+        average_mmr: number_at(game, "average_mmr"),
+        game_mode: common.json.at(game, ["match", "game_mode"]).as_i64(),
+        players: known,
+    }
+}
+
+/// Vision reads the places on the leaderboard from the screen. Otherwise Steam knows them.
+priv fn App.cards_of(app: App, players: Vec<Player>) -> Vec<Card> needs { std.sys.Clock } {
+    let cards: Vec<Card> = []
+    let has_place = false
+    let has_account = false
+    for player in players {
+        let leaderboard_rank = std.f64.max(player.rank ?? 0.0, 0.0).to_u32()
+        has_place = has_place || leaderboard_rank != 0
+        has_account = has_account || player.account_id is .Some(_)
+        cards.push(Card { account_id: player.account_id ?? 0, rank_tier: IMMORTAL_TIER, leaderboard_rank, lifetime_games: 0 })
+    }
+    if has_place { return cards }
+    // Steam has nothing to say about players without an account.
+    if has_account { app.cards([card.account_id for card in cards]) } else { [] }
+}
+
+/// Ranks and lifetime games from Steam, in the order of the accounts. Empty if it does not answer.
+priv fn App.cards(app: App, accounts: [u32]) -> Vec<Card> needs { std.sys.Clock } {
+    let answer = app.steam.request("getCards", [ids_json(accounts), false.json()], PROFILES_MS) ?? .Null
+    [Card.read(card) for card in common.json.items(answer)]
+}
+
+pub fn ids_json(ids: [u32]) -> std.json.Value {
+    let list: Vec<std.json.Value> = []
+    for id in ids { list.push(id.to_u64().json()) }
+    common.json.list(list)
+}
+
+/// The average rank in a match, such as `5000 · Divine☆2`.
+pub fn App.average_rank(app: App, locale: str, match_id: Option<str>, players: [Player]) -> str needs { dota.Work } fails { NoAnswer } {
+    app.match_players(locale, match_id, players)?.average()
+}
+
+pub struct Summary { pub name: str, pub country: str }
+
+/// Names and countries from Steam, by account. Empty if it does not answer.
+pub fn App.summaries(app: App, accounts: [u32]) -> Map<u32, Summary> needs { std.sys.Clock } {
+    let wanted: Vec<u32> = []
+    for id in accounts { if id != 0 { wanted.push(id) } }
+    wanted.sort()
+    wanted.dedup()
+    let found: Map<u32, Summary> = Map.new()
+    if wanted.len() == 0 { return found }
+    let answer = app.steam.request("getPlayerSummaries", [ids_json(wanted)], PROFILES_MS) ?? .Null
+    for one in common.json.items(answer) {
+        if id_at(one, "account_id") is .Some(id) { found.insert(id, Summary { name: common.json.text(one, "persona_name"), country: common.json.text(one, "country_code") }) }
+    }
+    found
+}
+
+/// How many other Dotabod users are in a match.
+pub fn App.other_streamers(app: App, match_id: Option<str>, players: [Player], token: str) -> u64 needs { dota.Work } {
+    let users: Set<str> = Set.new()
+    let accounts: Vec<str> = []
+    for player in players { if player.account_id is .Some(account) { accounts.push("$account") } }
+    let rows: Vec<std.json.Value> = []
+    let id = match_id ?? "0"
+    if id.len() > 0 && id != "0" { rows = app.database.select("matches", [("select", "userId"), ("matchId", "eq.$id")]) ?? [] }
+    if accounts.len() > 0 { rows.append_move(app.database.select("steam_accounts", [("select", "userId"), ("steam32Id", "in.(${std.text.join(accounts, ",")})")]) ?? []) }
+    for row in rows {
+        let user = common.json.text(row, "userId")
+        if user.len() > 0 && user != token { let _ = users.insert(user) }
+    }
+    users.len()
+}

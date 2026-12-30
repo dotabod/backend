@@ -1,0 +1,96 @@
+/// Known players in a match. Port of `notableplayers.ts`.
+namespace dota
+
+priv const SHOW_NOTABLE_MS: u64 = 120_000
+
+pub struct Notable {
+    /// The answer to `!np`.
+    pub description: str,
+    /// The list the overlay expects.
+    pub players: Vec<std.json.Value>,
+}
+
+/// The first text that says something.
+priv fn first_filled(texts: [str]) -> str {
+    for text in texts { if text.len() > 0 { return text.clone() } }
+    ""
+}
+
+/// `use_own_hero` names the streamer's hero from their packet, which is newer than the roster.
+pub fn App.notable_players(app: App, view: View, roster: Roster, use_own_hero: bool) -> Notable needs { dota.Work } fails { NoAnswer } {
+    app.list_notable(view.streamer, view.read(), roster, use_own_hero)?
+}
+
+priv fn App.list_notable(app: App, streamer: Streamer, reading: Reading, roster: Roster, use_own_hero: bool) -> Notable needs { dota.Work } fails { NoAnswer } {
+    let players = roster.players.clone()
+    let intro = ""
+    if roster.heroes_status is .Some(status) {
+        // Names from the draft come without ranks, so there is nothing to ask Steam.
+        intro = "[${app.t(streamer, if status == .Failed { "notablePlayersNoHeroes" } else { "notablePlayersWaitingHeroes" }, .Null)}]: "
+    } else {
+        let found = app.match_players(streamer.locale, reading.match_id(), players)?
+        intro = "${app.mode_name(streamer, found.game_mode ?? 0)?}[${found.average()} avg]: "
+        players = found.players
+    }
+    let accounts: Vec<u32> = []
+    for player in players { if player.account_id is .Some(id) { accounts.push(id) } }
+    let known = app.known_players(streamer, accounts)?
+    // These accounts are certain, but come without names. A name read from a clip could belong to
+    // someone else.
+    let is_certain = roster.source == .SourceTv
+    let summaries: Map<u32, Summary> = if is_certain { app.summaries(accounts) } else { Map.new() }
+    let with_flags = streamer.is_on("notablePlayersOverlayFlagsCmd")
+    let list: Vec<std.json.Value> = []
+    let shown: Vec<str> = []
+    for index in 0..players.len() {
+        let player = players[index].clone()
+        let account = player.account_id ?? 0
+        let entry: std.json.Value = .Null
+        if account != 0 { for one in known { if id_at(one, "account_id") == .Some(account) { entry = one.clone(); break } } }
+        let is_visible = !entry.is_null() || (is_certain && account != 0) || player.has_name() || (account == 0 && player.hero_id is .Some(_))
+        if !is_visible { continue }
+        let summary = summaries.lookup(account) ?? Summary { name: "", country: "" }
+        let unnamed = "Player ${index + 1}"
+        let name = app.moderator.moderate(first_filled([common.json.text(entry, "name"), summary.name, if is_certain { "" } else { player.name ?? "" }, unnamed]))
+        let country = first_filled([common.json.text(entry, "country_code"), summary.country])
+        let is_me = account != 0 && player.account_id == streamer.steam_id
+        let hero_id = player.hero_id
+        let own_hero = reading.number(["hero", "id"]) ?? -1.0
+        if is_me && use_own_hero && own_hero > -1.0 { hero_id = .Some(own_hero.to_u32()) }
+        let hero_name = if player.slot is .Some(_) || hero_id is .Some(_) { name_or_color(hero_id ?? 0, .Some(index)) ?? "?" } else { "?" }
+        let flag = if with_flags && country.len() > 0 { "${country_flag(country)} " } else { "" }
+        shown.push(if roster.heroes_status is .Some(_) { "$flag$name" } else { "$flag$name ($hero_name)" })
+        list.push(common.json.object([
+            ("account_id", account.to_u64().json()), ("country_code", country.json()), ("heroId", (player.hero_id ?? 0).to_u64().json()), ("heroName", hero_name.json()),
+            ("isMe", is_me.json()), ("name", name.json()), ("position", index.json()),
+        ]))
+    }
+    let names = if shown.len() > 0 { std.text.join(shown, " · ") } else { app.t(streamer, "noNotable", .Null) }
+    Notable { description: "$intro$names", players: list }
+}
+
+/// Such as `All Pick `, or nothing.
+priv fn App.mode_name(app: App, streamer: Streamer, mode: i64) -> str needs { dota.Work } fails { NoAnswer } {
+    if mode == 0 { return "" }
+    let found = app.mongo.find_one("gameModes", common.json.object([("id", mode.json())])) catch { _ => fail app.no_answer(streamer.locale, "gameNotFound") }
+    let name = common.json.text(found ?? .Null, "name")
+    if name.len() > 0 { "$name " } else { "" }
+}
+
+priv fn App.known_players(app: App, streamer: Streamer, accounts: [u32]) -> Vec<std.json.Value> needs { dota.Work } fails { NoAnswer } {
+    if accounts.len() == 0 { return [] }
+    let channels = common.json.object([("$$in", common.json.list([.Null, streamer.twitch_id.json()]))])
+    let filter = common.json.object([("account_id", common.json.object([("$$in", ids_json(accounts))])), ("channel", channels)])
+    app.mongo.find("notablePlayers", filter, .Null, 0) catch { _ => fail app.no_answer(streamer.locale, "gameNotFound") }
+}
+
+/// Shows the known players on the overlay for two minutes.
+pub fn App.send_notable_players(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } {
+    if !streamer.is_on("notablePlayersOverlay") { return }
+    let roster = app.roster_of(reading) catch { error => return common.log.error("[GSI] Could not look up the players", common.json.object([("error", "$error".json())])) }
+    // The answer is only for viewers who asked.
+    let found = app.list_notable(streamer, reading, roster, false) catch { NoAnswer { .. } => return }
+    if found.players.len() == 0 { return }
+    app.overlay(streamer.token, "notable-players", [common.json.list(found.players)])
+    let _ = app.later(SHOW_NOTABLE_MS, .Core { job: .HideNotablePlayers { token: streamer.token.clone() } })
+}
