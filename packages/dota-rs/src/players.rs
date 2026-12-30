@@ -11,12 +11,13 @@ use crate::ranks::{mmr_to_tier, tier_to_mmr, title};
 use crate::roster::{Lookup, Player, Roster};
 
 /// An Immortal, whatever the place on the leaderboard.
-const IMMORTAL: u32 = 80;
+const IMMORTAL: i32 = 80;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Card {
     pub account_id: u32,
-    pub rank_tier: u32,
+    /// Negative for a player without an account.
+    pub rank_tier: i32,
     pub leaderboard_rank: u32,
     pub lifetime_games: u32,
 }
@@ -41,7 +42,7 @@ impl Card {
         let number = |key: &str| card[key].as_f64().unwrap_or_default().max(0.0) as u32;
         Self {
             account_id: number("account_id"),
-            rank_tier: number("rank_tier"),
+            rank_tier: card["rank_tier"].as_f64().unwrap_or_default() as i32,
             leaderboard_rank: number("leaderboard_rank"),
             lifetime_games: number("lifetime_games"),
         }
@@ -51,13 +52,13 @@ impl Card {
 impl MatchPlayers {
     /// Such as `5000 · Divine☆2`, or `#120` for a match of players on the leaderboard.
     pub(crate) fn average(&self) -> String {
-        let mmr = average(self.cards.iter().map(|card| tier_to_mmr(card.rank_tier)));
+        let mmr = average(self.cards.iter().map(|card| tier_to_mmr(card.rank_tier.max(0) as u32)));
         let place = average(self.cards.iter().map(|card| card.leaderboard_rank.into()));
         let known = self.average_mmr.filter(|mmr| *mmr != 0.0);
         let suffix = known.map(|mmr| format!(" · {mmr} MMR")).unwrap_or_default();
         match mmr_to_tier(mmr) {
             _ if place > 0.0 => format!("#{place}{suffix}"),
-            0 | IMMORTAL => format!("Immortal{suffix}"),
+            0 | 80 => format!("Immortal{suffix}"),
             tier => format!("{mmr} · {}{suffix}", title(tier)),
         }
     }
@@ -113,10 +114,7 @@ impl App {
             };
             return players.iter().zip(&accounts).map(card).collect();
         }
-        // Steam has nothing to say about players without an account.
-        if accounts.iter().all(|account| *account == 0) {
-            return Vec::new();
-        }
+        // Players without an account get a card as well, which keeps the order.
         self.steam.cards(&accounts).await.iter().map(Card::read).collect()
     }
 
@@ -186,8 +184,8 @@ impl App {
 mod tests {
     use super::*;
 
-    fn average_of(cards: &[(u32, u32)], average_mmr: Option<f64>) -> String {
-        let card = |(rank_tier, leaderboard_rank): &(u32, u32)| Card {
+    fn average_of(cards: &[(i32, u32)], average_mmr: Option<f64>) -> String {
+        let card = |(rank_tier, leaderboard_rank): &(i32, u32)| Card {
             account_id: 1,
             rank_tier: *rank_tier,
             leaderboard_rank: *leaderboard_rank,
@@ -199,7 +197,7 @@ mod tests {
 
     #[test]
     fn averages_only_known_ranks() {
-        assert_eq!(average_of(&[(53, 0), (55, 0), (0, 0)], None), "3619 · Legend☆4");
+        assert_eq!(average_of(&[(53, 0), (55, 0), (0, 0), (-10, 0)], None), "3619 · Legend☆4");
         assert_eq!(average_of(&[(80, 100), (80, 201), (80, 0)], Some(9000.0)), "#151 · 9000 MMR");
         assert_eq!(average_of(&[(80, 0)], None), "Immortal");
         assert_eq!(average_of(&[], None), "Immortal");

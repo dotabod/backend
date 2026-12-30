@@ -295,11 +295,13 @@ impl App {
         new: &str,
         match_id: &str,
     ) {
-        let streamer = channel.view().streamer;
+        let view = channel.view();
+        let streamer = &view.streamer;
+        let match_id = view.match_id().unwrap_or(match_id);
         let name = |key: &str| display_name(key).map_or_else(|| key.to_owned(), Into::into);
         let (old, new_name) = (name(old), name(new));
         // A failure is already logged.
-        let Ok(opened) = self.open_prediction(&streamer, &new_name, match_id).await else {
+        let Ok(opened) = self.open_prediction(streamer, &new_name, match_id).await else {
             return;
         };
         if let Some(refunded) = refunded {
@@ -310,7 +312,7 @@ impl App {
                 "emote": "Okayeg 👍", "emote2": "peepoGamble", "newHeroName": new_name,
                 "oldHeroName": old
             });
-            self.say(&streamer, Gate::None, self.t(&streamer, "bets.remade", options));
+            self.say(streamer, Gate::None, self.t(streamer, "bets.remade", options));
         }
         let fields = json!({
             "event": "open_bets", "newHeroName": new_name, "oldHeroName": old,

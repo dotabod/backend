@@ -228,7 +228,10 @@ impl App {
         }
         let wants_bets = streamer.is_on("bets");
         let opened = if wants_bets {
-            self.open_prediction(&streamer, &hero_name, match_id).await
+            // The marker names what is on screen now, like in Node.
+            let shown = channel.view();
+            let shown = shown.match_id().unwrap_or(match_id);
+            self.open_prediction(&streamer, &hero_name, shown).await
         } else {
             Ok(None)
         };
@@ -343,6 +346,8 @@ impl App {
             let name = &channel.view().streamer.name;
             let fields = json!({ "error": error.to_string(), "name": name });
             log::error("Error closing bets", fields);
+            // Nothing is stored yet. The next packet then ends the match again.
+            channel.update(|state| state.game.block = None);
         }
         channel.update(|state| state.game.ending = false);
     }

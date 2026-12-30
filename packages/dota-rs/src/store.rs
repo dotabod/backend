@@ -8,7 +8,10 @@ use std::time::Duration;
 
 use dotabod_common::log;
 use redis::aio::MultiplexedConnection;
-use redis::{cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, RedisResult};
+use redis::io::tcp::TcpSettings;
+use redis::{
+    cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, IntoConnectionInfo, RedisResult,
+};
 use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
@@ -41,8 +44,12 @@ impl Store {
     /// Returns once the first attempt to connect is over. Outages, including one at the start,
     /// are retried until Redis returns. Fails only if `url` is invalid.
     pub async fn connect(url: &str, timing: Timing) -> RedisResult<Arc<Self>> {
+        // Otherwise the system holds each command back until the last one is confirmed, which
+        // takes 40 ms.
+        let address = url.into_connection_info()?;
+        let address = address.set_tcp_settings(TcpSettings::default().set_nodelay(true));
         let store = Arc::new(Self {
-            client: Client::open(url)?,
+            client: Client::open(address)?,
             connection: Mutex::default(),
             suspect: Notify::new(),
             timing,

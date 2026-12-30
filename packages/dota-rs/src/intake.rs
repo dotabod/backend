@@ -587,7 +587,7 @@ impl App {
         self.send_minimap(&channel);
         self.send_medal(&channel);
         self.send_record(&channel, false);
-        channel.update(|state| state.game.block = Some(None));
+        channel.update(|state| state.game.block = None);
         if self.is_fresh(&view) {
             let result = self.update_blocker(&channel).await;
             self.check(&channel, "setupOBSBlockers", result);
