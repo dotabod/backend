@@ -1,3 +1,4 @@
+/// <reference lib="es2024.promise" />
 // Connects the real Socket.IO client, as overlays use it, to the Rust server. CI builds the
 // server in the Rust job, which then runs this file with RUST_OVERLAY_SERVER set.
 import { spawn } from 'node:child_process'
@@ -7,13 +8,34 @@ import { once } from 'node:events'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 const binary = process.env.RUST_OVERLAY_SERVER ?? ''
 const sockets: Socket[] = []
 let server: ChildProcess
 let url: string
 
-const connect = function connect(auth: object, transport = 'websocket'): Socket {
+interface Auth {
+  client?: string
+  token?: number | string
+  twitchId?: string
+}
+
+// Resolves with the arguments of the next event.
+const received = async function received(socket: Socket, event: string): Promise<unknown[]> {
+  const result = Promise.withResolvers<unknown[]>()
+  socket.once(event, (...args: unknown[]) => {
+    result.resolve(args)
+  })
+  return await result.promise
+}
+
+const heartbeats = async function heartbeats(socket: Socket): Promise<number> {
+  const reply: unknown = await socket.emitWithAck('request-wl', {})
+  return z.object({ seen: z.number() }).parse(reply).seen
+}
+
+const connect = function connect(auth: Auth, transport = 'websocket'): Socket {
   const socket = io(url, { auth, forceNew: true, reconnection: false, transports: [transport] })
   sockets.push(socket)
   return socket
@@ -26,8 +48,8 @@ describe.skipIf(binary === '')('rust overlay server', () => {
     if (stdout === null) {
       throw new Error('The server has no output')
     }
-    const [port] = await once(stdout, 'data')
-    url = `http://127.0.0.1:${String(port).trim()}`
+    const output: unknown[] = await once(stdout, 'data')
+    url = `http://127.0.0.1:${String(output[0]).trim()}`
   })
 
   afterEach(() => {
@@ -40,18 +62,21 @@ describe.skipIf(binary === '')('rust overlay server', () => {
     server.kill()
   })
 
-  it.each(['websocket', 'polling'])('sends the state to a new overlay over %s', async (transport) => {
-    const socket = connect({ token: 'token' }, transport)
-    const events = ['block', 'notable-players', 'update-wl']
-    const received = await Promise.all(events.map(async (event) => await once(socket, event)))
+  it.each(['websocket', 'polling'])(
+    'sends the state to a new overlay over %s',
+    async (transport) => {
+      const socket = connect({ token: 'token' }, transport)
+      const events = ['block', 'notable-players', 'update-wl']
+      const states = await Promise.all(events.map(async (event) => await received(socket, event)))
 
-    expect(received).toStrictEqual([[{ type: 'playing' }], [[]], [[{ win: 1 }], null, 30]])
-  })
+      expect(states).toStrictEqual([[{ type: 'playing' }], [[]], [[{ win: 1 }], null, 30]])
+    }
+  )
 
-  it.each([{ token: 'unknown' }, { token: 42 }, {}, { client: 'win-loss', twitchId: '7' }])(
+  it.each<Auth>([{ token: 'unknown' }, { token: 42 }, {}, { client: 'win-loss', twitchId: '7' }])(
     'refuses %j',
     async (auth) => {
-      const [error] = await once(connect(auth), 'connect_error')
+      const [error] = await received(connect(auth), 'connect_error')
 
       expect(error).toHaveProperty('message', 'Invalid token')
     }
@@ -66,15 +91,17 @@ describe.skipIf(binary === '')('rust overlay server', () => {
     await expect(profile.emitWithAck('request-wl', request)).resolves.toStrictEqual({
       error: 'Stats window overrides are only available in settings',
     })
-    await expect(profile.emitWithAck('request-wl', undefined)).resolves.toHaveProperty('seen')
+    await expect(profile.emitWithAck('request-wl', null)).resolves.toHaveProperty('seen')
   })
 
   it('sends records to profiles without giving them the overlay events', async () => {
     const profile = connect({ client: 'profile-wl', twitchId: '7' })
     const names: string[] = []
-    profile.onAny((name: string) => names.push(name))
-    await once(profile, 'connect')
-    const record = once(profile, 'update-wl')
+    profile.onAny((name: string) => {
+      names.push(name)
+    })
+    await received(profile, 'connect')
+    const record = received(profile, 'update-wl')
     connect({ token: 'token' })
     await record
 
@@ -83,24 +110,22 @@ describe.skipIf(binary === '')('rust overlay server', () => {
 
   it('lets the setup wizard probe a connected overlay', async () => {
     const overlay = connect({ token: 'token' })
-    await once(overlay, 'block')
-    const probe = once(overlay, 'diagnostic-overlay-probe')
+    await received(overlay, 'block')
+    const probe = received(overlay, 'diagnostic-overlay-probe')
     const wizard = connect({ client: 'setup-diagnostic', token: 'token' })
 
-    await expect(once(wizard, 'diagnostic-ready')).resolves.toStrictEqual([{ status: 'ok' }])
+    await expect(received(wizard, 'diagnostic-ready')).resolves.toStrictEqual([{ status: 'ok' }])
     await expect(probe).resolves.toBeDefined()
   })
 
   it('counts overlay heartbeats', async () => {
     const preview = connect({ client: 'win-loss', token: 'token' })
     const overlay = connect({ token: 'token' })
-    await once(overlay, 'block')
-    const before = await preview.emitWithAck('request-wl', {})
+    await received(overlay, 'block')
+    const before = await heartbeats(preview)
     overlay.emit('diagnostic-heartbeat')
 
-    await expect
-      .poll(async () => (await preview.emitWithAck('request-wl', {})).seen)
-      .toBe(before.seen + 1)
+    await expect.poll(async () => await heartbeats(preview)).toBe(before + 1)
   })
 
   it('allows only known sites', async () => {
