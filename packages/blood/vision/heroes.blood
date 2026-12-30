@@ -7,6 +7,8 @@ const PROBE_MS: u64 = 10_000
 const PROBE_WORKERS: u64 = 16
 const RETRY_SECONDS: f64 = 86_400.0
 
+/// Spectral's servers (`spectral` and `portraits`) offer nothing newer than TLS 1.2, which Blood
+/// does not have. Only alternate portraits that are on disk already are used with them.
 pub struct Sources {
     pub valve: str,
     pub opendota: str,

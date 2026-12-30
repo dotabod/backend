@@ -96,8 +96,8 @@ static int open_decoder(Video *video, AVStream *stream) {
     if (!codec) return 0;
     video->codec = avcodec_alloc_context3(codec);
     if (!video->codec) return 0;
-    /* One for each processor that the process may use. */
-    video->codec->thread_count = 0;
+    /* Several clips are read at once. More threads for each cost processor time and memory. */
+    video->codec->thread_count = 1;
     if (avcodec_parameters_to_context(video->codec, parameters) < 0) return 0;
     if (avcodec_open2(video->codec, codec, NULL) < 0) return 0;
     if (parameters->width) video->codec->width = parameters->width;
