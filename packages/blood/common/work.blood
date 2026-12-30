@@ -57,6 +57,16 @@ pub fn Pool.cancel<J: std.Storable + std.Portable>(pool: Pool<J>, timer: Timer) 
     let _ = pool.orders.try_send(.Cancel { id: timer.id })
 }
 
+/// Takes the jobs that no worker has started yet, for tests.
+pub fn Pool.take_waiting<J: std.Storable + std.Portable>(pool: Pool<J>) -> Vec<J> {
+    let jobs: Vec<J> = []
+    while pool.queue.try_recv() is .Ok(job) {
+        let _ = pool.active.fetch_sub(1, .AcqRel)
+        jobs.push(job)
+    }
+    jobs
+}
+
 /// Makes `run` return once the running jobs are done. Waiting and delayed jobs are dropped.
 pub fn Pool.stop<J: std.Storable + std.Portable>(pool: Pool<J>) {
     let _ = pool.orders.try_send(.Stop)

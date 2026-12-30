@@ -1,0 +1,41 @@
+/// Decides whether a chat message runs a command. Port of `command-handler.ts`.
+namespace dota.commands
+
+pub enum Decision {
+    Ignore,
+    /// Answer with this text and do nothing else.
+    Reply { key: str, options: Vec<(str, str)> },
+    /// `suggested` names a command to mention after the first answer, or is empty.
+    Run { command: Command, parsed: Parsed, suggested: str },
+}
+
+pub struct Gate {
+    /// Lowercase names. They skip cooldowns, permissions and switched off commands.
+    priv admins: Vec<str> = [],
+    priv cooldowns: Cooldowns = Cooldowns {},
+    priv suggestions: Suggestions = Suggestions {},
+}
+
+pub fn Gate.set_admins(mut gate: Gate, names: [str]) { gate.admins = [dota.js_lower(name) for name in names] }
+pub fn Gate.clean(mut gate: Gate, now: u64) { gate.cooldowns.clean(now) }
+priv fn Gate.is_admin(gate: Gate, name: str) -> bool { gate.admins.contains(dota.js_lower(name)) }
+pub fn Gate.may(gate: Gate, name: str, role: Role, required: Role) -> bool { role >= required || gate.is_admin(name) }
+
+/// `now` is a time of `std.sys.Clock.now`.
+pub fn Gate.decide(mut gate: Gate, view: dota.View, name: str, role: Role, text: str, now: u64) -> Decision {
+    let parsed = parse(text) ?? return .Ignore
+    let command = find(parsed.command) ?? return .Ignore
+    let streamer = view.streamer.clone()
+    if command.only_live && !view.online { return .Reply { key: "notLive", options: [("emote", "PauseChamp")] } }
+    let admin = gate.is_admin(name)
+    let waiting = !admin && gate.cooldowns.must_wait(streamer.twitch_id, command, now)
+    if command.setting.len() > 0 && !admin && !streamer.is_on(command.setting) {
+        let locked = !dota.can_access(command.setting, streamer.subscription)
+        if waiting || !locked || streamer.settings.raw(command.setting).as_bool() != .Some(true) { return .Ignore }
+        return .Reply { key: "subscriptionRequired", options: [("channel", streamer.name.clone()), ("command", "!${command.name}")] }
+    }
+    if waiting || !gate.may(name, role, command.role) { return .Ignore }
+    gate.cooldowns.restart(streamer.twitch_id, command, now)
+    let suggested = gate.suggestions.next(streamer.twitch_id, command.name, now) { setting => streamer.is_on(setting) } ?? ""
+    .Run { command, parsed, suggested }
+}

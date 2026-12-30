@@ -1,0 +1,49 @@
+namespace dota
+
+/// `packages/dota` checks the same file against the data that Node uses.
+test "the table equals the shared data" {
+    let text = provide { std.sys.Host } { std.sys.Fs.read_text("../dota-rs/data/heroes.json")? }
+    let data = common.json.items(std.json.Value.parse(text)?)
+    assert data.len() == HEROES.len()
+    for at in 0..data.len() {
+        let aliases: Vec<str> = []
+        for alias in common.json.items(data[at].get("alias")?) { aliases.push(letters(alias.as_str() ?? "")) }
+        assert data[at].get("id")?.as_u64() == .Some(HEROES[at].id.to_u64())
+        assert common.json.text(data[at], "key") == HEROES[at].key
+        assert common.json.text(data[at], "localized_name") == HEROES[at].name
+        assert std.text.join(aliases, " ") == HEROES[at].aliases
+    }
+}
+
+test "falls back from hero to color to unknown" {
+    assert name_or_color(1, .Some(0)) == .Some("Anti-Mage")
+    assert name_or_color(0, .Some(9)) == .Some("Brown")
+    assert name_or_color(99_999, .Some(1)) == .Some("Teal")
+    assert name_or_color(0, .None) == .Some("Unknown")
+    assert name_or_color(0, .Some(10)) == .None
+}
+
+test "names heroes that are not in the data" {
+    assert display_name("npc_dota_hero_nevermore") == .Some("Shadow Fiend")
+    assert display_name("npc_dota_hero_brand_new") == .Some("Brand New")
+    assert display_name("npc_dota_hero_<b>") == .Some("Unknown Hero")
+    assert display_name("creep") == .Some("Unknown Hero")
+    assert display_name("") == .None
+}
+
+priv fn find(typed: str, in_match: [u32]) -> str { if hero_by_name(typed, in_match) is .Some(hero) { hero.name } else { "nobody" } }
+
+test "finds heroes by alias, then name" {
+    assert find("AM", []) == "Anti-Mage"
+    assert find("natures prophet!", []) == "Nature's Prophet"
+    assert find("ayaya", []) == "Marci"
+    assert find("5", []) == "nobody"
+    assert find("am", [2, 3]) == "nobody"
+    assert find("am", [2, 0]) == "Anti-Mage"
+}
+
+test "links to the hero page" {
+    assert with_hero_link("Hi", 1) == "Hi · dota2.com/hero/anti-mage"
+    assert with_hero_link("Hi", 76) == "Hi · dota2.com/hero/outworlddestroyer"
+    assert with_hero_link("Hi", 0) == "Hi"
+}

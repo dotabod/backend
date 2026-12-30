@@ -1,0 +1,86 @@
+/// A line of totals every five minutes, to compare releases and find leaks. Port of
+/// `retention-telemetry.ts`. `.github/scripts/compare_resources.py` reads it.
+namespace dota
+
+priv const TELEMETRY_MS: u64 = 300_000
+
+/// `started` is when the process began.
+pub fn report_telemetry(app: App, started: u64) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    let interval = common.time.Interval.new(TELEMETRY_MS)
+    while interval.wait() { common.log.info("[DOTA] Retention telemetry", telemetry(app, started)) }
+}
+
+/// Only totals. User IDs and packets must not end up in the log.
+@derive(Copy)
+priv struct Totals { total: u64 = 0, online: u64 = 0, live: u64 = 0, pending: u64 = 0, fresh: u64 = 0, stale: u64 = 0, seen_events: u64 = 0 }
+
+priv fn telemetry(app: App, started: u64) -> std.json.Value needs { std.sys.Fs, std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let totals = Totals {}
+    for token in app.tokens() {
+        let newest: Option<u64> = .None
+        let _ = app.edit(token) { mut channel =>
+            let live = channel.session.received_at()
+            let pending = channel.session.pending_since()
+            totals.total += 1
+            if channel.session.is_online() { totals.online += 1 }
+            if live is .Some(_) { totals.live += 1 }
+            if pending is .Some(_) { totals.pending += 1 }
+            totals.seen_events += channel.game.seen_events.len()
+            newest = if (pending ?? 0) > (live ?? 0) { pending } else { live }
+        }
+        if newest is .Some(at) { if app.health.is_fresh(at, now) { totals.fresh += 1 } else { totals.stale += 1 } }
+    }
+    let status = std.sys.Fs.read_text("/proc/self/status") ?? ""
+    common.json.object([
+        ("activeResources", common.json.object([("tcpSockets", open_sockets().json())])),
+        ("gsiHandlers", common.json.object([
+            ("freshHandlers", totals.fresh.json()),
+            ("handlersWithoutPackets", (totals.total - totals.fresh - totals.stale).json()),
+            ("livePackets", totals.live.json()),
+            ("offline", (totals.total - totals.online).json()),
+            ("online", totals.online.json()),
+            ("pendingPackets", totals.pending.json()),
+            ("seenEventKeys", totals.seen_events.json()),
+            ("staleHandlers", totals.stale.json()),
+            ("total", totals.total.json()),
+        ])),
+        ("gsiPosts", app.health.total_posts().json()),
+        ("matchMaps", app.core.match_maps()),
+        // There is no garbage-collected heap. Memory without a file behind it comes closest.
+        ("memory", common.json.object([("heapUsedBytes", status_bytes(status, "RssAnon:").json()), ("rssBytes", status_bytes(status, "VmRSS:").json())])),
+        ("processCpuMicros", cpu_micros(std.sys.Fs.read_text("/proc/self/stat") ?? "").json()),
+        ("registries", common.json.object([("lookingUpToken", app.lookups_running().json())])),
+        ("uptimeSeconds", std.json.Value.from_f64((now - started).to_f64() / 1_000_000_000.0)),
+    ])
+}
+
+/// CPU time of all threads since the start. Linux counts 100 ticks a second.
+priv fn cpu_micros(stat: str) -> u64 {
+    // The program name before the last bracket may contain spaces.
+    let start = stat.len()
+    while start > 0 && stat.byte(start - 1) != ')' { start -= 1 }
+    let fields = stat[start..].trim().split(" ")
+    if fields.len() < 13 { return 0 }
+    ((std.num.parse_u64(fields[11]) ?? 0) + (std.num.parse_u64(fields[12]) ?? 0)) * 10_000
+}
+
+/// A line such as `VmRSS:     1234 kB`.
+priv fn status_bytes(status: str, name: str) -> u64 {
+    for line in status.lines() {
+        if line.starts_with(name) {
+            let number = line[name.len()..].clone().replace("kB", "")
+            return (std.num.parse_u64(number.trim()) ?? 0) * 1024
+        }
+    }
+    0
+}
+
+/// Open connections, including the listening one.
+priv fn open_sockets() -> u64 needs { std.sys.Fs } {
+    let count: u64 = 0
+    for entry in std.sys.Fs.list("/proc/self/fd") ?? [] {
+        if (std.sys.Fs.read_link("/proc/self/fd/${entry.name}") ?? "").starts_with("socket:") { count += 1 }
+    }
+    count
+}

@@ -1,0 +1,90 @@
+/// Who asks for what, and what is known about the match. Port of `get-current-match-id.ts` too.
+namespace dota.commands
+
+pub const FEATURES_URL: str = "dotabod.com/dashboard/features"
+
+priv const ACTIVE_STATES: [str; 6] = [
+    "DOTA_GAMERULES_STATE_PLAYER_DRAFT", "DOTA_GAMERULES_STATE_WAIT_FOR_PLAYERS_TO_LOAD", "DOTA_GAMERULES_STATE_HERO_SELECTION",
+    "DOTA_GAMERULES_STATE_STRATEGY_TIME", "DOTA_GAMERULES_STATE_PRE_GAME", "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+]
+
+pub struct Ask {
+    pub i18n: view common.i18n.I18n,
+    pub streamer: view dota.Streamer,
+    /// The latest packet, however old. It has no values if there is none.
+    pub reading: view dota.Reading,
+    pub has_packet: bool,
+    /// Whether the packet is recent enough to answer questions about the match.
+    pub fresh: bool,
+    pub is_dev: bool,
+    /// Empty for commands that do not look at other players.
+    pub roster: dota.Roster = dota.Roster {},
+    /// The command as typed.
+    pub used: str,
+    pub args: Vec<str>,
+    /// Whether the streamer's Steam account is linked to several Dotabod accounts.
+    pub multi_account: bool,
+}
+
+/// Ends the work on a command early with this answer for the viewer.
+pub struct Answer { pub text: str }
+
+/// A text in the streamer's language, with texts for its variables.
+pub fn Ask.t(ask: Ask, key: str, options: [(str, str)]) -> str {
+    let fields: Vec<(str, std.json.Value)> = []
+    for (name, value) in options { fields.push((name.clone(), common.json.string(value))) }
+    ask.t_with(key, fields)
+}
+
+pub fn Ask.t_with(ask: Ask, key: str, options: [(str, std.json.Value)]) -> str {
+    ask.i18n.t(ask.streamer.locale, key, common.json.object(options))
+}
+
+pub fn Ask.not_playing(ask: Ask) -> str { ask.t("notPlaying", [("emote", "PauseChamp")]) }
+pub fn Ask.game_not_found(ask: Ask) -> str { ask.t("gameNotFound", []) }
+pub fn Ask.missing_match_data(ask: Ask) -> str { ask.t("missingMatchData", [("emote", "PauseChamp")]) }
+
+pub fn Ask.no_steam_account(ask: Ask) -> str {
+    if ask.multi_account { ask.t("multiAccount", [("url", FEATURES_URL.clone())]) } else { ask.t("unknownSteam", []) }
+}
+
+/// Custom games and menus have match ID 0.
+pub fn is_public(match_id: str) -> bool { (parse_number(match_id) ?? 0.0) != 0.0 }
+
+/// The match ID in the packet, however old it is.
+pub fn Ask.match_id(ask: Ask) -> Option<str> { ask.reading.match_id() }
+
+priv fn Ask.is_active(ask: Ask) -> bool {
+    let state = ask.reading.text(["map", "game_state"]) ?? ""
+    let winner = ask.reading.text(["map", "win_team"]) ?? ""
+    let active = false
+    for one in ACTIVE_STATES { if state == one { active = true } }
+    ask.fresh && active && (winner == "" || winner == "none")
+}
+
+/// The match whose players can be looked up.
+pub fn Ask.roster_match_id(ask: Ask) -> Option<str> {
+    if !ask.is_active() || !(ask.is_playing() || ask.reading.is_spectator()) { return .None }
+    let id = ask.match_id() ?? return .None
+    if is_public(id) { .Some(id) } else { .None }
+}
+
+/// Whether the hero in the packet can be described. That includes custom games.
+pub fn Ask.has_hero(ask: Ask) -> bool { ask.is_active() && (ask.is_playing() || ask.reading.is_spectator() || ask.reading.is_arcade()) }
+
+pub fn Ask.is_custom_game(ask: Ask) -> bool { ask.is_active() && ask.reading.is_arcade() }
+pub fn Ask.is_playing(ask: Ask) -> bool { ask.reading.is_playing_match(ask.is_dev) }
+
+pub fn Ask.steam_id(ask: Ask) -> Option<u32> { ask.streamer.steam_id }
+
+/// The ID of the match, if there is anything to look up about its players.
+pub fn Ask.known_match(ask: Ask) -> str fails { Answer } {
+    let match_id = ask.match_id() ?? fail Answer { text: ask.not_playing() }
+    if is_public(match_id) { match_id } else { fail Answer { text: ask.game_not_found() } }
+}
+
+/// What came of looking for a stored game.
+pub enum Stored { Game { document: std.json.Value }, Missing, Failed { reason: str } }
+
+/// A command could not do its work, and then Node says nothing.
+pub struct Broken { pub reason: str }

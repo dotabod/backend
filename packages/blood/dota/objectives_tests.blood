@@ -1,0 +1,75 @@
+namespace dota
+
+priv const NOW: i64 = 1_798_623_566_705
+
+priv fn killed_at(game_time: u64, clock: u64) -> Packet {
+    packet_of("{\"map\":{\"clock_time\":$clock,\"game_time\":$game_time},\"player\":{\"kill_list\":{\"victimid_8\":2}}}")
+}
+
+fn json_of(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+
+priv fn texts() -> common.i18n.I18n {
+    common.i18n.I18n.new(json_of(r#"{"en":{
+        "aegis":{"expiredUnknown":"expired","pickup":"{{- heroName}} picked up","pickupUnknown":"picked up","snatched":"{{- heroName}} snatched {{emote}}"},
+        "roshanCount":{"1":"first","more":"{{count}} kills"},
+        "roshanKilled":"{{min}} to {{max}}"}}"#))
+}
+
+test "times Roshan from the kill" {
+    let packet = killed_at(610, 520)
+    let roshan = Roshan.killed(packet.read(), json_of(r#"{"game_time":600}"#), 0, false, NOW)
+    assert roshan.min_seconds == 470.0 && roshan.max_seconds == 650.0
+    assert common.json.text(roshan.to_json(), "minTime") == "16:30"
+    roshan.refresh(NOW + 1)
+    assert roshan.min_seconds == 469.0 && roshan.max_seconds == 180.0
+    assert roshan.message(texts(), "en") == "16:30 to 19:30 · first"
+    roshan.refresh(NOW + 700_000)
+    assert roshan.message(texts(), "en") == "first"
+}
+
+test "halves the wait in Turbo" {
+    let packet = killed_at(600, 510)
+    let roshan = Roshan.killed(packet.read(), json_of(r#"{"game_time":600}"#), 3, true, NOW)
+    assert roshan.min_seconds == 240.0 && roshan.max_seconds == 330.0
+    assert roshan.message(texts(), "en").ends_with("4 kills")
+}
+
+test "reads back what Node stores" {
+    let packet = killed_at(600, 510)
+    let roshan = Roshan.killed(packet.read(), json_of(r#"{"game_time":600}"#), 0, false, NOW).to_json()
+    assert common.json.text(roshan, "minDate") == "2026-12-30T09:47:26.705Z"
+    let again = Roshan.from_json(roshan)
+    assert if again is .Some(read) { read.to_json() == roshan } else { false }
+    let pickup = Aegis.picked_up(packet.read(), json_of(r#"{"game_time":600,"player_id":8}"#), Roster {}, false, NOW)
+    let stored = if pickup is .Some(aegis) { aegis.to_json() } else { std.json.Value.Null }
+    assert stored.len() == 8
+    assert if Aegis.from_json(stored) is .Some(read) { read.to_json() == stored } else { false }
+}
+
+test "keeps the event player apart from the roster place" {
+    let packet = killed_at(600, 510)
+    let roster = Roster { players: [Player { slot: .Some(0), hero_id: .Some(1) }, Player { slot: .Some(8), hero_id: .Some(5) }] }
+    let .Some(aegis) = Aegis.picked_up(packet.read(), json_of(r#"{"game_time":600,"player_id":8,"snatched":true}"#), roster, true, NOW) else { assert false; return }
+    assert aegis.player_id == 1
+    assert aegis.message(texts(), "en") == "Crystal Maiden snatched PepeLaugh"
+    assert aegis.overlay_json().get_view("eventPlayerId") is .None
+    assert !aegis.holder_was_killed(json_of(r#"{"victimid_8":2,"victimid_1":9}"#))
+    assert aegis.holder_was_killed(json_of(r#"{"victimid_8":3}"#))
+}
+
+test "does not guess the holder at high MMR" {
+    let packet = killed_at(600, 510)
+    let event = json_of(r#"{"game_time":600,"player_id":8}"#)
+    let .Some(guessed) = Aegis.picked_up(packet.read(), event, Roster {}, false, NOW) else { assert false; return }
+    assert guessed.message(texts(), "en") == "Green picked up"
+    let .Some(unknown) = Aegis.picked_up(packet.read(), event, Roster {}, true, NOW) else { assert false; return }
+    assert unknown.message(texts(), "en") == "picked up"
+    unknown.refresh(NOW + 300_000)
+    assert unknown.message(texts(), "en") == "expired"
+}
+
+test "leaves old Aegis records to run out" {
+    let old = json_of(r#"{"expireDate":"2026-12-30T09:44:26.705Z","expireS":300,"expireTime":"13:30","heroName":"Pudge","playerId":2,"snatched":false}"#)
+    let .Some(aegis) = Aegis.from_json(old) else { assert false; return }
+    assert !aegis.holder_was_killed(json_of(r#"{"victimid_2":1}"#))
+}

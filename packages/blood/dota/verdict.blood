@@ -1,0 +1,139 @@
+/// Compares a stored match result with Valve's. Port of the rules in `match-verification.ts`.
+namespace dota
+
+/// A stored match that was not checked yet.
+pub struct StoredMatch {
+    pub id: str,
+    pub match_id: str,
+    pub user_id: str,
+    pub is_party: bool,
+    pub lobby_type: Option<i64>,
+    pub prediction_id: Option<str>,
+    pub steam_id: Option<u32>,
+    pub won: Option<bool>,
+    pub created_at: str,
+    pub updated_at: str,
+    priv hero_name: Option<str>,
+    priv my_team: str,
+}
+
+pub const STORED_MATCH_COLUMNS: str = "id,matchId,userId,myTeam,hero_name,steam32Id,won,is_party,lobby_type,predictionId,created_at,updated_at"
+
+pub fn StoredMatch.read(row: std.json.Value) -> StoredMatch {
+    let prediction = common.json.text(row, "predictionId")
+    StoredMatch {
+        id: common.json.text(row, "id"),
+        match_id: common.json.text(row, "matchId"),
+        user_id: common.json.text(row, "userId"),
+        is_party: common.json.is_true(row, "is_party"),
+        lobby_type: integer_at(row, "lobby_type"),
+        prediction_id: if prediction.len() > 0 { .Some(prediction) } else { .None },
+        steam_id: id_at(row, "steam32Id"),
+        won: bool_at(row, "won"),
+        created_at: common.json.text(row, "created_at"),
+        updated_at: common.json.text(row, "updated_at"),
+        hero_name: text_at(row, "hero_name"),
+        my_team: common.json.text(row, "myTeam"),
+    }
+}
+
+pub fn integer_at(value: std.json.Value, key: str) -> Option<i64> { if value.get_view(key) is .Some(field) { field.as_i64() } else { .None } }
+
+pub fn bool_at(value: std.json.Value, key: str) -> Option<bool> { if value.get_view(key) is .Some(field) { field.as_bool() } else { .None } }
+
+@derive(Copy)
+priv struct ValvePlayer { account_id: u64, hero_id: u64, team: u64 }
+
+/// Valve's short summary of one match.
+pub struct ValveMatch {
+    priv dire_score: i64,
+    priv game_mode: i64,
+    priv lobby_type: i64,
+    priv outcome: i64,
+    priv players: Vec<ValvePlayer>,
+    priv radiant_score: i64,
+}
+
+/// `None` if Valve does not have the match, or sent something else.
+pub fn ValveMatch.read(answer: std.json.Value, match_id: str) -> Option<ValveMatch> {
+    let matches = answer.get("matches") ?? return .None
+    let found = matches.at(0) ?? return .None
+    if (read_match_id(found.get("match_id") ?? .Null) ?? "") != match_id { return .None }
+    let listed = found.get("players") ?? return .None
+    if !listed.is_array() { return .None }
+    let players: Vec<ValvePlayer> = []
+    for player in common.json.items(listed) {
+        players.push(ValvePlayer { account_id: index_at(player, "account_id")?, hero_id: index_at(player, "hero_id")?, team: index_at(player, "team_number")? })
+    }
+    .Some(ValveMatch {
+        dire_score: integer_at(found, "dire_score")?,
+        game_mode: integer_at(found, "game_mode")?,
+        lobby_type: integer_at(found, "lobby_type")?,
+        outcome: integer_at(found, "match_outcome")?,
+        players,
+        radiant_score: integer_at(found, "radiant_score")?,
+    })
+}
+
+/// The Steam service may send the two signed halves of the number.
+pub fn read_match_id(id: std.json.Value) -> Option<str> {
+    if id.as_str() is .Some(text) { return .Some(text) }
+    if id.is_number() { return .Some(id.encode()) }
+    let high = integer_at(id, "high") ?? return .None
+    let low = integer_at(id, "low") ?? return .None
+    .Some("${(high.to_u32().to_u64() << 32) | low.to_u32().to_u64()}")
+}
+
+/// Valve's result for a match whose stored one is missing or wrong.
+@derive(Eq, Show)
+pub struct Correction {
+    /// `resolved` or `corrected`.
+    pub verification: str,
+    pub won: bool,
+    pub dire_score: i64,
+    pub game_mode: i64,
+    pub lobby_type: i64,
+    pub radiant_score: i64,
+}
+
+@derive(Eq, Show)
+pub enum Verdict {
+    /// Only note why the stored result stays as it is.
+    Mark { verification: str },
+    Write { correction: Correction },
+}
+
+pub fn decide(row: StoredMatch, valve: ValveMatch) -> Verdict {
+    // Any other outcome was not scored: someone left, the server crashed, or the match never started.
+    if valve.outcome != 2 && valve.outcome != 3 { return .Mark("not_scored") }
+    let winner = if valve.outcome == 2 { "radiant" } else { "dire" }
+    let .Some(team) = find_team(row, valve) else { return .Mark("team_unknown") }
+    if team != row.my_team { return .Mark("team_mismatch") }
+    let won = winner == team
+    if row.won == .Some(won) { return .Mark("confirmed") }
+    .Write(Correction {
+        verification: if row.won is .None { "resolved" } else { "corrected" },
+        won,
+        dire_score: valve.dire_score,
+        game_mode: valve.game_mode,
+        lobby_type: valve.lobby_type,
+        radiant_score: valve.radiant_score,
+    })
+}
+
+/// Finds the streamer by account, and by hero because private accounts are sent as 0. `None` if the
+/// two disagree or neither is found.
+priv fn find_team(row: StoredMatch, valve: ValveMatch) -> Option<str> {
+    let hero_id: u64 = if row.hero_name is .Some(name) { (hero_id_by_key(name) ?? 0).to_u64() } else { 0 }
+    let teams: Vec<u64> = []
+    let on_hero: Vec<u64> = []
+    for player in valve.players {
+        if row.steam_id is .Some(account) { if player.account_id == account.to_u64() { teams.push(player.team) } }
+        if hero_id != 0 && player.hero_id == hero_id { on_hero.push(player.team) }
+    }
+    // Two players on one hero happen in custom modes and identify nobody.
+    if on_hero.len() == 1 { teams.push(on_hero[0]) }
+    if teams.len() == 0 { return .None }
+    for team in teams { if team != teams[0] { return .None } }
+    match teams[0] { 0 => .Some("radiant"), 1 => .Some("dire"), _ => .None }
+}

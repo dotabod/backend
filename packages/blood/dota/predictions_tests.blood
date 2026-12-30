@@ -1,0 +1,8 @@
+namespace dota
+
+test "cuts prediction texts between characters" {
+    assert cut_text("abc", 3) == "abc"
+    assert cut_text("abcd", 3) == "abc"
+    assert cut_text("a😀b", 2) == "a"
+    assert cut_text("a😀b", 3) == "a😀"
+}

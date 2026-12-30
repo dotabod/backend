@@ -1,0 +1,18 @@
+namespace dota
+
+test "remembers a match until it must be over" {
+    let ids = MatchIds.new()
+    assert ids.insert("7", 1) && !ids.insert("7", 1)
+    assert ids.insert("", 1) && ids.insert("", 1)
+    assert ids.insert("8", 1 + REMEMBER_NS)
+    assert ids.len() == 1
+    assert ids.insert("7", 1 + REMEMBER_NS)
+}
+
+test "drops the oldest match at the limit" {
+    let ids = MatchIds.new()
+    for id in 0..MATCH_LIMIT { let _ = ids.insert("m$id", id) }
+    assert ids.insert("last", MATCH_LIMIT)
+    assert ids.len() == MATCH_LIMIT
+    assert ids.insert("m0", MATCH_LIMIT)
+}

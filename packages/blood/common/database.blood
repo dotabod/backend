@@ -69,6 +69,14 @@ pub fn Database.single(db: Database, table: str, query: [(str, str)]) -> std.jso
     }
 }
 
+/// How many rows match.
+pub fn Database.count(db: Database, table: str, query: [(str, str)]) -> u64 needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error } {
+    let reply = db.send(.Head, table, query, "count=exact", .None)?
+    // Looks like `0-24/3573`, or `*/0` without rows.
+    let range = reply.headers.get("Content-Range") ?? ""
+    std.num.parse_u64(range[(range.find("/") ?? fail failure("the answer has no count")) + 1..]) ?? fail failure("the answer has no count")
+}
+
 pub fn Database.insert(db: Database, table: str, row: std.json.Value) needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error } {
     let _ = db.send(.Post, table, [], "return=minimal", .Some(row.encode()))?
 }
@@ -113,7 +121,7 @@ pub fn query_text(query: [(str, str)]) -> str {
     out
 }
 
-priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str, str)], prefer: str, body: Option<str>, within_ms: u64 = PATIENCE_MS) -> str
+priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str, str)], prefer: str, body: Option<str>, within_ms: u64 = PATIENCE_MS) -> http.ClientResponse
     needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
 {
     let url = "${db.rest}/$path"
@@ -123,12 +131,12 @@ priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str
     while true {
         let left_ms = (deadline - std.num.min(deadline, std.sys.Clock.now())) / 1_000_000
         let sent = try db.send_once(method, url, prefer, body, std.num.min(TIMEOUT_MS, std.num.max(left_ms, 1)))
-        let again = method is .Get && attempt < RETRIES && match sent {
+        let again = (method is .Get || method is .Head) && attempt < RETRIES && match sent {
             .Ok(reply) => reply.status == 503 || reply.status == 520,
             .Err(_) => true,
         }
         let delay_ms: u64 = 1000 << attempt
-        if !again || delay_ms >= left_ms { return read_reply(sent?)? }
+        if !again || delay_ms >= left_ms { return checked(sent?)? }
         std.tasks.sleep(std.time.millis(delay_ms.to_i64())) ?? fail failure("stopped")
         attempt += 1
     }
@@ -151,9 +159,9 @@ priv fn Database.send_once(db: Database, method: http.Method, url: str, prefer: 
     }
 }
 
-priv fn read_reply(reply: http.ClientResponse) -> str fails { Error } {
+priv fn checked(move reply: http.ClientResponse) -> http.ClientResponse fails { Error } {
+    if reply.is_ok() { return reply }
     let text = std.text.from_utf8_lossy(reply.bytes())
-    if reply.is_ok() { return text }
     // A gateway error is a web page.
     let detail = std.json.Value.parse(text) ?? .Null
     let code: Option<str> = if detail.get_view("code") is .Some(code) { code.as_str() } else { .None }
@@ -161,7 +169,7 @@ priv fn read_reply(reply: http.ClientResponse) -> str fails { Error } {
     fail Error { code, message, detail }
 }
 
-priv fn rows(text: str) -> Vec<std.json.Value> fails { Error } {
-    let parsed = std.json.Value.parse(text) ?? .Null
+priv fn rows(reply: http.ClientResponse) -> Vec<std.json.Value> fails { Error } {
+    let parsed = std.json.Value.parse(std.text.from_utf8_lossy(reply.bytes())) ?? .Null
     if move parsed is .List { items } { Vec<std.json.Value> { items } } else { fail failure("the answer is not a list of rows") }
 }

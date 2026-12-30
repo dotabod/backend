@@ -1,0 +1,73 @@
+/// Numbers as JavaScript reads and prints them.
+namespace dota.commands
+
+/// Reads text like `Number(text)`. `None` stands for `NaN`.
+pub fn parse_number(text: str) -> Option<f64> {
+    let clean = common.text.trim(text)
+    match clean {
+        "" => return .Some(0.0),
+        "Infinity" | "+Infinity" => return .Some(std.f64.INFINITY),
+        "-Infinity" => return .Some(-std.f64.INFINITY),
+        _ => (),
+    }
+    let lower = std.text.ascii_lower_str(clean)
+    if lower.starts_with("0x") { return in_base(lower[2..], 16) }
+    if lower.starts_with("0o") { return in_base(lower[2..], 8) }
+    if lower.starts_with("0b") { return in_base(lower[2..], 2) }
+    decimal(lower)
+}
+
+priv fn in_base(digits: str, base: u64) -> Option<f64> {
+    let bytes: [u8] = digits
+    if bytes.len() == 0 { return .None }
+    let number = 0.0
+    for byte in bytes {
+        let digit: u64 = if byte >= '0' && byte <= '9' { (byte - '0').to_u64() } else if byte >= 'a' && byte <= 'f' { (byte - 'a').to_u64() + 10 } else { return .None }
+        if digit >= base { return .None }
+        number = number * base.to_f64() + digit.to_f64()
+    }
+    .Some(number)
+}
+
+/// Digits with an optional sign, point and exponent. Other words that `parse_f64` may know, such as
+/// `nan`, are not numbers here.
+priv fn decimal(text: str) -> Option<f64> {
+    let bytes: [u8] = text
+    let at: u64 = if bytes[0] == '+' || bytes[0] == '-' { 1 } else { 0 }
+    let whole = skip_digits(bytes, at)
+    let count = whole - at
+    let end = whole
+    if end < bytes.len() && bytes[end] == '.' {
+        end = skip_digits(bytes, whole + 1)
+        count += end - whole - 1
+    }
+    if count == 0 { return .None }
+    let power = ""
+    if end < bytes.len() && bytes[end] == 'e' {
+        let from = if end + 1 < bytes.len() && (bytes[end + 1] == '+' || bytes[end + 1] == '-') { end + 2 } else { end + 1 }
+        let to = skip_digits(bytes, from)
+        if to == from { return .None }
+        power = text[end..to].clone()
+        if to != bytes.len() { return .None }
+    } else if end != bytes.len() { return .None }
+    let fraction: view str = if end > whole + 1 { text[whole + 1..end] } else { "0" }
+    let parsed = std.num.parse_f64("0${text[at..whole]}.$fraction$power") ?? return .None
+    .Some(if bytes[0] == '-' { -parsed } else { parsed })
+}
+
+priv fn skip_digits(bytes: [u8], from: u64) -> u64 {
+    let at = from
+    while at < bytes.len() && bytes[at] >= '0' && bytes[at] <= '9' { at += 1 }
+    at
+}
+
+/// Adds thousands separators, as `toLocaleString()` does in English.
+pub fn thousands(number: u64) -> str {
+    let digits = "$number"
+    let out = ""
+    for at in 0..digits.len() {
+        if at > 0 && (digits.len() - at) % 3 == 0 { out.push(",") }
+        out.push(digits[at..at + 1])
+    }
+    out
+}

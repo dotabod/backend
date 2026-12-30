@@ -1,0 +1,126 @@
+/// What `!np`, `!gm` and `!avg` check first, the list of medals, and the names that moderators give to
+/// players. Port of `clipping-note.ts`, `medals.ts` and the first half of `np.ts`.
+namespace dota.commands
+
+priv const UNCALIBRATED: str = "Uncalibrated"
+priv const IMMORTAL: str = "Immortal"
+
+/// Fails if the players of the match cannot be known.
+pub fn Ask.check_match(ask: Ask) fails { Answer } {
+    if ask.steam_id() is .None { fail Answer { text: ask.no_steam_account() } }
+    if ask.has_packet && ask.roster_match_id() is .None { fail Answer { text: ask.t(if ask.is_custom_game() { "customGameNoRoster" } else { "gameNotFound" }, []) } }
+}
+
+/// The best players are only known from clips of the stream. Explains it if the streamer turned those
+/// off. Send it without a suggestion, because related commands have no data either.
+pub fn Ask.clipping_note(ask: Ask) -> Option<str> {
+    if !ask.streamer.is_on("disableAutoClipping") || !ask.streamer.is_high_mmr() { return .None }
+    // Without any source the roster still holds the streamer.
+    for player in ask.roster.players { if player.hero_id is .Some(_) && player.account_id != ask.steam_id() { return .None } }
+    .Some(ask.t("clippingDisabled", []))
+}
+
+priv struct Medal { name: str, heroes: Vec<str> }
+
+/// `cards` hold rank tiers and leaderboard places in the order of the roster, `names` are rows of the
+/// `medals` collection, and `average` is the average rank as text.
+pub fn Ask.medal_list(ask: Ask, cards: [(u32, u32)], names: [std.json.Value], average: str) -> str {
+    let medals: Vec<Medal> = []
+    for index in 0..ask.roster.players.len() {
+        // Node prints a missing card like this.
+        let medal = "undefined"
+        if index < cards.len() {
+            let (tier, place) = cards[index]
+            medal = ask.t("unknown", [])
+            for row in names {
+                if dota.number_at(row, "rank_tier") != .Some(tier.to_f64()) { continue }
+                if dota.text_at(row, "name") is .Some(name) { medal = if place > 0 { "#$place" } else { name } }
+                break
+            }
+        }
+        let hero = dota.name_or_color(ask.roster.players[index].hero_id ?? 0, .Some(index)) ?? ""
+        let at = medals.len()
+        for of in 0..medals.len() { if medals[of].name == medal { at = of } }
+        if at == medals.len() { medals.push(Medal { name: medal, heroes: [] }) }
+        medals[at].heroes.push(hero)
+    }
+    let order = sorted_like_node(medals)
+    let list: Vec<str> = []
+    for at in order { list.push("${std.text.join(medals[at].heroes, ", ")}: ${medals[at].name}") }
+    "[$average avg] ${std.text.join(list, " · ")}"
+}
+
+/// Whether `a` comes before `b`.
+priv fn is_before(a: str, b: str) -> bool {
+    if a == UNCALIBRATED { return true }
+    if b == UNCALIBRATED { return false }
+    match (star_of(a), star_of(b)) {
+        (.Some(first), .Some(second)) => return first < second,
+        (.Some(_), .None) => return true,
+        (.None, .Some(_)) => return false,
+        _ => (),
+    }
+    if a == IMMORTAL { return true }
+    if b == IMMORTAL { return false }
+    // A place and an unknown medal have no order.
+    match (place_of(a), place_of(b)) { (.Some(first), .Some(second)) => second < first, _ => false }
+}
+
+priv fn place_of(medal: str) -> Option<u64> { if medal.starts_with("#") { (try std.num.parse_u64(medal[1..])).ok() } else { .None } }
+
+/// Medals have up to five stars here. Higher ones from Valve count as unknown.
+priv fn star_of(medal: str) -> Option<u64> {
+    let mark = "☆"
+    let at = medal.find(mark) ?? return .None
+    let stars = std.num.parse_u64(medal[at + mark.len()..]) ?? return .None
+    if stars < 1 || stars > 5 { return .None }
+    for rank in 0..7 { if medal[0..at] == RANKS[rank] { return .Some(rank * 5 + stars) } }
+    .None
+}
+
+/// The places in sorted order, as V8 sorts short lists. The comparison contradicts itself for unknown
+/// medals, so the result depends on the method.
+priv fn sorted_like_node(medals: [Medal]) -> Vec<u64> {
+    let order: Vec<u64> = [at for at in 0..medals.len()]
+    if order.len() < 2 { return order }
+    let falling = is_before(medals[1].name, medals[0].name)
+    let sorted: u64 = 2
+    while sorted < order.len() && is_before(medals[sorted].name, medals[sorted - 1].name) == falling { sorted += 1 }
+    if falling { for at in 0..sorted { order[at] = sorted - 1 - at } }
+    for index in sorted..order.len() {
+        let item = order[index]
+        let left: u64 = 0
+        let right = index
+        while left < right {
+            let middle = (left + right) / 2
+            if is_before(medals[item].name, medals[order[middle]].name) { right = middle } else { left = middle + 1 }
+        }
+        let at = index
+        while at > left { order[at] = order[at - 1]; at -= 1 }
+        order[left] = item
+    }
+    order
+}
+
+/// The answer to `!np add` and `!np remove`. `None` for anything else. `save` stores a player or replaces
+/// the one with the same account and channel, and `remove` tells whether there was such a player.
+pub fn Ask.edit_players(
+    ask: Ask, channel_id: str, user: str, moderate: (str) -> str, save: (std.json.Value) -> () fails E, remove: (std.json.Value) -> bool fails E,
+) -> Option<str> fails E {
+    if ask.args.len() == 0 || (ask.args[0] != "add" && ask.args[0] != "remove") { return .None }
+    let typed = if ask.args.len() > 1 { ask.args[1].clone() } else { "" }
+    let account = parse_number(typed) ?? 0.0
+    if ask.args[0] == "remove" {
+        if account == 0.0 { return .Some(ask.t("npRemove", [])) }
+        let known = remove(common.json.object([("account_id", dota.to_number(account)), ("channel", common.json.string(channel_id))]))?
+        return .Some(ask.t(if known { "npRemoved" } else { "npUnknown" }, [("steamid", typed)]))
+    }
+    let words: Vec<str> = if ask.args.len() > 2 { ask.args.slice(2, ask.args.len()) } else { [] }
+    let name = std.text.join(words, " ")
+    if account == 0.0 || name.len() == 0 { return .Some(ask.t("npAdd", [])) }
+    name = moderate(name)
+    save(common.json.object([
+        ("account_id", dota.to_number(account)), ("addedBy", common.json.string(user)), ("channel", common.json.string(channel_id)), ("name", common.json.string(name)),
+    ]))?
+    .Some(ask.t("npAdded", [("name", name)]))
+}

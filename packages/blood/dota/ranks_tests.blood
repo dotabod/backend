@@ -1,0 +1,31 @@
+namespace dota
+
+test "converts between medals and MMR" {
+    let cases: Vec<(f64, u32, str)> = [
+        (1.0, 11, "Herald☆1"), (153.0, 11, "Herald☆1"), (154.0, 12, "Herald☆2"), (3500.0, 53, "Legend☆3"),
+        (4619.0, 65, "Ancient☆5"), (4620.0, 71, "Divine☆1"), (5618.0, 75, "Divine☆5"), (5619.0, 80, "Immortal"),
+    ]
+    for (mmr, tier, name) in cases { assert mmr_to_tier(mmr) == tier && rank_title(tier) == name }
+    assert mmr_to_tier(0.0) == 0 && rank_title(0) == "Uncalibrated"
+    assert tier_to_mmr(53) == 3464.5 && tier_to_mmr(57) == 3772.5 && tier_to_mmr(0) == 0.0
+    assert tier_to_mmr(80) == 6000.0 && rank_title(50) == "Unknown"
+}
+
+test "tells the overlay what the next medal takes" {
+    let medal = Rank.Medal { mmr: 150.0, star: Star { place: 0 } }.to_json()
+    assert medal.encode() == r#"{"mmr":150,"mmrToNextRank":4,"myRank":{"image":"11.png","range":[0,153],"title":"Herald☆1"},"nextMMR":154,"winsToNextRank":1,"nextRank":{"image":"12.png","range":[154,307],"title":"Herald☆2"}}"#
+    let last = Rank.Medal { mmr: 5600.0, star: Star { place: 34 } }.to_json()
+    assert number_at(last, "nextMMR") == .Some(5619.0) && last.get_view("nextRank") is .None
+}
+
+test "shows places on the leaderboard" {
+    let first = Rank.Immortal { mmr: 9000.0, standing: .Some(120.0), lookup_failed: false }.to_json()
+    assert first.encode() == r#"{"mmr":9000,"myRank":{"image":"80.png","range":[101,1000],"sparklingEffect":true},"standing":120}"#
+    let unknown = Rank.Immortal { mmr: 9000.0, standing: .None, lookup_failed: true }.to_json()
+    assert unknown.encode() == r#"{"mmr":9000,"myRank":{"image":"80.png","range":[1001,100000],"sparklingEffect":false},"standing":null,"lookupFailed":true}"#
+}
+
+test "averages only known numbers" {
+    assert average_of([3464.5, 3772.5, 0.0]) == 3619.0
+    assert average_of([]) == 0.0
+}

@@ -1,0 +1,204 @@
+/// Roshan and Aegis timers. Port of `event.roshan_killed.ts`, `event.aegis_picked_up.ts`,
+/// `rosh-res.ts` and their helpers.
+///
+/// The JSON is what Node stores in Redis and sends to the overlay, so either version can carry on
+/// with a match the other one started.
+namespace dota
+
+priv const ROSHAN_MIN_SECONDS: f64 = 480.0
+priv const ROSHAN_MAX_SECONDS: f64 = 660.0
+priv const AEGIS_SECONDS: f64 = 300.0
+
+pub struct Roshan {
+    pub count: u64,
+    pub min_seconds: f64,
+    /// Seconds after `min_seconds` once refreshed, as the overlay expects.
+    pub max_seconds: f64,
+    priv min_time: str,
+    priv max_time: str,
+    /// Unix milliseconds, like every time here.
+    priv min_at: i64,
+    priv max_at: i64,
+}
+
+pub fn Roshan.killed(reading: Reading, event: std.json.Value, kills: u64, turbo: bool, now: i64) -> Roshan {
+    let speed = if turbo { 2.0 } else { 1.0 }
+    let since = seconds_since(reading, event)
+    let min_seconds = (ROSHAN_MIN_SECONDS - since) / speed
+    let max_seconds = (ROSHAN_MAX_SECONDS - since) / speed
+    let clock = reading.number(["map", "clock_time"]) ?? 0.0
+    Roshan {
+        count: kills + 1,
+        min_seconds,
+        max_seconds,
+        min_time: clock_text(clock + min_seconds),
+        max_time: clock_text(clock + max_seconds),
+        min_at: later(now, min_seconds),
+        max_at: later(now, max_seconds),
+    }
+}
+
+/// `None` if a part is missing.
+pub fn Roshan.from_json(value: std.json.Value) -> Option<Roshan> {
+    .Some(Roshan {
+        count: number_at(value, "count")?.to_u64(),
+        min_seconds: number_at(value, "minS")?,
+        max_seconds: number_at(value, "maxS")?,
+        min_time: text_at(value, "minTime")?,
+        max_time: text_at(value, "maxTime")?,
+        min_at: date_at(value, "minDate")?,
+        max_at: date_at(value, "maxDate")?,
+    })
+}
+
+pub fn Roshan.to_json(roshan: Roshan) -> std.json.Value {
+    common.json.object([
+        ("count", roshan.count.json()),
+        ("maxDate", date_text(roshan.max_at).json()),
+        ("maxS", to_number(roshan.max_seconds)),
+        ("maxTime", roshan.max_time.json()),
+        ("minDate", date_text(roshan.min_at).json()),
+        ("minS", to_number(roshan.min_seconds)),
+        ("minTime", roshan.min_time.json()),
+    ])
+}
+
+/// Recalculates the remaining seconds.
+pub fn Roshan.refresh(mut roshan: Roshan, now: i64) {
+    roshan.min_seconds = seconds_until(roshan.min_at, now)
+    let max = seconds_until(roshan.max_at, now)
+    roshan.max_seconds = if max == 0.0 { 0.0 } else { max - roshan.min_seconds }
+}
+
+/// Call `refresh` first.
+pub fn Roshan.message(roshan: Roshan, i18n: common.i18n.I18n, locale: str) -> str {
+    let key = if roshan.count >= 1 && roshan.count <= 3 { "roshanCount.${roshan.count}" } else { "roshanCount.more" }
+    let count = i18n.t(locale, key, common.json.object([("count", roshan.count.json())]))
+    if roshan.max_seconds <= 0.0 { return count }
+    let window = common.json.object([("max", roshan.max_time.json()), ("min", roshan.min_time.json())])
+    "${i18n.t(locale, "roshanKilled", window)} · $count"
+}
+
+pub struct Aegis {
+    pub seconds: f64,
+    pub hero: Option<str>,
+    /// The holder's place in the roster.
+    pub player_id: u64,
+    pub snatched: bool,
+    priv expire_time: str,
+    priv expire_at: i64,
+    /// Missing in records from older versions, which then just run out.
+    priv event_player_id: Option<u64>,
+    priv kills_at_pickup: Option<f64>,
+}
+
+/// `None` if the event does not name a player.
+pub fn Aegis.picked_up(reading: Reading, event: std.json.Value, roster: Roster, high_mmr: bool, now: i64) -> Option<Aegis> {
+    let holder = index_at(event, "player_id")?
+    let seconds = AEGIS_SECONDS - seconds_since(reading, event)
+    let clock = reading.number(["map", "clock_time"]) ?? 0.0
+    .Some(Aegis {
+        seconds,
+        hero: roster.event_hero(holder, high_mmr),
+        player_id: roster.event_index(holder),
+        snatched: common.json.is_true(event, "snatched"),
+        expire_time: clock_text(clock + seconds),
+        expire_at: later(now, seconds),
+        event_player_id: .Some(holder),
+        kills_at_pickup: .Some(reading.number(["player", "kill_list", "victimid_$holder"]) ?? 0.0),
+    })
+}
+
+pub fn Aegis.from_json(value: std.json.Value) -> Option<Aegis> {
+    .Some(Aegis {
+        seconds: number_at(value, "expireS")?,
+        hero: text_at(value, "heroName"),
+        player_id: index_at(value, "playerId")?,
+        snatched: common.json.is_true(value, "snatched"),
+        expire_time: text_at(value, "expireTime")?,
+        expire_at: date_at(value, "expireDate")?,
+        event_player_id: index_at(value, "eventPlayerId"),
+        kills_at_pickup: number_at(value, "holderKillCountAtPickup"),
+    })
+}
+
+/// What Redis holds.
+pub fn Aegis.to_json(aegis: Aegis) -> std.json.Value {
+    let fields = aegis.fields()
+    fields.push(("eventPlayerId", if aegis.event_player_id is .Some(holder) { holder.json() } else { .Null }))
+    fields.push(("holderKillCountAtPickup", number_or_null(aegis.kills_at_pickup)))
+    common.json.object(fields)
+}
+
+/// What the overlay gets.
+pub fn Aegis.overlay_json(aegis: Aegis) -> std.json.Value { common.json.object(aegis.fields()) }
+
+priv fn Aegis.fields(aegis: Aegis) -> Vec<(str, std.json.Value)> {
+    [
+        ("expireDate", date_text(aegis.expire_at).json()),
+        ("expireS", to_number(aegis.seconds)),
+        ("expireTime", aegis.expire_time.json()),
+        ("heroName", text_or_null(aegis.hero)),
+        ("playerId", aegis.player_id.json()),
+        ("snatched", aegis.snatched.json()),
+    ]
+}
+
+pub fn Aegis.refresh(mut aegis: Aegis, now: i64) { aegis.seconds = seconds_until(aegis.expire_at, now) }
+
+/// Whether the streamer has killed the holder since the pickup.
+pub fn Aegis.holder_was_killed(aegis: Aegis, kills: std.json.Value) -> bool {
+    match (aegis.event_player_id, aegis.kills_at_pickup) {
+        (.Some(holder), .Some(before)) => (number_at(kills, "victimid_$holder") ?? 0.0) > before,
+        _ => false,
+    }
+}
+
+/// Call `refresh` first.
+pub fn Aegis.message(aegis: Aegis, i18n: common.i18n.I18n, locale: str) -> str {
+    let (key, emote) = if aegis.seconds <= 0.0 { ("expired", ":)") } else if aegis.snatched { ("snatched", "PepeLaugh") } else { ("pickup", "") }
+    let hero = aegis.hero ?? ""
+    if hero.len() == 0 { return i18n.t(locale, "aegis.${key}Unknown", common.json.object([("emote", emote.json())])) }
+    i18n.t(locale, "aegis.$key", common.json.object([("emote", emote.json()), ("heroName", hero.json())]))
+}
+
+pub fn number_at(value: std.json.Value, key: str) -> Option<f64> {
+    if value.get_view(key) is .Some(field) { field.as_f64() } else { .None }
+}
+
+/// A whole number that is not negative.
+pub fn index_at(value: std.json.Value, key: str) -> Option<u64> {
+    if value.get_view(key) is .Some(field) { field.as_u64() } else { .None }
+}
+
+pub fn text_or_null(text: Option<str>) -> std.json.Value { if text is .Some(value) { value.json() } else { .Null } }
+
+/// More than zero when the streamer reconnects after the event.
+priv fn seconds_since(reading: Reading, event: std.json.Value) -> f64 {
+    let now = reading.number(["map", "game_time"]) ?? return 0.0
+    now - (number_at(event, "game_time") ?? 0.0)
+}
+
+priv fn later(now: i64, seconds: f64) -> i64 { now + (seconds * 1000.0).to_i64() }
+
+priv fn seconds_until(at: i64, now: i64) -> f64 { if at <= now { 0.0 } else { ((at - now) / 1000).to_f64() } }
+
+/// MM:SS.
+priv fn clock_text(seconds: f64) -> str {
+    let out = ""
+    out.push_pad_start(common.i18n.number_text((seconds / 60.0).floor() + 0.0), 2, std.text.Char(48))
+    out.push(":")
+    let rest = ""
+    rest.push_pad_start(common.i18n.number_text(seconds % 60.0 + 0.0), 2, std.text.Char(48))
+    out.push(rest)
+    out
+}
+
+/// The format JavaScript uses for dates in JSON.
+pub fn date_text(millis: i64) -> str { common.time.iso(std.time.Timestamp { ns: millis * 1_000_000 }) }
+
+priv fn date_at(value: std.json.Value, key: str) -> Option<i64> {
+    let text = text_at(value, key)?
+    let at = common.time.parse(text)?
+    .Some(at.ns / 1_000_000)
+}

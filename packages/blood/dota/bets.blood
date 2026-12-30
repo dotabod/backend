@@ -1,0 +1,538 @@
+/// Opens a Twitch prediction for each match and closes it with the result. Port of the betting half
+/// of `gsi-handler.ts`.
+///
+/// Redis remembers which match has a bet, so that a restart neither opens nor closes one twice.
+/// While Redis is away nothing is opened or closed. The next packet after the outage tries again.
+namespace dota
+
+/// Other streamers load into the match a little later.
+priv const ANNOUNCE_STREAMERS_MS: u64 = 90_000
+priv const EXIT_CHECKS: u64 = 5
+priv const EXIT_CHECK_MS: u64 = 30_000
+/// Long enough for a restart of the Steam service.
+priv const VALVE_ANSWER_MS: u64 = 60_000
+priv const ALL_PICK: f64 = 22.0
+
+/// A match to open a bet for. Copied from the packet, which can be gone after the stream delay.
+pub struct Opening { pub match_id: str, pub hero: str, pub team: str }
+
+priv fn Opening.read(reading: Reading) -> Option<Opening> {
+    if !reading.text_is(["player", "activity"], "playing") || !reading.text_is(["map", "win_team"], "none") { return .None }
+    let match_id = reading.match_id()?
+    if match_id == "0" { return .None }
+    .Some(Opening { match_id, hero: reading.filled(["hero", "name"])?, team: reading.text(["player", "team_name"]) ?? "" })
+}
+
+/// A finished match whose prediction is paid out once viewers have seen the end.
+pub struct Ended { pub match_id: str, pub won: bool, pub team: Team, pub winner: Team, pub prediction: Option<str> }
+
+/// Conditions for one match of one user.
+priv fn match_row(token: str, match_id: str, others: [(str, str)]) -> Vec<(str, str)> {
+    let query: Vec<(str, str)> = [("matchId", "eq.$match_id"), ("userId", "eq.$token")]
+    for at in 0..others.len() { query.push(others[at].clone()) }
+    query
+}
+
+/// `stored` is the match ID in Redis when this packet arrived.
+pub fn App.open_bets(app: App, streamer: Streamer, reading: Reading, stored: Option<str>) needs { dota.Work } fails { common.store.Error } {
+    let opening = Opening.read(reading) ?? return
+    let token = streamer.token
+    let is_opening = false
+    let _ = app.edit(token) { mut channel => is_opening = channel.game.opening }
+    if is_opening { return }
+    if stored is .Some(tracked) {
+        if tracked.len() > 0 && tracked != opening.match_id {
+            app.expire_pending(streamer, tracked, opening.match_id)?
+            common.log.info("[BETS] openBets resetClientState because stuck on old match id", common.json.object([
+                ("gsiMatchId", opening.match_id.json()), ("name", streamer.name.json()), ("playingMatchId", tracked.json()),
+                ("steam32Id", (streamer.steam_id ?? 0).to_u64().json()), ("steamFromGSI", (reading.text(["player", "steamid"]) ?? "").json()), ("token", token.json()),
+            ]))
+            app.reset_match(token)
+        }
+        return
+    }
+    // Another packet may have come this far while this one waited for Redis.
+    let is_first = false
+    let _ = app.edit(token) { mut channel => is_first = !channel.game.opening; channel.game.opening = true }
+    if !is_first { return }
+    if !app.track_match(streamer, opening) {
+        let _ = app.edit(token) { mut channel => channel.game.opening = false }
+        return
+    }
+    let timer = app.later(streamer.chat_delay_ms(app.config.is_dev), .Core { job: .OpenBet { token: token.clone(), opening } })
+    let _ = app.edit(token) { mut channel => channel.game.open_bet_timer = .Some(timer) }
+}
+
+/// Writes the match to Redis. Returns whether it still needs a bet.
+priv fn App.track_match(app: App, streamer: Streamer, opening: Opening) -> bool needs { dota.Work } {
+    let token = streamer.token
+    common.log.info("[BETS] Begin opening bets", common.json.object([("hero", opening.hero.json()), ("matchId", opening.match_id.json()), ("name", streamer.name.json())]))
+    let existing = app.database.first("matches", match_row(token, opening.match_id, [("won", "is.null"), ("select", "id,myTeam")])) catch {
+        error => {
+            // Without an answer there could already be a bet. Try the next packet.
+            common.log.warn("[BETS] Could not check for an existing bet", common.json.object([("error", error.json()), ("name", streamer.name.json())]))
+            return false
+        },
+    }
+    let team = opening.team.clone()
+    if existing is .Some(row) { team = text_at(row, "myTeam") ?? team }
+    let saved = try app.store.set_all([("$token:playingTeam", team), ("$token:playingHero", opening.hero.clone()), ("$token:matchId", opening.match_id.clone())])
+    if saved is .Err(error) {
+        common.log.error("Error while saving data to Redis:", common.json.object([("client", streamer.name.json()), ("error", "$error".json()), ("matchId", opening.match_id.json()), ("token", token.json())]))
+        return false
+    }
+    if existing is .Some(row) {
+        common.log.info("[BETS] Found a bet in the database", common.json.object([("id", common.json.text(row, "id").json())]))
+        return false
+    }
+    app.is_online(token)
+}
+
+pub fn App.is_online(app: App, token: str) -> bool {
+    let online = false
+    let _ = app.edit(token) { mut channel => online = channel.session.is_online() }
+    online
+}
+
+pub fn App.open_bet(app: App, token: str, opening: Opening) needs { dota.Work } {
+    let _ = app.edit(token) { mut channel => channel.game.open_bet_timer = .None }
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    let match_id = opening.match_id
+    let fields: Vec<(str, std.json.Value)> = [("channel", streamer.name.json()), ("heroName", opening.hero.json()), ("matchId", match_id.json())]
+    let .Some(hero_name) = display_name(opening.hero) else {
+        common.log.error("[BETS] Captured heroName did not resolve via getHero", common.json.object(fields))
+        if (try app.store.delete(["$token:matchId", "$token:playingTeam", "$token:playingHero"])) is .Err(error) {
+            common.log.error("[BETS] Error clearing redis on openTheBet abort", common.json.object([("error", "$error".json())]))
+        }
+        let _ = app.edit(token) { mut channel => channel.game.opening = false }
+        return
+    }
+    if hero_id_by_key(opening.hero) is .None {
+        common.log.warn("[BETS] Hero not found in dotaconstants; using fallback display name", common.json.object([fields[0].clone(), ("fallbackName", hero_name.json()), fields[1].clone(), fields[2].clone()]))
+    }
+    let wants_bets = streamer.is_on("bets")
+    let is_open = wants_bets
+    let prediction: Option<str> = .None
+    if wants_bets {
+        match try app.open_prediction(streamer, hero_name, match_id) {
+            .Ok(id) => prediction = id,
+            .Err(error) => {
+                is_open = false
+                if error is .PredictionActive {
+                    common.log.info("[BETS] Twitch prediction already active; tracking match only", common.json.object([fields[0].clone(), fields[2].clone()]))
+                } else {
+                    common.log.error("[BETS] Error opening twitch bet", common.json.object([fields[0].clone(), ("e", "$error".json()), fields[2].clone()]))
+                }
+            },
+        }
+    }
+    let _ = app.edit(token) { mut channel => channel.game.opening = false }
+
+    // Also without a prediction, because the match counts for the record.
+    let row = common.json.object([
+        ("hero_name", opening.hero.json()), ("matchId", match_id.json()), ("myTeam", opening.team.json()), ("predictionId", text_or_null(prediction)),
+        ("steam32Id", steam_id_json(streamer.steam_id)), ("userId", token.json()),
+    ])
+    if (try app.database.insert("matches", row)) is .Err(error) {
+        common.log.error("[BETS] Could not store the match", common.json.object([("error", error.json()), ("matchId", match_id.json())]))
+    }
+    if streamer.is_on("streamersAnnounce") { let _ = app.later(ANNOUNCE_STREAMERS_MS, .Core { job: .AnnounceStreamers { token: token.clone(), match_id: match_id.clone() } }) }
+    if is_open {
+        app.say_now(streamer, .Setting("tellChatBets"), app.t(streamer, "bets.open", common.json.object([("emote", "peepoGamble".json())])))
+        common.log.info("[BETS] open bets", common.json.object([("event", "open_bets".json()), ("matchId", match_id.json()), ("player_team", opening.team.json()), ("user", token.json())]))
+    }
+}
+
+pub fn steam_id_json(steam_id: Option<u32>) -> std.json.Value { if steam_id is .Some(id) { id.to_u64().json() } else { .Null } }
+
+/// Refunds the bet of a match that moderators never gave a result.
+priv fn App.expire_pending(app: App, streamer: Streamer, old_match: str, new_match: str) needs { dota.Work } fails { common.store.Error } {
+    let stored = app.store.get("${streamer.token}:pendingManualResolution")? ?? return
+    if common.json.text(std.json.Value.parse(stored) ?? .Null, "matchId") != old_match { return }
+    common.log.info("[BETS] Expiring pending manual resolution - new match joined", common.json.object([("name", streamer.name.json()), ("newMatchId", new_match.json()), ("oldMatchId", old_match.json())]))
+    if !streamer.is_on("bets") { return }
+    let prediction = (app.open_prediction_of(streamer.token, old_match) ?? .None) ?? return
+    let _ = app.refund(streamer.twitch_id, prediction)
+    if app.is_online(streamer.token) && streamer.is_on("tellChatBets") {
+        app.say(streamer, .None, app.t(streamer, "bets.manualResolutionExpired", common.json.object([("emote", "FeelsBadMan".json())])))
+    }
+}
+
+/// The prediction ID of a match without a result.
+pub fn App.open_prediction_of(app: App, token: str, match_id: str) -> Option<str> needs { dota.Work } fails { common.database.Error } {
+    let row = app.database.first("matches", match_row(token, match_id, [("won", "is.null"), ("select", "predictionId")]))? ?? return .None
+    let id = common.json.text(row, "predictionId")
+    if id.len() > 0 { .Some(id) } else { .None }
+}
+
+pub fn App.reopen_bet(app: App, token: str, swap: HeroSwap) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    let old_name = display_name(swap.old) ?? swap.old.clone()
+    let new_name = display_name(swap.new) ?? swap.new.clone()
+    // A failure is already logged.
+    let .Ok(opened) = try app.open_prediction(streamer, new_name, swap.match_id) else { return }
+    if swap.refunded is .Some(refunded) { app.replace_prediction(refunded, opened, .Some(swap.new.clone())) }
+    if streamer.is_on("tellChatBets") {
+        app.say(streamer, .None, app.t(streamer, "bets.remade", common.json.object([
+            ("emote", "Okayeg 👍".json()), ("emote2", "peepoGamble".json()), ("newHeroName", new_name.json()), ("oldHeroName", old_name.json()),
+        ])))
+    }
+    common.log.info("[BETS] remade bets", common.json.object([("event", "open_bets".json()), ("newHeroName", new_name.json()), ("oldHeroName", old_name.json()), ("user", token.json())]))
+}
+
+/// Changes the match with the prediction `old`, for example after a refund.
+priv fn App.replace_prediction(app: App, old: str, new: Option<str>, hero: Option<str>) needs { dota.Work } {
+    let changes: Vec<(str, std.json.Value)> = [("predictionId", text_or_null(new)), ("updated_at", common.time.now_iso().json())]
+    if hero is .Some(name) { changes.push(("hero_name", name.json())) }
+    if (try app.database.update("matches", [("predictionId", "eq.$old"), ("select", "id")], common.json.object(changes))) is .Err(error) {
+        common.log.error("[BETS] Could not store the new prediction", common.json.object([("error", error.json())]))
+    }
+}
+
+/// Stores the result of the tracked match, changes MMR and closes the prediction. Without a winner
+/// it is taken from the latest packet or asked from Steam. `valve` is Steam's answer to
+/// `getMatchMinimalDetails`, if there is one.
+pub fn App.close_bets(app: App, token: str, winner: Option<Team>, valve: Option<std.json.Value>) needs { dota.Work } {
+    let is_first = false
+    let _ = app.edit(token) { mut channel => is_first = !channel.game.ending; channel.game.ending = true }
+    if !is_first { return }
+    if (try app.close_match(token, winner, ((valve ?? .Null).get("matches") ?? .Null).at(0) ?? .Null)) is .Err(error) {
+        common.log.error("Error closing bets", common.json.object([("error", "$error".json()), ("token", token.json())]))
+    }
+    let _ = app.edit(token) { mut channel => channel.game.ending = false }
+}
+
+/// What is stored about a finished match.
+priv struct Finished {
+    match_id: str,
+    won: bool,
+    team: Team,
+    hero: Option<str>,
+    slot: Option<f64>,
+    lobby_type: f64,
+    game_mode: f64,
+    scores: std.json.Value,
+}
+
+priv fn App.close_match(app: App, token: str, given: Option<Team>, valve: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    let asked = read_match_id(valve.get("match_id") ?? .Null)
+    let tracked = app.store.get("$token:matchId")?
+    let match_id = tracked.clone() ?? asked.clone() ?? ""
+    if match_id == "" || match_id == "0" || match_id == "1" { return app.reset_match(token) }
+    // The streamer went on to another match while Steam was asked, and that one is not over. The check
+    // of recent matches stores the result of the first one.
+    if asked is .Some(id) { if id != match_id { return } }
+    let is_opening = false
+    let _ = app.edit(token) { mut channel => is_opening = channel.game.opening }
+    if is_opening { return }
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    let reading = view.read()
+    let is_current = reading.text_is(["map", "matchid"], match_id)
+    // Dota can lose the packet in which the winner appears. Later ones still have it.
+    let from_packet: Option<Team> = if is_current { Team.parse(reading.text(["map", "win_team"]) ?? "") } else { .None }
+    let .Some(winner) = (if given is .Some(_) { given } else { from_packet }) else { return app.start(.Core { job: .CheckExit { token: token.clone(), match_id } }) }
+
+    let player = find_valve_player(valve, reading.id(["player", "accountid"]))
+    let known: Option<Team> = if index_at(player, "team_number") is .Some(number) {
+        match number { 0 => .Some(.Radiant), 1 => .Some(.Dire), _ => .None }
+    } else {
+        let stored = Team.parse(app.store.get("$token:playingTeam")? ?? "")
+        if stored is .Some(_) { stored } else { Team.parse(reading.text(["player", "team_name"]) ?? "") }
+    }
+    let .Some(team) = known else {
+        return common.log.error("[BETS] trying to end bets but did not find localWinner or myTeam", common.json.object([("channel", streamer.name.json()), ("matchId", match_id.json())]))
+    }
+    let won = team == winner
+    common.log.info("[BETS] end bets won data", common.json.object([
+        ("channel", streamer.name.json()), ("localWinner", winner.name().json()), ("myTeam", team.name().json()), ("playingMatchId", match_id.json()), ("won", won.json()),
+    ]))
+    // Custom lobbies have a match ID, but Valve records nothing. After an early exit the packet can
+    // already show the next match, which also starts at 0-0.
+    let has_score = (reading.number(["map", "radiant_score"]) ?? 0.0) != 0.0 || (reading.number(["map", "dire_score"]) ?? 0.0) != 0.0
+    if !has_score && is_current { return app.not_scored(token, match_id) }
+
+    let hero: Option<str> = .None
+    if id_at(player, "hero_id") is .Some(id) { if hero_by_id(id) is .Some(one) { hero = .Some(one.key) } }
+    if hero is .None { hero = app.store.get("$token:playingHero")? }
+    let slot = number_at(player, "player_slot")
+    if slot is .None { slot = app.store.get_number("$token:playingHeroSlot")? }
+    let finished = Finished {
+        match_id: match_id.clone(),
+        won,
+        team,
+        hero,
+        slot,
+        // Unranked is 0. Without an answer the match is most likely ranked.
+        lobby_type: app.store.get_number("$match_id:$token:lobbyType")? ?? RANKED.to_f64(),
+        game_mode: app.store.get_number("$match_id:$token:gameMode")? ?? ALL_PICK,
+        scores: closing_scores(reading, valve, player),
+    }
+    let was_closed = false
+    let _ = app.edit(token) { mut channel =>
+        was_closed = channel.game.closed_match == match_id
+        channel.game.closed_match = match_id.clone()
+    }
+    if was_closed { return }
+    app.store_result(streamer, finished)
+    if app.view(token) is .Some(current) { app.store_standing(current.streamer) }
+    let prediction: Option<str> = if streamer.is_on("bets") { app.stored_prediction(token, match_id) } else { .None }
+    let _ = app.later(streamer.chat_delay_ms(app.config.is_dev), .Core { job: .FinishMatch { token: token.clone(), ended: Ended { match_id, won, team, winner, prediction } } })
+}
+
+priv fn find_valve_player(valve: std.json.Value, account: Option<u32>) -> std.json.Value {
+    if account is .None { return .Null }
+    for player in common.json.items(valve.get("players") ?? .Null) { if id_at(player, "account_id") == account { return player.clone() } }
+    .Null
+}
+
+/// The columns for the score, from Valve or the last packet.
+priv fn closing_scores(reading: Reading, valve: std.json.Value, player: std.json.Value) -> std.json.Value {
+    let kda: Vec<(str, std.json.Value)> = []
+    for key in ["assists", "deaths", "kills"] { kda.push((key.clone(), number_or_null(highest(number_at(player, key), reading.number(["player", key.clone()]))))) }
+    common.json.object([
+        ("dire_score", number_or_null(highest(number_at(valve, "dire_score"), reading.number(["map", "dire_score"])))),
+        ("kda", common.json.object(kda)),
+        ("radiant_score", number_or_null(highest(number_at(valve, "radiant_score"), reading.number(["map", "radiant_score"])))),
+    ])
+}
+
+/// Failures are logged, because the prediction still has to be closed.
+priv fn App.store_result(app: App, streamer: Streamer, finished: Finished) needs { dota.Work } {
+    // Node leaves out the subscription here, which switches this off for everyone.
+    let is_party = streamer.settings.is_on("onlyParty", .None)
+    let changes = common.json.object([
+        ("dire_score", finished.scores.get("dire_score") ?? .Null), ("game_mode", to_number(finished.game_mode)), ("hero_name", text_or_null(finished.hero)),
+        ("hero_slot", number_or_null(finished.slot)), ("is_party", is_party.json()), ("kda", finished.scores.get("kda") ?? .Null),
+        ("lobby_type", to_number(finished.lobby_type)), ("myTeam", finished.team.name().json()), ("radiant_score", finished.scores.get("radiant_score") ?? .Null),
+        ("updated_at", common.time.now_iso().json()), ("won", finished.won.json()),
+    ])
+    if (try app.database.update("matches", match_row(streamer.token, finished.match_id, [("select", "id")]), changes)) is .Err(error) {
+        common.log.error("[BETS] Could not store the result", common.json.object([("error", error.json()), ("matchId", finished.match_id.json())]))
+    }
+    app.send_record(streamer.token, false)
+    let fields = common.json.object([("matchId", finished.match_id.json()), ("name", streamer.name.json())])
+    if finished.lobby_type != RANKED.to_f64() { return common.log.info("[MMR] Not ranked game, wont update mmr", fields) }
+    if streamer.steam_id is .None { return common.log.info("[MMR] Did not find steam32Id, wont update mmr", fields) }
+    if !streamer.is_on("mmr-tracker") { return }
+    let size = if is_party { PARTY_MMR } else { SOLO_MMR }
+    let change = MmrChange { token: streamer.token.clone(), steam_id: streamer.steam_id, current: streamer.mmr, new: streamer.mmr + (if finished.won { size } else { -size }) }
+    if (try app.update_mmr(change)) is .Err(error) {
+        common.log.error("[MMR] Could not store the new MMR", common.json.object([("error", error.json()), ("matchId", finished.match_id.json())]))
+    }
+}
+
+/// Asks Steam for the place on the leaderboard after a match.
+priv fn App.store_standing(app: App, streamer: Streamer) needs { dota.Work } {
+    let steam_id = streamer.steam_id ?? return
+    let rank = app.fresh_rank(streamer.mmr, .Some(steam_id)) ?? return
+    // A failed lookup keeps the stored place.
+    let .Immortal { standing, lookup_failed: false, .. } = rank else { return }
+    let changes = common.json.object([("leaderboard_rank", number_or_null(standing)), ("updated_at", common.time.now_iso().json())])
+    if (try app.database.update("steam_accounts", [("steam32Id", "eq.$steam_id"), ("select", "id")], changes)) is .Err(error) {
+        common.log.error("[MMR] Could not store the leaderboard rank", common.json.object([("error", error.json())]))
+    }
+}
+
+priv fn App.stored_prediction(app: App, token: str, match_id: str) -> Option<str> needs { dota.Work } {
+    let found = try app.database.first("matches", match_row(token, match_id, [("select", "predictionId")]))
+    let problem: std.json.Value = if found is .Err(error) { error.json() } else { .Null }
+    if (found.ok() ?? .None) is .Some(row) {
+        let id = common.json.text(row, "predictionId")
+        if id.len() > 0 { return .Some(id) }
+    }
+    common.log.info("[BETS] Skipping Twitch closure because predictionId is unavailable", common.json.object([("error", problem), ("matchId", match_id.json())]))
+    .None
+}
+
+pub fn App.finish_match(app: App, token: str, ended: Ended) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    app.say_now(streamer, .Chatter("matchOutcome"), app.t(streamer, if ended.won { "bets.won" } else { "bets.lost" }, common.json.object([("emote", "Happi".json())])))
+    if ended.prediction is .Some(prediction) {
+        app.close_prediction(streamer, prediction, ended.match_id, ended.won)
+        common.log.info("[BETS] end bets", common.json.object([
+            ("didWin", ended.won.json()), ("event", "end_bets".json()), ("matchId", ended.match_id.json()), ("name", streamer.name.json()),
+            ("player_team", ended.team.name().json()), ("winning_team", ended.winner.name().json()),
+        ]))
+    }
+    app.reset_match(token)
+}
+
+/// Ends a match that Valve gives no result for.
+priv fn App.not_scored(app: App, token: str, match_id: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    common.log.info("This is likely a no stats recorded match", common.json.object([("matchId", match_id.json()), ("name", streamer.name.json())]))
+    if view.online {
+        app.say(streamer, .None, app.t(streamer, "bets.notScored", common.json.object([("emote", "D:".json()), ("matchId", match_id.json())])))
+        if (app.open_prediction_of(token, match_id) ?? .None) is .Some(prediction) {
+            if app.refund(streamer.twitch_id, prediction) { app.replace_prediction(prediction, .None, .None) }
+        }
+    }
+    // Nobody can give it a result either.
+    if (try app.mark_reminded(token, match_id)) is .Err(error) {
+        common.log.error("[BETS] Error suppressing unresolved reminder", common.json.object([("error", "$error".json()), ("matchId", match_id.json())]))
+    }
+    app.reset_match(token)
+}
+
+// Matches that the streamer left before the end
+
+priv fn App.stop_checking(app: App, token: str) { let _ = app.edit(token) { mut channel => channel.game.checking_exit = false } }
+
+priv fn App.has_no_result(app: App, token: str, match_id: str) -> bool needs { dota.Work } {
+    (app.database.first("matches", match_row(token, match_id, [("won", "is.null"), ("select", "id")])) ?? .None) is .Some(_)
+}
+
+/// The streamer left before the end. Asks Steam for the result until it is known.
+pub fn App.check_exit(app: App, token: str, match_id: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let fields = common.json.object([("matchId", match_id.json()), ("name", view.streamer.name.json())])
+    let is_first = false
+    let _ = app.edit(token) { mut channel => is_first = !channel.game.checking_exit; channel.game.checking_exit = true }
+    if !is_first { return common.log.info("[BETS] Already checking early DC winner, skipping duplicate call", fields) }
+    if !app.has_no_result(token, match_id) {
+        common.log.info("[BETS] Match already closed or not found, skipping early DC winner check", fields)
+        return app.stop_checking(token)
+    }
+    common.log.info("[BETS] Streamer exited the match before it ended with a winner", fields)
+    let unresolved = app.store_snapshot(token, view.read(), match_id)
+    if !view.streamer.is_high_mmr() { return app.ask_for_result(token, unresolved, 0) }
+    // Valve does not publish these matches.
+    common.log.info("[BETS] High MMR player detected, prompting for manual resolution", fields)
+    app.ask_moderators(token, unresolved)
+    app.stop_checking(token)
+}
+
+/// Starts itself again until Steam knows the result.
+pub fn App.ask_for_result(app: App, token: str, unresolved: Unresolved, checks: u64) needs { dota.Work } {
+    let match_id = unresolved.match_id
+    let view = app.view(token) ?? return
+    let fields: Vec<(str, std.json.Value)> = [("matchId", match_id.json()), ("name", view.streamer.name.json())]
+    let reading = view.read()
+    // After its end the packets still name the match.
+    if reading.text_is(["map", "matchid"], match_id) && !reading.text_is(["map", "game_state"], "DOTA_GAMERULES_STATE_POST_GAME") {
+        common.log.info("[BETS] Streamer rejoined the match, skipping early DC winner check", common.json.object(fields))
+        return app.stop_checking(token)
+    }
+    if !app.has_no_result(token, match_id) {
+        common.log.info("[BETS] Match already ended, skipping early DC winner check", common.json.object(fields))
+        return app.stop_checking(token)
+    }
+    if checks == EXIT_CHECKS {
+        if view.online {
+            common.log.info("Exceeded maximum retries for early DC match check, prompting for manual resolution", common.json.object(fields))
+            app.ask_moderators(token, unresolved)
+        }
+        return app.stop_checking(token)
+    }
+    let request = common.json.object([("match_id", common.json.number(std.num.parse_u64(match_id) ?? 0))])
+    let asked = try app.steam.request("getMatchMinimalDetails", [request], VALVE_ANSWER_MS)
+    let problem: std.json.Value = if asked is .Err(error) { "$error".json() } else { .Null }
+    let answer = asked.ok() ?? .Null
+    let outcome = index_at((answer.get("matches") ?? .Null).at(0) ?? .Null, "match_outcome") ?? 0
+    if outcome < 2 {
+        fields.push(("error", problem))
+        fields.push(("retryCount", (checks + 1).json()))
+        common.log.info("Invalid match data response, scheduling retry", common.json.object(fields))
+        let _ = app.later(EXIT_CHECK_MS, .Core { job: .AskForResult { token: token.clone(), unresolved: unresolved.clone(), checks: checks + 1 } })
+        return
+    }
+    app.stop_checking(token)
+    if outcome > 3 { return app.not_scored(token, match_id) }
+    common.log.info("Successfully retrieved match result for early DC", common.json.object(fields))
+    app.close_bets(token, .Some(if outcome == 2 { Team.Radiant } else { Team.Dire }), .Some(answer))
+}
+
+/// Stores what is known about a match that the streamer left, for the messages about it.
+priv fn App.store_snapshot(app: App, token: str, reading: Reading, match_id: str) -> Unresolved needs { dota.Work } {
+    let known = Snapshot {}
+    let _ = app.edit(token) { mut channel => if channel.game.snapshot.match_id == match_id { known = channel.game.snapshot.clone() } }
+    known.finish(reading)
+    let kda = common.json.object([
+        ("assists", number_or_null(known.assists)), ("deaths", number_or_null(known.deaths)), ("duration", number_or_null(known.duration)), ("kills", number_or_null(known.kills)),
+    ])
+    let changes: Vec<(str, std.json.Value)> = [
+        ("dire_score", number_or_null(known.dire_score)), ("kda", kda), ("radiant_score", number_or_null(known.radiant_score)), ("updated_at", common.time.now_iso().json()),
+    ]
+    if known.hero_name is .Some(hero) { changes.push(("hero_name", hero.json())) }
+    let row = common.json.object(changes)
+    // Not if there already is a result or a snapshot. The reminder counts from `updated_at`.
+    if (try app.database.update("matches", match_row(token, match_id, [("won", "is.null"), ("kda", "is.null"), ("select", "id")]), row)) is .Err(error) {
+        common.log.error("[BETS] Could not store the unfinished match", common.json.object([("error", error.json()), ("matchId", match_id.json())]))
+    }
+    Unresolved { match_id: match_id.clone(), row }
+}
+
+/// Has `!won` and `!lost` apply to this match, and says so in chat.
+priv fn App.ask_moderators(app: App, token: str, unresolved: Unresolved) needs { dota.Work } {
+    let match_id = unresolved.match_id
+    let now = common.time.now_ms()
+    // Without it the two commands still find the match that ended last.
+    if (try app.store.set("$token:pendingManualResolution", common.json.object([("matchId", match_id.json()), ("timestamp", now.json())]).encode())) is .Err(error) {
+        common.log.error("[BETS] Error flagging manual resolution", common.json.object([("error", "$error".json()), ("matchId", match_id.json())]))
+    }
+    let view = app.view(token) ?? return
+    if view.online && view.streamer.is_on("tellChatBets") {
+        let options = common.json.object([("details", unresolved.describe(now).json()), ("emote", "PauseChamp".json()), ("matchId", match_id.json())])
+        app.say(view.streamer, .None, app.t(view.streamer, "bets.manualResolution", options))
+    }
+}
+
+/// Forgets the current match, in memory and in Redis. Does nothing while Redis is away, so that a
+/// match it still tracks is not closed twice.
+pub fn App.reset_match(app: App, token: str) needs { dota.Work } {
+    if !app.delete_match_data(token) { return }
+    let timers: Vec<common.work.Timer> = []
+    let _ = app.edit(token) { mut channel => timers = channel.game.reset() }
+    for timer in timers { app.cancel(timer) }
+    app.overlay(token, "aegis-picked-up", [common.json.object([])])
+    app.overlay(token, "roshan-killed", [common.json.object([])])
+}
+
+/// Deletes what Redis holds about the current match. Returns whether that worked.
+pub fn App.delete_match_data(app: App, token: str) -> bool needs { dota.Work } {
+    let view = app.view(token) ?? return true
+    try {
+        let match_id = app.store.get("$token:matchId")? ?? view.read().match_id() ?? "undefined"
+        let _ = app.edit(token) { mut channel => channel.game.forget_stored() }
+        let keys: Vec<str> = []
+        for name in ["lobbyType", "gameMode", "steamServerId"] { keys.push("$match_id:$token:$name") }
+        if view.streamer.steam_id is .Some(id) { keys.push("$id:medal") }
+        for name in ["aegis", "matchId", "heroRecords", "passiveMidas", "passiveTp", "playingHero", "playingHeroSlot", "playingTeam", "roshan", "treadtoggle", "pendingManualResolution"] {
+            keys.push("$token:$name")
+        }
+        app.store.delete(keys)?
+        true
+    } catch {
+        error => {
+            common.log.error("err deleteRedisData", common.json.object([("error", "$error".json())]))
+            false
+        },
+    }
+}
+
+/// Tells chat how many other streamers are in the match, once per match.
+pub fn App.announce_streamers(app: App, token: str, match_id: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    if !view.online || !streamer.is_on("streamersAnnounce") { return }
+    let key = "$token:streamersAnnounced"
+    let problem = try {
+        if app.store.get(key)? == .Some(match_id.clone()) { return }
+        let count = app.other_streamers(.Some(match_id.clone()), app.roster(view)?.players, token)
+        if count == 0 { return }
+        app.store.set(key, match_id)?
+        app.say(streamer, .Setting("streamersAnnounce"), app.t(streamer, "streamersInMatchAnnounce", common.json.object([("count", count.json())])))
+        return
+    } catch {
+        common.store.Error.Down => "Redis is not connected",
+        common.store.Error.Failed { message } => message,
+        common.mongo.Error.BadAddress { reason } | common.mongo.Error.Network { reason } => reason,
+        common.mongo.Error.Refused { message, .. } => message,
+    }
+    common.log.error("[BETS] Could not announce the other streamers", common.json.object([("error", problem.json())]))
+}

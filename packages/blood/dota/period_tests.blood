@@ -1,0 +1,46 @@
+namespace dota
+
+priv const NOON: str = "2026-09-04T12:00:00Z"
+
+/// The start, the covered days, the length of a challenge and whether one is over.
+priv fn chosen(days: Option<f64>, first_day: str, reset_at: str) -> str {
+    let now = millis_of(NOON)
+    let choice = PeriodChoice { days, first_day: first_day.clone(), reset_at: reset_at.clone(), stream_started: .Some(millis_of("2026-09-04T08:00:00Z")) }
+    let period = Period.new(choice, now)
+    "${date_text(period.start)[0..16]} ${period.covered_days(.None, now) ?? -1} ${period.total ?? -1} ${period.is_over}"
+}
+
+test "picks the period that the streamer chose" {
+    assert chosen(.None, "", "") == "2026-09-04T08:00 -1 -1 false"
+    assert chosen(.Some(1.0), "", "") == "2026-09-03T12:00 1 -1 false"
+    assert chosen(.Some(30.0), "", "") == "2026-08-05T12:00 30 -1 false"
+    assert chosen(.Some(30.0), "2026-08-21", "") == "2026-08-21T00:00 14 30 false"
+    assert chosen(.Some(10.0), "2026-08-21", "") == "2026-09-04T08:00 -1 -1 true"
+    assert chosen(.Some(30.0), "", "2026-08-28T09:30:00.000Z") == "2026-08-28T09:30 30 -1 false"
+    assert chosen(.None, "", "2026-09-03T09:30:00.000Z") == "2026-09-04T08:00 -1 -1 false"
+    assert chosen(.None, "", "2027-01-01T00:00:00.000Z") == "2026-09-04T08:00 -1 -1 false"
+}
+
+test "accepts only whole dates as a first day" {
+    assert first_day("2026-08-21") == .Some(millis_of("2026-08-21T00:00:00Z"))
+    for wrong in ["2026-02-30", "2026-2-3", "2026-08-21T00:00:00", ""] { assert first_day(wrong) is .None }
+}
+
+test "covers only days since the first match" {
+    let now = millis_of(NOON)
+    let period = Period { start: now, days: .Some(30) }
+    assert period.covered_days(.Some(millis_of("2026-08-31T23:00:00Z")), now) == .Some(4)
+    assert period.covered_days(.Some(millis_of("2026-09-04T01:00:00Z")), now) == .Some(1)
+    assert period.covered_days(.Some(millis_of("2026-01-01T00:00:00Z")), now) == .Some(30)
+}
+
+test "counts corrections without changing MMR" {
+    let matches = common.json.items(json_of(r#"[
+        {"_count_won":3,"is_doubledown":false,"is_party":false,"lobby_type":7,"won":true},
+        {"_count_won":1,"is_doubledown":true,"is_party":false,"lobby_type":7,"won":false},
+        {"_count_won":2,"is_doubledown":false,"is_party":false,"lobby_type":0,"won":false}]"#))
+    let corrections = common.json.items(json_of(r#"[{"delta":1,"lobby_type":7,"won":true},{"delta":-1,"lobby_type":0,"won":false},{"delta":-4,"lobby_type":0,"won":true}]"#))
+    let (ranked, unranked) = count_results(matches, corrections)
+    assert ranked == Tally { won: 4, lost: 1, mmr: 25.0 }
+    assert unranked == Tally { won: 0, lost: 1, mmr: 0.0 }
+}

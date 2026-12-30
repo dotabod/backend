@@ -1,0 +1,74 @@
+/// Notices new Dota patches. Port of `dota-patch-checker.ts`.
+namespace dota
+
+priv const CHECK_MS: u64 = 300_000
+priv const PATCH_REQUEST_MS: u64 = 30_000
+/// The site often fails once. Only report it after half an hour.
+priv const FAILURES_BEFORE_REPORT: u64 = 6
+
+/// Times are in Unix seconds.
+priv struct Patch { version: str, published: i64 }
+
+priv struct Unknown { reason: str }
+
+/// Announces patches in the chats of live streamers until the process stops.
+pub fn follow_patches(app: App) needs { dota.Work } {
+    let latest: Option<Patch> = .None
+    let checked: i64 = 0
+    let failures: u64 = 0
+    let interval = common.time.Interval.new(CHECK_MS)
+    while true {
+        let loaded = try load_patch(app.config.patch_url)
+        if loaded is .Err(problem) {
+            failures += 1
+            let about = common.json.object([("error", problem.reason.json())])
+            let message = "[DotaPatchChecker] Error checking for new Dota 2 patch:"
+            if failures == FAILURES_BEFORE_REPORT { common.log.error(message, about) } else { common.log.warn(message, about) }
+        } else {
+            failures = 0
+            if loaded is .Ok(.Some(patch)) {
+                let before = checked
+                checked = common.time.now_ms() / 1000
+                let what = "${patch.version} (timestamp: ${patch.published}"
+                if latest is .Some(known) {
+                    if patch.published > known.published && patch.published > before {
+                        common.log.info("[DotaPatchChecker] New patch detected: $what, previous: ${known.version})", .Null)
+                        announce_patch(app, patch.version)
+                        latest = .Some(Patch { version: patch.version.clone(), published: patch.published })
+                    }
+                } else {
+                    // The first check only learns the current version, so that a restart announces nothing.
+                    common.log.info("[DotaPatchChecker] Initial patch version: $what)", .Null)
+                    latest = .Some(Patch { version: patch.version.clone(), published: patch.published })
+                }
+            } else { common.log.warn("[DotaPatchChecker] No patch data found in API response", .Null) }
+        }
+        if !interval.wait() { return }
+    }
+}
+
+/// The list is sorted, with the newest patch last.
+priv fn load_patch(url: str) -> Option<Patch> needs { http.Client } fails { Unknown } {
+    let reply = http.Client.execute(http.ClientRequest.get(url).with_timeout(http.ClientTimeout { total_ms: PATCH_REQUEST_MS })) catch {
+        http.ClientError.Request { kind, .. } => fail Unknown { reason: "$kind" },
+        http.ClientError.Response { kind, .. } => fail Unknown { reason: "$kind" },
+    }
+    if !reply.is_ok() { fail Unknown { reason: "HTTP ${reply.status}" } }
+    let list = std.json.Value.parse_bytes(reply.bytes()) ?? fail Unknown { reason: "the answer is not JSON" }
+    let patches = list.get("patches") ?? .Null
+    if !patches.is_array() { fail Unknown { reason: "the answer has no list of patches" } }
+    if patches.len() == 0 { return .None }
+    let last = patches.at(patches.len() - 1) ?? .Null
+    let version = common.json.text(last, "patch_name")
+    let published: Option<i64> = if last.get_view("patch_timestamp") is .Some(at) { at.as_i64() } else { .None }
+    if version.len() == 0 || published is .None { fail Unknown { reason: "the latest patch has no version or time" } }
+    .Some(Patch { version, published: published ?? 0 })
+}
+
+priv fn announce_patch(app: App, version: str) needs { std.sys.Clock } {
+    for token in app.tokens() {
+        let view = app.view(token) ?? continue
+        if !view.online || view.disabled { continue }
+        app.say(view.streamer, .Chatter { name: "dotapatch" }, app.t(view.streamer, "dotapatch.newPatch", common.json.object([("emote", "PogChamp".json()), ("version", version.json())])))
+    }
+}

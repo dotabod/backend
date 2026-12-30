@@ -1,0 +1,302 @@
+/// Decides which text may be shown. Port of `packages/profanity-filter`.
+namespace dota
+
+/// What flagged text is replaced with.
+pub const REDACTED: str = "***"
+priv const TIMEOUT_MS: u64 = 10_000
+
+@derive(Copy, Eq)
+pub enum Screening {
+    /// Blank, very short or known to be harmless, so nobody else is asked.
+    Safe,
+    Flagged,
+    /// Passed all word lists. OpenAI decides if there is a key.
+    Unknown,
+}
+
+pub struct ModeratorConfig {
+    /// Without a key the word lists decide alone.
+    pub key: str,
+    pub url: str,
+}
+
+pub fn ModeratorConfig.from_env() -> ModeratorConfig needs { std.sys.Env } {
+    let url = common.report.env("OPENAI_URL")
+    if url.len() == 0 { url = "https://api.openai.com/v1" }
+    ModeratorConfig { key: common.report.env("OPENAI_API_KEY"), url: if url.ends_with("/") { url[0..url.len() - 1].clone() } else { url } }
+}
+
+pub struct Moderator {
+    priv config: ModeratorConfig,
+    priv letters: CharMap,
+    priv russian: CharMap,
+    priv obscenity: CharMap,
+    priv whole: regex.Matcher,
+    /// In several parts, because one would have more character classes than the engine takes.
+    priv evasion: Vec<regex.Matcher>,
+    priv hateful: regex.Matcher,
+    priv ages: Vec<regex.Matcher>,
+    priv underage: regex.Matcher,
+}
+
+/// Fails only if a pattern below is not valid, which a test rules out.
+pub fn Moderator.new(move config: ModeratorConfig) -> Moderator fails { regex.Refused } {
+    let evasion: Vec<regex.Matcher> = []
+    let at: u64 = 0
+    while at < BAD_EVASION.len() {
+        let end = std.num.min(at + 5, BAD_EVASION.len())
+        evasion.push(matcher(folded_pattern(BAD_EVASION[at..end]))?)
+        at = end
+    }
+    Moderator {
+        config,
+        letters: CharMap.new(BAD_NORMALIZE),
+        russian: CharMap.new(BAD_RUSSIAN_LETTERS),
+        obscenity: CharMap.new(BAD_OBSCENITY_CHARACTERS),
+        whole: matcher("\\b(?:${any_of(BAD_WHOLE_PATTERNS)})\\b")?,
+        evasion,
+        hateful: matcher(folded_pattern(BAD_HATEFUL))?,
+        ages: [matcher(source)? for source in BAD_AGE],
+        underage: matcher(BAD_UNDERAGE[0])?,
+    }
+}
+
+priv fn matcher(source: str) -> regex.Matcher fails { regex.Refused } {
+    regex.Matcher.compile_with_unicode(source, regex.ascii(), regex.CompileOptions { budget: .Runtime })?
+}
+
+priv fn any_of(sources: [str]) -> str {
+    let out = ""
+    for at in 0..sources.len() {
+        if at > 0 { out.push("|") }
+        out.push(sources[at])
+    }
+    out
+}
+
+/// The text is folded before it is searched, so the patterns are too.
+priv fn folded_pattern(sources: [str]) -> str {
+    map_chars(any_of(sources)) { c =>
+        let code: u32 = c
+        if code < 0x80 { code } else { fold_char(c) }
+    }
+}
+
+/// Returns the text itself, or `REDACTED`. Only blank text gives a blank result.
+pub fn Moderator.moderate(moderator: Moderator, text: str) -> str needs { http.Client, std.sys.Clock, std.sys.Stdio } {
+    let flagged = match moderator.check(text) {
+        .Safe => false,
+        .Flagged => true,
+        .Unknown => moderator.config.key.len() > 0 && moderator.ask(text),
+    }
+    if flagged { REDACTED.clone() } else { text.clone() }
+}
+
+priv fn Moderator.ask(moderator: Moderator, text: str) -> bool needs { http.Client, std.sys.Clock, std.sys.Stdio } {
+    let body = common.json.object([("input", common.json.string(text)), ("model", common.json.string("omni-moderation-latest"))])
+    let problem = try {
+        let request = http.ClientRequest.post("${moderator.config.url}/moderations").with_json_body(body.encode()).with_bearer(moderator.config.key)?
+        let reply = http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: TIMEOUT_MS }))?
+        if reply.is_ok() {
+            let answer = std.json.Value.parse(std.text.from_utf8_lossy(reply.bytes())) ?? .Null
+            let first = (answer.get("results") ?? .Null).at(0) ?? .Null
+            return common.json.is_true(first, "flagged")
+        }
+        "status ${reply.status}"
+    } catch {
+        http.ClientError.Request { kind, .. } => "$kind",
+        http.ClientError.Response { kind, .. } => "$kind",
+        http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => "invalid OpenAI key",
+    }
+    common.log.warn("Error using OpenAI moderation API", common.json.object([("error", common.json.string(problem))]))
+    false
+}
+
+/// What the word lists say about a text.
+pub fn Moderator.check(moderator: Moderator, text: str) -> Screening {
+    let lower = js_lower(text)
+    if common.text.len(text) <= 2 || common.text.trim(text).len() == 0 || is_known_safe(lower) { return .Safe }
+    let forms = Forms.new(text, lower, moderator.letters)
+    if moderator.has_listed_word(forms) || moderator.has_russian(forms) || moderator.is_evasive(forms) || moderator.is_about_age_or_gender(forms) { .Flagged } else { .Unknown }
+}
+
+priv fn is_known_safe(lower: str) -> bool {
+    for word in BAD_SAFE { if lower.contains(word) { return true } }
+    if lower == "fakejoker" { return true }
+    // Whether nothing but listed words is left without punctuation.
+    for word in split_at(lower, { code => is_js_space(code) }) {
+        let clean = without_chars(word) { code => code < 0x80 && ".,?!;:'\"()[]{}".contains(std.text.from_scalar(code)) }
+        let listed = clean.len() == 0
+        for safe in BAD_SAFE { if clean == safe { listed = true } }
+        if !listed { return false }
+    }
+    true
+}
+
+priv fn Moderator.has_listed_word(moderator: Moderator, forms: Forms) -> bool {
+    if has_token(forms.lower) || has_any_word(BAD_ANYWHERE, forms.lower) { return true }
+    if has_whole(BAD_ORIGINAL, ignore_case(forms.text), false) || has_whole(BAD_SHORT, fold(forms.text), false) { return true }
+    for form in forms.common {
+        let any_case = ignore_case(form)
+        if has_whole(BAD_WHOLE, any_case, false) || regex.is_match(moderator.whole, any_case) { return true }
+        // This library compares in lower case, which differs for a few characters.
+        if has_whole(BAD_UNDERSCORE, ignore_case(js_lower(form)), true) || is_obscene(form, moderator.obscenity) { return true }
+    }
+    false
+}
+
+/// Whether a part between spaces is a listed word, with or without its punctuation.
+priv fn has_token(lower: str) -> bool {
+    for token in split_at(lower, { code => is_js_space(code) || code == '+' }) {
+        if has_word(BAD_TOKENS, token) || has_word(BAD_TOKENS, without_chars(token) { code => !is_word_char(code) }) { return true }
+    }
+    false
+}
+
+/// Whether `text` has a listed word that is not part of a longer one. `underscore` says whether it may
+/// also touch an underscore.
+priv fn has_whole(list: [str], text: str, underscore: bool) -> bool {
+    for at in 0..text.len() {
+        if !text.is_char_boundary(at) || !may_end(text, at, underscore) { continue }
+        for length in words_at_start(list, text[at..]) { if may_end(text, at + length, underscore) { return true } }
+    }
+    false
+}
+
+priv fn may_end(text: [u8], at: u64, underscore: bool) -> bool {
+    let before: u8 = if at > 0 { text[at - 1] } else { ' ' }
+    let after: u8 = if at < text.len() { text[at] } else { ' ' }
+    is_word_char(before.to_u32()) != is_word_char(after.to_u32()) || (underscore && (before == '_' || after == '_'))
+}
+
+priv fn Moderator.has_russian(moderator: Moderator, forms: Forms) -> bool {
+    let normalized = map_chars(without_separators(forms.text)) { c =>
+        let code: u32 = c
+        match code { '0' => 'о', '3' => 'з', '4' => 'ч', '6' => 'б', 'y' => 'у', _ => code }
+    }
+    let texts: Vec<str> = []
+    for form in forms.common { add_new(mut texts, js_lower(form)) }
+    for form in [js_lower(normalized), forms.joined.clone(), js_lower(forms.prepared), js_lower(forms.stripped), forms.unrepeated.clone()] { add_new(mut texts, form) }
+    add_new(mut texts, map_chars(forms.lower) { c => swap_letter(c, LATIN, CYRILLIC) })
+    add_new(mut texts, map_chars(forms.lower) { c => swap_letter(c, CYRILLIC, LATIN) })
+    for text in texts { if has_any_word(BAD_RUSSIAN, text) || moderator.has_disguised_russian(text) { return true } }
+    false
+}
+
+/// Letters that look alike, in the same order. The last one also stands for a Cyrillic letter, but not
+/// the other way around.
+priv const LATIN: str = "abcdehikmoptxyr"
+priv const CYRILLIC: str = "авсденикмортхур"
+
+priv fn swap_letter(code: u32, from: str, to: str) -> u32 {
+    let letters = codes_of(from)
+    for at in 0..letters.len() { if letters[at] == code { return codes_of(to)[at] } }
+    code
+}
+
+/// Whether there is a Russian word with some letters replaced. A letter that is there more than once
+/// has to be replaced by the same character everywhere.
+priv fn Moderator.has_disguised_russian(moderator: Moderator, text: str) -> bool {
+    let original = codes_of(text)
+    let plain = map_chars(text) { c => moderator.russian.or_same(c) }
+    let index: u64 = 0
+    for at in 0..plain.len() {
+        if !plain.is_char_boundary(at) { continue }
+        for length in words_at_start(BAD_RUSSIAN, plain[at..]) {
+            let letters = codes_of(plain[at..at + length].clone())
+            let consistent = true
+            for a in 0..letters.len() { for b in 0..a { if letters[a] == letters[b] && original[index + a] != original[index + b] { consistent = false } } }
+            if consistent { return true }
+        }
+        index += 1
+    }
+    false
+}
+
+priv fn Moderator.is_evasive(moderator: Moderator, forms: Forms) -> bool {
+    if forms.stripped.len() >= 4 {
+        let stripped = std.text.ascii_lower_str(forms.stripped)
+        for word in BAD_STRIPPED { if stripped.contains(word) { return true } }
+    }
+    let leet = map_chars(forms.lower) { c =>
+        let code: u32 = c
+        match code { 'a' => '4', 'b' => '8', 'e' => '3', 'i' | 'l' => '1', 'o' => '0', 's' => '5', 't' => '7', 'z' => '2', _ => code }
+    }
+    let spaced = one_space(forms.lower)
+    let again = normalize(without_separators(forms.unrepeated), moderator.letters)
+    let texts: Vec<str> = []
+    for form in [forms.text.clone(), forms.lower.clone(), forms.prepared.clone(), forms.normalized.clone(), forms.stripped.clone(), forms.unrepeated.clone(), forms.joined.clone(), spaced.replace(" ", ""), leet, again] {
+        add_new(mut texts, fold(form))
+    }
+    // One word at a time, because a text may mix tricks.
+    let words = spaced.split(" ")
+    if words.len() > 1 {
+        for at in 0..words.len() {
+            for changed in [without_separators(words[at]), without_repeats(words[at], 3)] {
+                let other = words.clone()
+                other[at] = changed.clone()
+                add_new(mut texts, fold(std.text.join(other, " ")))
+            }
+        }
+    }
+    for text in texts { for pattern in moderator.evasion { if regex.is_match(pattern, text) { return true } } }
+    false
+}
+
+/// Every run of white space as a single space.
+priv fn one_space(text: str) -> str {
+    let out = ""
+    for c in text.chars() {
+        if !is_js_space(c) { std.text.push_char(mut out, c) } else if !out.ends_with(" ") { out.push(" ") }
+    }
+    out
+}
+
+priv fn Moderator.is_about_age_or_gender(moderator: Moderator, forms: Forms) -> bool {
+    let texts: Vec<str> = [common.text.trim(one_space(forms.lower))]
+    for form in [forms.normalized.clone(), forms.prepared.clone(), common.text.trim(std.text.ascii_lower_str(forms.stripped)), forms.unrepeated.clone(), forms.joined.clone()] { add_new(mut texts, form) }
+    for text in texts {
+        for slur in BAD_SLURS { if text.contains(slur) { return true } }
+        if regex.is_match(moderator.hateful, fold(text)) || moderator.is_underage(text) { return true }
+    }
+    moderator.is_underage(with_digits(forms.lower))
+}
+
+/// Writes numbers up to twelve as digits.
+priv fn with_digits(lower: str) -> str {
+    let out = ""
+    let word = ""
+    let inside = false
+    for c in lower.chars() {
+        let part = is_word_char(fold_char(c))
+        if part != inside {
+            out.push(as_digits(word))
+            word = ""
+            inside = part
+        }
+        std.text.push_char(mut word, c)
+    }
+    out.push(as_digits(word))
+    out
+}
+
+priv fn as_digits(word: str) -> str {
+    match fold(word) {
+        "one" => "1", "two" => "2", "three" => "3", "four" => "4", "five" => "5", "six" => "6",
+        "seven" => "7", "eight" => "8", "nine" => "9", "ten" => "10", "eleven" => "11", "twelve" => "12",
+        _ => word.clone(),
+    }
+}
+
+priv fn Moderator.is_underage(moderator: Moderator, text: str) -> bool {
+    let compact = without_chars(text) { code => is_js_space(code) }
+    let lines = map_chars(text) { c => if ends_js_line(c) { '\n' } else { c } }
+    if regex.is_match(moderator.underage, lines) || compact.contains("underage") { return true }
+    for pattern in moderator.ages {
+        let .Some(found) = pattern.captures(compact) else { continue }
+        let .Some((from, to)) = found.named("age") else { continue }
+        let age = std.num.parse_f64(compact[from..to]) ?? 0.0
+        if age > 0.0 && age < 13.0 { return true }
+    }
+    false
+}

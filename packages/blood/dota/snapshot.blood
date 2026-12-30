@@ -1,0 +1,46 @@
+/// Remembers a match's last good score, because Dota clears it when the streamer leaves. Port of
+/// `build-unresolved-snapshot.ts`.
+namespace dota
+
+pub struct Snapshot {
+    pub match_id: str = "",
+    pub hero_name: Option<str> = .None,
+    pub kills: Option<f64> = .None,
+    pub deaths: Option<f64> = .None,
+    pub assists: Option<f64> = .None,
+    pub duration: Option<f64> = .None,
+    pub radiant_score: Option<f64> = .None,
+    pub dire_score: Option<f64> = .None,
+}
+
+/// These numbers never fall during a match, so a lower one is a cleared packet or answer.
+pub fn highest(one: Option<f64>, other: Option<f64>) -> Option<f64> {
+    match (one, other) {
+        (.Some(first), .Some(second)) => .Some(std.f64.max(first, second)),
+        (.Some(first), .None) => .Some(first),
+        (.None, _) => other,
+    }
+}
+
+/// Adds a packet from the match. A different `match_id` starts over.
+pub fn Snapshot.record(mut snapshot: Snapshot, match_id: str, reading: Reading) {
+    if snapshot.match_id != match_id { snapshot = Snapshot { match_id: match_id.clone() } }
+    if reading.filled(["hero", "name"]) is .Some(hero) { snapshot.hero_name = .Some(hero) }
+    snapshot.raise(reading)
+}
+
+/// What to store when the streamer leaves early. The remembered hero wins, since the live packet may
+/// already show the next one.
+pub fn Snapshot.finish(mut snapshot: Snapshot, reading: Reading) {
+    if snapshot.hero_name is .None { snapshot.hero_name = reading.filled(["hero", "name"]) }
+    snapshot.raise(reading)
+}
+
+priv fn Snapshot.raise(mut snapshot: Snapshot, reading: Reading) {
+    snapshot.kills = highest(snapshot.kills, reading.number(["player", "kills"]))
+    snapshot.deaths = highest(snapshot.deaths, reading.number(["player", "deaths"]))
+    snapshot.assists = highest(snapshot.assists, reading.number(["player", "assists"]))
+    snapshot.duration = highest(snapshot.duration, reading.number(["map", "game_time"]))
+    snapshot.radiant_score = highest(snapshot.radiant_score, reading.number(["map", "radiant_score"]))
+    snapshot.dire_score = highest(snapshot.dire_score, reading.number(["map", "dire_score"]))
+}
