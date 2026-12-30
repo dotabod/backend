@@ -241,10 +241,12 @@ async fn reminds_moderators_once_and_only_if_they_can_read_it() {
 #[tokio::test]
 async fn an_overlay_waits_for_a_lookup_that_is_already_running() {
     let bench = Bench::new().await;
+    let reads = || bench.tables.lock().unwrap().reads;
+    let before = reads();
     let find = || bench.service.find(Who::Token("a"));
     let (first, second) = tokio::join!(find(), find());
     assert!(first.is_some() && first == second);
-    assert_eq!(bench.tables.lock().unwrap().reads, 1);
+    assert_eq!(reads() - before, 1);
 }
 
 #[tokio::test]
