@@ -1,0 +1,71 @@
+namespace dota
+
+priv fn listed(text: str) -> Vec<str> { [ "${event.name} ${event.data.encode()}" for event in packet_of(text).read().events(.None) ] }
+
+test "emits the current value of a changed leaf" {
+    assert listed(r#"{"hero":{"alive":false,"level":3},"previously":{"hero":{"alive":true,"level":2}}}"#) == ["hero:alive false"]
+}
+
+test "emits only the changed keys of a list of kills" {
+    let packet = r#"{"player":{"kill_list":{"victimid_1":2,"victimid_2":1}},"previously":{"player":{"kill_list":{"victimid_1":1}}}}"#
+    assert listed(packet) == ["player:kill_list {\"victimid_1\":2}"]
+}
+
+test "emits every watched value of a new part" {
+    let packet = r#"{"map":{"game_state":"PRE_GAME","paused":null,"name":"start"},"added":{"map":true}}"#
+    assert listed(packet) == ["map:game_state \"PRE_GAME\"", "map:paused null"]
+}
+
+test "stays silent for removed values" {
+    assert listed(r#"{"map":{},"previously":{"map":{"paused":true},"hero":true}}"#).len() == 0
+}
+
+priv fn section(packet: Packet, name: str) -> str { if packet.read().value([name.clone()]) is .Some(value) { value.encode() } else { "missing" } }
+
+test "rebuilds the sections after a lost packet" {
+    let before = packet_of(r#"{"auth":{"token":"a"},"map":{"clock_time":10,"win_team":"none"},"items":{"slot0":{"name":"empty"}},"draft":{"pick":1}}"#)
+    let packet = packet_of(r#"{"auth":{"token":"b"},"map":{"clock_time":10.0,"win_team":"radiant"},"items":{"slot0":{"name":"empty"},"slot1":{"name":"item_tango"}}}"#)
+    packet.fill_changes(before)
+    assert section(packet, "previously") == r#"{"map":{"win_team":"none"},"draft":true}"#
+    assert section(packet, "added") == r#"{"items":{"slot1":{"name":true}}}"#
+    let events = packet.read().events(.None)
+    assert events.len() == 1 && events[0].name == "map:win_team" && events[0].data.encode() == "\"radiant\""
+}
+
+test "keeps the sections Dota sent" {
+    let packet = packet_of(r#"{"map":{"clock_time":2},"previously":{}}"#)
+    packet.fill_changes(packet_of(r#"{"map":{"clock_time":1}}"#))
+    assert section(packet, "previously") == "{}"
+    assert section(packet, "added") == "missing"
+}
+
+test "adds nothing when nothing changed" {
+    let packet = packet_of(r#"{"map":{"clock_time":1},"wearables":[1,2,{"a":1.0}]}"#)
+    packet.fill_changes(packet_of(r#"{"map":{"clock_time":1},"wearables":[1,2,{"a":1}]}"#))
+    assert section(packet, "previously") == "missing" && section(packet, "added") == "missing"
+}
+
+priv fn kills(match_id: str, count: u64, previously: str) -> Packet {
+    packet_of("{\"map\":{\"matchid\":\"$match_id\"},\"player\":{\"activity\":\"playing\",\"kill_list\":{\"victimid_1\":$count}},\"previously\":$previously}")
+}
+
+priv fn found(mut seen: Kills, packet: Packet) -> str { if seen.unmarked_increases(packet.read(), false) is .Some(list) { list.encode() } else { "none" } }
+
+test "reports a kill Dota did not mark" {
+    let seen = Kills {}
+    assert found(mut seen, kills("1", 1, "{}")) == "none"
+    assert found(mut seen, kills("1", 2, "{}")) == r#"{"victimid_1":2}"#
+    assert found(mut seen, kills("1", 2, "{}")) == "none"
+}
+
+test "leaves marked kills and new matches alone" {
+    let seen = Kills {}
+    assert found(mut seen, kills("1", 1, "{}")) == "none"
+    assert found(mut seen, kills("1", 2, r#"{"player":{"kill_list":{"victimid_1":1}}}"#)) == "none"
+    assert found(mut seen, kills("2", 5, "{}")) == "none"
+}
+
+test "compares against nothing when the first packet has no match ID" {
+    let seen = Kills {}
+    assert found(mut seen, kills("", 3, "{}")) == "none"
+}

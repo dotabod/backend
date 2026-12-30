@@ -1,0 +1,86 @@
+/// One streamer's packets: the live one, the one held while offline, and the last one compared
+/// against.
+namespace dota
+
+/// Dota's own throttle and heartbeat keep packets seconds apart. Anything older belongs to another
+/// session, so comparing against it would invent changes.
+priv const MAX_BASELINE_AGE_NS: u64 = 60_000_000_000
+/// Two missed 30 second heartbeats plus jitter.
+pub const STALE_AFTER_NS: u64 = 75_000_000_000
+
+priv struct Received { packet: Packet, at: u64 }
+
+/// Times are those of `std.sys.Clock.now`.
+pub struct Session {
+    priv online: bool,
+    priv current: Option<Received> = .None,
+    /// Whether the next packet is compared against `current`. Otherwise `baseline` counts.
+    priv compares: bool = false,
+    /// The last packet of a stream that ended.
+    priv baseline: Option<Received> = .None,
+    priv pending: Option<Received> = .None,
+    priv kills: Kills = Kills {},
+}
+
+pub fn Session.new(online: bool) -> Session { Session { online } }
+
+pub fn Session.is_online(session: Session) -> bool { session.online }
+
+/// The latest packet of a live stream, however old.
+pub fn Session.packet(session: Session) -> Option<view Packet> from { session } {
+    if session.current is .Some(received) { .Some(received.packet) } else { .None }
+}
+
+/// When the current packet arrived.
+pub fn Session.received_at(session: Session) -> Option<u64> { if session.current is .Some(received) { .Some(received.at) } else { .None } }
+
+/// When the packet held for the next stream arrived.
+pub fn Session.pending_since(session: Session) -> Option<u64> { if session.pending is .Some(received) { .Some(received.at) } else { .None } }
+
+/// Returns what changed. `None` while the stream is offline, and the packet is kept for when it starts.
+pub fn Session.receive(mut session: Session, move packet: Packet, now: u64, is_dev: bool) -> Option<Vec<Event>> {
+    if !session.online {
+        session.pending = .Some(Received { packet, at: now })
+        return .None
+    }
+    if session.compares {
+        if session.current is .Some(before) { fill_from(mut packet, before, now) }
+    } else if session.baseline is .Some(before) {
+        fill_from(mut packet, before, now)
+    }
+    let events = session.events_of(packet, is_dev)
+    session.pending = .None
+    session.baseline = .None
+    session.compares = true
+    session.current = .Some(Received { packet, at: now })
+    .Some(events)
+}
+
+priv fn Session.events_of(mut session: Session, packet: Packet, is_dev: bool) -> Vec<Event> {
+    let reading = packet.read()
+    reading.events(session.kills.unmarked_increases(reading, is_dev))
+}
+
+priv fn fill_from(mut packet: Packet, before: Received, now: u64) {
+    if now - std.num.min(now, before.at) <= MAX_BASELINE_AGE_NS { packet.fill_changes(before.packet) }
+}
+
+pub fn Session.set_online(mut session: Session, online: bool, now: u64) {
+    if session.online == online { return }
+    session.online = online
+    if !online {
+        let last = std.mem.replace<Option<Received>>(mut session.current, .None)
+        if session.compares { session.baseline = last }
+        session.compares = false
+        return
+    }
+    session.expire(now)
+    if session.pending is .Some(_) { session.current = std.mem.replace<Option<Received>>(mut session.pending, .None) }
+}
+
+/// Frees packets that are too old to use, even if no further packet arrives.
+pub fn Session.expire(mut session: Session, now: u64) {
+    if session.pending_since() is .Some(at) { if now - std.num.min(now, at) > STALE_AFTER_NS { session.pending = .None } }
+    let ended: Option<u64> = if session.baseline is .Some(received) { .Some(received.at) } else { .None }
+    if ended is .Some(at) { if now - std.num.min(now, at) > MAX_BASELINE_AGE_NS { session.baseline = .None } }
+}

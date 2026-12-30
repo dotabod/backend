@@ -1,35 +1,46 @@
 namespace dota
 
-priv fn parsed(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+fn packet_of(text: str) -> Packet { Packet.new(text.clone()) }
 
 test "recognises an ordinary match" {
-    let packet = parsed(r#"{"map":{"customgamename":""},"player":{"activity":"playing","team_name":"radiant"}}"#)
-    assert is_playing_match(packet, true, false)
+    let packet = packet_of(r#"{"map":{"customgamename":""},"player":{"activity":"playing","team_name":"radiant"}}"#)
+    assert packet.read().is_playing_match(true, false)
 }
 
 test "rejects menus only when playing is required" {
-    let packet = parsed(r#"{"player":{"activity":"menu"}}"#)
-    assert !is_playing_match(packet, true, false)
-    assert is_playing_match(packet, false, false)
+    let packet = packet_of(r#"{"player":{"activity":"menu"}}"#)
+    assert !packet.read().is_playing_match(true, false)
+    assert packet.read().is_playing_match(false, false)
 }
 
 test "rejects spectators" {
-    assert !is_playing_match(parsed(r#"{"player":{"activity":"playing","team_name":"spectator"}}"#), true, false)
-    assert !is_playing_match(parsed(r#"{"player":{"activity":"playing","team2":{}}}"#), true, false)
+    let by_name = packet_of(r#"{"player":{"activity":"playing","team_name":"spectator"}}"#)
+    let by_teams = packet_of(r#"{"player":{"activity":"playing","team2":{}}}"#)
+    assert !by_name.read().is_playing_match(true, false)
+    assert !by_teams.read().is_playing_match(true, false)
 }
 
 test "accepts custom games only in development" {
-    let packet = parsed(r#"{"map":{"customgamename":"hero_demo"},"player":{"activity":"playing"}}"#)
-    assert !is_playing_match(packet, true, false)
-    assert is_playing_match(packet, true, true)
+    let packet = packet_of(r#"{"map":{"customgamename":"hero_demo"},"player":{"activity":"playing"}}"#)
+    assert !packet.read().is_playing_match(true, false)
+    assert packet.read().is_playing_match(true, true)
 }
 
 test "follows a path only through objects" {
-    let packet = parsed(r#"{"map":{"matchid":"7","clock_time":-12},"events":[]}"#)
-    assert (get_text(packet, ["map", "matchid"]) ?? "") == "7"
-    assert get_number(packet, ["map", "clock_time"]) == .Some(-12.0)
-    assert get(packet, ["map", "matchid", "x"]) is .None
-    assert get(packet, ["events", "x"]) is .None
+    let packet = packet_of(r#"{"map":{"matchid":"7","clock_time":-12},"events":[],"hero":{"id":-1}}"#)
+    let reading = packet.read()
+    assert reading.match_id() == .Some("7")
+    assert reading.number(["map", "clock_time"]) == .Some(-12.0)
+    assert !reading.has(["map", "matchid", "x"])
+    assert !reading.has(["events", "x"])
+    assert reading.hero_id() == .None
+}
+
+test "reads escaped and accented text" {
+    let packet = packet_of("{\"player\":{\"name\":\"n\\u00e9 \\\"x\\\"\"}}")
+    let reading = packet.read()
+    assert reading.text(["player", "name"]) == .Some("né \"x\"")
+    assert reading.text_is(["player", "name"], "né \"x\"")
 }
 
 test "writes whole numbers without a fraction" {

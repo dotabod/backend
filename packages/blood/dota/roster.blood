@@ -1,0 +1,248 @@
+/// Works out who is playing in a match. Port of `lib/matchData`.
+namespace dota
+
+@derive(Copy, Eq, Show)
+pub enum RosterSource {
+    /// A spectating client sees all ten players.
+    Spectator,
+    /// Valve's list of games that can be watched.
+    SourceTv,
+    /// Read from a clip of the stream.
+    VisionHeroes,
+    /// Read from a clip of the draft, which shows names only.
+    VisionDraft,
+    /// Only the streamer is known.
+    OwnPacket,
+    Nobody,
+}
+
+/// Why Vision has names but no heroes.
+@derive(Copy, Eq, Show)
+pub enum HeroesStatus { Waiting, Failed }
+
+@derive(Eq, Show)
+pub struct Player {
+    pub slot: Option<u64> = .None,
+    pub account_id: Option<u32> = .None,
+    pub hero_id: Option<u32> = .None,
+    pub name: Option<str> = .None,
+    pub rank: Option<f64> = .None,
+    /// The player a spectator is looking at.
+    pub selected: bool = false,
+}
+
+@derive(Eq, Show)
+pub struct Roster {
+    pub players: Vec<Player> = [],
+    pub source: RosterSource = .Nobody,
+    pub heroes_status: Option<HeroesStatus> = .None,
+}
+
+pub fn Player.has_name(player: Player) -> bool { if player.name is .Some(name) { name.len() > 0 } else { false } }
+
+priv fn Player.is_known(player: Player) -> bool { player.account_id is .Some(_) || player.hero_id is .Some(_) || player.has_name() }
+
+/// Uses the first source that knows any player. `game` returns the stored `delayedGames` document of
+/// a match, and `vision` its answer, or `None` if it has none. Both are only asked when needed.
+pub fn resolve_roster(reading: Reading, game: (str) -> Option<std.json.Value> fails E, vision: (str) -> Option<std.json.Value>) -> Roster fails E {
+    let match_id = reading.match_id() ?? ""
+    let is_match = match_id.len() > 0 && match_id != "0"
+    let asked_vision = false
+    let seen = Roster {}
+    let roster = from_spectator(reading)
+    if roster.players.len() == 0 && is_match {
+        if game(match_id)? is .Some(stored) { roster = read_game(stored) }
+        if roster.players.len() == 0 {
+            asked_vision = true
+            if vision(match_id) is .Some(answer) { seen = read_vision(answer, reading) }
+            roster = seen.clone()
+        }
+    }
+    if roster.players.len() == 0 { roster = from_own_packet(reading) }
+    // SourceTV accounts are certain, so never attach a name read from an image to them.
+    if (roster.source is .Spectator | .OwnPacket) && roster.lacks_names() {
+        if !asked_vision && is_match { if vision(match_id) is .Some(answer) { seen = read_vision(answer, reading) } }
+        roster.add_names(seen)
+    }
+    roster.known()
+}
+
+/// Everyone in a stored `delayedGames` document.
+pub fn Roster.of_game(game: std.json.Value) -> Roster { read_game(game).known() }
+
+/// Leaves out players about whom nothing is known.
+priv fn Roster.known(roster: Roster) -> Roster {
+    let players = [player.clone() for player in roster.players if player.is_known()]
+    if players.len() == 0 { Roster {} } else { Roster { players, source: roster.source, heroes_status: roster.heroes_status } }
+}
+
+priv fn Roster.lacks_names(roster: Roster) -> bool {
+    for player in roster.players { if player.hero_id is .Some(_) && !player.has_name() { return true } }
+    false
+}
+
+priv fn Roster.add_names(mut roster: Roster, seen: Roster) {
+    if !(seen.source is .VisionHeroes) { return }
+    for at in 0..roster.players.len() {
+        if roster.players[at].hero_id is .None || roster.players[at].has_name() { continue }
+        // The last one with the same hero counts.
+        for other in seen.players {
+            if other.hero_id == roster.players[at].hero_id && other.has_name() { roster.players[at].name = other.name.clone() }
+        }
+    }
+}
+
+/// Where the player of a game event is in the roster, if their slot is known.
+priv fn Roster.index_of_slot(roster: Roster, player_id: u64) -> Option<u64> {
+    for at in 0..roster.players.len() { if roster.players[at].slot == .Some(player_id) { return .Some(at) } }
+    .None
+}
+
+/// The place in the roster of a player in a game event, or the event's own ID.
+pub fn Roster.event_index(roster: Roster, player_id: u64) -> u64 { roster.index_of_slot(player_id) ?? player_id }
+
+/// The hero, or slot color, to name in chat for a player in a game event. Dota shuffles these IDs in
+/// high-MMR games, so there only a player found by slot is named.
+pub fn Roster.event_hero(roster: Roster, player_id: u64, high_mmr: bool) -> Option<str> {
+    let index = roster.event_index(player_id)
+    let hero_id: Option<u32> = if index < roster.players.len() { roster.players[index].hero_id } else { .None }
+    if high_mmr && (roster.index_of_slot(player_id) is .None || hero_id is .None) { return .None }
+    name_or_color(hero_id ?? 0, .Some(index))
+}
+
+priv fn from_spectator(reading: Reading) -> Roster {
+    if !reading.is_spectator() || !reading.is_team("team2") || !reading.is_team("team3") { return Roster {} }
+    let players: Vec<Player> = []
+    for team in ["team2", "team3"] {
+        reading.at(["hero", team.clone()]) { heroes =>
+            let each = heroes.fields()
+            while each.next(heroes) is .Some(field) {
+                let key = field.key_str()
+                let slot: Option<u64> = if key.starts_with("player") { (try std.num.parse_u64(key[6..])).ok() } else { .None }
+                players.push(Player {
+                    account_id: reading.id(["player", team.clone(), key, "accountid"]),
+                    hero_id: if field.value.get("id") is .Some(id) { node_id(id) } else { .None },
+                    selected: if field.value.get("selected_unit") is .Some(chosen) { chosen.as_bool() == .Some(true) } else { false },
+                    slot,
+                })
+            }
+        }
+    }
+    Roster { players, source: .Spectator }
+}
+
+priv fn Reading.is_team(reading: Reading, team: str) -> bool {
+    let found = false
+    reading.at(["hero", team.clone()]) { heroes => found = heroes.is_object() }
+    found
+}
+
+/// Live stats list two teams. The SourceTV feed lists players without slots.
+priv fn read_game(game: std.json.Value) -> Roster {
+    let teams = common.json.items(game.get("teams") ?? .Null)
+    let listed = common.json.items(game.get("players") ?? .Null)
+    let players: Vec<Player> = []
+    if teams.len() == 0 {
+        for player in listed { players.push(Player { account_id: id_at(player, "accountid"), hero_id: id_at(player, "heroid"), name: text_at(player, "player_name") }) }
+    }
+    let complete = teams.len() == 2
+    for team in teams {
+        for player in common.json.items(team.get("players") ?? .Null) {
+            let account_id = id_at(player, "accountid")
+            let hero_id = id_at(player, "heroid")
+            if hero_id is .None && complete {
+                for other in listed { if id_at(other, "accountid") == account_id { hero_id = id_at(other, "heroid"); break } }
+            }
+            players.push(Player { account_id, hero_id, slot: if complete { slot_at(player, "playerid") } else { .None } })
+        }
+    }
+    Roster { players, source: .SourceTv }
+}
+
+priv fn read_vision(answer: std.json.Value, reading: Reading) -> Roster {
+    let status: Option<HeroesStatus> = match common.json.text(answer, "heroes_status") { "waiting" => .Some(.Waiting), "failed" => .Some(.Failed), _ => .None }
+    let heroes = common.json.items(answer.get("heroes") ?? .Null)
+    let players: Vec<Player> = []
+    if heroes.len() == 0 {
+        for name in common.json.items(answer.get("draft_player_order") ?? .Null) {
+            if name.as_str() is .Some(text) { if common.text.trim(text).len() > 0 { players.push(Player { name: .Some(text) }) } }
+        }
+        return Roster { players, source: .VisionDraft, heroes_status: .Some(status ?? .Waiting) }
+    }
+    let own_hero = reading.id(["hero", "id"])
+    let misread = misread_place(heroes, own_hero)
+    for at in 0..heroes.len() {
+        let hero_id = if misread == .Some(at) { own_hero } else { id_at(heroes[at], "hero_id") }
+        let rank: Option<f64> = if heroes[at].get_view("rank") is .Some(rank) { rank.as_f64() } else { .None }
+        if hero_id is .Some(_) && hero_id == own_hero {
+            players.push(Player { account_id: reading.id(["player", "accountid"]), hero_id, name: reading.text(["player", "name"]), rank, slot: reading.slot(["player", "id"]) })
+        } else {
+            players.push(Player { hero_id, name: text_at(heroes[at], "player_name"), rank, slot: slot_at(heroes[at], "player_id") })
+        }
+    }
+    Roster { players, source: .VisionHeroes, heroes_status: status }
+}
+
+/// Dota reports the streamer's own hero, so if Vision did not see it, one slot is wrong. The one it
+/// was least sure about is almost always the culprit. With several heroes unknown it could be any of
+/// them.
+priv fn misread_place(heroes: Vec<std.json.Value>, own_hero: Option<u32>) -> Option<u64> {
+    if own_hero is .None { return .None }
+    let unknown: u64 = 0
+    let lowest: f64 = 0.0
+    let place: Option<u64> = .None
+    for at in 0..heroes.len() {
+        let hero_id = id_at(heroes[at], "hero_id")
+        if hero_id == own_hero { return .None }
+        if hero_id is .None { unknown += 1 }
+        let score = if heroes[at].get_view("match_score") is .Some(score) { score.as_f64() ?? 1.0 } else { 1.0 }
+        if place is .None || score < lowest { place = .Some(at); lowest = score }
+    }
+    if unknown > 1 { .None } else { place }
+}
+
+priv fn from_own_packet(reading: Reading) -> Roster {
+    let player = Player { account_id: reading.id(["player", "accountid"]), hero_id: reading.id(["hero", "id"]) }
+    if player.is_known() { Roster { players: [player], source: .OwnPacket } } else { Roster {} }
+}
+
+/// Zero and negative IDs mean "none".
+priv fn as_id(number: Option<f64>) -> Option<u32> {
+    if number is .Some(id) { if id >= 1.0 && id <= 4_294_967_295.0 { return .Some(id.to_u32()) } }
+    .None
+}
+
+priv fn as_slot(number: Option<f64>) -> Option<u64> {
+    if number is .Some(slot) { if slot >= 0.0 && slot <= 255.0 { return .Some(slot.to_u64()) } }
+    .None
+}
+
+/// A number, or text holding one. Dota sends account IDs as text.
+priv fn number_in(value: std.json.Value) -> Option<f64> {
+    if value.as_str_view() is .Some(text) { (try std.num.parse_f64(text)).ok() } else { value.as_f64() }
+}
+
+priv fn number_in_node(node: std.json.DocNode) -> Option<f64> {
+    if node.as_str() is .Some(text) { (try std.num.parse_f64(text)).ok() } else { node.as_f64() }
+}
+
+priv fn node_id(node: std.json.DocNode) -> Option<u32> { as_id(number_in_node(node)) }
+
+/// An ID in a packet. Zero and negative ones are `None`.
+pub fn Reading.id(reading: Reading, path: [str]) -> Option<u32> { reading.find<u32>(path) { node => node_id(node) } }
+
+priv fn Reading.slot(reading: Reading, path: [str]) -> Option<u64> { reading.find<u64>(path) { node => as_slot(number_in_node(node)) } }
+
+/// An ID in a stored document. Zero and negative ones are `None`.
+pub fn id_at(value: std.json.Value, key: str) -> Option<u32> {
+    if value.get_view(key) is .Some(field) { as_id(number_in(field)) } else { .None }
+}
+
+priv fn slot_at(value: std.json.Value, key: str) -> Option<u64> {
+    if value.get_view(key) is .Some(field) { as_slot(number_in(field)) } else { .None }
+}
+
+/// The text under `key`, even if it is empty.
+pub fn text_at(value: std.json.Value, key: str) -> Option<str> {
+    if value.get_view(key) is .Some(field) { field.as_str() } else { .None }
+}
