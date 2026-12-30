@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 axum.workspace = true
 dotabod-common.workspace = true
+futures-util.workspace = true
 jiff.workspace = true
 redis = { version = "1", default-features = false, features = ["tokio-comp"] }
 serde.workspace = true
@@ -17,6 +18,7 @@ tokio.workspace = true
 tower-http = { version = "0.6", features = ["cors"] }
 
 [dev-dependencies]
+reqwest.workspace = true
 tokio = { workspace = true, features = ["io-util", "test-util"] }
 tower = { version = "0.5", features = ["util"] }
 

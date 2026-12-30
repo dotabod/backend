@@ -11,6 +11,7 @@ pub mod realtime;
 pub mod report;
 pub mod signal;
 pub mod socket_client;
+pub mod time;
 pub mod twitch;
 
 /// A JSON object that keeps the order of its keys.
