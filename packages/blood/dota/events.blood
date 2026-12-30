@@ -152,8 +152,8 @@ priv fn App.on_hero(app: App, streamer: Streamer, reading: Reading, data: std.js
     let hero = data.as_str() ?? return
     let token = streamer.token
     let stored = app.store.get_all(["$token:playingHero", "$token:matchId"])?
-    let old = stored[0] ?? ""
-    let match_id = stored[1] ?? ""
+    let old = stored[0].clone() ?? ""
+    let match_id = stored[1].clone() ?? ""
     if old.len() > 0 && old != hero {
         if match_id.len() == 0 { return common.log.error("No matchId found for hero:name event", common.json.object([("token", token.json())])) }
         if reading.match_id() is .Some(current) {

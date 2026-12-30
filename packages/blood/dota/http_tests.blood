@@ -1,0 +1,118 @@
+namespace dota
+
+/// Answers like the service with one known user, until `/stop`.
+fn answer_routes(mut hub: common.web.Hub) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let subscribed = false
+    while true {
+        let .Request { conn, request } = hub.next()? else { continue }
+        if request.path() == "/stop" { return hub.reply(conn, common.web.Reply {}) }
+        let asker = Asker.of(request)
+        let reply = match move route_of(request) {
+            .Ready { reply } => reply,
+            .Packet { json } => if json == "{}" || json.contains("live") { PacketReply.Ok.reply() } else { PacketReply.Missing.reply() },
+            .Payload => payload_reply(),
+            .Tooltips { .. } => json_reply(200, "{\"status\":\"ok\"}"),
+            .Resubscribe { token } => if token != "known" { unknown_user() } else if subscribed { too_many_requests(299_500) } else { subscribed = true; json_reply(200, "{\"status\":\"ok\"}") },
+        }
+        hub.reply(conn, asker.finish(move reply))
+    }
+}
+
+/// The status, the headers that do not describe the connection, sorted, and the body.
+fn send(port: u16, head: str, body: [u8]) -> (str, Vec<str>, Vec<u8>) needs { std.sys.Net } fails { std.sys.IoError } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, head)?
+    // The server may already have answered.
+    std.sys.Net.send(fd, body) ?? ()
+    let got = std.bytes.Bytes.new()
+    while (std.sys.Net.recv_upto(fd, mut got, 65_536) ?? 0) > 0 {}
+    let end = std.bytes.find(got.view_of(), 0, got.len(), "\r\n\r\n")
+    let lines = std.text.from_utf8_lossy(got.view_range(0, end)).split("\r\n")
+    let headers: Vec<str> = []
+    for at in 1..lines.len() {
+        let cut = lines[at].find(": ") ?? continue
+        let name = std.text.ascii_lower_str(lines[at][0..cut].clone())
+        if name != "connection" && name != "date" && name != "keep-alive" { headers.push("$name: ${lines[at][cut + 2..]}") }
+    }
+    headers.sort()
+    (lines[0].split(" ")[1].clone(), headers, got.view_range(std.num.min(end + 4, got.len()), got.len()).to_vec())
+}
+
+/// The names of the cases whose answer differs from Node's, and what came instead.
+fn differences(port: u16, cases: [std.json.Value]) -> Vec<str> needs { std.sys.Net } fails { std.sys.IoError } {
+    let wrong: Vec<str> = []
+    for case in cases {
+        let packed = common.json.text(case, "base64")
+        let body: Vec<u8> = []
+        if packed.len() > 0 { body = std.enc.base64_decode_vec(packed, .Standard) ?? [] } else {
+            let times = if case.get_view("times") is .Some(times) { times.as_u64() ?? 1 } else { 1 }
+            for _ in 0..times { body.push_bytes(common.json.text(case, "body")) }
+        }
+        let method = common.json.text(case, "method")
+        let head = "$method ${common.json.text(case, "path")} HTTP/1.1\r\nHost: a\r\nConnection: close\r\n"
+        if (case.get("headers") ?? .Null) is .Object { keys, values } { for at in 0..keys.len() { head.push("${keys.get(at)}: ${values.get(at).as_str() ?? ""}\r\n") } }
+        if method == "POST" { head.push("Content-Length: ${body.len()}\r\n") }
+        let (status, headers, content) = send(port, "$head\r\n", body)?
+        let wanted: Vec<str> = []
+        if (case.get("reply") ?? .Null) is .Object { keys, values } { for at in 0..keys.len() { wanted.push("${keys.get(at)}: ${values.get(at).as_str() ?? ""}") } }
+        wanted.sort()
+        let text = std.text.from_utf8_lossy(content)
+        let same_text = if case.get_view("text") is .Some(expected) { (expected.as_str() ?? "") == text } else { true }
+        if status != (case.get("status") ?? .Null).encode() || headers != wanted || !same_text {
+            wrong.push("${common.json.text(case, "name")}: $status ${std.text.join(headers, "; ")} ${text[0..text.floor_char_boundary(std.num.min(200, text.len()))]}")
+        }
+    }
+    wrong
+}
+
+test "answers exactly like the Node service" {
+    let wrong = provide { std.sys.Host, std.tasks.PoolTasks } {
+        let cases = common.json.items(std.json.Value.parse(std.sys.Fs.read_text("../dota-rs/data/http_replies.json")?)?)
+        assert cases.len() > 30
+        let listener = common.web.listen(0)?
+        let port = std.sys.Net.local_port(listener) ?? 0
+        let waker = common.web.Waker.new()
+        defer waker.release()
+        let hub = common.web.Hub.open(move listener, waker, common.web.Options { reports_large: true })?
+        defer hub.close_all()
+        scope {
+            let client = fork {
+                let found = try differences(port, cases)
+                let _ = try send(port, "GET /stop HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n", "")
+                match move found {
+                    .Ok(wrong) => wrong,
+                    .Err(error) => Vec.filled(1, "$error"),
+                }
+            }
+            let served = try answer_routes(mut hub)
+            let wrong = client.join_ok()
+            served?
+            wrong
+        }
+    }
+    provide { std.sys.Host } { for line in wrong { std.sys.Stdio.eprintln(line) } }
+    assert wrong == []
+}
+
+priv fn read(headers: str, body: str) -> str {
+    provide { std.sys.Clock.Fixed } {
+        let text = "POST / HTTP/1.1\r\nHost: a\r\n${headers}Content-Length: ${body.len()}\r\n\r\n$body"
+        match route_of(common.web.Request.parse(text) ?? return "not HTTP") {
+            .Packet { json } => json.clone(),
+            .Ready { reply } => "${reply.status}",
+            _ => "another route",
+        }
+    }
+}
+
+test "reads what Express reads" {
+    assert read("Content-Type: application/json\r\n", r#"{"a":1}"#) == r#"{"a":1}"#
+    assert read("Content-Type: application/json; charset=utf-8\r\n", r#"{"a":1}"#) == r#"{"a":1}"#
+    assert read("Content-Type: application/json\r\n", "") == "{}"
+    assert read("Content-Type: text/plain\r\n", r#"{"a":1}"#) == "{}" && read("", r#"{"a":1}"#) == "{}"
+    let form = "Content-Type: application/x-www-form-urlencoded\r\n"
+    assert read(form, "auth[token]=a+b%20c&x=1&x=2&y[]=3&e=") == r#"{"auth":{"token":"a b c"},"x":["1","2"],"y":["3"],"e":""}"#
+    for broken in ["null", "42", "\"test\"", r#"{"auth":{"token":"private"}"#] { assert read("Content-Type: application/json\r\n", broken) == "400" }
+    assert read("Content-Type: application/json\r\n", "\u{feff}{\"a\":1}") == r#"{"a":1}"#
+}

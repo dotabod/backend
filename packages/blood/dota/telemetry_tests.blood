@@ -1,0 +1,8 @@
+namespace dota
+
+test "reads what Linux reports about a process" {
+    assert cpu_micros("7 (a (b) c) S 1 2 3 4 5 6 7 8 9 10 150 50 0 0") == 2_000_000
+    assert cpu_micros("") == 0
+    let status = "Name:\tdota\nVmRSS:\t    2048 kB\nRssAnon:\t     100 kB\n"
+    assert status_bytes(status, "VmRSS:") == 2_097_152 && status_bytes(status, "RssAnon:") == 102_400 && status_bytes(status, "None:") == 0
+}

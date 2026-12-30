@@ -114,5 +114,3 @@ pub fn App.show_current_record(app: App, token: str) needs { dota.Work } {
     if app.is_online(token) { app.overlay(token, "update-wl", args) }
     if view.streamer.twitch_id.len() > 0 { app.show_record(view.streamer.twitch_id, args) }
 }
-
-priv fn days_json(days: Option<i64>) -> std.json.Value { if days is .Some(count) { count.json() } else { .Null } }

@@ -97,7 +97,9 @@ priv fn App.start_match(app: App, streamer: Streamer, slot: i64) needs { dota.Wo
 /// Both need the match that Redis tracks at this moment. A bet can open between two packets.
 priv fn App.follow_match(app: App, streamer: Streamer, reading: Reading) needs { dota.Work } fails { common.store.Error } {
     let stored = app.store.get_all(["${streamer.token}:matchId", sharing_key(streamer.token)])?
-    app.check(streamer.token, "newdata", try app.load_match_data(streamer, reading, stored[0] ?? "", stored[1] ?? ""))
+    let tracked = stored[0].clone() ?? ""
+    let active = stored[1].clone() ?? ""
+    app.check(streamer.token, "newdata", try app.load_match_data(streamer, reading, tracked, active))
     app.open_bets(streamer, reading, stored[0])?
 }
 
@@ -115,7 +117,7 @@ priv fn App.load_match_data(app: App, streamer: Streamer, reading: Reading, matc
     if !is_due { return }
     let prefix = "$match_id:${streamer.token}"
     let stored = app.store.get_all(["$prefix:steamServerId", "$prefix:lobbyType"])?
-    let server = stored[0] ?? ""
+    let server = stored[0].clone() ?? ""
     // Nothing stores the server while Dotabod does not add streamers as friends.
     if server.len() > 0 && stored[1] is .None && !streamer.is_high_mmr() {
         let request = common.json.object([("match_id", match_id.json()), ("refetchCards", true.json()), ("steam_server_id", server.json()), ("token", streamer.token.json())])

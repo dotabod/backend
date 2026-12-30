@@ -1,0 +1,134 @@
+/// The one port that packets, overlays and the website use. One thread owns every connection, so a
+/// held answer costs a line in a list and no thread.
+namespace dota
+
+priv const PORT: u16 = 5120
+/// Stays under the 5 second timeout that every shipped cfg uses.
+priv const HOLD_NS: u64 = 3_000_000_000
+priv const RESUBSCRIBE_NS: u64 = 300_000_000_000
+priv const SAMPLE_NS: u64 = 1_000_000_000
+/// Seconds between looks for streamers whose Dota stopped sending.
+priv const EXPIRE_EVERY: u64 = 15
+
+/// Timers of this thread.
+priv const HELD_TIMER: u64 = 0
+priv const SECOND_TIMER: u64 = 1
+
+/// An answer that waits. All wait equally long, so the first one in the queue is always due first.
+@derive(Copy)
+priv struct Held { conn: common.web.Conn, due: u64, reply: PacketReply }
+
+/// How to finish an answer that a job works out.
+priv struct Site {
+    held: std.VecDeque<Held>,
+    /// Requests that wait for a job.
+    asking: Map<common.web.Conn, Asker>,
+    members: Members,
+    resubscribed: Map<str, u64>,
+    payload: common.web.Reply,
+    seconds: u64,
+}
+
+/// Serves until the process stops.
+pub fn serve(app: App, move listener: std.os.Fd) needs { dota.Work } fails { std.sys.IoError } {
+    let options = common.web.Options { keep_alive_ms: 5_000, reports_large: true }
+    let hub = common.web.Hub.open(move listener, app.overlays.waker, options)?
+    defer hub.close_all()
+    let sockets = common.sockets.Server.new(common.sockets.Options { ping_interval_ms: 15_000, ping_timeout_ms: 60_000, origins: ALLOWED_ORIGINS.to_vec() })?
+    let site = Site { held: std.VecDeque.new(), asking: Map.new(), members: Members {}, resubscribed: Map.new(), payload: payload_reply(), seconds: 0 }
+    hub.set_timer(.Service, SECOND_TIMER, .Some(std.sys.Clock.now() + SAMPLE_NS))
+    while true {
+        let event = hub.next()?
+        if common.sockets.Server.wants(event) {
+            // A client that left while its answer was held or worked out.
+            if event is .Closed { conn } { let _ = site.asking.remove(conn) }
+            sockets.handle(mut hub, move event)
+        } else {
+            match move event {
+                .Request { conn, request } => site.on_request(app, mut hub, conn, request),
+                .Timer { key, .. } => if key == HELD_TIMER { site.release_held(mut hub) } else { site.on_second(app, mut hub) },
+                _ => (),
+            }
+        }
+        while sockets.next() is .Some(next) { on_socket(app, mut site.members, mut hub, mut sockets, move next) }
+        while app.overlays.outbox.try_recv() is .Ok(message) { site.on_outgoing(app, mut hub, mut sockets, move message) }
+    }
+}
+
+priv fn Site.on_request(mut site: Site, app: App, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request) needs { dota.Work } {
+    let asker = Asker.of(request)
+    match move route_of(request) {
+        .Ready { reply } => hub.reply(conn, asker.finish(move reply)),
+        .Packet { json } => {
+            site.asking.insert(conn, asker)
+            if receive(app, conn, move json) is .Some(answer) { site.answer_packet(mut hub, conn, answer) }
+        },
+        .Payload => hub.reply(conn, asker.finish(site.payload.clone())),
+        .Resubscribe { token } => {
+            if token.len() == 0 { return hub.reply(conn, asker.finish(unknown_user())) }
+            site.asking.insert(conn, asker)
+            app.start(.Base { job: .FindForResubscribe { conn, token } })
+        },
+        .Tooltips { twitch_id } => {
+            site.asking.insert(conn, asker)
+            app.start(.Base { job: .Tooltips { conn, twitch_id } })
+        },
+    }
+}
+
+priv fn Site.answer(mut site: Site, mut hub: common.web.Hub, conn: common.web.Conn, move reply: common.web.Reply) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    if site.asking.remove(conn) is .Some(asker) { hub.reply(conn, asker.finish(move reply)) }
+}
+
+priv fn Site.answer_packet(mut site: Site, mut hub: common.web.Hub, conn: common.web.Conn, reply: PacketReply) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    if !reply.is_held() { return site.answer(mut hub, conn, reply.reply()) }
+    let due = std.sys.Clock.now() + HOLD_NS
+    if site.held.is_empty() { hub.set_timer(.Service, HELD_TIMER, .Some(due)) }
+    site.held.push_back(Held { conn, due, reply })
+}
+
+priv fn Site.release_held(mut site: Site, mut hub: common.web.Hub) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    while true {
+        let next: Option<u64> = if site.held.front() is .Some(first) { .Some(first.due) } else { .None }
+        let due = next ?? return
+        if due > now { return hub.set_timer(.Service, HELD_TIMER, .Some(due)) }
+        if site.held.pop_front() is .Some(held) { site.answer(mut hub, held.conn, held.reply.reply()) }
+    }
+}
+
+/// What Node does with timers that must not wait for anything.
+priv fn Site.on_second(mut site: Site, app: App, mut hub: common.web.Hub) needs { dota.Work } {
+    let now = std.sys.Clock.now()
+    hub.set_timer(.Service, SECOND_TIMER, .Some(now + SAMPLE_NS))
+    app.health.sample(now)
+    app.send_due_lines()
+    site.seconds += 1
+    if site.seconds % EXPIRE_EVERY == 0 {
+        app.expire_packets()
+        site.resubscribed.retain { _, at => now - at < RESUBSCRIBE_NS }
+    }
+}
+
+priv fn Site.on_outgoing(mut site: Site, app: App, mut hub: common.web.Hub, mut sockets: common.sockets.Server, move message: Outgoing) needs { dota.Work } {
+    match move message {
+        .Room { message: one } => sockets.emit_to(mut hub, one.room, one.name, one.args),
+        .Packet { conn, reply } => site.answer_packet(mut hub, conn, reply),
+        .Http { conn, reply } => site.answer(mut hub, conn, move reply),
+        .Resubscribe { conn, token, twitch_id } => {
+            let now = std.sys.Clock.now()
+            let last = site.resubscribed.lookup_str(token)
+            if last is .Some(at) {
+                if now - at < RESUBSCRIBE_NS {
+                    common.log.info("[GSI] Resubscribe request rate limited", common.json.object([("token", token.json())]))
+                    return site.answer(mut hub, conn, too_many_requests((RESUBSCRIBE_NS - (now - at)) / 1_000_000))
+                }
+            }
+            site.resubscribed.insert(token, now)
+            app.events.emit("resubscribe", [twitch_id.json()])
+            site.answer(mut hub, conn, json_reply(200, "{\"status\":\"ok\"}"))
+        },
+        .Joined { socket, token } => admit(app, mut site.members, mut hub, mut sockets, socket, token),
+        .Answer { socket, ack, value } => sockets.answer(mut hub, socket, ack, [value]),
+    }
+}

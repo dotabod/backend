@@ -2,6 +2,8 @@
 namespace dota
 
 pub enum CoreJob {
+    /// A packet of a live stream, with what changed in it. See `App.act_on_packet`.
+    Packet { view: View, events: Vec<Event> },
     /// A change or game event that has a handler.
     Handle { tick: Tick, event: Event },
     /// Says something later, such as a kill streak that may still grow.
@@ -25,6 +27,7 @@ pub enum CoreJob {
 
 pub fn run_core_job(app: App, move job: CoreJob) needs { dota.Work } {
     match move job {
+        .Packet { view, events } => app.act_on_packet(move view, events),
         .Handle { tick, event } => app.handle(tick, event),
         .Say { token, gate, text } => if app.view(token) is .Some(view) { app.say(view.streamer, gate, text) },
         .ThankForRunes { token, value } => app.thank_for_runes(token, value),
@@ -80,8 +83,11 @@ pub fn Core.release(move core: Core) {
     let _ = std.sync.Mutex.into_inner(move memory)
 }
 
-/// How many drafts and how many clips of games are remembered, for the telemetry.
-pub fn Core.remembered(core: Core) -> (u64, u64) { core.memory.with { mut memory => (memory.draft_starts.len(), memory.game_clips.len()) } }
+/// How many matches are remembered, for the telemetry.
+pub fn Core.match_maps(core: Core) -> std.json.Value {
+    let (drafts, clips) = core.memory.with { mut memory => (memory.draft_starts.len(), memory.game_clips.len()) }
+    common.json.object([("draftStart", drafts.json()), ("gameInProgressClip", clips.json())])
+}
 
 @derive(Copy, Eq)
 pub enum Team { Radiant, Dire }
