@@ -101,9 +101,12 @@ const VISION_ENVIRONMENT = {
   TWITCH_USHER_URL: `${FAKES}/usher`,
 }
 
-/** Puts the preload of the Python service in its way. */
+/**
+ * Puts the preload of the Python service in its way. Production runs on ARM, where OpenCV has
+ * no IPP. On x86 IPP changes what the rank reader reads, so it is off here too.
+ */
 const pythonRedirect = () => ({
-  env: { PYTHONPATH: '/opt/compare:/app:/app/src' },
+  env: { OPENCV_IPP: 'disabled', PYTHONPATH: '/opt/compare:/app:/app/src' },
   files: {
     '/opt/compare/sitecustomize.py': readFileSync(new URL('redirect.py', import.meta.url), 'utf-8'),
   },
