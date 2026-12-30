@@ -34,14 +34,25 @@ pub struct Asked<'a> {
 impl App {
     /// Writes a line once viewers have seen what it is about, if the streamer wants it.
     pub fn say(self: &Arc<Self>, streamer: &Streamer, gate: Gate<'_>, text: String) {
-        if !streamer.may_say(gate) {
-            return;
+        if streamer.may_say(gate) {
+            self.say_later(streamer, None, text);
         }
+    }
+
+    /// Like `say`, for a line that is known to be wanted. `command_id` is the command behind it.
+    pub(crate) fn say_later(
+        self: &Arc<Self>,
+        streamer: &Streamer,
+        command_id: Option<&str>,
+        text: String,
+    ) {
         let (app, token) = (Arc::clone(self), streamer.token.clone());
+        let command_id = command_id.map(str::to_owned);
         self.queue.add(streamer.chat_delay(self.config.is_dev), async move {
             // The bot may have been turned off in the meantime.
             if let Some(channel) = app.channels.get(Who::Token(&token)) {
-                app.send(&channel.view().streamer, &text);
+                let asked = Asked { message_id: None, command_id: command_id.as_deref() };
+                app.reply(&channel.view().streamer, asked, &[text]);
             }
         });
     }

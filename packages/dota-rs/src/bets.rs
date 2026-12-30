@@ -545,7 +545,7 @@ impl App {
             current: streamer.mmr,
             new: streamer.mmr + if finished.won { size } else { -size },
             force: false,
-            tell_chat: false,
+            tell_chat: None,
         };
         if let Err(error) = self.update_mmr(change).await {
             let fields = json!({ "error": error.to_string(), "matchId": finished.match_id });

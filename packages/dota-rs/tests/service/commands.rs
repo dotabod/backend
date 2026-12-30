@@ -377,10 +377,18 @@ async fn sets_the_mmr_and_tells_chat() {
     let account = json!({ "id": "s", "mmr": 5000, "steam32Id": 777, "userId": "a" });
     bench.tables.lock().unwrap().insert("steam_accounts", [account]);
     bench.write("m", "mod", "!setmmr 4200").await;
-    let said = bench.said(1).await;
-    assert_eq!(said, [json!(["say", [STREAMER, "Updated MMR to 4200", null]])]);
+    // twitch-chat needs the ID of the command to drop repeated answers.
+    let line = |text: &str| json!(["say", [STREAMER, text, null, "m2", 0]]);
+    assert_eq!(bench.said(1).await, [line("Updated MMR to 4200")]);
     assert_eq!(bench.tables.lock().unwrap().row("steam_accounts", "s")["mmr"], 4200);
     assert_eq!(bench.channel().await.view().streamer.mmr, 4200.0);
+
+    bench.write("m", "mod", "!setmmr 4200").await;
+    let unchanged = bench.said(1).await;
+    assert_eq!(unchanged, [line(text(&unchanged[0]))]);
+    // As much as one match gives, so chat hears it after the stream delay.
+    bench.write("m", "mod", "!setmmr 4225").await;
+    assert_eq!(bench.said(1).await, [line("Updated MMR to 4225")]);
 }
 
 #[tokio::test]

@@ -8,6 +8,7 @@ use serde_json::json;
 
 use crate::accounts::Who;
 use crate::app::App;
+use crate::chat::Asked;
 use crate::error::Error;
 use crate::packet::to_number;
 use crate::record::{PARTY_MMR, SOLO_MMR};
@@ -24,7 +25,8 @@ pub struct MmrChange<'a> {
     pub new: f64,
     /// Also sets the MMR of an uncalibrated account.
     pub force: bool,
-    pub tell_chat: bool,
+    /// Tells chat about it, as an answer to this.
+    pub tell_chat: Option<Asked<'a>>,
 }
 
 impl App {
@@ -87,21 +89,21 @@ impl App {
                 streamer.mmr = mmr;
             }
         });
-        if tell_chat {
-            self.tell_new_mmr(&channel.view().streamer, mmr, current);
+        if let Some(asked) = tell_chat {
+            self.tell_new_mmr(&channel.view().streamer, asked, mmr, current);
         }
         Ok(())
     }
 
-    fn tell_new_mmr(self: &Arc<Self>, streamer: &Streamer, mmr: f64, old: f64) {
+    fn tell_new_mmr(self: &Arc<Self>, streamer: &Streamer, asked: Asked<'_>, mmr: f64, old: f64) {
         let is_wanted = ["mmr-tracker", "tellChatNewMMR"].iter().all(|key| streamer.is_on(key));
-        if !is_wanted || mmr == 0.0 {
+        if !is_wanted || !streamer.may_say(Gate::None) || mmr == 0.0 {
             return;
         }
         let change = mmr - old;
         if change == 0.0 {
             let text = self.t(streamer, "updateMmrNoChange", json!({ "mmr": mmr }));
-            self.say_now(streamer, Gate::None, &text);
+            self.reply(streamer, asked, &[text]);
             return;
         }
         // A change of this size is most likely a match that viewers are still watching.
@@ -113,9 +115,9 @@ impl App {
         });
         let text = self.t(streamer, "updateMmr", options);
         if is_match {
-            self.say(streamer, Gate::None, text);
+            self.say_later(streamer, asked.command_id, text);
         } else {
-            self.say_now(streamer, Gate::None, &text);
+            self.reply(streamer, asked, &[text]);
         }
     }
 }

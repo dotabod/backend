@@ -70,8 +70,13 @@ impl Answers<'_> {
 
     pub fn say(&self, text: String, reply: bool) {
         let text = with_suggestion(text, self.take_suggestion().as_deref());
-        let message_id = self.asked.message_id.filter(|_| reply);
-        self.app.reply(&self.view.streamer, Asked { message_id, ..self.asked }, &[text]);
+        let asked = if reply { self.asked } else { self.unthreaded() };
+        self.app.reply(&self.view.streamer, asked, &[text]);
+    }
+
+    /// For lines that belong to the command, but do not reply to the viewer.
+    pub fn unthreaded(&self) -> Asked<'_> {
+        Asked { message_id: None, ..self.asked }
     }
 
     pub fn take_suggestion(&self) -> Option<String> {
