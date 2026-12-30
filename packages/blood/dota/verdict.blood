@@ -9,7 +9,7 @@ pub struct StoredMatch {
     pub is_party: bool,
     pub lobby_type: Option<i64>,
     pub prediction_id: Option<str>,
-    pub steam_id: Option<u64>,
+    pub steam_id: Option<u32>,
     pub won: Option<bool>,
     pub created_at: str,
     pub updated_at: str,
@@ -128,7 +128,7 @@ priv fn find_team(row: StoredMatch, valve: ValveMatch) -> Option<str> {
     let teams: Vec<u64> = []
     let on_hero: Vec<u64> = []
     for player in valve.players {
-        if row.steam_id is .Some(account) { if player.account_id == account { teams.push(player.team) } }
+        if row.steam_id is .Some(account) { if player.account_id == account.to_u64() { teams.push(player.team) } }
         if hero_id != 0 && player.hero_id == hero_id { on_hero.push(player.team) }
     }
     // Two players on one hero happen in custom modes and identify nobody.

@@ -189,7 +189,7 @@ priv fn Kills.count(kills: Kills, victim: str) -> f64 {
 /// Dota sometimes raises a kill count without listing it as changed. Returns those increases, or
 /// `None` when there are none.
 pub fn Kills.unmarked_increases(mut kills: Kills, reading: Reading, is_dev: bool) -> Option<std.json.Value> {
-    if !reading.is_playing_match(true, is_dev) { return .None }
+    if !reading.is_playing_match(is_dev) { return .None }
     let match_id = reading.text(["map", "matchid"]) ?? ""
     let same_match = if kills.match_id is .Some(last) { last == match_id } else { false }
     let counts: Vec<(str, f64)> = []

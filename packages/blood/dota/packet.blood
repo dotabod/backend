@@ -88,12 +88,20 @@ pub fn Reading.is_arcade(reading: Reading) -> bool {
     reading.has(["map", "customgamename"]) && !reading.text_is(["map", "customgamename"], "")
 }
 
-/// `is_dev` also accepts custom games, so the bot can be tested in a lobby.
-pub fn Reading.is_playing_match(reading: Reading, requires_playing: bool, is_dev: bool) -> bool {
-    if requires_playing && !reading.text_is(["player", "activity"], "playing") { return false }
+/// Not a custom game and not watching. Also true in menus. `is_dev` accepts custom games, so the bot
+/// can be tested in a lobby.
+pub fn Reading.is_own_match(reading: Reading, is_dev: bool) -> bool {
     let arcade = reading.is_arcade()
     (is_dev && arcade) || (!arcade && !reading.is_spectator())
 }
+
+/// Like `is_own_match`, but false in menus.
+pub fn Reading.is_playing_match(reading: Reading, is_dev: bool) -> bool {
+    reading.text_is(["player", "activity"], "playing") && reading.is_own_match(is_dev)
+}
+
+/// Has no values.
+pub fn Reading.empty() -> Reading { Reading { doc: std.json.Doc.new(), changes: std.json.Doc.new() } }
 
 /// Writes a number like JavaScript does. A database column for whole numbers refuses `25.0`.
 pub fn to_number(value: f64) -> std.json.Value {

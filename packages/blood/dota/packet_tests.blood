@@ -4,26 +4,26 @@ fn packet_of(text: str) -> Packet { Packet.new(text.clone()) }
 
 test "recognises an ordinary match" {
     let packet = packet_of(r#"{"map":{"customgamename":""},"player":{"activity":"playing","team_name":"radiant"}}"#)
-    assert packet.read().is_playing_match(true, false)
+    assert packet.read().is_playing_match(false)
 }
 
 test "rejects menus only when playing is required" {
     let packet = packet_of(r#"{"player":{"activity":"menu"}}"#)
-    assert !packet.read().is_playing_match(true, false)
-    assert packet.read().is_playing_match(false, false)
+    assert !packet.read().is_playing_match(false)
+    assert packet.read().is_own_match(false)
 }
 
 test "rejects spectators" {
     let by_name = packet_of(r#"{"player":{"activity":"playing","team_name":"spectator"}}"#)
     let by_teams = packet_of(r#"{"player":{"activity":"playing","team2":{}}}"#)
-    assert !by_name.read().is_playing_match(true, false)
-    assert !by_teams.read().is_playing_match(true, false)
+    assert !by_name.read().is_playing_match(false)
+    assert !by_teams.read().is_playing_match(false)
 }
 
 test "accepts custom games only in development" {
     let packet = packet_of(r#"{"map":{"customgamename":"hero_demo"},"player":{"activity":"playing"}}"#)
-    assert !packet.read().is_playing_match(true, false)
-    assert packet.read().is_playing_match(true, true)
+    assert !packet.read().is_playing_match(false)
+    assert packet.read().is_playing_match(true)
 }
 
 test "follows a path only through objects" {

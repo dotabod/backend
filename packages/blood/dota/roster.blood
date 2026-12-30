@@ -23,7 +23,7 @@ pub enum HeroesStatus { Waiting, Failed }
 @derive(Eq, Show)
 pub struct Player {
     pub slot: Option<u64> = .None,
-    pub account_id: Option<u64> = .None,
+    pub account_id: Option<u32> = .None,
     pub hero_id: Option<u32> = .None,
     pub name: Option<str> = .None,
     pub rank: Option<f64> = .None,
@@ -121,7 +121,7 @@ priv fn from_spectator(reading: Reading) -> Roster {
                 let slot: Option<u64> = if key.starts_with("player") { (try std.num.parse_u64(key[6..])).ok() } else { .None }
                 players.push(Player {
                     account_id: reading.id(["player", team.clone(), key, "accountid"]),
-                    hero_id: if field.value.get("id") is .Some(id) { as_hero(node_id(id)) } else { .None },
+                    hero_id: if field.value.get("id") is .Some(id) { node_id(id) } else { .None },
                     selected: if field.value.get("selected_unit") is .Some(chosen) { chosen.as_bool() == .Some(true) } else { false },
                     slot,
                 })
@@ -143,15 +143,15 @@ priv fn read_game(game: std.json.Value) -> Roster {
     let listed = common.json.items(game.get("players") ?? .Null)
     let players: Vec<Player> = []
     if teams.len() == 0 {
-        for player in listed { players.push(Player { account_id: id_at(player, "accountid"), hero_id: as_hero(id_at(player, "heroid")), name: text_at(player, "player_name") }) }
+        for player in listed { players.push(Player { account_id: id_at(player, "accountid"), hero_id: id_at(player, "heroid"), name: text_at(player, "player_name") }) }
     }
     let complete = teams.len() == 2
     for team in teams {
         for player in common.json.items(team.get("players") ?? .Null) {
             let account_id = id_at(player, "accountid")
-            let hero_id = as_hero(id_at(player, "heroid"))
+            let hero_id = id_at(player, "heroid")
             if hero_id is .None && complete {
-                for other in listed { if id_at(other, "accountid") == account_id { hero_id = as_hero(id_at(other, "heroid")); break } }
+                for other in listed { if id_at(other, "accountid") == account_id { hero_id = id_at(other, "heroid"); break } }
             }
             players.push(Player { account_id, hero_id, slot: if complete { slot_at(player, "playerid") } else { .None } })
         }
@@ -172,7 +172,7 @@ priv fn read_vision(answer: std.json.Value, reading: Reading) -> Roster {
     let own_hero = reading.hero_id()
     let misread = misread_place(heroes, own_hero)
     for at in 0..heroes.len() {
-        let hero_id = if misread == .Some(at) { own_hero } else { as_hero(id_at(heroes[at], "hero_id")) }
+        let hero_id = if misread == .Some(at) { own_hero } else { id_at(heroes[at], "hero_id") }
         let rank: Option<f64> = if heroes[at].get_view("rank") is .Some(rank) { rank.as_f64() } else { .None }
         if hero_id is .Some(_) && hero_id == own_hero {
             players.push(Player { account_id: reading.id(["player", "accountid"]), hero_id, name: reading.text(["player", "name"]), rank, slot: reading.slot(["player", "id"]) })
@@ -192,7 +192,7 @@ priv fn misread_place(heroes: Vec<std.json.Value>, own_hero: Option<u32>) -> Opt
     let lowest: f64 = 0.0
     let place: Option<u64> = .None
     for at in 0..heroes.len() {
-        let hero_id = as_hero(id_at(heroes[at], "hero_id"))
+        let hero_id = id_at(heroes[at], "hero_id")
         if hero_id == own_hero { return .None }
         if hero_id is .None { unknown += 1 }
         let score = if heroes[at].get_view("match_score") is .Some(score) { score.as_f64() ?? 1.0 } else { 1.0 }
@@ -207,8 +207,8 @@ priv fn from_own_packet(reading: Reading) -> Roster {
 }
 
 /// Zero and negative IDs mean "none".
-priv fn as_id(number: Option<f64>) -> Option<u64> {
-    if number is .Some(id) { if id >= 1.0 && id <= 4_294_967_295.0 { return .Some(id.to_u64()) } }
+priv fn as_id(number: Option<f64>) -> Option<u32> {
+    if number is .Some(id) { if id >= 1.0 && id <= 4_294_967_295.0 { return .Some(id.to_u32()) } }
     .None
 }
 
@@ -226,17 +226,15 @@ priv fn number_in_node(node: std.json.DocNode) -> Option<f64> {
     if node.as_str() is .Some(text) { (try std.num.parse_f64(text)).ok() } else { node.as_f64() }
 }
 
-priv fn node_id(node: std.json.DocNode) -> Option<u64> { as_id(number_in_node(node)) }
-
-priv fn as_hero(id: Option<u64>) -> Option<u32> { if id is .Some(hero) { .Some(hero.to_u32()) } else { .None } }
+priv fn node_id(node: std.json.DocNode) -> Option<u32> { as_id(number_in_node(node)) }
 
 /// An ID in a packet. Zero and negative ones are `None`.
-pub fn Reading.id(reading: Reading, path: [str]) -> Option<u64> { reading.find<u64>(path) { node => node_id(node) } }
+pub fn Reading.id(reading: Reading, path: [str]) -> Option<u32> { reading.find<u32>(path) { node => node_id(node) } }
 
 priv fn Reading.slot(reading: Reading, path: [str]) -> Option<u64> { reading.find<u64>(path) { node => as_slot(number_in_node(node)) } }
 
 /// An ID in a stored document. Zero and negative ones are `None`.
-pub fn id_at(value: std.json.Value, key: str) -> Option<u64> {
+pub fn id_at(value: std.json.Value, key: str) -> Option<u32> {
     if value.get_view(key) is .Some(field) { as_id(number_in(field)) } else { .None }
 }
 

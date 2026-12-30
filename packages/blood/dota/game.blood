@@ -5,11 +5,11 @@ namespace dota
 /// A Steam account that belongs to another user, and when that was last checked. Times here are
 /// those of `std.sys.Clock.now`.
 @derive(Copy)
-pub struct MultiAccount { pub steam_id: u64, pub checked_at: u64 }
+pub struct MultiAccount { pub steam_id: u32, pub checked_at: u64 }
 
 /// A medal on its way to the overlay.
 @derive(Copy)
-pub struct MedalRequest { pub number: u64, pub steam_id: Option<u64>, pub mmr: f64, pub refresh_at: u64 }
+pub struct MedalRequest { pub number: u64, pub steam_id: Option<u32>, pub mmr: f64, pub refresh_at: u64 }
 
 /// A line of in-game chat that waits for the translator.
 pub struct Spoken { pub player_id: i64, pub text: str }
@@ -22,7 +22,7 @@ pub struct Game {
     /// A Steam account is being looked up or stored.
     pub linking: bool = false,
     /// Accounts that chat was warned about, and when.
-    pub sharing_told: Vec<(u64, u64)> = [],
+    pub sharing_told: Vec<(u32, u64)> = [],
     /// The last medal sent to the overlay.
     pub medal: Option<MedalRequest> = .None,
     /// What the overlay hides. The outer `None` means that it was not told yet, the inner one that
@@ -63,6 +63,8 @@ pub struct Game {
     pub feature_told: bool = false,
 }
 
+pub fn Game.new() -> Game { Game {} }
+
 /// Forgets what Redis holds, so that it is read again.
 pub fn Game.forget_stored(mut game: Game) {
     game.hero_slot = .None
@@ -92,7 +94,7 @@ pub fn Game.reset(mut game: Game) -> Vec<common.work.Timer> {
 }
 
 /// Whether the medal for this account was not requested lately.
-pub fn Game.medal_is_due(game: Game, steam_id: u64, mmr: f64, now: u64) -> bool {
+pub fn Game.medal_is_due(game: Game, steam_id: u32, mmr: f64, now: u64) -> bool {
     let .Some(last) = game.medal else { return true }
     last.steam_id != .Some(steam_id) || last.mmr != mmr || now >= last.refresh_at
 }
