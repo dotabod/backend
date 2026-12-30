@@ -1,0 +1,17 @@
+[package]
+name = "dotabod-vision"
+description = "Reads Dota rosters from video frames"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dotabod-common.workspace = true
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
