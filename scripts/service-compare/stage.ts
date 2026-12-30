@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Fakes } from './fakes/index.js'
 import type { Json, Row } from './json.js'
+import type { Socket } from './library-types.js'
 import { connectSocket } from './packages.js'
 import type { World } from './world.js'
 
@@ -103,7 +104,7 @@ export class Stage {
     name: string,
     port: number,
     { auth = {}, only }: { auth?: Record<string, string>; only?: string } = {}
-  ) {
+  ): Promise<Socket> {
     const socket = connectSocket(`http://${this.world.host}:${port}`, {
       auth,
       forceNew: true,

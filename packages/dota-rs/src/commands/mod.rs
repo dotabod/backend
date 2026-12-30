@@ -26,4 +26,4 @@ pub mod song;
 pub mod suggest;
 pub mod table;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
