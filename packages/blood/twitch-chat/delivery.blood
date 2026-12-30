@@ -1,0 +1,261 @@
+/// Sends chat messages. Port of `handle-chat.ts`, `socket-chat.ts` and `disable-cache.ts`.
+namespace twitch_chat
+
+priv const TIMEOUT_MS: u64 = 15_000
+priv const DEDUPE_MS: i64 = 5_000
+priv const DISABLED_MS: i64 = 30_000
+priv const SKIPPED: str = "Twitch chat delivery skipped"
+/// Codes that keep the bot silent in a channel until the streamer changes something. Every other code
+/// affects one message or clears on its own, so disabling for it would leave the streamer disabled for
+/// a reason that no longer applies.
+priv const BLOCKING: [str; 5] = ["banned_phone_alias", "emote_only_mode", "followers_only_mode", "subs_only_mode", "user_warned"]
+
+priv fn log_skipped(reason: str) needs { std.sys.Clock, std.sys.Stdio } { common.log.info(SKIPPED, common.json.object([("reason", reason.json())])) }
+
+/// Tells replies apart. The queue and the sender must agree on it.
+priv fn Say.key(say: Say) -> str { "${say.command}\n${say.part}\n${say.broadcaster}\n${say.reply_to}\n${fit(say.text)}" }
+
+/// Queues a message. Parts of one answer wait for each other, and nothing else does.
+pub fn enqueue(app: App, move say: Say) needs { std.sys.Clock, std.sys.Stdio } {
+    let now = common.time.now_ms()
+    let part = say.key()
+    let skipped: str = app.state.with { mut state =>
+        // Without a command, each message has a queue of its own.
+        let queue = if say.command.len() > 0 { "${say.broadcaster}\n${say.command}" } else { state.reservations += 1; "\n${state.reservations}" }
+        // A copy is dropped when it arrives. Waiting for its turn would send it again if the first one
+        // failed, also after a status 429.
+        if say.command.len() > 0 && now - (state.sent.lookup(part) ?? now - DEDUPE_MS) < DEDUPE_MS { return "reply_already_sent" }
+        if state.queues.index_of_str_opt(queue) is .Some(at) {
+            let known = false
+            state.queues.with_value_mut(at) { mut held =>
+                known = held.parts.contains(part)
+                if !known {
+                    held.parts.push(part.clone())
+                    held.waiting.push_back(say.clone())
+                }
+            }
+            return if known { "reply_in_flight" } else { "" }
+        }
+        let waiting = std.VecDeque.new<Say>()
+        waiting.push_back(say.clone())
+        state.queues.insert(queue.clone(), Queue { parts: [part.clone()], waiting })
+        app.pool.start(.Deliver { queue })
+        ""
+    }
+    if skipped.len() > 0 { log_skipped(skipped) }
+}
+
+/// Sends everything in a queue and removes it.
+pub fn work_off(app: App, queue: str) needs { common.Work } {
+    while true {
+        let next: Option<Say> = app.state.with { mut state =>
+            let at = state.queues.index_of_str_opt(queue) ?? return .None
+            let found: Option<Say> = .None
+            state.queues.with_value_mut(at) { mut held => found = held.waiting.pop_front() }
+            if found is .None { let _ = state.queues.remove(queue) }
+            found
+        }
+        let .Some(say) = next else { return }
+        deliver(app, say)
+        let part = say.key()
+        app.state.with { mut state =>
+            if state.queues.index_of_str_opt(queue) is .Some(at) {
+                state.queues.with_value_mut(at) { mut held => held.parts.retain { one => one != part } }
+            }
+        }
+    }
+}
+
+priv fn deliver(app: App, say: Say) needs { common.Work } {
+    if app.twitch.bot_is_banned() { return log_skipped("bot_banned") }
+    let code = send(app, say)
+    for blocking in BLOCKING { if blocking == code { disable_user(app, say.broadcaster, code) } }
+}
+
+priv fn is_being_disabled(app: App, broadcaster: str) -> bool needs { std.sys.Clock } {
+    let now = common.time.now_ms()
+    app.state.with { mut state =>
+        let found = false
+        state.disabled.for_each { key, reserved => if key.2 == broadcaster && now - reserved.at_ms < DISABLED_MS { found = true } }
+        found
+    }
+}
+
+/// dota asks for this when a streamer turns the bot on again.
+pub fn clear_disabled(app: App, user_id: str) needs { std.sys.Clock, std.sys.Stdio } {
+    let cleared = app.state.with { mut state =>
+        let keys = [key.clone() for key in state.disabled.keys_view() if key.0 == user_id]
+        for key in keys { let _ = state.disabled.remove(key) }
+        keys.len()
+    }
+    if cleared > 0 { common.log.info("[DISABLE_CACHE] Cleared cache for user", common.json.object([("clearedKeys", cleared.json()), ("userId", user_id.json())])) }
+}
+
+/// Sends a message unless it is a copy of one that is on its way or was just sent. Returns the code of
+/// the reason if it was not delivered, or an empty text.
+pub fn send(app: App, say: Say) -> str needs { common.Work } {
+    if is_being_disabled(app, say.broadcaster) { return skip_disabled(0) }
+    // Messages without a reply or a command can be separate events with the same text.
+    if say.reply_to.len() == 0 && say.command.len() == 0 { return post_message(app, say) }
+    let key = say.key()
+    let now = common.time.now_ms()
+    let skipped: str = app.state.with { mut state =>
+        if state.pending.contains(key) { return "reply_in_flight" }
+        if now - (state.sent.lookup(key) ?? now - DEDUPE_MS) < DEDUPE_MS { return "reply_already_sent" }
+        let _ = state.pending.insert(key.clone())
+        ""
+    }
+    if skipped.len() > 0 {
+        log_skipped(skipped)
+        return "duplicate_message"
+    }
+    let code = post_message(app, say)
+    let done = common.time.now_ms()
+    app.state.with { mut state =>
+        let _ = state.pending.remove(key)
+        if code.len() == 0 { state.sent.insert(key.clone(), done) }
+    }
+    code
+}
+
+priv fn skip_disabled(attempts: u64) -> str needs { std.sys.Clock, std.sys.Stdio } {
+    common.log.info(SKIPPED, common.json.object([("attempts", attempts.json()), ("reason", "user_being_disabled".json())]))
+    "user_being_disabled"
+}
+
+priv struct Details { attempts: u64 = 0, input_len: u64, message_len: u64, stage: str = "headers", threaded: bool, status: u16 = 0 }
+
+priv fn Details.fields(details: Details) -> Vec<(str, std.json.Value)> {
+    let fields: Vec<(str, std.json.Value)> = [
+        ("attempts", details.attempts.json()), ("input_length", details.input_len.json()), ("message_length", details.message_len.json()),
+        ("stage", details.stage.json()), ("threaded", details.threaded.json()),
+    ]
+    if details.status > 0 { fields.push(("http_status", details.status.to_u64().json())) }
+    fields
+}
+
+priv fn post_message(app: App, say: Say) -> str needs { common.Work } {
+    let message = fit(say.text)
+    let details = Details { input_len: common.text.len(say.text), message_len: common.text.len(message), threaded: say.reply_to.len() > 0 }
+    try {
+        let _ = app.twitch.app_token(TIMEOUT_MS)?
+        if is_being_disabled(app, say.broadcaster) { return skip_disabled(0) }
+        let code = post_once(app, say, message, mut details)?
+        if code == "msg_duplicate" {
+            // Another message can disable the channel while this one is on its way.
+            if is_being_disabled(app, say.broadcaster) { return skip_disabled(details.attempts) }
+            code = post_once(app, say, distinct(say.text), mut details)?
+        }
+        if code.len() > 0 {
+            let fields = details.fields()
+            fields.push(("reason", (if is_plain_code(code) { code } else { "unknown" }).json()))
+            common.log.warn("Twitch chat delivery rejected", common.json.object(fields))
+        } else if details.attempts > 1 || details.input_len > LIMIT {
+            common.log.info("Twitch chat delivered after fitting or retry", common.json.object(details.fields()))
+        }
+        code
+    } catch {
+        error => {
+            // The error itself can hold parts of the message.
+            let late = "$error".ends_with("timed out")
+            common.log.error(if late { "Twitch chat delivery timed out" } else { "Twitch chat delivery failed" }, common.json.object(details.fields()))
+            "send_error"
+        },
+    }
+}
+
+/// Such as `slow_mode`. Anything else could be text from Twitch.
+priv fn is_plain_code(code: str) -> bool {
+    if code.len() == 0 || code.len() > 64 || code.byte(0) < 'a' || code.byte(0) > 'z' { return false }
+    for at in 0..code.len() {
+        let byte = code.byte(at)
+        if !((byte >= 'a' && byte <= 'z') || (byte >= '0' && byte <= '9') || byte == '_') { return false }
+    }
+    true
+}
+
+priv fn post_once(app: App, say: Say, message: str, mut details: Details) -> str needs { http.Client, std.sys.Clock } fails { common.twitch.Error } {
+    details.attempts += 1
+    details.message_len = common.text.len(message)
+    details.stage = "request"
+    details.status = 0
+    let answer = app.twitch.send_message(say.broadcaster, message, say.reply_to, TIMEOUT_MS)?
+    details.stage = "response"
+    details.status = answer.status
+    if !answer.is_success() { return if answer.status == 429 { "rate_limited" } else { "send_error" } }
+    let parsed = std.json.Value.parse(answer.body) ?? fail common.twitch.Error.Unreadable { path: "chat/messages" }
+    read_outcome(parsed)
+}
+
+/// Why Twitch did not deliver a message, or an empty text if it did.
+priv fn read_outcome(answer: std.json.Value) -> str {
+    let first = (answer.get("data") ?? .Null).at(0) ?? .Null
+    let .Some(sent) = common.json.at(first, ["is_sent"]).as_bool() else { return "invalid_response" }
+    if sent { return if common.text.trim(common.json.text(first, "message_id")).len() > 0 { "" } else { "invalid_response" } }
+    let code = common.json.at(first, ["drop_reason", "code"]).as_str() ?? ""
+    if code.len() > 0 { code } else { "invalid_response" }
+}
+
+priv fn disable_user(app: App, broadcaster: str, code: str) needs { common.Work } {
+    let query = [("select", "userId"), ("providerAccountId", "eq.$broadcaster")]
+    let account = (try app.db.single("accounts", query)).ok() ?? .Null
+    let user_id = common.json.text(account, "userId")
+    if user_id.len() == 0 {
+        common.log.error("Cannot disable chat after blocking rejection: no user found", common.json.object([("dropReasonCode", code.json())]))
+        return
+    }
+    let key = (user_id.clone(), code.clone(), broadcaster.clone())
+    let now = common.time.now_ms()
+    let (reserved, is_new) = app.state.with { mut state =>
+        if state.disabled.lookup(key) is .Some(known) { if now - known.at_ms < DISABLED_MS { return (known, false) } }
+        state.reservations += 1
+        let reserved = Reserved { at_ms: now, number: state.reservations }
+        state.disabled.insert(key.clone(), reserved)
+        (reserved, true)
+    }
+    if !is_new {
+        let at = common.time.iso(std.time.Timestamp { ns: reserved.at_ms * 1_000_000 })
+        common.log.info("[DISABLE_CACHE] Skipping duplicate disable call", common.json.object([("cachedAt", at.json()), ("dropReason", code.json())]))
+        return
+    }
+    // Only the code is stored. Twitch's own text can repeat the message.
+    let description = code.replace("_", " ")
+    let fields: Vec<(str, std.json.Value)> = [("drop_reason", code.json()), ("drop_reason_message", description.json())]
+    match code {
+        "followers_only_mode" => {
+            fields.push(("additional_info", "Bot is not a moderator and channel has followers-only mode enabled".json()))
+            fields.push(("permission_required", "moderator".json()))
+        },
+        "user_warned" => {
+            fields.push(("additional_info", "Bot account is currently warned and cannot send messages until warning is acknowledged".json()))
+            fields.push(("warning_status", "active".json()))
+        },
+        _ => fields.push(("additional_info", "Chat message blocked due to: $description".json())),
+    }
+    let done = common.disable.disable(app.db, user_id, .ChatPermissionDenied, common.json.object(fields))
+    let about = common.json.object([("dropReasonCode", code.json())])
+    // Turning the bot on and off again may have made another reservation since.
+    let mine = app.state.with { mut state =>
+        let mine = if state.disabled.lookup(key) is .Some(held) { held.number == reserved.number } else { false }
+        if mine && !done { let _ = state.disabled.remove(key) }
+        mine
+    }
+    if !done {
+        common.log.error("Could not confirm chat disable after blocking rejection", about)
+    } else if mine {
+        common.log.info("Disabled chat after blocking rejection", about)
+    }
+}
+
+/// Forgets what no longer matters. Called every 30 seconds.
+pub fn forget_old(app: App) needs { std.sys.Clock } {
+    let now = common.time.now_ms()
+    app.state.with { mut state =>
+        let sent = [key.clone() for key in state.sent.keys_view() if now - (state.sent.lookup(key) ?? now) > DEDUPE_MS]
+        for key in sent { let _ = state.sent.remove(key) }
+        let disabled = [key.clone() for key in state.disabled.keys_view() if now - (state.disabled.lookup(key) ?? Reserved { at_ms: now, number: 0 }).at_ms >= DISABLED_MS]
+        for key in disabled { let _ = state.disabled.remove(key) }
+        let revoked = [key.clone() for key in state.revocations.keys_view() if now - (state.revocations.lookup(key) ?? now) > REVOCATION_MS]
+        for key in revoked { let _ = state.revocations.remove(key) }
+    }
+}

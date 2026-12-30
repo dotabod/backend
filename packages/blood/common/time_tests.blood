@@ -1,0 +1,35 @@
+namespace common.time
+
+test "a time keeps its leading zeros" {
+    assert iso(std.time.Timestamp { ns: 1_798_623_566_005_000_000 }) == "2026-12-30T09:39:26.005Z"
+    assert iso(std.time.Timestamp { ns: -1_000_000 }) == "1969-12-31T23:59:59.999Z"
+}
+
+test "reads times with and without a zone" {
+    for text in ["2026-05-20T01:02:03.4Z", "2026-05-20T03:02:03.4+02:00", "2026-05-20T01:02:03.4"] {
+        let .Some(at) = parse(text) else { assert false; return }
+        assert iso(at) == "2026-05-20T01:02:03.400Z"
+    }
+    assert parse("yesterday") is .None
+}
+
+/// How many milliseconds after the start each of two ticks came, if the work before them took `work_ms`.
+priv fn ticks(work_ms: i64) -> (u64, u64) needs { std.sys.Clock, std.tasks.Tasks } {
+    let began = std.sys.Clock.now()
+    let interval = Interval.new(100)
+    std.tasks.sleep(std.time.millis(work_ms)) ?? ()
+    let _ = interval.wait()
+    let first = std.sys.Clock.now()
+    let _ = interval.wait()
+    ((first - began) / 1_000_000, (std.sys.Clock.now() - began) / 1_000_000)
+}
+
+test "an interval counts from its start and skips missed ticks" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let (first, second) = ticks(60)
+        assert first >= 100 && first < 160
+        assert second >= 200
+        let (late, _) = ticks(250)
+        assert late >= 300
+    }
+}

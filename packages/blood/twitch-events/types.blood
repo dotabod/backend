@@ -1,0 +1,45 @@
+/// The EventSub types that Twitch may list. Elsewhere a type is its place in this list.
+namespace twitch_events
+
+/// What every channel gets, the critical ones first, and then the types that are only recognized.
+pub const TYPES: [str; 77] = [
+    "channel.chat.message", "stream.offline", "stream.online",
+    "user.update", "channel.prediction.begin", "channel.prediction.progress",
+    "channel.prediction.lock", "channel.prediction.end", "channel.poll.begin",
+    "channel.poll.progress", "channel.poll.end", "automod.message.hold",
+    "automod.message.update", "automod.settings.update", "automod.terms.update",
+    "channel.ad_break.begin", "channel.ban", "channel.channel_points_automatic_reward_redemption.add",
+    "channel.channel_points_custom_reward.add", "channel.channel_points_custom_reward.remove", "channel.channel_points_custom_reward.update",
+    "channel.channel_points_custom_reward_redemption.add", "channel.channel_points_custom_reward_redemption.update", "channel.charity_campaign.donate",
+    "channel.charity_campaign.progress", "channel.charity_campaign.start", "channel.charity_campaign.stop",
+    "channel.chat.clear", "channel.chat.clear_user_messages", "channel.chat.message_delete",
+    "channel.chat.notification", "channel.chat.user_message_hold", "channel.chat.user_message_update",
+    "channel.chat_settings.update", "channel.cheer", "channel.follow",
+    "channel.goal.begin", "channel.goal.end", "channel.goal.progress",
+    "channel.guest_star_guest.update", "channel.guest_star_session.begin", "channel.guest_star_session.end",
+    "channel.guest_star_settings.update", "channel.hype_train.begin", "channel.hype_train.end",
+    "channel.hype_train.progress", "channel.moderate", "channel.moderator.add",
+    "channel.moderator.remove", "channel.raid", "channel.shared_chat.begin",
+    "channel.shared_chat.end", "channel.shared_chat.update", "channel.shield_mode.begin",
+    "channel.shield_mode.end", "channel.shoutout.create", "channel.shoutout.receive",
+    "channel.subscribe", "channel.subscription.end", "channel.subscription.gift",
+    "channel.subscription.message", "channel.suspicious_user.message", "channel.suspicious_user.update",
+    "channel.unban", "channel.unban_request.create", "channel.unban_request.resolve",
+    "channel.update", "channel.vip.add", "channel.vip.remove",
+    "channel.warning.acknowledge", "channel.warning.send", "conduit.shard.disabled",
+    "drop.entitlement.grant", "extension.bits_transaction.create", "user.authorization.grant",
+    "user.authorization.revoke", "user.whisper.message",
+]
+
+pub const REQUIRED: u64 = 11
+/// Without these the bot does not work in a channel.
+pub const CRITICAL: u64 = 4
+pub const CHAT: u64 = 0
+pub const OFFLINE: u64 = 1
+pub const ONLINE: u64 = 2
+pub const USER_UPDATE: u64 = 3
+
+pub fn type_index(name: str) -> Option<u64> {
+    for at in 0..TYPES.len() { if TYPES[at] == name { return .Some(at) } }
+    .None
+}

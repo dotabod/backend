@@ -1,0 +1,73 @@
+/// Fits replies into Twitch's limit. Port of the text rules in `handle-chat.ts`.
+namespace twitch_chat
+
+/// Twitch counts UTF-16 units.
+pub const LIMIT: u64 = 500
+/// Twitch drops a message that equals the last one. This makes it different but looks the same.
+priv const DISAMBIGUATOR: str = " \u{34f}"
+priv const HINT: str = " · Also try !"
+
+priv fn is_word(unit: u16) -> bool {
+    let code = unit.to_u32()
+    (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 95
+}
+priv fn is_letter(unit: u16) -> bool { is_word(unit) && unit > 57 && unit != 95 }
+priv fn is(unit: u16, wanted: u8) -> bool { unit == wanted.to_u16() }
+
+/// Where a hint such as ` · Also try !commands` at the end starts, or the length without one.
+priv fn hint_start(text: [u16]) -> u64 {
+    let hint = common.text.units(HINT)
+    let at = text.len()
+    while at > 0 && (is_word(text[at - 1]) || is(text[at - 1], '-')) { at -= 1 }
+    if at == text.len() || at < hint.len() { return text.len() }
+    let start = at - hint.len()
+    for i in 0..hint.len() { if text[start + i] != hint[i] { return text.len() } }
+    start
+}
+
+/// Whether the text after the last space is an address, with or without `https://`.
+priv fn is_link(text: [u16]) -> bool {
+    for unit in text { if common.text.is_space(unit) { return false } }
+    let lower = std.text.ascii_lower_str(common.text.from_units(text))
+    for scheme in ["http://", "https://"] { if lower.starts_with(scheme) { return lower.len() > scheme.len() } }
+    let end: u64 = 0
+    let dot: u64 = 0
+    while end < text.len() && !is(text[end], '/') && !is(text[end], '?') && !is(text[end], '#') {
+        if is(text[end], '.') { dot = end } else if !is_word(text[end]) && !is(text[end], '-') { return false }
+        end += 1
+    }
+    if dot == 0 || end < dot + 3 { return false }
+    for i in dot + 1..end { if !is_letter(text[i]) { return false } }
+    true
+}
+
+/// Where a link at the end starts, with the space and the mark before it, or the length without one.
+priv fn link_start(text: [u16]) -> u64 {
+    let at = text.len()
+    while at > 0 && !is(text[at - 1], ' ') { at -= 1 }
+    if at == 0 || at == text.len() || !is_link(text[at..]) { return text.len() }
+    let marked = at >= 3 && is(text[at - 3], ' ') && (text[at - 2] == 0xb7 || text[at - 2] == 0x2192)
+    if marked { at - 3 } else { at - 1 }
+}
+
+/// Shortens a message to `limit` units but keeps a link at its end.
+pub fn fit(message: str, limit: u64 = LIMIT) -> str {
+    // A text never has more units than bytes.
+    if message.len() <= limit { return message.clone() }
+    let all = common.text.units(message)
+    if all.len() <= limit { return message.clone() }
+    // Older callers can append a command suggestion even when it does not fit.
+    let answer = hint_start(all)
+    if answer <= limit { return common.text.from_units(all.view_of()[0..answer]) }
+    let link = link_start(all.view_of()[0..answer])
+    let link_len = answer - link
+    let suffix_len = if link_len > 0 && link_len + all.len() - answer < limit { all.len() - link } else { link_len }
+    if suffix_len >= limit { suffix_len = 0 }
+    let end = limit - suffix_len - 1
+    // Do not cut a character in two.
+    if end > 0 && std.utf16.is_high_surrogate(all[end - 1]) { end -= 1 }
+    let tail = if suffix_len > 0 { common.text.from_units(all.view_of()[link..link + suffix_len]) } else { "" }
+    "${common.text.from_units(all.view_of()[0..end])}…$tail"
+}
+
+pub fn distinct(message: str) -> str { "${fit(message, LIMIT - 2)}$DISAMBIGUATOR" }

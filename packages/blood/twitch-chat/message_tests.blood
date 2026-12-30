@@ -1,0 +1,29 @@
+namespace twitch_chat
+
+priv fn repeat(text: str, count: u64) -> str {
+    let out = ""
+    for _ in 0..count { out.push(text) }
+    out
+}
+
+test "keeps a link and its mark when shortening" {
+    let long = repeat("a", 600)
+    let short = fit("$long · dotabod.com/x")
+    assert common.text.len(short) == 500
+    assert short.ends_with("a… · dotabod.com/x")
+    assert fit("$long https://a.b/c?d").ends_with("… https://a.b/c?d")
+    assert fit("$long end.").ends_with("a…")
+}
+
+test "drops a hint that does not fit" {
+    let answer = repeat("b", 490)
+    assert fit("$answer · Also try !commands") == answer
+    assert fit("${repeat("b", 600)} dota.gg · Also try !mmr").ends_with("… dota.gg · Also try !mmr")
+}
+
+test "never cuts a character in two" {
+    let short = fit(repeat("😀", 300))
+    assert common.text.len(short) == 499
+    assert short == "${repeat("😀", 249)}…"
+    assert common.text.len(distinct(repeat("c", 600))) == 500
+}

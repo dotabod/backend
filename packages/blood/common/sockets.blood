@@ -1,0 +1,528 @@
+/// A Socket.IO 5 server over Engine.IO 4, for the real JavaScript clients: websocket and long
+/// polling, the upgrade between them, rooms, acknowledgements and pings. Only the default
+/// namespace and JSON messages, which is all that Dotabod uses.
+///
+/// `Server` sits between a `common.web.Hub` and the service. The service passes every hub event to
+/// `Server.handle` and acts on what `Server.next` returns.
+namespace common.sockets
+
+priv const PATH: str = "/socket.io/"
+
+pub struct Options {
+    pub ping_interval_ms: u64 = 25_000,
+    pub ping_timeout_ms: u64 = 20_000,
+    /// How long a client may take to join after it connected.
+    pub connect_timeout_ms: u64 = 45_000,
+    pub max_payload: u64 = 1_000_000,
+    /// The sites that may connect from a browser. Empty allows all of them.
+    pub origins: Vec<str> = [],
+}
+
+/// One client. It stays unique after the client leaves, so late messages are dropped.
+@derive(Copy, Eq, Show, Hash)
+pub struct Socket { priv slot: u32, priv gen: u32 }
+
+pub enum Event {
+    /// A client wants to join. Answer with `Server.accept` or `Server.refuse`, now or later.
+    Joining { socket: Socket, auth: std.json.Value },
+    /// `ack` is set when the client waits for an answer, to pass to `Server.answer`.
+    Message { socket: Socket, name: str, args: Vec<std.json.Value>, ack: Option<u64> },
+    /// A client that had joined left.
+    Left { socket: Socket, id: str, reason: str },
+}
+
+@derive(Copy, Eq)
+priv enum Stage { Free, Connected, Joining, Joined }
+
+priv struct Session {
+    gen: u32,
+    stage: Stage = .Free,
+    sid: str = "",
+    id: str = "",
+    rooms: Vec<str> = [],
+    /// The websocket, once there is one.
+    link: Option<common.web.Conn> = .None,
+    /// A websocket that is being tried out while polling continues.
+    probe: Option<common.web.Conn> = .None,
+    /// The poll that waits for something to send, and the site it came from.
+    poll: Option<common.web.Conn> = .None,
+    poll_origin: Option<str> = .None,
+    /// Packets that wait for the next poll.
+    waiting: Vec<str> = [],
+    /// A ping was sent and nothing has come back yet.
+    pinged: bool = false,
+}
+
+pub struct Server {
+    priv options: Options,
+    priv sessions: Vec<Session>,
+    priv free: Vec<u64>,
+    priv by_sid: std.SecureMap<str, u64>,
+    /// Which session each connection belongs to.
+    priv by_conn: Map<common.web.Conn, u64>,
+    priv rooms: std.SecureMap<str, Vec<u64>>,
+    priv events: std.VecDeque<Event>,
+    priv joined: u64,
+}
+
+pub fn Server.new(options: Options) -> Server needs { std.sys.Random } fails { std.sys.IoError } {
+    Server {
+        options: options.clone(),
+        sessions: [],
+        free: [],
+        by_sid: std.SecureMap.new()?,
+        by_conn: Map.new(),
+        rooms: std.SecureMap.new()?,
+        events: std.VecDeque.new(),
+        joined: 0,
+    }
+}
+
+/// How many clients have joined.
+pub fn Server.len(server: Server) -> u64 { server.joined }
+
+/// How many clients are in `room`.
+pub fn Server.room_len(server: Server, room: str) -> u64 {
+    if server.rooms.get_view(room) is .Some(members) { members.len() } else { 0 }
+}
+
+/// The ID that the client knows itself by.
+pub fn Server.id(server: Server, socket: Socket) -> str {
+    if server.is_open(socket) { server.sessions[socket.slot.to_u64()].id.clone() } else { "" }
+}
+
+/// Whether this event is for Socket.IO. The service answers the other requests itself.
+pub fn Server.wants(event: common.web.Event) -> bool {
+    match event {
+        .Request { request, .. } => request.path() == PATH || request.path() == "/socket.io",
+        .Message { .. } | .Closed { .. } => true,
+        .Timer { owner, .. } => owner == .Sockets,
+        .Woken => false,
+    }
+}
+
+pub fn Server.next(mut server: Server) -> Option<Event> { server.events.pop_front() }
+
+/// Handles an event that `Server.wants`.
+pub fn Server.handle(mut server: Server, mut hub: common.web.Hub, move event: common.web.Event)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random }
+{
+    match move event {
+        .Request { conn, request } => server.on_request(mut hub, conn, request),
+        .Message { conn, text } => if server.by_conn.lookup(conn) is .Some(slot) {
+            if server.sessions[slot].probe == .Some(conn) { server.on_probe(mut hub, slot, text) } else { server.on_packet(mut hub, slot, text) }
+        },
+        .Closed { conn } => if server.by_conn.remove(conn) is .Some(slot) {
+            if server.sessions[slot].probe == .Some(conn) { server.sessions[slot].probe = .None } else { server.close_session(mut hub, slot, "transport close") }
+        },
+        .Timer { key, .. } => server.on_timer(mut hub, key / 3, key % 3),
+        .Woken => (),
+    }
+}
+
+/// Lets a client in. Its messages arrive from now on.
+pub fn Server.accept(mut server: Server, mut hub: common.web.Hub, socket: Socket)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random }
+{
+    let slot = socket.slot.to_u64()
+    if !server.is_open(socket) || server.sessions[slot].stage != .Joining { return }
+    server.sessions[slot].stage = .Joined
+    server.sessions[slot].id = common.random.id()
+    server.joined += 1
+    hub.set_timer(.Sockets, slot * 3 + JOIN_TIMER, .None)
+    server.push(mut hub, slot, "40{\"sid\":\"${server.sessions[slot].id}\"}")
+}
+
+/// Turns a client away. It sees `reason` as its connection error.
+pub fn Server.refuse(mut server: Server, mut hub: common.web.Hub, socket: Socket, reason: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let slot = socket.slot.to_u64()
+    if !server.is_open(socket) || server.sessions[slot].stage != .Joining { return }
+    server.sessions[slot].stage = .Connected
+    server.push(mut hub, slot, "44{\"message\":${std.json.encode<str>(reason)}}")
+}
+
+pub fn Server.join(mut server: Server, socket: Socket, room: str) {
+    let slot = socket.slot.to_u64()
+    if !server.is_open(socket) || server.sessions[slot].rooms.contains(room) { return }
+    server.sessions[slot].rooms.push(room.clone())
+    if server.rooms.index_of_str_opt(room) is .Some(at) { server.rooms.push_at(at, slot) } else { server.rooms.insert(room.clone(), [slot]) }
+}
+
+/// Sends an event to one client.
+pub fn Server.emit(mut server: Server, mut hub: common.web.Hub, socket: Socket, name: str, args: [std.json.Value])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let slot = socket.slot.to_u64()
+    if server.is_open(socket) && server.sessions[slot].stage == .Joined { server.push(mut hub, slot, event_packet(name, args)) }
+}
+
+/// Sends an event to every client in `room`.
+pub fn Server.emit_to(mut server: Server, mut hub: common.web.Hub, room: str, name: str, args: [std.json.Value])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let members = server.rooms.get_cloned_str(room) ?? []
+    if members.len() == 0 { return }
+    let packet = event_packet(name, args)
+    let frame = http.ws_encode_frame(true, http.WS_OPCODE_TEXT, packet, .None)
+    for slot in members {
+        if server.sessions[slot].link is .Some(conn) { hub.send_frame(conn, frame.view_of()) } else { server.push(mut hub, slot, packet) }
+    }
+}
+
+/// Answers a message that asked for it.
+pub fn Server.answer(mut server: Server, mut hub: common.web.Hub, socket: Socket, ack: u64, args: [std.json.Value])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if !server.is_open(socket) { return }
+    let out = "43$ack["
+    push_values(mut out, args)
+    server.push(mut hub, socket.slot.to_u64(), out)
+}
+
+/// Disconnects a client.
+pub fn Server.disconnect(mut server: Server, mut hub: common.web.Hub, socket: Socket)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if !server.is_open(socket) { return }
+    let slot = socket.slot.to_u64()
+    server.push(mut hub, slot, "41")
+    server.close_session(mut hub, slot, "server namespace disconnect")
+}
+
+/// Three timers for each session.
+priv const PING_TIMER: u64 = 0
+priv const JOIN_TIMER: u64 = 1
+priv const PROBE_TIMER: u64 = 2
+priv const PROBE_MS: u64 = 10_000
+
+priv fn event_packet(name: str, args: [std.json.Value]) -> str { "42${event_content(name, args)}" }
+
+/// `["name",...args]`
+pub fn event_content(name: str, args: [std.json.Value]) -> str {
+    let out = "[${std.json.encode<str>(name)}"
+    if args.len() > 0 { out.push(",") }
+    push_values(mut out, args)
+    out
+}
+
+priv fn push_values(mut out: str, args: [std.json.Value]) {
+    for at in 0..args.len() {
+        if at > 0 { out.push(",") }
+        out.push(args[at].encode())
+    }
+    out.push("]")
+}
+
+priv fn Server.is_open(server: Server, socket: Socket) -> bool {
+    let slot = socket.slot.to_u64()
+    slot < server.sessions.len() && server.sessions[slot].gen == socket.gen && server.sessions[slot].stage != .Free
+}
+
+priv fn Server.socket(server: Server, slot: u64) -> Socket { Socket { slot: slot.to_u32(), gen: server.sessions[slot].gen } }
+
+priv fn Server.set_timer(server: Server, mut hub: common.web.Hub, slot: u64, kind: u64, ms: u64) needs { std.sys.Clock } {
+    hub.set_timer(.Sockets, slot * 3 + kind, .Some(std.sys.Clock.now() + ms * 1_000_000))
+}
+
+/// The headers that let a page from `origin` read the answer.
+priv fn Server.cors(server: Server, origin: Option<str>) -> Vec<(str, str)> {
+    if server.options.origins.len() == 0 { return [("Access-Control-Allow-Origin", "*")] }
+    let headers = [("Vary", "Origin")]
+    if origin is .Some(site) && server.options.origins.contains(site) { headers.push(("Access-Control-Allow-Origin", site.clone())) }
+    headers
+}
+
+priv fn Server.on_request(mut server: Server, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random }
+{
+    let origin = request.header("Origin")
+    let method = request.method()
+    if method is .Options {
+        let headers = server.cors(origin)
+        headers.push(("Access-Control-Allow-Methods", "GET,POST"))
+        if request.header("Access-Control-Request-Headers") is .Some(wanted) {
+            headers.push(("Vary", "Access-Control-Request-Headers"))
+            headers.push(("Access-Control-Allow-Headers", wanted))
+        }
+        hub.reply(conn, common.web.Reply { status: 204, headers })
+        return
+    }
+    let transport = request.param("transport") ?? ""
+    let is_socket = transport == "websocket"
+    if !is_socket && transport != "polling" { return server.fail_request(mut hub, conn, origin, 0, "Transport unknown") }
+    let sid = request.param("sid") ?? ""
+    if sid.len() == 0 {
+        if !(method is .Get) { return server.fail_request(mut hub, conn, origin, 2, "Bad handshake method") }
+        if is_socket && !request.is_websocket() { return server.fail_request(mut hub, conn, origin, 3, "Bad request") }
+        if request.param("EIO") != .Some("4") { return server.fail_request(mut hub, conn, origin, 5, "Unsupported protocol version") }
+        server.open_session(mut hub, conn, request, is_socket, origin)
+        return
+    }
+    let .Some(slot) = server.by_sid.get_cloned_str(sid) else { return server.fail_request(mut hub, conn, origin, 1, "Session ID unknown") }
+    if is_socket {
+        server.start_probe(mut hub, conn, request, slot)
+    } else if server.sessions[slot].link is .Some(_) {
+        server.fail_request(mut hub, conn, origin, 3, "Bad request")
+    } else if method is .Get {
+        server.start_poll(mut hub, conn, slot, origin)
+    } else if method is .Post {
+        server.read_post(mut hub, conn, request, slot, origin)
+    } else {
+        hub.reply(conn, common.web.Reply { status: 500 })
+    }
+}
+
+priv fn Server.fail_request(server: Server, mut hub: common.web.Hub, conn: common.web.Conn, origin: Option<str>, code: u64, message: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let headers = server.cors(origin)
+    headers.push(("Content-Type", "application/json"))
+    hub.reply(conn, common.web.Reply { status: 400, headers, body: "{\"code\":$code,\"message\":\"$message\"}" })
+}
+
+priv fn Server.open_session(mut server: Server, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request, is_socket: bool, origin: Option<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random }
+{
+    if is_socket && !hub.upgrade(conn, request) { return }
+    let slot = server.free.pop() ?? server.sessions.len()
+    if slot == server.sessions.len() { server.sessions.push(Session { gen: 0 }) }
+    let sid = common.random.id()
+    server.by_sid.insert(sid.clone(), slot)
+    server.sessions[slot] = Session { gen: server.sessions[slot].gen.wrapping_add(1), stage: .Connected, sid: sid.clone() }
+    server.set_timer(mut hub, slot, PING_TIMER, server.options.ping_interval_ms)
+    server.set_timer(mut hub, slot, JOIN_TIMER, server.options.connect_timeout_ms)
+    let upgrades = if is_socket { "" } else { "\"websocket\"" }
+    let settings = "\"pingInterval\":${server.options.ping_interval_ms},\"pingTimeout\":${server.options.ping_timeout_ms},\"maxPayload\":${server.options.max_payload}"
+    let packet = "0{\"sid\":\"$sid\",\"upgrades\":[$upgrades],$settings}"
+    server.by_conn.insert(conn, slot)
+    if is_socket {
+        server.sessions[slot].link = .Some(conn)
+    } else {
+        server.sessions[slot].poll = .Some(conn)
+        server.sessions[slot].poll_origin = origin.clone()
+    }
+    server.push(mut hub, slot, packet)
+}
+
+/// Sends a packet now, or with the next poll.
+priv fn Server.push(mut server: Server, mut hub: common.web.Hub, slot: u64, packet: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if server.sessions[slot].link is .Some(conn) {
+        hub.send(conn, packet)
+    } else {
+        server.sessions[slot].waiting.push(packet.clone())
+        server.answer_poll(mut hub, slot)
+    }
+}
+
+priv fn Server.answer_poll(mut server: Server, mut hub: common.web.Hub, slot: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if server.sessions[slot].waiting.len() == 0 { return }
+    let .Some(conn) = server.sessions[slot].poll else { return }
+    let body = std.text.join(server.sessions[slot].waiting, "\u{1e}")
+    let headers = server.cors(server.sessions[slot].poll_origin)
+    headers.push(("Content-Type", "text/plain; charset=UTF-8"))
+    headers.push(("cache-control", "no-store"))
+    server.sessions[slot].waiting.clear()
+    server.sessions[slot].poll = .None
+    let _ = server.by_conn.remove(conn)
+    hub.reply(conn, common.web.Reply { headers, body })
+}
+
+priv fn Server.start_poll(mut server: Server, mut hub: common.web.Hub, conn: common.web.Conn, slot: u64, origin: Option<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if server.sessions[slot].poll is .Some(_) {
+        server.close_session(mut hub, slot, "transport error")
+        hub.reply(conn, common.web.Reply { status: 400 })
+        return
+    }
+    server.sessions[slot].poll = .Some(conn)
+    server.sessions[slot].poll_origin = origin.clone()
+    server.by_conn.insert(conn, slot)
+    // A client that is switching to a websocket waits for its last poll to end.
+    if server.sessions[slot].probe is .Some(_) && server.sessions[slot].waiting.len() == 0 { server.sessions[slot].waiting.push("6") }
+    server.answer_poll(mut hub, slot)
+}
+
+priv fn Server.read_post(mut server: Server, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request, slot: u64, origin: Option<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let headers = server.cors(origin)
+    headers.push(("Content-Type", "text/html"))
+    headers.push(("cache-control", "no-store"))
+    let body = std.bytes.to_str(request.body()) catch {
+        std.Malformed { .. } => {
+            server.close_session(mut hub, slot, "parse error")
+            hub.reply(conn, common.web.Reply { status: 400, headers })
+            return
+        },
+    }
+    let socket = server.socket(slot)
+    for packet in body.split("\u{1e}") {
+        if server.is_open(socket) { server.on_packet(mut hub, slot, packet) }
+    }
+    hub.reply(conn, common.web.Reply { headers, body: "ok" })
+}
+
+priv fn Server.start_probe(mut server: Server, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request, slot: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if !hub.upgrade(conn, request) { return }
+    if server.sessions[slot].link is .Some(_) || server.sessions[slot].probe is .Some(_) {
+        hub.close(conn, http.WS_CLOSE_NORMAL)
+        return
+    }
+    server.sessions[slot].probe = .Some(conn)
+    server.by_conn.insert(conn, slot)
+    server.set_timer(mut hub, slot, PROBE_TIMER, PROBE_MS)
+}
+
+priv fn Server.on_probe(mut server: Server, mut hub: common.web.Hub, slot: u64, text: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let .Some(conn) = server.sessions[slot].probe else { return }
+    if text == "2probe" {
+        hub.send(conn, "3probe")
+        if server.sessions[slot].poll is .Some(_) {
+            server.sessions[slot].waiting.push("6")
+            server.answer_poll(mut hub, slot)
+        }
+        return
+    }
+    server.sessions[slot].probe = .None
+    hub.set_timer(.Sockets, slot * 3 + PROBE_TIMER, .None)
+    if text != "5" {
+        let _ = server.by_conn.remove(conn)
+        hub.close(conn, http.WS_CLOSE_NORMAL)
+        return
+    }
+    // A poll that is still open gets an empty answer.
+    if server.sessions[slot].poll is .Some(poll) {
+        server.sessions[slot].poll = .None
+        let _ = server.by_conn.remove(poll)
+        hub.reply(poll, common.web.Reply { headers: server.cors(server.sessions[slot].poll_origin), body: "6" })
+    }
+    server.sessions[slot].link = .Some(conn)
+    for packet in std.mem.replace(mut server.sessions[slot].waiting, []) { hub.send(conn, packet) }
+}
+
+priv fn Server.on_timer(mut server: Server, mut hub: common.web.Hub, slot: u64, kind: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if kind == JOIN_TIMER {
+        if server.sessions[slot].stage != .Joined { server.close_session(mut hub, slot, "forced server close") }
+    } else if kind == PROBE_TIMER {
+        let probe = std.mem.replace(mut server.sessions[slot].probe, .None)
+        if probe is .Some(conn) {
+            let _ = server.by_conn.remove(conn)
+            hub.close(conn, http.WS_CLOSE_NORMAL)
+        }
+    } else if server.sessions[slot].pinged {
+        server.close_session(mut hub, slot, "ping timeout")
+    } else {
+        server.sessions[slot].pinged = true
+        server.set_timer(mut hub, slot, PING_TIMER, server.options.ping_timeout_ms)
+        server.push(mut hub, slot, "2")
+    }
+}
+
+priv fn Server.on_packet(mut server: Server, mut hub: common.web.Hub, slot: u64, text: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    let kind: u8 = if text.len() > 0 { text.byte(0) } else { ' ' }
+    // Anything the client sends shows that it is still there.
+    if server.sessions[slot].pinged { server.set_timer(mut hub, slot, PING_TIMER, server.options.ping_timeout_ms) }
+    match kind {
+        '3' => {
+            server.sessions[slot].pinged = false
+            server.set_timer(mut hub, slot, PING_TIMER, server.options.ping_interval_ms)
+        },
+        '4' => if !server.on_message(mut hub, slot, text[1..]) { server.close_session(mut hub, slot, "parse error") },
+        '1' => server.close_session(mut hub, slot, "transport close"),
+        '5' | '6' => (),
+        _ => server.close_session(mut hub, slot, "transport error"),
+    }
+}
+
+/// Returns false if the client broke the protocol.
+priv fn Server.on_message(mut server: Server, mut hub: common.web.Hub, slot: u64, text: str) -> bool
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if text.len() == 0 { return false }
+    let stage = server.sessions[slot].stage
+    let socket = server.socket(slot)
+    match text.byte(0) {
+        '0' => {
+            let rest = text[1..].clone()
+            if rest.starts_with("/") && !rest.starts_with("/,") {
+                let name = rest[0..rest.find(",") ?? rest.len()]
+                server.push(mut hub, slot, "44$name,{\"message\":\"Invalid namespace\"}")
+                return true
+            }
+            if stage != .Connected { return false }
+            let start = rest.find("{") ?? rest.len()
+            let sent: view str = if start < rest.len() { rest[start..] } else { "{}" }
+            let auth = std.json.Value.parse(sent) catch { std.json.Bad { .. } => return false }
+            server.sessions[slot].stage = .Joining
+            server.events.push_back(.Joining { socket, auth })
+        },
+        '1' => if stage == .Joined {
+            server.leave(slot, "client namespace disconnect")
+            server.sessions[slot].stage = .Connected
+        },
+        '2' => {
+            if stage != .Joined { return false }
+            let start = text.find("[") ?? return false
+            let ack: Option<u64> = if start > 1 { .Some(std.num.parse_u64(text[1..start]) ?? return false) } else { .None }
+            let content = std.json.Value.parse(text[start..]) catch { std.json.Bad { .. } => return false }
+            let .List { items } = move content else { return false }
+            let args = Vec<std.json.Value> { items }
+            let first = args.remove(0) ?? return false
+            let .Str { value } = move first else { return false }
+            server.events.push_back(.Message { socket, name: value, args, ack })
+        },
+        // Nothing here asks a client for an answer.
+        '3' => (),
+        _ => return false,
+    }
+    true
+}
+
+/// Takes a client that had joined out of its rooms.
+priv fn Server.leave(mut server: Server, slot: u64, reason: str) {
+    server.joined -= 1
+    for room in std.mem.replace(mut server.sessions[slot].rooms, []) {
+        if server.rooms.index_of_str_opt(room) is .Some(at) {
+            let empty = false
+            server.rooms.with_value_mut(at) { mut members =>
+                members.retain { member => member != slot }
+                empty = members.len() == 0
+            }
+            if empty { let _ = server.rooms.remove(room) }
+        }
+    }
+    server.events.push_back(.Left { socket: server.socket(slot), id: server.sessions[slot].id.clone(), reason: reason.clone() })
+}
+
+priv fn Server.close_session(mut server: Server, mut hub: common.web.Hub, slot: u64, reason: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
+{
+    if server.sessions[slot].stage == .Free { return }
+    if server.sessions[slot].stage == .Joined { server.leave(slot, reason) }
+    for kind in 0..3 { hub.set_timer(.Sockets, slot * 3 + kind, .None) }
+    if server.sessions[slot].poll is .Some(_) { server.push(mut hub, slot, "1") }
+    for held in [server.sessions[slot].link, server.sessions[slot].probe] {
+        if held is .Some(conn) {
+            let _ = server.by_conn.remove(conn)
+            hub.close(conn, http.WS_CLOSE_NORMAL)
+        }
+    }
+    let _ = server.by_sid.remove(server.sessions[slot].sid)
+    server.sessions[slot] = Session { gen: server.sessions[slot].gen }
+    server.free.push(slot)
+}
