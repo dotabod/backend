@@ -2,9 +2,7 @@
 //! `get-today-hero-stats.ts`, `get-dotabod-profile.ts` and the commands that use them.
 
 use dotabod_common::database::{Database, Error};
-use dotabod_common::log;
-use jiff::civil::DateTime;
-use jiff::tz::TimeZone;
+use dotabod_common::{log, time};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{json, Value};
 
@@ -283,8 +281,8 @@ async fn last_score(ask: &Ask<'_>, database: &Database) -> String {
         let hero = hero.map_or_else(|| ask.t("unknown", json!({})), |name| name.into_owned());
         parts.push(ask.t("lastgamescore.kda", json!({ "heroName": hero, "kdavalue": score })));
     }
-    let time = |key: &str| last[key].as_str().and_then(read_time);
-    let minutes = time("updated_at").zip(time("created_at")).map_or(0, |(end, start)| {
+    let at = |key: &str| last[key].as_str().and_then(time::parse);
+    let minutes = at("updated_at").zip(at("created_at")).map_or(0, |(end, start)| {
         (end.as_millisecond() - start.as_millisecond()).div_euclid(60_000)
     });
     parts.push(ask.t("lastgamescore.duration", json!({ "minutes": minutes })));
@@ -369,13 +367,7 @@ impl Past<'_> {
 }
 
 fn since(at: Timestamp) -> String {
-    at.strftime("gte.%Y-%m-%dT%H:%M:%S.%3fZ").to_string()
-}
-
-/// Columns without a time zone hold UTC.
-fn read_time(text: &str) -> Option<Timestamp> {
-    let local = || Some(text.parse::<DateTime>().ok()?.to_zoned(TimeZone::UTC).ok()?.timestamp());
-    text.parse().ok().or_else(local)
+    format!("gte.{}", time::iso(at))
 }
 
 #[cfg(test)]
