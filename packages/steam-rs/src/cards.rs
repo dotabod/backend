@@ -60,6 +60,7 @@ impl Cards {
     /// Uses saved cards where possible, and saves the others.
     pub async fn get_all(&self, accounts: &[Value], refresh: bool) -> Result<Vec<Bson>, String> {
         let ids: Vec<_> = accounts.iter().filter_map(account_id).collect();
+        // Of several cards for one account the oldest counts, as in Node.
         let mut saved = HashMap::new();
         for card in self.store.cards(&ids).await? {
             let id = card.get("account_id").and_then(js::as_number);

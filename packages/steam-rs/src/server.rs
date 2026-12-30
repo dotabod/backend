@@ -20,7 +20,7 @@ use crate::js::{self, ArrayReply, DocumentReply};
 use crate::proto::{
     gcmsg, MatchesMinimal, MatchesMinimalRequest, SpectateFriend, SpectateFriendResponse,
 };
-use crate::realtime::{Environment, Realtime, Request, ROOM};
+use crate::realtime::{retry_delay, Environment, Realtime, Request, ROOM};
 use crate::session::{Link, Session, Steam};
 use crate::source_tv;
 use crate::store::Store;
@@ -28,7 +28,8 @@ use crate::summaries::{steam_id, Summaries};
 use crate::ttl_cache::Lookups;
 
 const ANSWER_WITHIN: Duration = Duration::from_secs(30);
-const SPECTATE_RETRY_AFTER: Duration = Duration::from_secs(5);
+/// The default of the JavaScript server.
+const LARGEST_MESSAGE: usize = 1_000_000;
 const NO_CARD: &str = "Error getting medal";
 
 pub struct Config {
@@ -56,7 +57,10 @@ pub fn build(config: Config) -> (Router, Session, Steam) {
     let (session, steam) = Session::new(account, http.clone(), api.clone(), production);
     let store = Arc::new(Store::new(mongo));
     let cards = Arc::new(Cards::new(steam.clone(), Arc::clone(&store)));
-    let (server, sockets) = SocketIo::new_svc();
+    let (server, sockets) = SocketIo::builder()
+        .max_payload(LARGEST_MESSAGE as u64)
+        .ws_max_message_size(LARGEST_MESSAGE)
+        .build_svc();
     if production {
         tokio::spawn(source_tv::run(steam.clone(), Arc::clone(&store)));
     }
@@ -94,7 +98,7 @@ fn connected(service: &Arc<Service>, socket: &SocketRef) {
     });
 
     on(service, socket, "getCard", async |service, account: Value| {
-        let account = account_id(&account).ok_or(NO_CARD)?;
+        let account = serde_json::from_value(account).map_err(|_| NO_CARD)?;
         let card = service.cards.get(account).await.ok_or(NO_CARD)?;
         Ok(Answer::Document(Arc::new(js::document(&*card))))
     });
@@ -147,13 +151,15 @@ impl Service {
             id => account_id(id).unwrap_or(0),
         };
         let request = SpectateFriend { steam_id: Some(steam_id(account)) };
+        let mut attempt = 1;
         loop {
             let answer = self.steam.ask(gcmsg::SPECTATE_FRIEND, &request).await;
             let server = answer.and_then(|answer: SpectateFriendResponse| answer.server_steam_id);
             if let Some(server) = server {
                 return server.to_string();
             }
-            sleep(SPECTATE_RETRY_AFTER).await;
+            sleep(retry_delay(attempt)).await;
+            attempt += 1;
         }
     }
 }
@@ -192,6 +198,7 @@ where
         let (service, handle) = (Arc::clone(&service), handle.clone());
         async move {
             let answer = if service.steam.link() == Link::Down {
+                log::error("[STEAM] Not connected to steam", json!({ "eventName": name }));
                 Err("Steam not connected".to_owned())
             } else {
                 timeout(ANSWER_WITHIN, handle(service, data.unwrap_or_default()))

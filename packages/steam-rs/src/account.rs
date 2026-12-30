@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 
 /// A token this close to its end could run out during the session.
 const TOKEN_MARGIN_SECONDS: i64 = 60 * 60;
+const CELL_ID: &str = "cell_id";
 
 pub struct Account {
     pub name: Option<String>,
@@ -117,6 +118,16 @@ impl Account {
             let error = error.to_string();
             log::error("[STEAM] Failed to persist machine token", json!({ "error": error }));
         }
+    }
+
+    /// Where Steam thinks we are, which decides the servers it offers.
+    pub fn cell_id(&self) -> Option<u32> {
+        self.read(CELL_ID).and_then(|id| id.parse().ok())
+    }
+
+    pub fn save_cell_id(&self, id: u32) {
+        // Without it Steam looks at our address instead.
+        let _ = self.write(CELL_ID, &id.to_string());
     }
 
     /// `healthcheck.sh` reads this file. It expects exactly these bytes.
@@ -226,6 +237,10 @@ mod tests {
         assert_eq!(account.guard_token("ONE"), Some(guard.into_bytes()));
         account.save_guard_token("One", "not a token");
         assert_eq!(account.guard_token("One"), None);
+
+        assert_eq!(account.cell_id(), None);
+        account.save_cell_id(66);
+        assert_eq!(account.cell_id(), Some(66));
 
         account.save_health(true);
         let health = account.read("gc-health.json").unwrap();

@@ -1,7 +1,5 @@
 //! The `cards` and `delayedGames` collections in MongoDB, which the Node services also read.
 
-use std::time::Duration;
-
 use futures_util::TryStreamExt;
 use mongodb::bson::{doc, Bson, DateTime, Document};
 use mongodb::options::{ClientOptions, ServerAddress, Tls, TlsOptions};
@@ -10,8 +8,6 @@ use tokio::sync::OnceCell;
 
 use crate::js::number;
 use crate::source_tv::Game;
-
-const NO_SERVER_AFTER: Duration = Duration::from_secs(30);
 
 pub struct Store {
     url: Option<String>,
@@ -44,7 +40,6 @@ impl Store {
         if options.tls.is_none() && options.hosts.iter().any(is_atlas) {
             options.tls = Some(Tls::Enabled(TlsOptions::default()));
         }
-        options.server_selection_timeout = Some(NO_SERVER_AFTER);
         let name = options.default_database.clone().unwrap_or_else(|| "test".to_owned());
         Ok(Client::with_options(options).map_err(text)?.database(&name))
     }
@@ -53,14 +48,14 @@ impl Store {
         Ok(self.database().await?.collection(name))
     }
 
-    /// Newer cards come last.
+    /// The newest come first. Two processes could once save the same account twice.
     pub async fn cards(&self, accounts: &[u32]) -> Result<Vec<Document>, String> {
         let accounts: Vec<_> = accounts.iter().map(|id| number(f64::from(*id))).collect();
         let found = self
             .collection("cards")
             .await?
             .find(doc! { "account_id": { "$in": accounts } })
-            .sort(doc! { "createdAt": 1 })
+            .sort(doc! { "createdAt": -1 })
             .await
             .map_err(text)?;
         found.try_collect().await.map_err(text)

@@ -261,7 +261,7 @@ async fn next_attempt(attempt: &mut u32) -> bool {
     true
 }
 
-fn retry_delay(attempt: u32) -> Duration {
+pub fn retry_delay(attempt: u32) -> Duration {
     let millis = (5000.0 * 1.1_f64.powf(f64::from(attempt - 1))).round();
     Duration::from_millis(millis.min(10_000.0) as u64)
 }

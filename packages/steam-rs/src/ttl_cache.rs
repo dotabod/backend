@@ -88,12 +88,10 @@ where
     K: Clone + Eq + Hash + Send + 'static,
     V: Clone + Send + Sync + 'static,
 {
-    /// `None` if the lookup crashed.
+    /// Always returns something, because a crash ends the whole process.
     pub async fn run(&self, key: K, lookup: impl Future<Output = V> + Send + 'static) -> Option<V> {
         let answer = {
             let mut running = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-            // A crashed lookup leaves its entry behind.
-            running.retain(|_, answer| answer.peek().is_none_or(Result::is_ok));
             if let Some(answer) = running.get(&key) {
                 answer.clone()
             } else {
@@ -164,12 +162,5 @@ mod tests {
         let both = tokio::join!(lookups.run(42, lookup()), lookups.run(42, lookup()));
         assert_eq!(both, (Some(0), Some(0)));
         assert_eq!(lookups.run(42, lookup()).await, Some(1));
-    }
-
-    #[tokio::test]
-    async fn recovers_from_a_crashed_lookup() {
-        let lookups = Lookups::<_, u32>::default();
-        assert_eq!(lookups.run(1, async { panic!("expected by the test") }).await, None);
-        assert_eq!(lookups.run(1, async { 5 }).await, Some(5));
     }
 }

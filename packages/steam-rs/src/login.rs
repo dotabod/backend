@@ -117,7 +117,7 @@ struct Password {
 }
 
 impl Identity {
-    fn new(credentials: Credentials) -> Self {
+    fn new(credentials: Credentials, cell_id: Option<u32>) -> Self {
         let (steam_id, access_token, password, machine_name, machine) = match credentials {
             Credentials::Token(Token { text, steam_id }) => {
                 (steam_id, Some(text), None, "", steam_id.to_string())
@@ -129,6 +129,7 @@ impl Identity {
         };
         let details = LogOn {
             protocol_version: Some(PROTOCOL_VERSION),
+            cell_id,
             client_language: Some("english".to_owned()),
             client_os_type: Some(LINUX as u32),
             should_remember_password: Some(true),
@@ -185,7 +186,7 @@ impl Login {
         let mut identity = match self.identity.take() {
             Some(identity) => identity,
             None => match self.account.credentials() {
-                Ok(credentials) => Identity::new(credentials),
+                Ok(credentials) => Identity::new(credentials, self.account.cell_id()),
                 Err(message) => return Err(Refusal::Refused { result: 0, message }),
             },
         };
@@ -286,6 +287,7 @@ impl Login {
         identity.details.last_session_id = Some(connection.session_id as u32);
         identity.details.client_instance_id = answer.client_instance_id;
         identity.details.cell_id = answer.cell_id;
+        self.account.save_cell_id(answer.cell_id());
         Ok(Duration::from_secs(answer.heartbeat_seconds().max(1) as u64))
     }
 

@@ -3,6 +3,7 @@
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use dotabod_common::time;
 use jiff::Timestamp;
 use mongodb::bson::{serialize_to_bson, Array, Bson, DateTime, Document};
 use serde::{Serialize, Serializer};
@@ -117,8 +118,7 @@ impl Serialize for Reply<'_> {
 }
 
 fn iso(at: DateTime) -> String {
-    let at = Timestamp::from_millisecond(at.timestamp_millis()).unwrap_or_default();
-    at.strftime("%Y-%m-%dT%H:%M:%S.%3fZ").to_string()
+    time::iso(Timestamp::from_millisecond(at.timestamp_millis()).unwrap_or_default())
 }
 
 #[cfg(test)]

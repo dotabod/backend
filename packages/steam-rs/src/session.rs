@@ -233,16 +233,13 @@ async fn keep_logged_on(login: &mut Login, keeper: &mut Keeper) -> Result<Infall
 }
 
 impl Keeper {
-    /// Returns whether the session with the Game Coordinator should be started again.
-    fn feed(&mut self, event: Event) -> Result<bool, Stop> {
+    /// Returns why the session with the Game Coordinator should be started again, if it should.
+    fn feed(&mut self, event: Event) -> Result<Option<String>, Stop> {
         let action = self.watchdog.step(event, Instant::now());
         self.account.save_health(self.watchdog.is_ready());
         match action {
-            Action::Nothing => Ok(false),
-            Action::Relaunch(reason) => {
-                log::info("[STEAM] GC is not ready", json!({ "reason": reason }));
-                Ok(true)
-            }
+            Action::Nothing => Ok(None),
+            Action::Relaunch(reason) => Ok(Some(reason)),
             Action::Exit(reason) => {
                 let message = "[STEAM] GC unrecoverable; exiting for clean restart";
                 log::error(message, json!({ "reason": reason }));
@@ -259,7 +256,7 @@ impl Keeper {
             }
             was_ready
         });
-        self.feed(Event::Disconnected).map(|_| ())
+        self.feed(Event::Disconnected).map(drop)
     }
 
     /// Does something that takes a while without a connection. Requests fail right away.
@@ -318,16 +315,16 @@ impl Keeper {
                 }
                 _ = heartbeats.tick() => connection.send(emsg::HEARTBEAT, &Empty {}).await?,
                 _ = self.ticks.tick() => {
-                    if self.feed(Event::Tick)? {
-                        gc.relaunch(&mut connection).await?;
+                    if let Some(reason) = self.feed(Event::Tick)? {
+                        gc.relaunch(&mut connection, reason).await?;
                     }
                 }
                 () = sleep_until(next_hello.unwrap_or_else(Instant::now)), if next_hello.is_some() => {
                     if gc.hellos > HELLOS_BEFORE_TIMEOUT {
                         gc.hellos = 0;
                         log::info("[STEAM] hello time out!", json!({}));
-                        if self.feed(Event::HelloTimeout)? {
-                            gc.relaunch(&mut connection).await?;
+                        if let Some(reason) = self.feed(Event::HelloTimeout)? {
+                            gc.relaunch(&mut connection, reason).await?;
                         }
                     }
                     gc.say_hello(&mut connection).await?;
@@ -400,8 +397,8 @@ impl Keeper {
             gc.ready = false;
             gc.relaunched = false;
             self.link.send_replace(Link::Down);
-            if self.feed(Event::Unready)? {
-                gc.relaunch(connection).await?;
+            if let Some(reason) = self.feed(Event::Unready)? {
+                gc.relaunch(connection, reason).await?;
             }
         }
         Ok(())
@@ -427,12 +424,12 @@ impl Coordinator {
         play(connection, &[DOTA]).await
     }
 
-    async fn relaunch(&mut self, connection: &mut Connection) -> Result<(), Lost> {
+    async fn relaunch(&mut self, connection: &mut Connection, reason: String) -> Result<(), Lost> {
         if self.relaunched {
             return Ok(());
         }
         self.relaunched = true;
-        log::info("[STEAM] relaunching GC", json!({}));
+        log::info("[STEAM] relaunching GC", json!({ "reason": reason }));
         play(connection, &[]).await?;
         self.launch(connection).await
     }
