@@ -205,7 +205,7 @@ priv fn App.on_death(app: App, streamer: Streamer, reading: Reading, data: std.j
 }
 
 /// Items the streamer could have used before dying.
-priv fn Reading.unused_items(reading: Reading) -> Vec<str> {
+pub fn Reading.unused_items(reading: Reading) -> Vec<str> {
     let titles: Vec<str> = []
     for state in ["muted", "hexed", "stunned"] { if reading.flag_is(["previously", "hero", state.clone()], true) { return titles } }
     let names = [item.0.clone() for item in SAVING_ITEMS]

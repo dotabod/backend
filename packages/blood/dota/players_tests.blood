@@ -1,0 +1,13 @@
+namespace dota
+
+priv fn averaged(ranks: [(u32, u32)], average_mmr: Option<f64>) -> str {
+    let cards = [Card { account_id: 1, rank_tier: rank.0, leaderboard_rank: rank.1, lifetime_games: 0 } for rank in ranks]
+    MatchPlayers { players: [], cards, average_mmr, game_mode: .None }.average()
+}
+
+test "averages only known ranks" {
+    assert averaged([(53, 0), (55, 0), (0, 0)], .None) == "3619 · Legend☆4"
+    assert averaged([(80, 100), (80, 201), (80, 0)], .Some(9000.0)) == "#151 · 9000 MMR"
+    assert averaged([(80, 0)], .None) == "Immortal"
+    assert averaged([], .None) == "Immortal"
+}
