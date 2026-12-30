@@ -310,7 +310,7 @@ priv fn carry_out(app: dota.App, token: str, steps: [Step], mut answers: Answers
             .Rate { rating } => {
                 let Rating { current, new, steam_id, tell_chat, force } = rating
                 // The match is still corrected, like in Node.
-                app.update_mmr(dota.MmrChange { token: token.clone(), steam_id, current, new, force, tell_chat }) catch {
+                app.update_mmr(dota.MmrChange { token: token.clone(), steam_id, current, new, force, tell_chat, command_id: answers.sender.command_id.clone() }) catch {
                     error => common.log.error("[COMMAND] Failed to update MMR", common.json.object([("error", common.json.string("$error"))])),
                 }
             },
