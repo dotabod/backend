@@ -34,7 +34,7 @@ priv fn live_icon(frame: Image, slot: u64) -> Image {
 
 /// `process_frame_for_in_game_heroes` on a loaded frame.
 pub fn live_heroes(templates: Templates, frame: Image) -> Vec<Hero>
-    needs { std.tasks.Tasks }
+    needs { std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
 {
     let icons: Vec<Icon> = []
     for slot in 0..10u64 {

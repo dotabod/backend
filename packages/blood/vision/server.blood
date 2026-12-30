@@ -227,7 +227,7 @@ fn App.canary(app: App) -> common.web.Reply needs { vision.app.Io } {
         },
         .Err(error) => {
             // The endpoint is open to all, so the reason stays in the log.
-            vision.log.error(NAME, "[TwitchCanary] the canary clip failed", error.message)
+            vision.log.error(NAME, "[TwitchCanary] the canary clip failed", "$slug: ${error.message}")
             canary_failed("twitch_gql_error")
         },
     }

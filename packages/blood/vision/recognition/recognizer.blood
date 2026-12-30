@@ -101,7 +101,7 @@ pub fn Recognizer.pick_screen(r: Recognizer, frame: Image) -> Option<Vec<Hero>>
 
 /// The heroes of the live top bar (`process_frame_for_in_game_heroes`), Radiant first.
 pub fn Recognizer.in_game_heroes(r: Recognizer, frame: Image) -> Vec<Hero>
-    needs { std.tasks.Tasks }
+    needs { std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
 {
     if r.settings.color_correction { return live_heroes(r.templates, frame.lab_round_trip()) }
     live_heroes(r.templates, frame)

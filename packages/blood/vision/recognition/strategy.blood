@@ -107,11 +107,6 @@ pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], de
     }
     match_slots(r, frame, center, rest, mut candidates)
     let chosen = resolve_duplicates(r.templates, r.templates.variants, candidates)
-    for slot in 0..10u64 {
-        if chosen[slot] is .None && !candidates[slot].is_empty() {
-            vision.log.warn("dota_hero_detection", "Could not find a unique hero for ${team_of(slot).label()} position ${slot % 5 + 1}")
-        }
-    }
 
     let heroes: Vec<Hero> = []
     let slots: Vec<u64> = []

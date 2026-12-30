@@ -257,7 +257,10 @@ fn stream_url(source: Source, username: str) -> Option<str>
     }
     let channel = lower(username)
     vision.log.info("stream_utils", "Getting stream URL for: https://www.twitch.tv/$username")
-    let .Some((signature, token)) = access_token(source, channel) else { return .None }
+    let .Some((signature, token)) = access_token(source, channel) else {
+        vision.log.warn("stream_utils", "No streams available for $username")
+        return .None
+    }
     let random = std.sys.Random.bytes(4) ?? [0, 0, 0, 0]
     let p = std.bytes.load_u32_le(random, 0).to_u64() % 999_999
     let master = "${source.usher_url}/api/v2/channel/hls/${vision.clips.quote(channel)}.m3u8?platform=web&p=$p&allow_source=true&allow_audio_only=true&playlist_include_framerate=true&multigroup_video=true&supported_codecs=h264&sig=${vision.clips.quote(signature)}&token=${vision.clips.quote(token)}&fast_bread=true"
