@@ -55,12 +55,24 @@ priv fn I18n.translate(i18n: I18n, language: str, key: str, options: std.json.Va
 
 priv fn count_of(text: str, part: str) -> u64 { text.split(part).len() }
 
-priv fn I18n.find(i18n: I18n, language: str, key: str, options: std.json.Value) -> Option<str> {
+/// Where to look for a text, in this order.
+priv fn codes_for(language: str) -> Vec<str> {
     let codes: Vec<str> = [language.clone()]
     let base = language[0..language.find("-") ?? language.len()].clone()
     if base != language { codes.push(base) }
     if language != FALLBACK { codes.push(FALLBACK.clone()) }
-    for code in codes {
+    codes
+}
+
+/// A copy with only what `language` needs, which is small enough to take for one piece of work.
+pub fn I18n.only(i18n: I18n, language: str) -> I18n {
+    let languages: Map<str, Map<str, str>> = Map.new()
+    for code in codes_for(language) { if i18n.languages.get_view(code) is .Some(messages) { languages.insert(code.clone(), messages.to_owned()) } }
+    I18n { languages }
+}
+
+priv fn I18n.find(i18n: I18n, language: str, key: str, options: std.json.Value) -> Option<str> {
+    for code in codes_for(language) {
         if i18n.languages.get_view(code) is .Some(messages) {
             for name in candidates(code, key, options) {
                 if messages.get_view(name) is .Some(message) { return .Some(message.to_owned()) }

@@ -15,6 +15,7 @@ test "matches i18next" {
         let options = one.get("options")?
         let expected = one.get("expected")?.as_str() ?? ""
         let actual = i18n.t(language, key, options)
+        assert i18n.only(language).t(language, key, options) == actual
         if actual != expected { wrong.push("$language $key ${options.encode()}: want $expected, got $actual") }
     }
     assert std.text.join(wrong, "\n") == ""

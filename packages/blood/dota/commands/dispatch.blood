@@ -1,0 +1,426 @@
+/// Gathers what each command needs and carries out what it decides.
+namespace dota.commands
+
+priv const STEAM_TIMEOUT_MS: u64 = 10_000
+priv const CARD_TIMEOUT_MS: u64 = 5_000
+
+/// Fails where Node gives no answer either.
+pub fn run_command(app: dota.App, token: str, action: Action, parsed: Parsed, mut answers: Answers) needs { dota.Work } fails { Broken } {
+    let view = answers.view.clone()
+    let i18n = app.translations.with { mut held => held.only(view.streamer.locale) }
+    let reading = view.read()
+    let ask = Ask {
+        i18n, streamer: view.streamer, reading, has_packet: view.received is .Some(_), fresh: app.is_fresh(view), is_dev: app.config.is_dev,
+        used: parsed.command.clone(), args: parsed.args.clone(), multi_account: view.multi_account,
+    }
+    if action is .Np { if before_players(app, ask, view, mut answers) { return } }
+    if ask.needs_roster(action) {
+        ask.roster = app.roster(view) catch {
+            error => {
+                // Node repeats the error in chat, which can hold the addresses of servers.
+                if action is .Avg | .Gm | .Lg | .Np | .Smurfs | .Streamers { fail Broken { reason: "$error" } }
+                return answers.lines(app, [ask.game_not_found()])
+            },
+        }
+    }
+    let now = common.time.now_ms()
+    if ask.answer_from_packet(action) is .Some(text) { return answers.lines(app, [text]) }
+    let started: Option<i64> = if view.streamer.stream_started is .Some(at) { .Some(at.ns / 1_000_000) } else { .None }
+    if ask.answer_from_history(action, Past { database: app.database, stream_started: started, now }) is .Some(lines) { return answers.lines(app, lines) }
+    let stats = ask.answer_about_match(action, { match_id => stored_game(app, match_id) }, { request => try app.steam.request("getRealTimeStats", [request.clone()], STEAM_TIMEOUT_MS) })?
+    if stats is .Some(text) { return answers.lines(app, [text]) }
+    let state = State { user: answers.sender.name.clone(), channel: answers.sender.channel.clone(), live: view.online, now }
+    if ask.steps(action, state, app.database) is .Some(steps) { return carry_out(app, token, steps, mut answers) }
+    if answer_from_app(app, ask, action, view, mut answers)? is .Some(text) { answers.lines(app, [text]) }
+}
+
+/// Looking players up asks MongoDB and Vision, so it is only done if the answer needs it.
+priv fn Ask.needs_roster(ask: Ask, action: Action) -> bool {
+    let for_player = ask.args.len() > 0
+    let in_match = is_public(ask.match_id() ?? "")
+    match action {
+        .Aghs | .Innate | .Shard => for_player && ask.has_hero(),
+        .Hero => is_slot(ask.args) && ask.has_hero(),
+        .D2pt | .Gpm | .Xpm => for_player,
+        .Apm | .Dotabuff | .Opendota | .Profile => for_player && in_match,
+        .Geo => ask.match_id() is .Some(_),
+        .Items | .Stats => in_match,
+        .Lg | .Smurfs => in_match && ask.steam_id() is .Some(_),
+        .Avg | .Gm | .Np => (try ask.check_match()) is .Ok(_),
+        .Streamers => ask.is_playing(),
+        _ => false,
+    }
+}
+
+priv fn stored_game(app: dota.App, match_id: str) -> Stored needs { dota.Work } {
+    let found = app.mongo.find_one("delayedGames", common.json.object([("match.match_id", common.json.string(match_id))])) catch { error => return .Failed { reason: "$error" } }
+    if move found is .Some(document) { .Game { document } } else { .Missing }
+}
+
+/// Without an answer from Steam, nothing is known.
+priv fn ask_steam(app: dota.App, name: str, accounts: [u32], more: [std.json.Value]) -> Vec<std.json.Value> needs { dota.Work } {
+    let args: Vec<std.json.Value> = [common.json.list([common.json.number(id.to_u64()) for id in accounts])]
+    for one in more { args.push(one.clone()) }
+    common.json.items(app.steam.request(name, args, STEAM_TIMEOUT_MS) ?? .Null)
+}
+
+/// What comes before the list of players. Returns whether that was all.
+priv fn before_players(app: dota.App, ask: Ask, view: dota.View, mut answers: Answers) -> bool needs { dota.Work } {
+    if ask.steam_id() is .None { answers.lines(app, [ask.no_steam_account()]); return true }
+    let sender = answers.sender.clone()
+    if (app.commands.gate.with { mut gate => gate.may(sender.name, sender.role, .Moderator) }) {
+        let edited = try ask.edit_players(view.streamer.twitch_id, sender.name, { name => app.moderator.moderate(name) }, { player => save_player(app, player)? }, { player =>
+            app.mongo.delete_one("notablePlayers", player)?
+        })
+        match edited {
+            .Ok(.Some(text)) => { answers.lines(app, [text]); return true },
+            .Ok(.None) => (),
+            .Err(error) => { common.log.error("Error in addremovehandler command", common.json.object([("error", common.json.string("$error"))])); return true },
+        }
+    }
+    if view.online { return false }
+    answers.lines(app, [ask.t("notLive", [("emote", "PauseChamp")])])
+    true
+}
+
+priv fn save_player(app: dota.App, player: std.json.Value) needs { dota.Work } fails { common.mongo.Error } {
+    let filter = common.json.object([("account_id", player.get("account_id") ?? .Null), ("channel", player.get("channel") ?? .Null)])
+    let change = common.json.object([("$$currentDate", common.json.object([("createdAt", common.json.boolean(true))])), ("$$set", player.clone())])
+    app.mongo.update("notablePlayers", [common.mongo.Update { filter, change, upsert: true }])?
+}
+
+/// The commands that ask the rest of the service. `None` if there is nothing more to say.
+priv fn answer_from_app(app: dota.App, ask: Ask, action: Action, view: dota.View, mut answers: Answers) -> Option<str> needs { dota.Work } fails { Broken } {
+    let streamer = view.streamer.clone()
+    let text = try {
+        match action {
+            .Avg | .Gm | .Np => about_players(app, ask, action, view, mut answers)?,
+            .Count => ask.connections(app.streamer_count(), app.overlays.count()),
+            .Geo => ask.countries({ accounts => ask_steam(app, "getPlayerSummaries", accounts, []) }),
+            .Lg => ask.last_game({ account => latest_games(app, account) }, app.database)?,
+            .Smurfs => ask.lifetime_games({ match_id => stored_game(app, match_id) }, { accounts => ask_steam(app, "getCards", accounts, [common.json.boolean(false)]) })?,
+            .Lost | .Won => resolve(app, ask, view, answers.sender.name, action is .Won)?,
+            .Mmr => return rank_of(app, ask, mut answers),
+            .Modsonly => { toggle_mods_only(app, ask, mut answers)?; return .None },
+            .Pleb => { let_pleb_in(app, ask, mut answers)?; return .None },
+            .Roshan => {
+                let roshan = app.store.get_json(view.key("roshan")) catch { error => fail Broken { reason: "$error" } }
+                let aegis = app.store.get_json(view.key("aegis")) catch { error => fail Broken { reason: "$error" } }
+                ask.objectives(roshan, aegis, common.time.now_ms())
+            },
+            .Set => cosmetics(app, ask, view)?,
+            .Song => ask.song(app.commands.config, { text => app.moderator.moderate(text) }),
+            .Streamers => {
+                if !view.online { return .Some(ask.t("notLive", [("emote", "PauseChamp")])) }
+                if !ask.is_playing() { return .Some(ask.not_playing()) }
+                let count = app.other_streamers(ask.match_id(), ask.roster.players, streamer.token)
+                ask.t_with("streamersInMatch", [("count", common.json.number(count)), ("emote", common.json.string("Okayge"))])
+            },
+            .Test => { inspect(app, ask, view, mut answers); return .None },
+            .Version => {
+                let (steam, chat, events) = all { version_of(app.steam), version_of(app.chat), version_of(app.events) }
+                ask.versions([app.commands.config.commit.clone(), steam, chat, events])
+            },
+            .Wl => record_of(app, ask, view)? ?? return .None,
+            // Answered above.
+            _ => return .None,
+        }
+    } catch { Answer { text: early } => early, Broken { reason } => fail Broken { reason } }
+    .Some(text)
+}
+
+/// The two latest stored games of a player, newest first. `None` if MongoDB does not answer.
+priv fn latest_games(app: dota.App, account: u32) -> Option<Vec<std.json.Value>> needs { dota.Work } {
+    let id = common.json.number(account.to_u64())
+    let filter = common.json.object([("$$or", common.json.list([
+        common.json.object([("players.accountid", id.clone())]), common.json.object([("teams.players.accountid", id)]),
+    ]))])
+    (try app.mongo.find("delayedGames", filter, common.json.object([("createdAt", std.json.Value.from_i64(-1))]), 2)).ok()
+}
+
+priv fn about_players(app: dota.App, ask: Ask, action: Action, view: dota.View, mut answers: Answers) -> str needs { dota.Work } fails { Answer } {
+    ask.check_match()?
+    if ask.clipping_note() is .Some(note) {
+        answers.hint = ""
+        return note
+    }
+    let streamer = view.streamer.clone()
+    let match_id = ask.match_id()
+    try {
+        if action is .Avg { return "${app.average_rank(streamer.locale, match_id, ask.roster.players)?} - ${ask.t("averageRank", [])}" }
+        if action is .Gm {
+            let found = app.match_players(streamer.locale, match_id, ask.roster.players)?
+            let names = app.mongo.find("medals", common.json.object([]), .Null, 0) catch { common.mongo.Error.BadAddress { .. } | common.mongo.Error.Network { .. } | common.mongo.Error.Refused { .. } => return ask.game_not_found() }
+            let average = app.average_rank(streamer.locale, match_id, ask.roster.players)?
+            return Ask { roster: dota.Roster { players: found.players.clone() }, ..ask.clone() }.medal_list([(card.rank_tier, card.leaderboard_rank) for card in found.cards], names, average)
+        }
+        let text = app.notable_players(view, ask.roster, true)?.description
+        if !streamer.is_on("streamersNpSuffix") { return text }
+        let others = app.other_streamers(match_id, ask.roster.players, streamer.token)
+        if others == 0 { text } else { "$text · ${ask.t_with("streamersSuffix", [("count", common.json.number(others))])}" }
+    } catch { dota.NoAnswer { text } => text }
+}
+
+priv fn cosmetics(app: dota.App, ask: Ask, view: dota.View) -> str needs { dota.Work } fails { Broken } {
+    let hero_id = ask.reading.hero_id() ?? return ask.not_playing()
+    if ask.match_id() is .None { return ask.not_playing() }
+    let hero = dota.name_or_color(hero_id, .None) ?? ""
+    let count = app.capture_cosmetics(view) catch { error => fail Broken { reason: "$error" } }
+    if count == 0 { return ask.t("cosmetics.empty", [("heroName", hero)]) }
+    ask.t_with("cosmetics.list", [("count", common.json.number(count)), ("heroName", common.json.string(hero)), ("url", common.json.string("dotabod.com/${view.streamer.name}/set"))])
+}
+
+/// `None` if there is nothing to show.
+priv fn record_of(app: dota.App, ask: Ask, view: dota.View) -> Option<str> needs { dota.Work } fails { Broken, Answer } {
+    if ask.steam_id() is .None { fail Answer { text: ask.no_steam_account() } }
+    let options = dota.RecordOptions { with_mmr: view.streamer.is_on("mmr-tracker") }
+    let match_id = ask.match_id() ?? ""
+    if is_public(match_id) && !ask.reading.is_arcade() && !ask.reading.is_spectator() {
+        let lobby = app.store.get_number("$match_id:${view.streamer.token}:lobbyType") catch { error => fail Broken { reason: "$error" } }
+        if lobby is .Some(kind) { options.ranked_first = .Some(kind == dota.RANKED.to_f64()) }
+    }
+    let message = app.record(view.streamer, options).message ?? return .None
+    if message.len() > 0 { .Some(message) } else { .None }
+}
+
+/// `!mmr`. Port of `mmr.ts`.
+priv fn rank_of(app: dota.App, ask: Ask, mut answers: Answers) -> Option<str> needs { dota.Work } {
+    if ask.args.len() > 0 {
+        let typed = dota.js_lower(ask.args[0])
+        let name = if typed.starts_with("@") { typed[1..].clone() } else { typed }
+        let .Some(profile) = app.rank_profile(name) else {
+            let shown = app.moderator.moderate(name)
+            answers.say(app, ask.t("chattersRankUnknown", [("url", VERIFY_URL.clone()), ("username", if shown.len() > 0 { shown } else { name })]))
+            return .None
+        }
+        let rank = dota.rank_title(profile.tier)
+        if profile.leaderboard_rank > 0 { rank.push(" #${profile.leaderboard_rank}") }
+        return .Some(ask.t("chattersRank", [("rank", rank), ("username", name)]))
+    }
+    let streamer = ask.streamer.to_owned()
+    // Admins get this far even if the command is switched off.
+    if !streamer.is_on("commandMmr") { return .None }
+    let channel = answers.sender.channel.clone()
+    let unknown = ask.t("uknownMmr", [("channel", dota.js_lower(if channel.starts_with("#") { channel[1..].clone() } else { channel.clone() })), ("url", FEATURES_URL.clone())])
+    let mmr = streamer.mmr
+    let steam_id = streamer.steam_id
+    let has_name = true
+    if streamer.accounts.len() == 0 {
+        if mmr == 0.0 { return .Some(unknown) }
+    } else {
+        let current: Option<dota.SteamAccount> = .None
+        for account in streamer.accounts { if current is .None && steam_id == .Some(account.steam_id) { current = .Some(account) } }
+        let .Some(account) = current else { return .Some(ask.no_steam_account()) }
+        mmr = account.mmr
+        has_name = account.has_name
+    }
+    let described = app.describe_rank(streamer.locale, mmr, steam_id, streamer.is_on("showRankMmr")) catch {
+        error => {
+            common.log.error("[MMR] Failed to get rank description", common.json.object([("channel", common.json.string(channel)), ("error", common.json.string("$error"))]))
+            return .None
+        },
+    }
+    let text = described ?? return .Some(unknown)
+    if text.len() == 0 { return .None }
+    .Some(if has_name { text } else { unknown })
+}
+
+priv const OPEN: common.twitch.ChatSettings = common.twitch.ChatSettings { emote_only: false, subscriber_only: false }
+priv const CLOSED: common.twitch.ChatSettings = common.twitch.ChatSettings { emote_only: true, subscriber_only: true }
+
+pub fn let_pleb_in(app: dota.App, ask: Ask, mut answers: Answers) needs { dota.Work } fails { Broken } {
+    if app.twitch.bot_is_banned() { return }
+    let id = ask.streamer.twitch_id.clone()
+    try {
+        if !app.twitch.chat_settings(id)?.subscriber_only { return answers.say(app, ask.t("plebSubRequired", [])) }
+        app.commands.rooms.with { mut rooms => rooms.let_next_in(id) }
+        app.twitch.update_chat_settings(id, OPEN)?
+        answers.say(app, ask.t("pleb", [("emote", "👇")]))
+    } catch { error => fail Broken { reason: "$error" } }
+}
+
+pub fn toggle_mods_only(app: dota.App, ask: Ask, mut answers: Answers) needs { dota.Work } fails { Broken } {
+    let id = ask.streamer.twitch_id.clone()
+    let is_on = app.commands.rooms.with { mut rooms => rooms.toggle_mods_only(id) }
+    if !is_on { answers.lines(app, [ask.t("modsOnly", [("context", "off")])]) }
+    if !app.twitch.bot_is_banned() { app.twitch.update_chat_settings(id, if is_on { CLOSED } else { OPEN }) catch { error => fail Broken { reason: "$error" } } }
+    if is_on { answers.lines(app, [ask.t("modsOnly", [("context", "on"), ("emote", "BASED Clap")])]) }
+}
+
+/// Sets the result of a match by its ID, of the match that the streamer left early, or of the latest
+/// one. Port of `manual-resolution-handler.ts`. Returns the answer for the moderator `by`.
+priv fn resolve(app: dota.App, ask: Ask, view: dota.View, by: str, won: bool) -> str needs { dota.Work } fails { Broken } {
+    let typed = if ask.args.len() > 0 { common.text.trim(ask.args[0]) } else { "" }
+    let token = view.streamer.token.clone()
+    if typed.len() > 0 {
+        let digits: [u8] = typed
+        for digit in digits { if !std.text.is_ascii_digit(digit) { return ask.t("bets.retroactiveMatchNotFound", [("emote", "PauseChamp"), ("matchId", typed.clone())]) } }
+        return app.resolve_match(token, typed, won, by) catch { error => fail Broken { reason: "$error" } }
+    }
+    resolve_latest(app, ask, view, by, won) catch {
+        Broken { reason } => {
+            if reason.len() > 0 {
+                common.log.error("[BETS] Error in manual resolution command (${if won { "won" } else { "lost" }})", common.json.object([("channel", common.json.string(view.streamer.name)), ("error", common.json.string(reason))]))
+            }
+            ask.t("bets.manualResolutionError", [("emote", "PauseChamp")])
+        },
+    }
+}
+
+/// Fails without a reason if the problem is already logged.
+priv fn resolve_latest(app: dota.App, ask: Ask, view: dota.View, by: str, won: bool) -> str needs { dota.Work } fails { Broken } {
+    let token = view.streamer.token.clone()
+    let name = common.json.string(view.streamer.name)
+    let pending = (app.store.get(view.key("pendingManualResolution")) catch { error => fail Broken { reason: "$error" } }) ?? ""
+    if pending.len() == 0 {
+        let recent = app.resolved_matches(view.streamer, 1, ask.match_id())
+        if recent.len() == 0 { return ask.t("bets.noPendingResolution", [("emote", "PauseChamp")]) }
+        return app.resolve_match(token, recent[0].match_id, won, by) catch { error => fail Broken { reason: "$error" } }
+    }
+    let outcome = if won { "won" } else { "lost" }
+    let match_id = common.json.text(std.json.Value.parse(pending) ?? .Null, "matchId")
+    if match_id.len() == 0 { fail Broken { reason: "unreadable pending match" } }
+    common.log.info("[BETS] Manual resolution requested - $outcome", common.json.object([("matchId", common.json.string(match_id)), ("name", name.clone()), ("resolvedBy", common.json.string(by))]))
+    let stored = (app.store.get(view.key("playingTeam")) catch { error => fail Broken { reason: "$error" } }) ?? ""
+    let .Some(team) = dota.Team.parse(stored) else {
+        common.log.error("[BETS] Could not determine team for manual resolution", common.json.object([("matchId", common.json.string(match_id)), ("name", name)]))
+        fail Broken { reason: "" }
+    }
+    let details = app.match_details(match_id)
+    app.store.delete([view.key("pendingManualResolution")]) catch { error => fail Broken { reason: "$error" } }
+    app.close_bets(token, .Some(if won { team } else { team.other() }), details)
+    ask.t("bets.manualResolutionSuccess", [("context", outcome), ("matchId", match_id), ("username", by.clone())])
+}
+
+priv fn carry_out(app: dota.App, token: str, steps: [Step], mut answers: Answers) needs { dota.Work } {
+    for step in steps {
+        match step {
+            .Say { text, reply } => if reply { answers.lines(app, [text.clone()]) } else { answers.say(app, text) },
+            .Save { key, value } => save_setting(app, token, key, value),
+            .ResetRecord { at } => {
+                save_setting(app, token, "wlResetAt", common.json.string(at))
+                let _ = app.edit(token) { mut channel => channel.streamer.settings.set("wlResetAt", common.json.string(at)) }
+                app.send_record(token, false)
+            },
+            .UpdateUser { columns } => update_row(app, "users", token, columns),
+            .UpdateMatch { id, columns } => update_row(app, "matches", id, columns),
+            .Rate { rating } => {
+                let Rating { current, new, steam_id, tell_chat, force } = rating
+                // The match is still corrected, like in Node.
+                app.update_mmr(dota.MmrChange { token: token.clone(), steam_id, current, new, force, tell_chat }) catch {
+                    error => common.log.error("[COMMAND] Failed to update MMR", common.json.object([("error", common.json.string("$error"))])),
+                }
+            },
+            .Overlay { event, args } => app.overlay(token, event, [common.json.string(arg) for arg in args]),
+            .Enable => common.disable.enable(app.database, token, .None, false),
+            // A failure is already logged.
+            .Disable { details } => { let _ = common.disable.disable(app.database, token, .ManualDisable, details) },
+        }
+    }
+}
+
+/// Goes on after an error, like Node, which does not look at the result.
+priv fn save_setting(app: dota.App, token: str, key: str, value: std.json.Value) needs { dota.Work } {
+    let row = common.json.object([("key", common.json.string(key)), ("updated_at", common.json.string(common.time.now_iso())), ("userId", common.json.string(token)), ("value", value.clone())])
+    app.database.upsert("settings", "userId,key", row) ?? ()
+}
+
+/// As `save_setting`, for some columns of a row.
+priv fn update_row(app: dota.App, table: str, id: str, columns: std.json.Value) needs { dota.Work } {
+    let changes = std.json.object()
+    if columns is .Object { keys, values } { for at in 0..keys.len() { changes.push(keys.get(at), values.get(at)) } }
+    changes.push("updated_at", common.json.string(common.time.now_iso()))
+    let _ = app.database.update(table, [("id", "eq.$id")], changes.finish()) ?? []
+}
+
+/// `!test`, with which the bot's admins look into problems. Port of `test.ts`. Whispers the result.
+priv fn inspect(app: dota.App, ask: Ask, view: dota.View, mut answers: Answers) needs { dota.Work } {
+    let streamer = view.streamer.clone()
+    let sender = answers.sender.clone()
+    let typed = if ask.args.len() > 1 { ask.args[1].clone() } else { "" }
+    let said = ""
+    let text = match if ask.args.len() > 0 { ask.args[0].clone() } else { "" } {
+        "subscription" => if streamer.subscription is .Some(one) {
+            common.json.object([("id", common.json.string(one.id)), ("tier", common.json.string(one.tier)), ("status", common.json.string(one.status)), ("isGift", common.json.boolean(one.is_gift))]).encode()
+        } else { "" },
+        "user" => "      Channel: ${sender.channel}\n      Account ID: ${streamer.twitch_id}\n      Steam32 ID: ${streamer.steam_id ?? 0}\n      Token: ${streamer.token}\n    ",
+        "game" => view.packet.text(),
+        "2m" => match stored_game(app, ask.match_id() ?? "") { .Game { document } => document.encode(), .Missing => "null", .Failed { .. } => "Error fetching data" },
+        "reset" => { app.reset_match(streamer.token); "Reset" },
+        "cards" => { said = "cards! ${ask.match_id() ?? "undefined"}"; list_cards(app, view) },
+        "card" => match try app.steam.request("getCard", [dota.number_or_null(parse_number(typed))], CARD_TIMEOUT_MS) {
+            .Ok(card) => { said = "card!"; card.encode() },
+            .Err(.TimedOut) => "Error getting card: operation has timed out",
+            .Err(.Refused { reason }) => "Error getting card: $reason",
+        },
+        "logs" => search_for_logs(app, if sender.channel.starts_with("#") { sender.channel[1..].clone() } else { sender.channel.clone() }),
+        "server" => return show_server(app, streamer, sender, typed),
+        _ => "Invalid command",
+    }
+    app.whisper(sender.id, text)
+    if said.len() > 0 { answers.say(app, said) }
+}
+
+priv fn list_cards(app: dota.App, view: dota.View) -> str needs { dota.Work } {
+    let roster = app.roster(view) catch { error => return "Error getting cards: $error" }
+    let accounts: Vec<std.json.Value> = []
+    for player in roster.players { if player.account_id is .Some(id) { let one = common.json.number(id.to_u64()); if !accounts.contains(one) { accounts.push(one) } } }
+    if accounts.len() == 0 { return "[]" }
+    match try app.steam.request("getCards", [common.json.list(accounts), common.json.boolean(false)], STEAM_TIMEOUT_MS) {
+        .Ok(cards) => cards.encode(),
+        .Err(.TimedOut) => "Error getting cards: operation has timed out",
+        .Err(.Refused { reason }) => "Error getting cards: $reason",
+    }
+}
+
+/// A search for everything the logs hold about a user.
+priv fn search_for_logs(app: dota.App, name: str) -> str needs { dota.Work } {
+    let users = app.database.select("users", [("select", "name,id,accounts(providerAccountId),steam_accounts(steam32Id)"), ("name", "eq.$name")]) ?? []
+    if users.len() == 0 { return "Couldn't find user" }
+    let id = common.json.text(users[0], "id")
+    let user = common.json.text(users[0], "name")
+    let accounts = users[0].get("accounts") ?? .Null
+    let twitch_id = common.json.text(accounts.at(0) ?? accounts, "providerAccountId")
+    let steam: Vec<str> = []
+    for account in common.json.items(users[0].get("steam_accounts") ?? .Null) { steam.push("steam32Id:${common.i18n.to_text(account.get("steam32Id") ?? .Null)} or") }
+    let out = ""
+    for line in [
+        "channel:$user or", "name:$user or", std.text.join(steam, " "), "token:$id or", "userId:$id or", "message:*$id* or", "user:$id or",
+        "token:$twitch_id or", "message:Starting! or", "twitchId:$twitch_id or", "lookupToken:$twitch_id",
+    ] { out.push("    $line\n") }
+    "$out  "
+}
+
+/// The live stats of the match that a Steam account is in. Does nothing without a Steam key.
+priv fn show_server(app: dota.App, streamer: dota.Streamer, sender: Sender, typed: str) needs { dota.Work } {
+    let config = app.commands.config.clone()
+    if config.steam_key.len() == 0 { return }
+    let own = streamer.steam_id ?? 0
+    let result: Result<str, str> = try {
+        let account = if typed.len() > 0 { common.json.string(typed) } else { common.json.number(own.to_u64()) }
+        let server = app.steam.request("getUserSteamServer", [account], STEAM_TIMEOUT_MS)?.as_str() ?? ""
+        if server.len() == 0 { fail Broken { reason: "no server" } }
+        app.whisper(sender.id, "Getting game data for $server")
+        let query = common.database.query_text([("key", config.steam_key.clone()), ("server_steam_id", server)])
+        let address = "${config.steam_url}/IDOTA2MatchStats_570/GetRealtimeStats/v1/?$query"
+        let reply = http.Client.execute(http.ClientRequest.get(address).with_timeout(http.ClientTimeout { total_ms: STEAM_TIMEOUT_MS }))?
+        if !reply.is_ok() { fail Broken { reason: "Request failed with status code ${reply.status}" } }
+        .Ok(std.text.from_utf8_lossy(reply.bytes()))
+    } catch {
+        common.socket_client.RequestError.TimedOut => .Err("operation has timed out"),
+        common.socket_client.RequestError.Refused { reason } | Broken { reason } => .Err(reason),
+        // The address holds the key.
+        http.ClientError.Request { kind, .. } => .Err("$kind"),
+        http.ClientError.Response { kind, .. } => .Err("$kind"),
+    }
+    match result {
+        .Ok(game) => {
+            app.whisper(sender.id, game)
+            app.whisper(sender.id, "name: ${sender.channel} steam32id: $own token: ${streamer.token}")
+        },
+        .Err(why) => {
+            common.log.error("[STEAM] Error getting user steam server", common.json.object([("error", common.json.string(why))]))
+            app.whisper(sender.id, "Error: $why")
+        },
+    }
+}
