@@ -151,7 +151,7 @@ async fn finds_users_for_overlays_and_routes() {
     assert_eq!(bench.service.find(Who::Token("b")).await, None);
     assert_eq!(bench.service.twitch_id("a").await.as_deref(), Some("7"));
     assert_eq!(bench.service.twitch_id("b").await, None);
-    assert_eq!(bench.service.tooltips("7").await, None);
+    assert_eq!(bench.service.tooltips("7").await.unwrap(), None);
     bench.service.resubscribe("7");
     assert_eq!(bench.sent(1).await, [r#"resubscribe "7""#]);
 }
@@ -190,4 +190,24 @@ async fn reminds_moderators_once_and_only_if_they_can_read_it() {
     jobs::remind(&bench.app).await;
     jobs::remind(&bench.app).await;
     assert_eq!(bench.sent(1).await, [r#"say ["7","Resolve 1: 5 (Lion, ~20m ago)",null]"#]);
+}
+
+#[tokio::test]
+async fn an_overlay_waits_for_a_lookup_that_is_already_running() {
+    let bench = Bench::new().await;
+    let find = || bench.service.find(Who::Token("a"));
+    let (first, second) = tokio::join!(find(), find());
+    assert!(first.is_some() && first == second);
+    assert_eq!(bench.tables.lock().unwrap().reads, 1);
+}
+
+#[tokio::test]
+async fn a_failed_lookup_blocks_a_user_only_briefly() {
+    let bench = Bench::new().await;
+    bench.tables.lock().unwrap().failures.push((503, ""));
+    assert_eq!(bench.service.find(Who::Token("a")).await, None);
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(5 * 60)).await;
+    tokio::time::resume();
+    assert!(bench.service.find(Who::Token("a")).await.is_some());
 }

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use dotabod_dota::accounts::Who;
+use dotabod_dota::error::Error;
 use dotabod_dota::http::{Reply, Site};
 use dotabod_dota::overlay_socket::{router, Client, Overlays, Service, Window};
 use dotabod_dota::packet::Object;
@@ -24,8 +25,8 @@ impl Site for Fake {
 
     fn resubscribe(&self, _twitch_id: &str) {}
 
-    async fn tooltips(&self, _twitch_id: &str) -> Option<Value> {
-        None
+    async fn tooltips(&self, _twitch_id: &str) -> Result<Option<Value>, Error> {
+        Ok(None)
     }
 }
 

@@ -12,6 +12,7 @@ use tokio::time::Instant;
 use crate::accounts::{may_chat, Who};
 use crate::app::App;
 use crate::channel::Channel;
+use crate::error::Error;
 use crate::http::{Reply, Site};
 use crate::mmr::MmrChange;
 use crate::overlay_socket::{self, Client, Window};
@@ -67,18 +68,18 @@ impl Site for Service {
         self.app.events.emit("resubscribe", [json!(twitch_id)]);
     }
 
-    async fn tooltips(&self, twitch_id: &str) -> Option<Value> {
-        let view = self.app.find(Who::TwitchId(twitch_id)).await?.view();
-        let packet = view.packet.as_ref().filter(|_| view.online && self.app.is_fresh(&view))?;
-        let roster = match self.app.roster(&view).await {
-            Ok(roster) => roster,
-            Err(error) => {
-                log::error("[GSI] Tooltips failed", json!({ "error": error.to_string() }));
-                return None;
-            }
+    async fn tooltips(&self, twitch_id: &str) -> Result<Option<Value>, Error> {
+        let Some(channel) = self.app.find(Who::TwitchId(twitch_id)).await else {
+            return Ok(None);
         };
+        let view = channel.view();
+        let is_current = view.online && self.app.is_fresh(&view);
+        let Some(packet) = view.packet.as_ref().filter(|_| is_current) else {
+            return Ok(None);
+        };
+        let roster = self.app.roster(&view).await?;
         let heroes: Vec<_> = roster.players.iter().map(|player| player.hero_id).collect();
-        Some(tooltips(packet, &heroes))
+        Ok(Some(tooltips(packet, &heroes)))
     }
 }
 
