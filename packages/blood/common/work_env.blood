@@ -1,0 +1,5 @@
+namespace common
+
+/// What background work needs, to write `needs { common.Work }`. A program provides the services
+/// one by one.
+pub bundle common.Work = { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, http.Client.Live, common.report.Reporter.Off }

@@ -1,0 +1,45 @@
+/// Connects to the Socket.IO server at the address in the first argument, for
+/// `rust-socket-client.test.ts`. Reports what it receives back to that server.
+namespace examples.socket_probe
+
+priv fn text(value: str) -> std.json.Value { .Str { value: value.clone() } }
+
+priv fn ask(client: common.socket_client.Client, args: [std.json.Value]) needs { std.sys.Clock } {
+    let answer = try { client.request("question", args, 300)? } catch {
+        error => {
+            let failure = std.json.object()
+            failure.push("error", text("$error"))
+            failure.finish()
+        },
+    }
+    client.emit("answer", [answer])
+}
+
+pub fn main() {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let address = std.os.args()[0]
+        let port = std.num.parse_u64(address[(address.find_from(":", 5) ?? 0) + 1..]) ?? 0
+        let client = common.socket_client.Client.new("127.0.0.1", port.to_u16())
+        defer client.release()
+        let questions = std.sync.Channel.unbounded<Vec<std.json.Value>>()
+        defer questions.release()
+        // Sent before the connection is open.
+        client.emit("early", [text("Борис")])
+        scope {
+            let asking = fork { while (try questions.recv()) is .Ok(args) { ask(client, args) } }
+            client.run { move incoming =>
+                if move incoming is .Event { name, args } {
+                    if name == "ask" {
+                        let _ = questions.try_send(move args)
+                    } else {
+                        let echoed: Vec<std.json.Value> = [text(name)]
+                        echoed.append_move(move args)
+                        client.emit("echo", echoed)
+                    }
+                }
+            }
+            questions.close()
+            asking.join_ok()
+        }
+    }
+}

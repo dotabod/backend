@@ -1,0 +1,50 @@
+namespace common.work
+
+enum Job { Note { text: str }, Slow { ms: u64 }, Finish }
+
+/// Runs `plan` against a pool and returns what its jobs noted, in order.
+fn noted(plan: (Pool<Job>) -> ()) -> Vec<str> needs { std.tasks.Tasks, std.sys.Clock } {
+    let pool = Pool.new<Job>(8)
+    let notes = std.sync.Channel.unbounded<str>()
+    scope {
+        let running = fork {
+            pool.run { move job =>
+                match move job {
+                    .Note(text) => { let _ = notes.try_send(move text) },
+                    .Slow(ms) => std.tasks.sleep(std.time.millis(ms.to_i64())) ?? (),
+                    .Finish => pool.stop(),
+                }
+            }
+        }
+        plan(pool)
+        running.join_ok()
+    }
+    pool.release()
+    notes.into_vec()
+}
+
+test "a delayed job runs later and a cancelled one never" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let notes = noted { pool =>
+            let _ = pool.after(60, .Note("late"))
+            let dropped = pool.after(30, .Note("cancelled"))
+            pool.cancel(dropped)
+            pool.start(.Note("now"))
+            let _ = pool.after(120, .Finish)
+        }
+        assert notes == ["now", "late"]
+    }
+}
+
+test "a blocked job does not hold up the others" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let began = std.sys.Clock.now()
+        let notes = noted { pool =>
+            for _ in 0..4 { pool.start(.Slow(300)) }
+            pool.start(.Note("quick"))
+            let _ = pool.after(100, .Finish)
+        }
+        assert notes == ["quick"]
+        assert std.sys.Clock.now() - began < 900_000_000
+    }
+}

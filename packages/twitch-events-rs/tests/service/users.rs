@@ -128,6 +128,8 @@ async fn revokes_a_streamer_who_removed_access() {
     service.until(|world| !world.written("disable_notifications").is_empty()).await;
     let world = service.world();
     assert!(world.subscriptions.is_empty());
+    // One created after the others were deleted would stay.
+    assert_eq!(world.creates.last().unwrap(), "1 user.update");
     let accounts = world.written("accounts");
     assert_eq!(accounts.len(), 1);
     assert_eq!(accounts[0]["requires_refresh"], true);

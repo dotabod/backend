@@ -1,0 +1,10 @@
+/// Receives chat and stream events from Twitch, and sends chat messages.
+Package {
+    name: "twitch-chat"
+    entry: "twitch_chat.main"
+    deps: [
+        Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+    ]
+}

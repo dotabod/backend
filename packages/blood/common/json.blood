@@ -1,0 +1,48 @@
+/// Short ways to build and read JSON. Objects keep the order of their keys.
+namespace common.json
+
+pub fn string(value: str) -> std.json.Value { .Str { value: value.clone() } }
+pub fn number(value: u64) -> std.json.Value { std.json.Value.from_u64(value) }
+pub fn boolean(value: bool) -> std.json.Value { .Bool { value } }
+
+pub fn object(fields: [(str, std.json.Value)]) -> std.json.Value {
+    let out = std.json.object()
+    for at in 0..fields.len() { out.push(fields[at].0, fields[at].1) }
+    out.finish()
+}
+
+pub fn list(items: [std.json.Value]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for at in 0..items.len() { out.push(items[at].clone()) }
+    let Vec { items: held } = move out
+    .List { items: held }
+}
+
+/// The text under `key`, or an empty text if it is missing or not a text.
+pub fn text(value: std.json.Value, key: str) -> str {
+    if value.get_view(key) is .Some(field) { field.as_str() ?? "" } else { "" }
+}
+
+pub fn is_true(value: std.json.Value, key: str) -> bool {
+    if value.get_view(key) is .Some(field) { field.as_bool() ?? false } else { false }
+}
+
+/// Walks down several keys. `null` if one of them is missing.
+pub fn at(value: std.json.Value, path: [str]) -> std.json.Value {
+    let current = value.clone()
+    for step in 0..path.len() { current = current.get(path[step]) ?? return .Null }
+    current
+}
+
+/// The items of a list, or nothing if it is not one.
+pub fn items(value: std.json.Value) -> Vec<std.json.Value> {
+    if value.clone() is .List { items: held } { Vec<std.json.Value> { items: held.clone() } } else { [] }
+}
+
+/// Lets log fields be written as `id.json()`.
+pub trait ToJson { fn json(x: Self) -> std.json.Value }
+
+impl ToJson for str { fn json(x: Self) -> std.json.Value { string(x) } }
+impl ToJson for u64 { fn json(x: Self) -> std.json.Value { number(x) } }
+impl ToJson for i64 { fn json(x: Self) -> std.json.Value { std.json.Value.from_i64(x) } }
+impl ToJson for bool { fn json(x: Self) -> std.json.Value { boolean(x) } }

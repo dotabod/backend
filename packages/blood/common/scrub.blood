@@ -1,0 +1,161 @@
+/// Makes free text safe to send elsewhere. Port of `scrubText` in `error-reporter.ts`.
+namespace common.scrub
+
+priv const MAX_INPUT: u64 = 4000
+priv const MAX_OUTPUT: u64 = 500
+
+/// Removes tokens, account IDs, emails and query strings.
+pub fn text(input: str) -> str {
+    let out = input.clone()
+    if out.len() > MAX_INPUT {
+        // Cut at a space, so half a token never slips past the length check below.
+        let end = out.floor_char_boundary(MAX_INPUT)
+        while end > 0 && !is_space(out.byte(end - 1)) { end -= 1 }
+        out = out[0..end].clone()
+    }
+    out = hide_credentials(out)
+    out = hide_logins(out)
+    out = cut_queries(out)
+    out = hide_emails(out)
+    out = hide_long_words(out)
+    out = hide_long_numbers(out)
+    out[0..out.floor_char_boundary(std.num.min(MAX_OUTPUT, out.len()))].clone()
+}
+
+priv fn is_space(byte: u8) -> bool { byte == ' ' || (byte >= '\t' && byte <= '\r') }
+priv fn is_digit(byte: u8) -> bool { byte >= '0' && byte <= '9' }
+priv fn is_letter(byte: u8) -> bool { (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') }
+priv fn is_word(byte: u8) -> bool { is_letter(byte) || is_digit(byte) || byte == '_' }
+
+/// Where the run of bytes that satisfy `keep` ends.
+priv fn run_end(text: str, from: u64, keep: u8 -> bool) -> u64 {
+    let at = from
+    while at < text.len() && keep(text.byte(at)) { at += 1 }
+    at
+}
+
+/// `Bearer x` and `OAuth x`
+priv fn hide_credentials(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < text.len() {
+        if is_word(text.byte(at)) {
+            let end = run_end(text, at, { byte => is_word(byte) })
+            let word = text[at..end]
+            out.push(word)
+            at = end
+            if !(word.eq_ignore_ascii_case("bearer") || word.eq_ignore_ascii_case("oauth")) { continue }
+            let start = run_end(text, end, { byte => is_space(byte) })
+            if start > end && start < text.len() {
+                out.push(" <redacted>")
+                at = run_end(text, start, { byte => !is_space(byte) })
+            }
+        } else {
+            let end = run_end(text, at, { byte => !is_word(byte) })
+            out.push(text[at..end])
+            at = end
+        }
+    }
+    out
+}
+
+/// `redis://user:secret@host`
+priv fn hide_logins(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while true {
+        let mark = text.find_from("://", at) ?? break
+        let start = mark + 3
+        let end = run_end(text, start, { byte => !is_space(byte) && byte != '/' && byte != '@' })
+        out.push(text[at..start])
+        at = start
+        if mark > 0 && is_word(text.byte(mark - 1)) && end > start && end < text.len() && text.byte(end) == '@' {
+            out.push("<redacted>")
+            at = end
+        }
+    }
+    out.push(text[at..])
+    out
+}
+
+/// `https://host/path?query#part`
+priv fn cut_queries(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while true {
+        let start = text.find_from("http", at) ?? break
+        let rest: view str = text[start..]
+        let scheme: u64 = if rest.starts_with("https://") { 8 } else if rest.starts_with("http://") { 7 } else { 0 }
+        let host = start + std.num.max(scheme, 4)
+        let end = if scheme == 0 { host } else { run_end(text, host, { byte => !is_space(byte) && byte != '?' && byte != '#' }) }
+        out.push(text[at..end])
+        at = end
+        if scheme > 0 && end > host && end < text.len() && !is_space(text.byte(end)) {
+            at = run_end(text, end, { byte => !is_space(byte) })
+        }
+    }
+    out.push(text[at..])
+    out
+}
+
+priv fn is_email_byte(byte: u8) -> bool {
+    !is_space(byte) && byte != '@' && byte != '"' && byte != '\'' && byte != '<' && byte != '>'
+}
+
+priv fn hide_emails(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    let scan: u64 = 0
+    while true {
+        let mark = text.find_from("@", scan) ?? break
+        let start = mark
+        while start > at && is_email_byte(text.byte(start - 1)) { start -= 1 }
+        // The domain ends after the last dot that at least two letters follow.
+        let limit = run_end(text, mark + 1, { byte => is_email_byte(byte) })
+        let end: u64 = 0
+        for dot in mark + 2..limit {
+            if text.byte(dot) == '.' {
+                let last = run_end(text, dot + 1, { byte => is_letter(byte) })
+                if last >= dot + 3 { end = last }
+            }
+        }
+        scan = mark + 1
+        if start < mark && end > 0 {
+            out.push(text[at..start])
+            out.push("<email>")
+            at = end
+            scan = end
+        }
+    }
+    out.push(text[at..])
+    out
+}
+
+/// 20 or more characters with a digit among them.
+priv fn hide_long_words(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let end = run_end(text, at, { byte => is_word(byte) || byte == '-' })
+        if end > at {
+            let has_digit = false
+            for i in at..end { if is_digit(text.byte(i)) { has_digit = true } }
+            out.push(if end - at >= 20 && has_digit { "<id>" } else { text[at..end] })
+        }
+        at = run_end(text, end, { byte => !is_word(byte) && byte != '-' })
+        out.push(text[end..at])
+    }
+    out
+}
+
+priv fn hide_long_numbers(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let end = run_end(text, at, { byte => is_digit(byte) })
+        out.push(if end - at >= 6 { "<id>" } else { text[at..end] })
+        at = run_end(text, end, { byte => !is_digit(byte) })
+        out.push(text[end..at])
+    }
+    out
+}
