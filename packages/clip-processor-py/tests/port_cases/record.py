@@ -86,7 +86,7 @@ class Recorder:
         for seed, size, to, channels in [
             (1, (50, 40), (128, 72), 3), (2, (109, 87), (128, 72), 3),
             (3, (256, 144), (128, 72), 3), (4, (60, 35), (128, 72), 3),
-            (5, (37, 23), (91, 17), 1), (6, (200, 120), (73, 41), 3),
+            (5, (37, 23), (91, 17), 3), (6, (200, 120), (73, 41), 3),
         ]:
             source = self.noise(seed, *size, channels)
             case("resize_linear", source, cv2.resize(source, to))

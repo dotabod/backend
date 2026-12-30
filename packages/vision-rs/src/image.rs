@@ -53,7 +53,7 @@ impl Image {
         &mut self.data[y * stride..(y + 1) * stride]
     }
 
-    /// `cv2.resize` with `INTER_LANCZOS4`, which brings the frames of smaller streams to
+    /// `cv2.resize` of a BGR image with `INTER_LANCZOS4`, which brings the frames of smaller streams to
     /// 1920x1080 before they are read.
     pub fn resize_lanczos4(&self, width: usize, height: usize) -> Self {
         crate::ops::resize::lanczos4(self, width, height)
