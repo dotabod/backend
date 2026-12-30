@@ -18,7 +18,7 @@ pub fn Recognizer.new(font_path: str, move settings: Settings, move templates: T
 {
     let font = RankFont.load(font_path, settings.rank_font_size)
     if font.is_none() {
-        common.log.warn("Font-exact rank reader unavailable, using OCR only: $font_path", .Null)
+        vision.log.warn("dota_hero_detection", "Font-exact rank reader unavailable, using OCR only: $font_path")
     }
     Recognizer { settings, templates, font }
 }
@@ -60,7 +60,7 @@ pub struct WeakSlot {
 /// Empty if the frame is too small. `debug` is the `debug=1` of a request, which changes how a
 /// rank of 0 is reported. With `improve_over` only slots that beat their score are returned.
 pub fn Recognizer.heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], debug: bool) -> Vec<Hero>
-    needs { Native, std.tasks.Tasks }
+    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
 {
     if r.settings.color_correction {
         return strategy_heroes(r, frame.lab_round_trip(), improve_over, debug)

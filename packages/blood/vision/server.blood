@@ -310,11 +310,14 @@ fn printable(name: str) -> bool {
     true
 }
 
-fn no_image() -> common.web.Reply { error_json(404, "Image not found") }
+fn no_image(name: str) -> common.web.Reply needs { std.sys.Clock, std.sys.Stdio } {
+    vision.log.warn(NAME, "Image not found or is not a file: $name")
+    error_json(404, "Image not found")
+}
 
 fn App.image(app: App, name: str, conditions: vision.conditional.Headers) -> common.web.Reply needs { vision.app.Io } {
     if name.contains("/") || name.contains("\\") || name.contains("..") {
-        vision.log.warn(NAME, "Attempted path traversal with invalid characters")
+        vision.log.warn(NAME, "Attempted path traversal with invalid characters: $name")
         return error_json(400, "Invalid filename")
     }
     let dot: Option<u64> = .None
@@ -322,17 +325,17 @@ fn App.image(app: App, name: str, conditions: vision.conditional.Headers) -> com
     let kind = if dot is .Some(at) { name[at + 1..].clone() } else { "" }
     let lower = std.text.ascii_lower_str(kind)
     if lower != "jpg" && lower != "jpeg" && lower != "png" {
-        vision.log.warn(NAME, "Invalid file extension requested")
+        vision.log.warn(NAME, "Invalid file extension requested: $name")
         return error_json(400, "Invalid file type")
     }
     let path = "${app.config.clips.temp}/frames/$name"
-    if !printable(name) { return no_image() }
-    let .Ok(found) = try std.sys.Fs.stat(path) else { return no_image() }
+    if !printable(name) { return no_image(name) }
+    let .Ok(found) = try std.sys.Fs.stat(path) else { return no_image(name) }
     if found.kind == .Symlink {
-        vision.log.warn(NAME, "Attempted symlink attack")
+        vision.log.warn(NAME, "Attempted symlink attack: $name")
         return error_json(403, "Access denied")
     }
-    if found.kind != .File { return no_image() }
+    if found.kind != .File { return no_image(name) }
     let .Ok(bytes) = try std.sys.Fs.read(path) else {
         vision.log.error(NAME, "Error serving image", name)
         return error_json(500, "Internal server error")
@@ -377,7 +380,9 @@ fn App.image(app: App, name: str, conditions: vision.conditional.Headers) -> com
 }
 
 /// The parameters that the three clip routes share.
-fn App.clip_wish(app: App, ask: Ask) -> Result<ClipWish, common.web.Reply> needs { std.sys.Clock, std.sys.Stdio } {
+fn App.clip_wish(app: App, ask: Ask) -> Result<ClipWish, common.web.Reply>
+    needs { std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
     let query = ask.query.clone()
     let clip_url = vision.args.query(query, "url") ?? ""
     let clip_id = vision.args.query(query, "clip_id") ?? ""
@@ -396,7 +401,10 @@ fn App.clip_wish(app: App, ask: Ask) -> Result<ClipWish, common.web.Reply> needs
         clip_url = "https://clips.twitch.tv/$clip_id"
         vision.log.info(NAME, "Constructed clip URL from ID: $clip_url")
     } else if clip_id.len() == 0 {
-        let .Ok(extracted) = try vision.args.clip_id(clip_url) else { return .Err(server_error()) }
+        let .Ok(extracted) = try vision.args.clip_id(clip_url) else {
+            vision.log.error(NAME, "Exception on ${ask.path} [GET]", "Invalid IPv6 URL")
+            return .Err(server_error())
+        }
         if extracted is .Some(found) {
             clip_id = found.clone()
             vision.log.info(NAME, "Extracted clip ID from URL: $clip_id")
@@ -460,7 +468,10 @@ fn App.detect_stream(app: App, ask: Ask) -> common.web.Reply needs { vision.app.
     let query = ask.query.clone()
     let username = vision.args.query(query, "username") ?? ""
     // Python converts it before it checks anything, and fails without an answer of its own.
-    let .Some(frames) = vision.args.integer(vision.args.query(query, "frames") ?? "3") else { return server_error() }
+    let .Some(frames) = vision.args.integer(vision.args.query(query, "frames") ?? "3") else {
+        vision.log.error(NAME, "Exception on /detect-stream [GET]", "frames is not a number")
+        return server_error()
+    }
     let debug = vision.args.flag(vision.args.query(query, "debug"), false)
     let use_queue = vision.args.flag(vision.args.query(query, "queue"), true)
     if app.config.run_locally {

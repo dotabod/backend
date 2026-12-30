@@ -436,7 +436,7 @@ priv fn App.finish_queued(app: App, name: str, row: std.json.Value, outcome: Res
     let clip_id = common.json.text(row, "clip_id")
     match outcome {
         .Err(error) => {
-            vision.log.error(NAME, "Error processing a queued request", error)
+            vision.log.error(NAME, "Error processing a queued request", "[$name] $request_id: $error")
             // Twitch's public API shows a new clip tens of seconds after it was made, and lists
             // files before it has them. That clip is the only one of this part of the match.
             let transient = is_clip
@@ -447,14 +447,14 @@ priv fn App.finish_queued(app: App, name: str, row: std.json.Value, outcome: Res
                 // The sweeper tries transient ones again.
                 let reason = if transient { "transient" } else { "permanent" }
                 let _ = app.db.update_status(request_id, "failed", .None, .Some(reason.clone()))
-                vision.log.error(NAME, "Failed a queued request", "$reason: $error")
+                vision.log.error(NAME, "Failed a queued request", "[$name] $request_id ($reason): $error")
             }
         },
         .Ok(found) => {
             if vision.rules.result_error(found, common.json.is_true(row, "only_draft")) is .Some(problem) {
                 // The same clip would not give a roster another time.
                 let _ = app.db.update_status(request_id, "failed", .None, .Some("permanent"))
-                vision.log.error(NAME, "Failed a queued request", problem)
+                vision.log.error(NAME, "Failed a queued request", "[$name] $request_id: $problem")
                 return
             }
             let result = found.clone()

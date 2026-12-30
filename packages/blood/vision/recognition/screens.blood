@@ -108,7 +108,7 @@ priv fn read_regions(frame: Image, boxes: [Area], allowed: str, upscale: u64) ->
 {
     let out: Vec<Option<Reading>> = []
     let engine = Engine.open("eng+rus", allowed, "", PAGE_LINE)
-    if engine.is_none() { common.log.warn("OCR is not available", .Null) }
+    if engine.is_none() { vision.log.warn("dota_hero_detection", "OCR is not available") }
     for at in 0..boxes.len() {
         let .Some(crop) = inside_frame(frame, boxes[at]) else {
             out.push(.None)
@@ -382,7 +382,7 @@ pub fn preparing_screen(frame: Image) -> bool needs { Native, std.sys.Clock, std
             if text.contains(phrases[at]) { return true }
         }
     } else {
-        common.log.warn("OCR is not available", .Null)
+        vision.log.warn("dota_hero_detection", "OCR is not available")
     }
 
     // A screen in Twitch's purple is also one of theirs.
