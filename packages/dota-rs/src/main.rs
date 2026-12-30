@@ -48,10 +48,10 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
 
     // Both before the first packet: it could schedule a clip again or look a dead token up.
     app.restore_clips().await;
-    app.blocked.load(&app.database).await;
-
     let moderator = Moderator::from_env(app.http.clone());
-    let commands = Commands::start(Arc::clone(&app), moderator).await;
+    // Together, because each waits several seconds for a database that is away.
+    let ((), commands) =
+        tokio::join!(app.blocked.load(&app.database), Commands::start(Arc::clone(&app), moderator));
     inputs::listen(&app, commands, steam, chat, events);
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     log::info(&format!("[GSI] Dota 2 GSI listening on *:{PORT}"), json!({}));
