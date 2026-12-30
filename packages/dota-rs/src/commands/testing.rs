@@ -76,6 +76,9 @@ pub struct Case {
     pub multi_account: bool,
     /// What the database answers to everything.
     pub rows: Value,
+    pub game: Game,
+    /// The live stats from Steam.
+    pub realtime: Value,
 }
 
 pub fn replay() -> Vec<Replay> {
@@ -84,7 +87,8 @@ pub fn replay() -> Vec<Replay> {
     cases.into_iter().map(Replay).collect()
 }
 
-struct Game(Option<Value>);
+/// The stored game, which is the same for every match.
+pub struct Game(pub Option<Value>);
 
 impl Lookup for Game {
     type Error = Infallible;
@@ -128,6 +132,8 @@ impl Replay {
             _ => Some(99_999),
         };
         Case {
+            game,
+            realtime: self.0["realtime"].clone(),
             streamer,
             packet,
             roster,

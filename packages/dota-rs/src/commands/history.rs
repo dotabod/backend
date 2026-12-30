@@ -387,7 +387,8 @@ mod tests {
         let i18n = all_languages();
         let mut checked = 0;
         for case in replay() {
-            let Case { streamer, packet, roster, parsed, multi_account, rows } = case.load().await;
+            let Case { streamer, packet, roster, parsed, multi_account, rows, .. } =
+                case.load().await;
             let command = find_command(&parsed.command).expect("a command");
             let (database, _) = database(rows).await;
             let past = Past { database: &database, stream_start: Some(START), now: START };

@@ -6334,5 +6334,3084 @@
         ]
       ]
     }
+  },
+  {
+    "text": "!ranked",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!ranked",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!ranked",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none",
+        "customgamename": "hero_demo"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Nope this game is not ranked", true]],
+      "ru-RU": [["Нет, эта игра не рейтинговая", true]],
+      "pt-BR": [["Não, este jogo não é ranqueado", true]],
+      "tr-TR": [["Hayır, bu oyun dereceli değil", true]]
+    }
+  },
+  {
+    "text": "!ranked",
+    "packet": { "map": { "matchid": "0" } },
+    "replies": {
+      "en": [["Nope this game is not ranked", true]],
+      "ru-RU": [["Нет, эта игра не рейтинговая", true]],
+      "pt-BR": [["Não, este jogo não é ranqueado", true]],
+      "tr-TR": [["Hayır, bu oyun dereceli değil", true]]
+    }
+  },
+  {
+    "text": "!ranked",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!ranked",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Waiting for current match data PauseChamp", true]],
+      "ar-SA": [["Waiting for current match data PauseChamp", true]],
+      "ca-ES": [["Waiting for current match data PauseChamp", true]],
+      "cs-CZ": [["Čekám na aktuální data o zápasu PauseChamp", true]],
+      "da-DK": [["Waiting for current match data PauseChamp", true]],
+      "de-DE": [["Waiting for current match data PauseChamp", true]],
+      "el-GR": [["Waiting for current match data PauseChamp", true]],
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "es-ES": [["Esperando datos de la partida reciente PauseChamp", true]],
+      "fa-IR": [["دندون سر تخمات بزار تا داده های بازی بیاد PauseChamp", true]],
+      "fi-FI": [["Odotetaan tämänhetkisiä ottelutietoja PauseChamp", true]],
+      "fr-FR": [["En attente des données du match PauseChamp", true]],
+      "he-IL": [["Waiting for current match data PauseChamp", true]],
+      "hu-HU": [["Várakozás a meccs adataira. PauseChamp", true]],
+      "it-IT": [["In attesa delle informazioni del match PauseChamp", true]],
+      "ja-JP": [["Waiting for current match data PauseChamp", true]],
+      "ko-KR": [["Waiting for current match data PauseChamp", true]],
+      "nl-NL": [["Waiting for current match data PauseChamp", true]],
+      "no-NO": [["Waiting for current match data PauseChamp", true]],
+      "pl-PL": [["Czekanie na aktualny identyfikator meczu PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "pt-PT": [["Aguardando os dados da partida atual PauseChamp", true]],
+      "ro-RO": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "sr-SP": [["Waiting for current match data PauseChamp", true]],
+      "sv-SE": [["Väntar på aktuell matchdata PauseChamp", true]],
+      "th-TH": [["Waiting for current match data PauseChamp", true]],
+      "tl-PH": [["Waiting for current match data PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]],
+      "uk-UA": [["Очікування даних про поточний матч PauseChamp", true]],
+      "vi-VN": [["Waiting for current match data PauseChamp", true]],
+      "zh-CN": [["Waiting for current match data PauseChamp", true]],
+      "zh-TW": [["Waiting for current match data PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!isranked",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": {
+        "match_id": "7777777777",
+        "server_steam_id": "90292108836096020",
+        "lobby_type": 7
+      },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "af-ZA": [["Yes this game is ranked", true]],
+      "ar-SA": [["Yes this game is ranked", true]],
+      "ca-ES": [["Yes this game is ranked", true]],
+      "cs-CZ": [["Yep, tahle hra je hodnocená", true]],
+      "da-DK": [["Yes this game is ranked", true]],
+      "de-DE": [["Ja, dies ist ein Ranglistenspiel", true]],
+      "el-GR": [["Yes this game is ranked", true]],
+      "en": [["Yes this game is ranked", true]],
+      "es-ES": [["Sí, este juego está clasificado", true]],
+      "fa-IR": [["بله این گیم رنکه", true]],
+      "fi-FI": [["Kyllä, tämä peli on rankattu", true]],
+      "fr-FR": [["Oui cette partie est une ranked", true]],
+      "he-IL": [["Yes this game is ranked", true]],
+      "hu-HU": [["Rangsorolt meccs", true]],
+      "it-IT": [["Si questa partita è classificata", true]],
+      "ja-JP": [["Yes this game is ranked", true]],
+      "ko-KR": [["Yes this game is ranked", true]],
+      "nl-NL": [["Yes this game is ranked", true]],
+      "no-NO": [["Yes this game is ranked", true]],
+      "pl-PL": [["Tak, ta gra jest rankingowa", true]],
+      "pt-BR": [["Sim, este jogo é ranqueado", true]],
+      "pt-PT": [["Sim este jogo é ranqueado", true]],
+      "ro-RO": [["Da, acest joc este ranked", true]],
+      "ru-RU": [["Да, эта игра рейтинговая", true]],
+      "sr-SP": [["Yes this game is ranked", true]],
+      "sv-SE": [["Ja, denna match är rankad", true]],
+      "th-TH": [["Yes this game is ranked", true]],
+      "tl-PH": [["Yes this game is ranked", true]],
+      "tr-TR": [["Evet, bu oyun dereceli", true]],
+      "uk-UA": [["Так, ця гра рейтингова гра", true]],
+      "vi-VN": [["Yes this game is ranked", true]],
+      "zh-CN": [["Yes this game is ranked", true]],
+      "zh-TW": [["Yes this game is ranked", true]]
+    }
+  },
+  {
+    "text": "!ranked",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": {
+        "match_id": "7777777777",
+        "server_steam_id": "90292108836096020",
+        "lobby_type": 0
+      },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "af-ZA": [["Nope this game is not ranked", true]],
+      "ar-SA": [["Nope this game is not ranked", true]],
+      "ca-ES": [["Nope this game is not ranked", true]],
+      "cs-CZ": [["Nope, tenhle zápas není hodnocený", true]],
+      "da-DK": [["Nope this game is not ranked", true]],
+      "de-DE": [["Nope, dies ist kein Ranglistenspiel", true]],
+      "el-GR": [["Nope this game is not ranked", true]],
+      "en": [["Nope this game is not ranked", true]],
+      "es-ES": [["Nope este juego no está clasificado", true]],
+      "fa-IR": [["نچ! این بازی رنک نیست", true]],
+      "fi-FI": [["Ei, tämä peli ei ole rankattu", true]],
+      "fr-FR": [["Non cette partie n'est pas une ranked", true]],
+      "he-IL": [["Nope this game is not ranked", true]],
+      "hu-HU": [["Nem, ez nem egy rangsorolt meccs", true]],
+      "it-IT": [["No questa partita non è classificata", true]],
+      "ja-JP": [["Nope this game is not ranked", true]],
+      "ko-KR": [["Nope this game is not ranked", true]],
+      "nl-NL": [["Nope this game is not ranked", true]],
+      "no-NO": [["Nope this game is not ranked", true]],
+      "pl-PL": [["Ta gra jest nierankingowa ", true]],
+      "pt-BR": [["Não, este jogo não é ranqueado", true]],
+      "pt-PT": [["Não este jogo não é ranqueado", true]],
+      "ro-RO": [["Nu se pare că acest joc nu este ranked", true]],
+      "ru-RU": [["Нет, эта игра не рейтинговая", true]],
+      "sr-SP": [["Nope this game is not ranked", true]],
+      "sv-SE": [["Nej, denna match är inte rankad", true]],
+      "th-TH": [["Nope this game is not ranked", true]],
+      "tl-PH": [["Nope this game is not ranked", true]],
+      "tr-TR": [["Hayır, bu oyun dereceli değil", true]],
+      "uk-UA": [["Ні, ця гра не рейтингова гра", true]],
+      "vi-VN": [["Nope this game is not ranked", true]],
+      "zh-CN": [["Nope this game is not ranked", true]],
+      "zh-TW": [["Nope this game is not ranked", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!specs",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "af-ZA": [["0 spectators watching this match live", true]],
+      "ar-SA": [["0 spectators watching this match live", true]],
+      "ca-ES": [["0 spectators watching this match live", true]],
+      "cs-CZ": [["0 spectators watching this match live", true]],
+      "da-DK": [["0 spectators watching this match live", true]],
+      "de-DE": [["0 spectators watching this match live", true]],
+      "el-GR": [["0 spectators watching this match live", true]],
+      "en": [["0 spectators watching this match live", true]],
+      "es-ES": [["0 Espectadores están mirando este juego en vivo", true]],
+      "fa-IR": [["1 اسکل داره این بازی رو میبینه.", true]],
+      "fi-FI": [["0 spectators watching this match live", true]],
+      "fr-FR": [["1 spectateur regarde ce match en direct", true]],
+      "he-IL": [["0 spectators watching this match live", true]],
+      "hu-HU": [["0 spectators watching this match live", true]],
+      "it-IT": [["0 spectators watching this match live", true]],
+      "ja-JP": [["0 spectators watching this match live", true]],
+      "ko-KR": [["0 spectators watching this match live", true]],
+      "nl-NL": [["0 spectators watching this match live", true]],
+      "no-NO": [["0 spectators watching this match live", true]],
+      "pl-PL": [["0 obserwujących ogląda ten mecz na żywo w kliencie gry", true]],
+      "pt-BR": [["1 espectador assistindo a esta partida ao vivo", true]],
+      "pt-PT": [["0 spectators watching this match live", true]],
+      "ro-RO": [["0 spectators watching this match live", true]],
+      "ru-RU": [["0 зрителей смотрят этот матч в прямом эфире", true]],
+      "sr-SP": [["0 spectators watching this match live", true]],
+      "sv-SE": [["0 åskådare tittar på denna match live", true]],
+      "th-TH": [["0 spectators watching this match live", true]],
+      "tl-PH": [["0 spectators watching this match live", true]],
+      "tr-TR": [["0 spectators watching this match live", true]],
+      "uk-UA": [["0 глядачів за цим матчем жити", true]],
+      "vi-VN": [["0 spectators watching this match live", true]],
+      "zh-CN": [["0 spectators watching this match live", true]],
+      "zh-TW": [["0 spectators watching this match live", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ],
+      "spectators": 0
+    },
+    "replies": {
+      "af-ZA": [["0 spectators watching this match live", true]],
+      "ar-SA": [["0 spectators watching this match live", true]],
+      "ca-ES": [["0 spectators watching this match live", true]],
+      "cs-CZ": [["0 spectators watching this match live", true]],
+      "da-DK": [["0 spectators watching this match live", true]],
+      "de-DE": [["0 spectators watching this match live", true]],
+      "el-GR": [["0 spectators watching this match live", true]],
+      "en": [["0 spectators watching this match live", true]],
+      "es-ES": [["0 Espectadores están mirando este juego en vivo", true]],
+      "fa-IR": [["1 اسکل داره این بازی رو میبینه.", true]],
+      "fi-FI": [["0 spectators watching this match live", true]],
+      "fr-FR": [["1 spectateur regarde ce match en direct", true]],
+      "he-IL": [["0 spectators watching this match live", true]],
+      "hu-HU": [["0 spectators watching this match live", true]],
+      "it-IT": [["0 spectators watching this match live", true]],
+      "ja-JP": [["0 spectators watching this match live", true]],
+      "ko-KR": [["0 spectators watching this match live", true]],
+      "nl-NL": [["0 spectators watching this match live", true]],
+      "no-NO": [["0 spectators watching this match live", true]],
+      "pl-PL": [["0 obserwujących ogląda ten mecz na żywo w kliencie gry", true]],
+      "pt-BR": [["1 espectador assistindo a esta partida ao vivo", true]],
+      "pt-PT": [["0 spectators watching this match live", true]],
+      "ro-RO": [["0 spectators watching this match live", true]],
+      "ru-RU": [["0 зрителей смотрят этот матч в прямом эфире", true]],
+      "sr-SP": [["0 spectators watching this match live", true]],
+      "sv-SE": [["0 åskådare tittar på denna match live", true]],
+      "th-TH": [["0 spectators watching this match live", true]],
+      "tl-PH": [["0 spectators watching this match live", true]],
+      "tr-TR": [["0 spectators watching this match live", true]],
+      "uk-UA": [["0 глядачів за цим матчем жити", true]],
+      "vi-VN": [["0 spectators watching this match live", true]],
+      "zh-CN": [["0 spectators watching this match live", true]],
+      "zh-TW": [["0 spectators watching this match live", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ],
+      "spectators": 1
+    },
+    "replies": {
+      "af-ZA": [["1 spectator watching this match live", true]],
+      "ar-SA": [["1 spectator watching this match live", true]],
+      "ca-ES": [["1 spectator watching this match live", true]],
+      "cs-CZ": [["1 spectator watching this match live", true]],
+      "da-DK": [["1 spectator watching this match live", true]],
+      "de-DE": [["1 spectator watching this match live", true]],
+      "el-GR": [["1 spectator watching this match live", true]],
+      "en": [["1 spectator watching this match live", true]],
+      "es-ES": [["1 espectador está mirando este juego en vivo", true]],
+      "fa-IR": [["1 اسکل داره این بازی رو میبینه.", true]],
+      "fi-FI": [["1 spectator watching this match live", true]],
+      "fr-FR": [["1 spectateur regarde ce match en direct", true]],
+      "he-IL": [["1 spectator watching this match live", true]],
+      "hu-HU": [["1 spectator watching this match live", true]],
+      "it-IT": [["1 spectator watching this match live", true]],
+      "ja-JP": [["1 spectators watching this match live", true]],
+      "ko-KR": [["1 spectators watching this match live", true]],
+      "nl-NL": [["1 spectator watching this match live", true]],
+      "no-NO": [["1 spectator watching this match live", true]],
+      "pl-PL": [["1 obserwujący ogląda ten mecz na żywo w kliencie gry", true]],
+      "pt-BR": [["1 espectador assistindo a esta partida ao vivo", true]],
+      "pt-PT": [["1 spectator watching this match live", true]],
+      "ro-RO": [["1 spectator watching this match live", true]],
+      "ru-RU": [["1 зритель смотрит этот матч в прямом эфире", true]],
+      "sr-SP": [["1 spectator watching this match live", true]],
+      "sv-SE": [["1 åskådare tittar på denna match live", true]],
+      "th-TH": [["1 spectators watching this match live", true]],
+      "tl-PH": [["1 spectator watching this match live", true]],
+      "tr-TR": [["1 spectator watching this match live", true]],
+      "uk-UA": [["1 глядач, який дивиться цей матч наживо", true]],
+      "vi-VN": [["1 spectators watching this match live", true]],
+      "zh-CN": [["1 spectators watching this match live", true]],
+      "zh-TW": [["1 spectators watching this match live", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ],
+      "spectators": 2
+    },
+    "replies": {
+      "af-ZA": [["2 spectators watching this match live", true]],
+      "ar-SA": [["2 spectators watching this match live", true]],
+      "ca-ES": [["2 spectators watching this match live", true]],
+      "cs-CZ": [["2 spectators watching this match live", true]],
+      "da-DK": [["2 spectators watching this match live", true]],
+      "de-DE": [["2 spectators watching this match live", true]],
+      "el-GR": [["2 spectators watching this match live", true]],
+      "en": [["2 spectators watching this match live", true]],
+      "es-ES": [["2 Espectadores están mirando este juego en vivo", true]],
+      "fa-IR": [["2 اسکل دارن بازی رو میبینن", true]],
+      "fi-FI": [["2 spectators watching this match live", true]],
+      "fr-FR": [["2 spectateurs regardent ce match en direct", true]],
+      "he-IL": [["2 spectators watching this match live", true]],
+      "hu-HU": [["2 spectators watching this match live", true]],
+      "it-IT": [["2 spectators watching this match live", true]],
+      "ja-JP": [["2 spectators watching this match live", true]],
+      "ko-KR": [["2 spectators watching this match live", true]],
+      "nl-NL": [["2 spectators watching this match live", true]],
+      "no-NO": [["2 spectators watching this match live", true]],
+      "pl-PL": [["2 obserwujących ogląda ten mecz na żywo w kliencie gry", true]],
+      "pt-BR": [["2 espectadores assistindo a esta partida ao vivo", true]],
+      "pt-PT": [["2 spectators watching this match live", true]],
+      "ro-RO": [["2 spectators watching this match live", true]],
+      "ru-RU": [["2 зрителя смотрят этот матч в прямом эфире", true]],
+      "sr-SP": [["2 spectators watching this match live", true]],
+      "sv-SE": [["2 åskådare tittar på denna match live", true]],
+      "th-TH": [["2 spectators watching this match live", true]],
+      "tl-PH": [["2 spectators watching this match live", true]],
+      "tr-TR": [["2 spectators watching this match live", true]],
+      "uk-UA": [["2 глядачів за цим матчем жити", true]],
+      "vi-VN": [["2 spectators watching this match live", true]],
+      "zh-CN": [["2 spectators watching this match live", true]],
+      "zh-TW": [["2 spectators watching this match live", true]]
+    }
+  },
+  {
+    "text": "!spectators",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ],
+      "spectators": 137
+    },
+    "replies": {
+      "af-ZA": [["137 spectators watching this match live", true]],
+      "ar-SA": [["137 spectators watching this match live", true]],
+      "ca-ES": [["137 spectators watching this match live", true]],
+      "cs-CZ": [["137 spectators watching this match live", true]],
+      "da-DK": [["137 spectators watching this match live", true]],
+      "de-DE": [["137 spectators watching this match live", true]],
+      "el-GR": [["137 spectators watching this match live", true]],
+      "en": [["137 spectators watching this match live", true]],
+      "es-ES": [["137 Espectadores están mirando este juego en vivo", true]],
+      "fa-IR": [["137 اسکل دارن بازی رو میبینن", true]],
+      "fi-FI": [["137 spectators watching this match live", true]],
+      "fr-FR": [["137 spectateurs regardent ce match en direct", true]],
+      "he-IL": [["137 spectators watching this match live", true]],
+      "hu-HU": [["137 spectators watching this match live", true]],
+      "it-IT": [["137 spectators watching this match live", true]],
+      "ja-JP": [["137 spectators watching this match live", true]],
+      "ko-KR": [["137 spectators watching this match live", true]],
+      "nl-NL": [["137 spectators watching this match live", true]],
+      "no-NO": [["137 spectators watching this match live", true]],
+      "pl-PL": [["137 obserwujących ogląda ten mecz na żywo w kliencie gry", true]],
+      "pt-BR": [["137 espectadores assistindo a esta partida ao vivo", true]],
+      "pt-PT": [["137 spectators watching this match live", true]],
+      "ro-RO": [["137 spectators watching this match live", true]],
+      "ru-RU": [["137 зрителей смотрят этот матч в прямом эфире", true]],
+      "sr-SP": [["137 spectators watching this match live", true]],
+      "sv-SE": [["137 åskådare tittar på denna match live", true]],
+      "th-TH": [["137 spectators watching this match live", true]],
+      "tl-PH": [["137 spectators watching this match live", true]],
+      "tr-TR": [["137 spectators watching this match live", true]],
+      "uk-UA": [["137 глядачів за цим матчем жити", true]],
+      "vi-VN": [["137 spectators watching this match live", true]],
+      "zh-CN": [["137 spectators watching this match live", true]],
+      "zh-TW": [["137 spectators watching this match live", true]]
+    }
+  },
+  {
+    "text": "!items",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!items",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none",
+        "customgamename": "hero_demo"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!items",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ar-SA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ca-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "cs-CZ": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "da-DK": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "de-DE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "el-GR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "en": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "es-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fa-IR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fi-FI": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fr-FR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "he-IL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "hu-HU": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "it-IT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ja-JP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ko-KR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "nl-NL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "no-NO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pl-PL": [
+        [
+          "Z dniem 9. października 2025, firma Valve zablokowała dostęp do danych graczy w meczach na żywo.",
+          true
+        ]
+      ],
+      "pt-BR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pt-PT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ro-RO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ru-RU": [["9 октября 2025 года Valve отключила данные игроков в текущих матчах.", true]],
+      "sr-SP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "sv-SE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "th-TH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tl-PH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tr-TR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "uk-UA": [[" З 9 жовтня 2025 року, Valve вимкнула дані гравців в прямому етері.", true]],
+      "vi-VN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-CN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-TW": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]]
+    }
+  },
+  {
+    "text": "!items",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "0" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!items",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "af-ZA": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ar-SA": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ca-ES": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "cs-CZ": [["(2m zpoždění) Anti-Mage má: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "da-DK": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "de-DE": [
+        ["(2m Verzögerung) Anti-Mage hat Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "el-GR": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "en": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "es-ES": [
+        ["(2m de retraso) Anti-Mage tiene: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "fa-IR": [
+        ["(با 2 دقیقه تاخیر) Anti-Mage Blink Dagger · Iron Branch x2 · ability_base دارد", true]
+      ],
+      "fi-FI": [
+        ["(2min viive) Sankarilla Anti-Mage on: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "fr-FR": [
+        ["(2m délai) Anti-Mage possède : Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "he-IL": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "hu-HU": [
+        ["(2p delay) Anti-Mage itemjei: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "it-IT": [["(Delay di 2m) Anti-Mage ha: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ja-JP": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ko-KR": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "nl-NL": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "no-NO": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "pl-PL": [
+        ["(2min opóźnienia) Anti-Mage posiada: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "pt-BR": [
+        ["(2 min de atraso) Anti-Mage possui: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "pt-PT": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ro-RO": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ru-RU": [
+        ["(2 мин. задержка) Anti-Mage имеет: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "sr-SP": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "sv-SE": [
+        ["(2 min fördröjning) Anti-Mage har: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "th-TH": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "tl-PH": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "tr-TR": [
+        ["(2 dakika gecikme) Anti-Mage Blink Dagger · Iron Branch x2 · ability_base var", true]
+      ],
+      "uk-UA": [
+        ["(2 хв. затримка) Anti-Mage має: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "vi-VN": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "zh-CN": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "zh-TW": [["(2m delay) Anti-Mage has: Blink Dagger · Iron Branch x2 · ability_base", true]]
+    }
+  },
+  {
+    "text": "!items axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) Axe has: Phase Boots", true]],
+      "ru-RU": [["(2 мин. задержка) Axe имеет: Phase Boots", true]],
+      "pt-BR": [["(2 min de atraso) Axe possui: Phase Boots", true]],
+      "tr-TR": [["(2 dakika gecikme) Axe Phase Boots var", true]]
+    }
+  },
+  {
+    "text": "!items 3",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) No items found for Nature's Prophet", true]],
+      "ru-RU": [["(2 мин. задержка) Не найдено предметов у Nature's Prophet", true]],
+      "pt-BR": [["(2 min de atraso) Nenhum item encontrado para Nature's Prophet", true]],
+      "tr-TR": [["(2 dakika gecikme) Nature's Prophet için item bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!items 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) Yellow has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ru-RU": [
+        ["(2 мин. задержка) Yellow имеет: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "pt-BR": [
+        ["(2 min de atraso) Yellow possui: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "tr-TR": [
+        ["(2 dakika gecikme) Yellow Blink Dagger · Iron Branch x2 · ability_base var", true]
+      ]
+    }
+  },
+  {
+    "text": "!items 5",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) Orange has: Blink Dagger · Iron Branch x2 · ability_base", true]],
+      "ru-RU": [
+        ["(2 мин. задержка) Orange имеет: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "pt-BR": [
+        ["(2 min de atraso) Orange possui: Blink Dagger · Iron Branch x2 · ability_base", true]
+      ],
+      "tr-TR": [
+        ["(2 dakika gecikme) Orange Blink Dagger · Iron Branch x2 · ability_base var", true]
+      ]
+    }
+  },
+  {
+    "text": "!items pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["Invalid hero specified. Try `!items x` from Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "ru-RU": [
+        [
+          "Такого героя нет. Попробуйте \"!items x\" из Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["Herói inválido. Tente `!items x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!items x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!items",
+    "packet": {
+      "hero": {
+        "team2": {
+          "player0": { "id": 1 },
+          "player1": { "id": 53, "selected_unit": true, "level": 18 }
+        },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500,
+            "kills": 7,
+            "deaths": 2,
+            "assists": 11,
+            "last_hits": 184,
+            "denies": 13,
+            "gold": 2400,
+            "net_worth": 12345
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      },
+      "items": {
+        "team2": {
+          "player0": { "slot0": { "name": "empty" } },
+          "player1": {
+            "slot0": { "name": "item_blink" },
+            "slot1": { "name": "empty" },
+            "slot2": { "name": "item_branches" },
+            "slot3": { "name": "item_branches" },
+            "slot4": { "name": "item_brand_new" },
+            "slot5": {}
+          }
+        },
+        "team3": {}
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "ar-SA": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "ca-ES": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "cs-CZ": [
+        ["(2m zpoždění) Nature's Prophet má: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "da-DK": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "de-DE": [
+        ["(2m Verzögerung) Nature's Prophet hat Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "el-GR": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "en": [["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]],
+      "es-ES": [
+        ["(2m de retraso) Nature's Prophet tiene: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "fa-IR": [
+        ["(با 2 دقیقه تاخیر) Nature's Prophet Blink Dagger · Iron Branch x2 · brand_new دارد", true]
+      ],
+      "fi-FI": [
+        [
+          "(2min viive) Sankarilla Nature's Prophet on: Blink Dagger · Iron Branch x2 · brand_new",
+          true
+        ]
+      ],
+      "fr-FR": [
+        ["(2m délai) Nature's Prophet possède : Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "he-IL": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "hu-HU": [
+        ["(2p delay) Nature's Prophet itemjei: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "it-IT": [
+        ["(Delay di 2m) Nature's Prophet ha: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "ja-JP": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "ko-KR": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "nl-NL": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "no-NO": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "pl-PL": [
+        [
+          "(2min opóźnienia) Nature's Prophet posiada: Blink Dagger · Iron Branch x2 · brand_new",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "(2 min de atraso) Nature's Prophet possui: Blink Dagger · Iron Branch x2 · brand_new",
+          true
+        ]
+      ],
+      "pt-PT": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "ro-RO": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "ru-RU": [
+        [
+          "(2 мин. задержка) Nature's Prophet имеет: Blink Dagger · Iron Branch x2 · brand_new",
+          true
+        ]
+      ],
+      "sr-SP": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "sv-SE": [
+        [
+          "(2 min fördröjning) Nature's Prophet har: Blink Dagger · Iron Branch x2 · brand_new",
+          true
+        ]
+      ],
+      "th-TH": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "tl-PH": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "tr-TR": [
+        ["(2 dakika gecikme) Nature's Prophet Blink Dagger · Iron Branch x2 · brand_new var", true]
+      ],
+      "uk-UA": [
+        ["(2 хв. затримка) Nature's Prophet має: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "vi-VN": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "zh-CN": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ],
+      "zh-TW": [
+        ["(2m delay) Nature's Prophet has: Blink Dagger · Iron Branch x2 · brand_new", true]
+      ]
+    }
+  },
+  {
+    "text": "!items 1",
+    "packet": {
+      "hero": {
+        "team2": {
+          "player0": { "id": 1 },
+          "player1": { "id": 53, "selected_unit": true, "level": 18 }
+        },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500,
+            "kills": 7,
+            "deaths": 2,
+            "assists": 11,
+            "last_hits": 184,
+            "denies": 13,
+            "gold": 2400,
+            "net_worth": 12345
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      },
+      "items": {
+        "team2": {
+          "player0": { "slot0": { "name": "empty" } },
+          "player1": {
+            "slot0": { "name": "item_blink" },
+            "slot1": { "name": "empty" },
+            "slot2": { "name": "item_branches" },
+            "slot3": { "name": "item_branches" },
+            "slot4": { "name": "item_brand_new" },
+            "slot5": {}
+          }
+        },
+        "team3": {}
+      }
+    },
+    "replies": {
+      "en": [["(2m delay) No items found for Anti-Mage", true]],
+      "ru-RU": [["(2 мин. задержка) Не найдено предметов у Anti-Mage", true]],
+      "pt-BR": [["(2 min de atraso) Nenhum item encontrado para Anti-Mage", true]],
+      "tr-TR": [["(2 dakika gecikme) Anti-Mage için item bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!items",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["(2m delay) No items found for Nature's Prophet", true]],
+      "ru-RU": [["(2 мин. задержка) Не найдено предметов у Nature's Prophet", true]],
+      "pt-BR": [["(2 min de atraso) Nenhum item encontrado para Nature's Prophet", true]],
+      "tr-TR": [["(2 dakika gecikme) Nature's Prophet için item bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!stats",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!stats",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none",
+        "customgamename": "hero_demo"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!stats",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ar-SA": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ca-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "cs-CZ": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "da-DK": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "de-DE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "el-GR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "en": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "es-ES": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fa-IR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fi-FI": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "fr-FR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "he-IL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "hu-HU": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "it-IT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ja-JP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ko-KR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "nl-NL": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "no-NO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pl-PL": [
+        [
+          "Z dniem 9. października 2025, firma Valve zablokowała dostęp do danych graczy w meczach na żywo.",
+          true
+        ]
+      ],
+      "pt-BR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "pt-PT": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ro-RO": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "ru-RU": [["9 октября 2025 года Valve отключила данные игроков в текущих матчах.", true]],
+      "sr-SP": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "sv-SE": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "th-TH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tl-PH": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "tr-TR": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "uk-UA": [[" З 9 жовтня 2025 року, Valve вимкнула дані гравців в прямому етері.", true]],
+      "vi-VN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-CN": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]],
+      "zh-TW": [["On Oct 9, 2025, Valve disabled player data in live matches.", true]]
+    }
+  },
+  {
+    "text": "!stats",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "0" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!stats",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "af-ZA": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "ar-SA": [
+        ["(دقيقتين تأخير) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "ca-ES": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "cs-CZ": [
+        ["(2m zpoždění) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "da-DK": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "de-DE": [
+        [
+          "(2 Min. Verzögerung) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12",
+          true
+        ]
+      ],
+      "el-GR": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "en": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "es-ES": [
+        ["(2m demora) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "fa-IR": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "fi-FI": [
+        ["(2 min viive) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "fr-FR": [
+        [
+          "(Délai de 2 minutes) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12",
+          true
+        ]
+      ],
+      "he-IL": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "hu-HU": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "it-IT": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "ja-JP": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "ko-KR": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "nl-NL": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "no-NO": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "pl-PL": [
+        [
+          "(2 min opóźnienia) Anti-Mage: ZŚA 7/8/9 · OT 70 · DO 21 · ZŁ 7000 · WN 86415 · POZ 12",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "(2 minutos de atraso) Anti-Mage: V/M/A 7/8/9 · GOLPES FINAIS 70 · NEGAÇÕES 21 · OURO 7000 · VALOR LÍQUIDO 86415 · NÍVEL 12",
+          true
+        ]
+      ],
+      "pt-PT": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "ro-RO": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "ru-RU": [
+        [
+          "(2 мин. задержка) Anti-Mage: УСП 7/8/9 · ДК 70 · НО 21 · З/М 7000 · ЦЕН 86415 · ЛВЛ 12",
+          true
+        ]
+      ],
+      "sr-SP": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "sv-SE": [
+        [
+          "(2 min fördröjning) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12",
+          true
+        ]
+      ],
+      "th-TH": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "tl-PH": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "tr-TR": [
+        ["(2dk gecikme) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "uk-UA": [
+        ["(2-хв. затримка) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "vi-VN": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "zh-CN": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ],
+      "zh-TW": [
+        ["(2m delay) Anti-Mage: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ]
+    }
+  },
+  {
+    "text": "!stats axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) Axe: KDA 1/2/3 · LH 10 · DN 3 · G 1000 · NW 12345 · LVL 6", true]],
+      "ru-RU": [
+        ["(2 мин. задержка) Axe: УСП 1/2/3 · ДК 10 · НО 3 · З/М 1000 · ЦЕН 12345 · ЛВЛ 6", true]
+      ],
+      "pt-BR": [
+        [
+          "(2 minutos de atraso) Axe: V/M/A 1/2/3 · GOLPES FINAIS 10 · NEGAÇÕES 3 · OURO 1000 · VALOR LÍQUIDO 12345 · NÍVEL 6",
+          true
+        ]
+      ],
+      "tr-TR": [["(2dk gecikme) Axe: KDA 1/2/3 · LH 10 · DN 3 · G 1000 · NW 12345 · LVL 6", true]]
+    }
+  },
+  {
+    "text": "!stats 3",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["(2m delay) Nature's Prophet: KDA 2/3/4 · LH 20 · DN 6 · G 2000 · NW 24690 · LVL 7", true]
+      ],
+      "ru-RU": [
+        [
+          "(2 мин. задержка) Nature's Prophet: УСП 2/3/4 · ДК 20 · НО 6 · З/М 2000 · ЦЕН 24690 · ЛВЛ 7",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "(2 minutos de atraso) Nature's Prophet: V/M/A 2/3/4 · GOLPES FINAIS 20 · NEGAÇÕES 6 · OURO 2000 · VALOR LÍQUIDO 24690 · NÍVEL 7",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "(2dk gecikme) Nature's Prophet: KDA 2/3/4 · LH 20 · DN 6 · G 2000 · NW 24690 · LVL 7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!stats 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) Yellow: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]],
+      "ru-RU": [
+        [
+          "(2 мин. задержка) Yellow: УСП 7/8/9 · ДК 70 · НО 21 · З/М 7000 · ЦЕН 86415 · ЛВЛ 12",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "(2 minutos de atraso) Yellow: V/M/A 7/8/9 · GOLPES FINAIS 70 · NEGAÇÕES 21 · OURO 7000 · VALOR LÍQUIDO 86415 · NÍVEL 12",
+          true
+        ]
+      ],
+      "tr-TR": [
+        ["(2dk gecikme) Yellow: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ]
+    }
+  },
+  {
+    "text": "!stats 5",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [["(2m delay) Orange: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]],
+      "ru-RU": [
+        [
+          "(2 мин. задержка) Orange: УСП 7/8/9 · ДК 70 · НО 21 · З/М 7000 · ЦЕН 86415 · ЛВЛ 12",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "(2 minutos de atraso) Orange: V/M/A 7/8/9 · GOLPES FINAIS 70 · NEGAÇÕES 21 · OURO 7000 · VALOR LÍQUIDO 86415 · NÍVEL 12",
+          true
+        ]
+      ],
+      "tr-TR": [
+        ["(2dk gecikme) Orange: KDA 7/8/9 · LH 70 · DN 21 · G 7000 · NW 86415 · LVL 12", true]
+      ]
+    }
+  },
+  {
+    "text": "!stats pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": {
+      "teams": [
+        {
+          "players": [
+            {
+              "accountid": 111,
+              "items": [50],
+              "kill_count": 1,
+              "death_count": 2,
+              "assists_count": 3,
+              "lh_count": 10,
+              "denies_count": 3,
+              "gold": 1000,
+              "net_worth": 12345,
+              "level": 6
+            },
+            {
+              "accountid": 99999,
+              "items": [1, 16, 16, 0, 999999],
+              "kill_count": 7,
+              "death_count": 8,
+              "assists_count": 9,
+              "lh_count": 70,
+              "denies_count": 21,
+              "gold": 7000,
+              "net_worth": 86415,
+              "level": 12
+            },
+            {
+              "accountid": 222,
+              "items": [],
+              "kill_count": 2,
+              "death_count": 3,
+              "assists_count": 4,
+              "lh_count": 20,
+              "denies_count": 6,
+              "gold": 2000,
+              "net_worth": 24690,
+              "level": 7
+            },
+            {
+              "accountid": 0,
+              "items": [29],
+              "kill_count": 3,
+              "death_count": 4,
+              "assists_count": 5,
+              "lh_count": 30,
+              "denies_count": 9,
+              "gold": 3000,
+              "net_worth": 37035,
+              "level": 8
+            }
+          ]
+        },
+        {
+          "players": [
+            {
+              "accountid": 555,
+              "items": [46],
+              "kill_count": 4,
+              "death_count": 5,
+              "assists_count": 6,
+              "lh_count": 40,
+              "denies_count": 12,
+              "gold": 4000,
+              "net_worth": 49380,
+              "level": 9
+            }
+          ]
+        }
+      ]
+    },
+    "replies": {
+      "en": [
+        ["Invalid hero specified. Try `!stats x` from Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "ru-RU": [
+        [
+          "Такого героя нет. Попробуйте \"!stats x\" из Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["Herói inválido. Tente `!stats x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!stats x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!stats",
+    "packet": {
+      "hero": {
+        "team2": {
+          "player0": { "id": 1 },
+          "player1": { "id": 53, "selected_unit": true, "level": 18 }
+        },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500,
+            "kills": 7,
+            "deaths": 2,
+            "assists": 11,
+            "last_hits": 184,
+            "denies": 13,
+            "gold": 2400,
+            "net_worth": 12345
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      },
+      "items": {
+        "team2": {
+          "player0": { "slot0": { "name": "empty" } },
+          "player1": {
+            "slot0": { "name": "item_blink" },
+            "slot1": { "name": "empty" },
+            "slot2": { "name": "item_branches" },
+            "slot3": { "name": "item_branches" },
+            "slot4": { "name": "item_brand_new" },
+            "slot5": {}
+          }
+        },
+        "team3": {}
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "ar-SA": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "ca-ES": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "cs-CZ": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "da-DK": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "de-DE": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "el-GR": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "en": [["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]],
+      "es-ES": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "fa-IR": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "fi-FI": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "fr-FR": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "he-IL": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "hu-HU": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "it-IT": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "ja-JP": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "ko-KR": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "nl-NL": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "no-NO": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "pl-PL": [
+        ["Nature's Prophet: ZŚA 7/2/11 · OT 184 · DO 13 · ZŁ 2400 · WN 12345 · POZ 18", true]
+      ],
+      "pt-BR": [
+        [
+          "Nature's Prophet: V/M/A 7/2/11 · GOLPES FINAIS 184 · NEGAÇÕES 13 · OURO 2400 · VALOR LÍQUIDO 12345 · NÍVEL 18",
+          true
+        ]
+      ],
+      "pt-PT": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "ro-RO": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "ru-RU": [
+        ["Nature's Prophet: УСП 7/2/11 · ДК 184 · НО 13 · З/М 2400 · ЦЕН 12345 · ЛВЛ 18", true]
+      ],
+      "sr-SP": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "sv-SE": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "th-TH": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "tl-PH": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "tr-TR": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "uk-UA": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "vi-VN": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "zh-CN": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ],
+      "zh-TW": [
+        ["Nature's Prophet: KDA 7/2/11 · LH 184 · DN 13 · G 2400 · NW 12345 · LVL 18", true]
+      ]
+    }
+  },
+  {
+    "text": "!stats 1",
+    "packet": {
+      "hero": {
+        "team2": {
+          "player0": { "id": 1 },
+          "player1": { "id": 53, "selected_unit": true, "level": 18 }
+        },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500,
+            "kills": 7,
+            "deaths": 2,
+            "assists": 11,
+            "last_hits": 184,
+            "denies": 13,
+            "gold": 2400,
+            "net_worth": 12345
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      },
+      "items": {
+        "team2": {
+          "player0": { "slot0": { "name": "empty" } },
+          "player1": {
+            "slot0": { "name": "item_blink" },
+            "slot1": { "name": "empty" },
+            "slot2": { "name": "item_branches" },
+            "slot3": { "name": "item_branches" },
+            "slot4": { "name": "item_brand_new" },
+            "slot5": {}
+          }
+        },
+        "team3": {}
+      }
+    },
+    "replies": {
+      "en": [["Valve disabled data for 8500+ mmr matches", true]],
+      "ru-RU": [["Valve отключила передачу данных для матчей с MMR выше 8500", true]],
+      "pt-BR": [["Valve disabled data for 8500+ mmr matches", true]],
+      "tr-TR": [["Valve disabled data for 8500+ mmr matches", true]]
+    }
+  },
+  {
+    "text": "!stats",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["Valve disabled data for 8500+ mmr matches", true]],
+      "ru-RU": [["Valve отключила передачу данных для матчей с MMR выше 8500", true]],
+      "pt-BR": [["Valve disabled data for 8500+ mmr matches", true]],
+      "tr-TR": [["Valve disabled data for 8500+ mmr matches", true]]
+    }
+  },
+  {
+    "text": "!kda",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777", "server_steam_id": "90292108836096020" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "realtime": { "teams": [] },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
   }
 ]

@@ -20,12 +20,16 @@ for (const locale of readdirSync(locales)) {
 type Shared = Omit<(typeof cases)[number], 'replies'>
 
 const ask = async function ask(
-  { game, multiAccount, packet, rows, settings, steamId, text }: Shared,
+  { game, multiAccount, packet, realtime, rows, settings, steamId, text }: Shared,
   locale: string
 ) {
   resetState()
   commandHandler.cooldowns.clear()
-  Object.assign(state, { delayedGame: game ?? null, recentList: rows ?? [] })
+  Object.assign(state, {
+    delayedGame: game ?? null,
+    recentList: rows ?? [],
+    steamSocketResponse: realtime ?? null,
+  })
   const message = makeMessage({
     clientOverrides: {
       locale,

@@ -20,7 +20,7 @@ pub struct Ask<'a> {
     pub i18n: &'a I18n,
     pub streamer: &'a Streamer,
     pub current: Current<'a>,
-    /// Only filled in for commands with arguments.
+    /// Empty for commands that do not look at other players.
     pub roster: &'a Roster,
     pub used: &'a str,
     pub args: &'a [String],
