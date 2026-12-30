@@ -38,12 +38,14 @@ RUN mkdir /src/ffmpeg && tar -xf /src/ffmpeg.tar.xz -C /src/ffmpeg --strip-compo
         --enable-protocol=crypto,file,http,https,tcp,tls \
     && make -j4 && make install
 
-# Tesseract gets pixels from memory, so Leptonica needs no image formats.
+# Tesseract gets pixels from memory, so Leptonica needs no image formats. Without them it
+# complains on every read while it falls back to BMP, so its messages are compiled out, as
+# `pytesseract` drops them.
 RUN mkdir /src/leptonica && tar -xf /src/leptonica.tar.gz -C /src/leptonica --strip-components=1 \
     && cd /src/leptonica \
     && ./configure --disable-static --disable-programs --without-zlib --without-libpng \
         --without-jpeg --without-giflib --without-libtiff --without-libwebp \
-        --without-libwebpmux --without-libopenjpeg \
+        --without-libwebpmux --without-libopenjpeg CFLAGS='-O2 -DNO_CONSOLE_IO' \
     && make -j4 && make install
 
 # OpenMP is off because the service reads with one thread, as `OMP_THREAD_LIMIT=1` does.
