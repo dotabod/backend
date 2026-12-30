@@ -548,6 +548,8 @@ dependencies = [
  "flate2",
  "form_urlencoded",
  "futures-util",
+ "hyper",
+ "hyper-util",
  "jiff",
  "redis",
  "reqwest",

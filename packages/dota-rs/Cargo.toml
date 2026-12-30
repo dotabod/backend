@@ -12,6 +12,8 @@ dotabod-common.workspace = true
 flate2 = "1"
 form_urlencoded = "1"
 futures-util.workspace = true
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
 jiff.workspace = true
 redis = { version = "1", default-features = false, features = ["tokio-comp"] }
 reqwest.workspace = true

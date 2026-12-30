@@ -12,7 +12,7 @@ use dotabod_common::{health, log, report, signal, Object};
 use dotabod_dota::app::{App, Inputs};
 use dotabod_dota::config::Config;
 use dotabod_dota::locales::Locales;
-use dotabod_dota::server::{serve, PORT};
+use dotabod_dota::server::{serve, IDLE_TIMEOUT, PORT};
 use dotabod_dota::service::Service;
 use dotabod_dota::watcher::{self, Watcher};
 use dotabod_dota::{inputs, jobs, overlay_socket};
@@ -53,7 +53,8 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
     log::info(&format!("[GSI] Dota 2 GSI listening on *:{PORT}"), json!({}));
     jobs::start(&app, &service, locales, started);
     let overlays = overlay_socket::router(Arc::clone(&service), overlays);
-    Ok(serve(listener, service, overlays).await?)
+    serve(listener, service, overlays, IDLE_TIMEOUT).await;
+    Ok(())
 }
 
 /// Whether the service itself runs is seen from outside. These tell what it cannot reach.

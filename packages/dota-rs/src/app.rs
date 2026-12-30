@@ -98,7 +98,8 @@ struct LookingUp<'a> {
 impl<'a> LookingUp<'a> {
     fn start(app: &'a App, key: &'a str) -> Option<Self> {
         let mut running = app.looking_up.lock().unwrap_or_else(PoisonError::into_inner);
-        running.insert(key.to_owned()).then_some(Self { app, key })
+        // Not `then_some`: dropping an unused guard would wait for the lock held here.
+        running.insert(key.to_owned()).then(|| Self { app, key })
     }
 }
 
