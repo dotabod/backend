@@ -1,0 +1,25 @@
+/// Placeholders. The core agent (port/blood-dota-core) deletes this file with `core_placeholder.blood`.
+namespace dota
+pub struct NoAnswer { pub text: str }
+pub struct Resolved { pub match_id: str, pub hero_name: Option<str>, pub won: bool }
+@derive(Copy) pub struct Profile { pub tier: u32, pub leaderboard_rank: u32 }
+@derive(Copy) pub struct Card { pub rank_tier: u32, pub leaderboard_rank: u32 }
+pub struct MatchPlayers { pub players: Vec<Player>, pub cards: Vec<Card> }
+pub struct Notable { pub description: str }
+pub struct MmrChange { pub token: str, pub steam_id: Option<u32>, pub current: f64, pub new: f64, pub force: bool, pub tell_chat: bool }
+@derive(Copy, Eq) pub enum Team { Radiant, Dire }
+pub fn Team.parse(text: str) -> Option<Team> { match text { "radiant" => .Some(.Radiant), "dire" => .Some(.Dire), _ => .None } }
+pub fn Team.other(team: Team) -> Team { match team { .Radiant => .Dire, .Dire => .Radiant } }
+pub fn App.rank_profile(_app: App, _name: str) -> Option<Profile> needs { dota.Work } { .None }
+pub fn App.describe_rank(_app: App, _locale: str, _mmr: f64, _steam_id: Option<u32>, _show_mmr: bool) -> Option<str> needs { dota.Work } fails { common.store.Error } { .None }
+pub fn App.match_players(_app: App, _locale: str, _match_id: Option<str>, _players: [Player]) -> MatchPlayers needs { dota.Work } fails { NoAnswer } { MatchPlayers { players: [], cards: [] } }
+pub fn App.average_rank(_app: App, _locale: str, _match_id: Option<str>, _players: [Player]) -> str needs { dota.Work } fails { NoAnswer } { "" }
+pub fn App.notable_players(_app: App, _view: View, _roster: Roster, _own: bool) -> Notable needs { dota.Work } fails { NoAnswer } { Notable { description: "" } }
+pub fn App.other_streamers(_app: App, _match_id: Option<str>, _players: [Player], _token: str) -> u64 needs { dota.Work } { 0 }
+pub fn App.capture_cosmetics(_app: App, _view: View) -> u64 needs { dota.Work } fails { common.database.Error } { 0 }
+pub fn App.update_mmr(_app: App, _change: MmrChange) needs { dota.Work } fails { common.database.Error } {}
+pub fn App.resolve_match(_app: App, _token: str, _match_id: str, _won: bool, _by: str) -> str needs { dota.Work } fails { common.database.Error } { "" }
+pub fn App.resolved_matches(_app: App, _streamer: Streamer, _limit: u64, _except: Option<str>) -> Vec<Resolved> needs { dota.Work } { [] }
+pub fn App.match_details(_app: App, _match_id: str) -> Option<std.json.Value> needs { dota.Work } { .None }
+pub fn App.close_bets(_app: App, _token: str, _winner: Option<Team>, _valve: Option<std.json.Value>) needs { dota.Work } {}
+pub fn App.reset_match(_app: App, _token: str) needs { dota.Work } {}

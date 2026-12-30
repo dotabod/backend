@@ -1,0 +1,32 @@
+/// Answers about the services themselves. Port of `version-handler.ts` and `count.ts`.
+namespace dota.commands
+
+priv const VERSION_TIMEOUT_MS: u64 = 2_000
+priv const SERVICES: [str; 4] = ["dota", "steam", "twitch-chat", "twitch-events"]
+
+/// The commit another service runs, or an empty text if it does not say.
+pub fn version_of(service: common.socket_client.Client) -> str needs { std.sys.Clock } {
+    if !service.is_connected() { return "" }
+    let answer = service.ask("getVersion", [], VERSION_TIMEOUT_MS) ?? return ""
+    if answer.len() > 0 { answer[0].as_str() ?? "" } else { "" }
+}
+
+/// `versions` are in the order of `SERVICES`, and empty where unknown.
+pub fn Ask.versions(ask: Ask, versions: [str; 4]) -> str {
+    let first = ""
+    for one in versions { if first.len() == 0 { first = one.clone() } }
+    if first.len() == 0 { return ask.t("version.unknown", [("url", "github.com/dotabod/backend")]) }
+    let same = true
+    let list: Vec<str> = []
+    for at in 0..4 {
+        if versions[at] != first { same = false }
+        list.push("${SERVICES[at]}:${if versions[at].len() > 0 { versions[at].clone() } else { "?" }}")
+    }
+    if same { return ask.t("version.commit", [("url", "github.com/dotabod/backend/compare/$first...master"), ("version", first)]) }
+    ask.t("version.commit", [("url", "github.com/dotabod/backend/commits/master"), ("version", std.text.join(list, ", "))])
+}
+
+/// How many streamers send packets and how many overlays are open.
+pub fn Ask.connections(ask: Ask, streamers: u64, overlays: u64) -> str {
+    "${ask.t_with("connections.gsi", [("count", common.json.number(streamers))])} · ${ask.t_with("connections.overlay", [("count", common.json.number(overlays))])}"
+}
