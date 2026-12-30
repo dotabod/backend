@@ -7,6 +7,8 @@ use axum::Router;
 use dotabod_dota::blocked_tokens::BlockedTokens;
 use dotabod_dota::patches::PatchChecker;
 use dotabod_dota::setup_signals::SetupSignals;
+use dotabod_dota::{scheduled, unresolved};
+use jiff::SignedDuration;
 use serde_json::{json, Value};
 use tokio::time::{pause, resume, sleep, timeout};
 
@@ -174,4 +176,78 @@ async fn announces_a_patch_published_since_the_last_check() {
     }
     let expected = [None, None, None, None, None, Some("7.41b".to_owned()), None];
     assert_eq!(news, expected);
+}
+
+#[tokio::test]
+async fn delivers_scheduled_messages_once() {
+    let (tables, database) = database::start().await;
+    let message = |id: &str, user: Value, at: &str| {
+        json!({
+            "id": id, "isForAllUsers": user.is_null(), "message": format!("{id} for {{username}}"),
+            "sendAt": at, "status": "PENDING", "userId": user
+        })
+    };
+    let past = "2026-01-01T00:00:00.000Z";
+    {
+        let mut tables = tables.lock().unwrap();
+        tables.insert(
+            "ScheduledMessage",
+            [
+                message("own", json!("a"), past),
+                message("other", json!("b"), past),
+                message("later", json!("a"), "2999-01-01T00:00:00.000Z"),
+                message("global", Value::Null, past),
+            ],
+        );
+        tables.insert("users", [json!({ "id": "a" }), json!({ "id": "b" })]);
+    }
+    let said = Mutex::new(Vec::new());
+    let deliver = |token: &'static str, name: &'static str| {
+        let (database, said) = (&database, &said);
+        async move {
+            let say = |text: &str| said.lock().unwrap().push(text.to_owned());
+            scheduled::deliver(database, token, name, say).await;
+        }
+    };
+    let status = |id: &str| tables.lock().unwrap().row("ScheduledMessage", id)["status"].clone();
+    deliver("a", "Anna").await;
+    deliver("a", "Anna").await;
+    assert_eq!(*said.lock().unwrap(), ["own for Anna", "global for Anna"]);
+    assert_eq!((status("own"), status("global")), (json!("DELIVERED"), json!("PENDING")));
+    deliver("b", "Ben").await;
+    assert_eq!(said.lock().unwrap()[2..], ["other for Ben", "global for Ben"]);
+    assert_eq!((status("global"), status("later")), (json!("DELIVERED"), json!("PENDING")));
+}
+
+#[tokio::test]
+async fn reminds_of_each_unresolved_match_once() {
+    let (_redis, store) = FakeRedis::start().await;
+    let (tables, database) = database::start().await;
+    let now = jiff::Timestamp::now();
+    let ago = |minutes| dotabod_common::time::iso(now - SignedDuration::from_mins(minutes));
+    let row = |id: &str, minutes, won: Value| {
+        json!({
+            "created_at": ago(minutes + 40), "id": id, "matchId": id, "updated_at": ago(minutes),
+            "userId": "a", "won": won
+        })
+    };
+    tables.lock().unwrap().insert(
+        "matches",
+        [
+            row("due", 11, Value::Null),
+            row("recent", 9, Value::Null),
+            row("current", 11, Value::Null),
+            row("won", 11, json!(true)),
+            row("last-stream", 700, Value::Null),
+        ],
+    );
+    let since = now - SignedDuration::from_hours(12);
+    for expected in [vec!["due"], vec![]] {
+        let matches = unresolved::load(&database, "a", "current", since).await.unwrap();
+        assert_eq!(matches.len(), 2);
+        let due = unresolved::due(&store, "a", matches, now).await.unwrap();
+        let ids: Vec<_> = due.iter().map(|unresolved| unresolved.match_id.as_str()).collect();
+        assert_eq!(ids, expected);
+        unresolved::mark_reminded(&store, "a", "due").await.unwrap();
+    }
 }
