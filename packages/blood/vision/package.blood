@@ -3,13 +3,18 @@ Package {
     name: "vision"
     deps: [
         Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "crypto", source: .Blood }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "image", source: .Blood }
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
     ]
     ffi: Ffi {
-        symbols: ["vr_*"]
+        symbols: ["vr_*", "vs_*"]
         common: Link {
-            c_sources: ["recognition/native.c"]
+            c_sources: ["recognition/native.c", "media.c"]
             c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra", "-I/usr/include/freetype2"]
-            libs: ["freetype", "tesseract", "lept"]
+            libs: ["freetype", "tesseract", "lept", "avformat", "avcodec", "swscale", "avutil", "m"]
         }
     }
 }

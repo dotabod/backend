@@ -1,0 +1,709 @@
+/// The results and the queue in PostgreSQL. Port of `postgresql_client.py` and `db_migration.py`.
+///
+/// A row comes back as a JSON object, like a row of psycopg2's `RealDictCursor`.
+namespace vision.db
+
+priv const NAME: str = "src.postgresql_client"
+/// Calls overlap and nest, so several connections stay open between them.
+priv const IDLE_CONNECTIONS: u64 = 8
+/// Without a limit, a server that accepts but never answers blocks the queue for ever.
+priv const CONNECT_TIMEOUT_MS: u64 = 5_000
+
+/// The services that a query needs.
+pub bundle vision.db.Io = {
+    std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, crypto.Crypto, tls.Tls,
+    std.sys.Stdio, common.report.Reporter,
+}
+
+pub struct Db {
+    priv url: str,
+    priv idle: std.sync.Channel<pg.Conn>,
+    priv initialized: std.sync.Atomic<bool>,
+}
+
+pub fn Db.new(url: str) -> Db {
+    Db { url: url.clone(), idle: std.sync.Channel.new<pg.Conn>(IDLE_CONNECTIONS), initialized: std.sync.Atomic.new<bool>(false) }
+}
+
+pub fn Db.release(move db: Db) needs { std.sys.Net, std.sys.Poll, tls.Tls } {
+    let Db { idle, .. } = move db
+    idle.close_drain { move conn => conn.close() }
+}
+
+priv struct Statement { sql: str, params: Vec<Option<str>> = [] }
+
+priv struct Answer { rows: Vec<std.json.Value>, affected: i64 }
+
+priv fn describe(error: pg.Error) -> str {
+    match error {
+        // Such a message can quote parts of the URL, and so of the password.
+        .Config(_) => "invalid DATABASE_URL",
+        _ => "$error",
+    }
+}
+
+priv fn settings(url: str) -> pg.Config fails { pg.Error } {
+    let config = pg.Config.from_url(url)?
+    if !url.contains("connect_timeout=") { config.connect_timeout_ms = CONNECT_TIMEOUT_MS }
+    config
+}
+
+priv fn connect(url: str) -> pg.Conn needs { vision.db.Io } fails { pg.Error } {
+    // libpq tries again without TLS when the handshake of `prefer` fails.
+    let lenient = !url.contains("sslmode=") || url.contains("sslmode=prefer")
+    match move (try pg.connect(settings(url)?)) {
+        .Ok(conn) => move conn,
+        .Err(error) => {
+            if !lenient || !(error is .Tls(_)) { fail error }
+            connect_plain(url)?
+        },
+    }
+}
+
+priv fn connect_plain(url: str) -> pg.Conn needs { vision.db.Io } fails { pg.Error } {
+    let config = settings(url)?
+    config.sslmode = .Disable
+    pg.connect(config)?
+}
+
+/// A working connection. A database restart kills every idle one, so dead ones are discarded.
+priv fn Db.take(db: Db) -> pg.Conn needs { vision.db.Io } fails { pg.Error } {
+    while db.idle.try_recv() is .Ok(held) {
+        match (try held.simple_query("SELECT 1")) {
+            .Ok(_) => return move held,
+            .Err(error) => vision.log.warn(NAME, "Connection validation failed, getting new connection: ${describe(error)}"),
+        }
+        held.close()
+    }
+    connect(db.url)?
+}
+
+priv fn Db.give(db: Db, move conn: pg.Conn) needs { vision.db.Io } {
+    if conn.is_closed() || conn.tx_status() != .Idle { conn.close(); return }
+    match move db.idle.try_send(move conn) {
+        .Ok(_) => (),
+        .Err(.Full { item }) | .Err(.Closed { item }) => item.close(),
+    }
+}
+
+priv fn execute(mut conn: pg.Conn, statement: Statement) -> Answer
+    needs { std.sys.Net, std.sys.Poll, tls.Tls } fails { pg.Error }
+{
+    let params: Vec<pg.Param> = []
+    for at in 0..statement.params.len() {
+        params.push(if statement.params[at] is .Some(text) { pg.Param.text(text) } else { pg.Param.null() })
+    }
+    let result = conn.query(statement.sql, params, 0, .None)?
+    let rows: Vec<std.json.Value> = []
+    for at in 0..result.rows.len() {
+        let row = std.json.object()
+        for column in 0..result.fields.len() {
+            row.push(result.fields[column].name, cell(result.rows[at][column], result.fields[column].type_oid))
+        }
+        rows.push(row.finish())
+    }
+    Answer { rows, affected: result.rows_affected }
+}
+
+priv fn cell(value: Option<Vec<u8>>, kind: u32) -> std.json.Value {
+    if value is .Some(bytes) {
+        let text = std.text.from_utf8_lossy(bytes)
+        // The object identifiers of bool, the integers, the floats and JSON.
+        if kind == 16 { common.json.boolean(text == "t") }
+        else if kind == 20 || kind == 21 || kind == 23 { std.json.Value.from_i64(std.num.parse_i64(text) catch { _ => 0 }) }
+        else if kind == 700 || kind == 701 || kind == 1700 { std.json.Value.from_f64(std.num.parse_f64(text) catch { _ => 0.0 }) }
+        else if kind == 114 || kind == 3802 { std.json.Value.parse(text) ?? .Null }
+        else { common.json.string(text) }
+    } else {
+        .Null
+    }
+}
+
+priv fn transaction(mut conn: pg.Conn, statements: [Statement]) -> Vec<Answer>
+    needs { std.sys.Net, std.sys.Poll, tls.Tls } fails { pg.Error }
+{
+    let _ = conn.simple_query("BEGIN")?
+    let answers: Vec<Answer> = []
+    for at in 0..statements.len() {
+        match move (try execute(mut conn, statements[at])) {
+            .Ok(answer) => answers.push(move answer),
+            .Err(error) => {
+                let _ = try conn.simple_query("ROLLBACK")
+                fail error
+            },
+        }
+    }
+    let _ = conn.simple_query("COMMIT")?
+    answers
+}
+
+priv fn Db.try_run(db: Db, statements: [Statement]) -> Vec<Answer> needs { vision.db.Io } fails { pg.Error } {
+    let conn = db.take()?
+    let answers: Result<Vec<Answer>, pg.Error> = if statements.len() == 1 {
+        match move (try execute(mut conn, statements[0])) {
+            .Ok(answer) => .Ok([move answer]),
+            .Err(error) => .Err(error),
+        }
+    } else {
+        try transaction(mut conn, statements)
+    }
+    db.give(move conn)
+    answers?
+}
+
+/// Runs the statements in one transaction. A failure is logged as `failure` and gives `None`.
+priv fn Db.run(db: Db, failure: str, statements: [Statement]) -> Option<Vec<Answer>> needs { vision.db.Io } {
+    match move (try db.try_run(statements)) {
+        .Ok(answers) => .Some(move answers),
+        .Err(error) => { vision.log.error(NAME, failure, describe(error)); .None },
+    }
+}
+
+priv fn Db.rows(db: Db, failure: str, sql: str, params: [Option<str>]) -> Option<Vec<std.json.Value>> needs { vision.db.Io } {
+    let answers = db.run(failure, [Statement { sql: sql.clone(), params: params.to_vec() }]) ?? return .None
+    .Some(if answers.len() > 0 { answers[0].rows.clone() } else { [] })
+}
+
+priv fn Db.first(db: Db, failure: str, sql: str, params: [Option<str>]) -> Option<std.json.Value> needs { vision.db.Io } {
+    let rows = db.rows(failure, sql, params) ?? return .None
+    rows.get_cloned(0)
+}
+
+priv fn Db.ready(db: Db, doing: str) -> bool needs { vision.db.Io } {
+    if db.initialize() { return true }
+    vision.log.warn(NAME, "PostgreSQL not initialized, can't $doing")
+    false
+}
+
+/// Runs the migrations that have not been applied yet (`run_migrations`).
+pub fn Db.migrate(db: Db) -> bool needs { vision.db.Io } {
+    match move (try db.take()) {
+        .Err(error) => { vision.log.error("src.db_migration", "Error running migrations", describe(error)); false },
+        .Ok(conn) => {
+            let done = try apply(mut conn)
+            db.give(move conn)
+            match done {
+                .Ok(_) => true,
+                .Err(error) => { vision.log.error("src.db_migration", "Error running migrations", describe(error)); false },
+            }
+        },
+    }
+}
+
+priv fn apply(mut conn: pg.Conn) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio, tls.Tls } fails { pg.Error } {
+    let _ = conn.simple_query("BEGIN")?
+    let _ = conn.simple_query("""
+        CREATE TABLE IF NOT EXISTS migrations (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            applied_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        )
+        """)?
+    let applied = execute(mut conn, Statement { sql: "SELECT name FROM migrations" })?
+    for name in ["001_initial_schema.sql", "002_add_match_id.sql"] {
+        let found = applied.rows.find_index { row => common.json.text(row, "name") == name }
+        if found is .Some(_) { continue }
+        vision.log.info("src.db_migration", "Applying migration: $name")
+        let _ = conn.simple_query(migration(name))?
+        let _ = execute(mut conn, Statement { sql: "INSERT INTO migrations (name) VALUES ($$1)", params: [.Some(name.clone())] })?
+        let _ = conn.simple_query("COMMIT")?
+        let _ = conn.simple_query("BEGIN")?
+        vision.log.info("src.db_migration", "Successfully applied migration: $name")
+    }
+    // As in Python, the table of migrations stays only if one was applied.
+    let _ = conn.simple_query("ROLLBACK")?
+}
+
+priv fn migration(name: str) -> str {
+    if name == "001_initial_schema.sql" {
+        """
+        CREATE TABLE IF NOT EXISTS request_queue (
+            request_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            request_type VARCHAR(50) NOT NULL,
+            status VARCHAR(50) NOT NULL DEFAULT 'pending',
+            clip_url TEXT,
+            clip_id VARCHAR(255),
+            stream_username VARCHAR(255),
+            num_frames INTEGER,
+            debug BOOLEAN DEFAULT FALSE,
+            force BOOLEAN DEFAULT FALSE,
+            include_image BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+            started_at TIMESTAMP WITH TIME ZONE,
+            completed_at TIMESTAMP WITH TIME ZONE,
+            result_id VARCHAR(255)
+        );
+        CREATE TABLE IF NOT EXISTS clip_results (
+            clip_id VARCHAR(255) PRIMARY KEY,
+            clip_url TEXT NOT NULL,
+            results JSONB NOT NULL,
+            processing_time_seconds FLOAT,
+            processed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    } else {
+        """
+        CREATE TABLE IF NOT EXISTS processing_queue (
+            id SERIAL PRIMARY KEY,
+            request_id TEXT UNIQUE NOT NULL,
+            clip_id TEXT,
+            clip_url TEXT,
+            stream_username TEXT,
+            num_frames INTEGER DEFAULT 3,
+            debug BOOLEAN DEFAULT FALSE,
+            force BOOLEAN DEFAULT FALSE,
+            include_image BOOLEAN DEFAULT TRUE,
+            request_type TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TIMESTAMP NOT NULL,
+            started_at TIMESTAMP,
+            completed_at TIMESTAMP,
+            position INTEGER,
+            estimated_completion_time TIMESTAMP,
+            estimated_wait_seconds INTEGER,
+            result_id TEXT
+        );
+        ALTER TABLE processing_queue ADD COLUMN IF NOT EXISTS match_id VARCHAR(255);
+        ALTER TABLE clip_results ADD COLUMN IF NOT EXISTS match_id VARCHAR(255);
+        CREATE INDEX IF NOT EXISTS idx_clip_results_match_id ON clip_results (match_id);
+        CREATE INDEX IF NOT EXISTS idx_processing_queue_match_id ON processing_queue (match_id)
+        """
+    }
+}
+
+priv const SCHEMA: str = """
+    CREATE TABLE IF NOT EXISTS clip_results (
+        id SERIAL PRIMARY KEY,
+        clip_id TEXT UNIQUE NOT NULL,
+        clip_url TEXT NOT NULL,
+        results JSONB NOT NULL,
+        processed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        processing_time_seconds FLOAT
+    );
+    CREATE TABLE IF NOT EXISTS processing_queue (
+        id SERIAL PRIMARY KEY,
+        request_id TEXT UNIQUE NOT NULL,
+        clip_id TEXT,
+        clip_url TEXT,
+        stream_username TEXT,
+        num_frames INTEGER DEFAULT 3,
+        debug BOOLEAN DEFAULT FALSE,
+        force BOOLEAN DEFAULT FALSE,
+        include_image BOOLEAN DEFAULT TRUE,
+        request_type TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL,
+        started_at TIMESTAMP,
+        completed_at TIMESTAMP,
+        position INTEGER,
+        estimated_completion_time TIMESTAMP,
+        estimated_wait_seconds INTEGER,
+        result_id TEXT
+    );
+    ALTER TABLE clip_results ADD COLUMN IF NOT EXISTS match_id TEXT;
+    ALTER TABLE processing_queue ADD COLUMN IF NOT EXISTS match_id TEXT;
+    ALTER TABLE processing_queue ADD COLUMN IF NOT EXISTS only_draft BOOLEAN DEFAULT FALSE;
+    ALTER TABLE processing_queue ADD COLUMN IF NOT EXISTS retry_count INTEGER DEFAULT 0;
+    ALTER TABLE processing_queue ADD COLUMN IF NOT EXISTS not_before TIMESTAMP;
+    ALTER TABLE processing_queue ADD COLUMN IF NOT EXISTS failure_reason TEXT;
+    CREATE INDEX IF NOT EXISTS idx_clip_results_clip_id ON clip_results (clip_id);
+    CREATE INDEX IF NOT EXISTS idx_clip_results_match_id ON clip_results (match_id);
+    CREATE INDEX IF NOT EXISTS idx_processing_queue_match_id ON processing_queue (match_id);
+    CREATE INDEX IF NOT EXISTS idx_processing_queue_request_id ON processing_queue (request_id);
+    CREATE INDEX IF NOT EXISTS idx_processing_queue_status ON processing_queue (status);
+    CREATE INDEX IF NOT EXISTS idx_processing_queue_position ON processing_queue (position);
+    CREATE INDEX IF NOT EXISTS idx_processing_queue_not_before ON processing_queue (not_before)
+    """
+
+/// Creates the tables if needed. Once it has worked, it does nothing more.
+pub fn Db.initialize(db: Db) -> bool needs { vision.db.Io } {
+    if db.initialized.load(.Acquire) { return true }
+    let done = match move (try db.take()) {
+        .Err(error) => { vision.log.error(NAME, "Failed to connect to PostgreSQL", describe(error)); false },
+        .Ok(conn) => {
+            // Several statements in one message run in one transaction.
+            let made = try conn.simple_query(SCHEMA)
+            db.give(move conn)
+            match made {
+                .Ok(_) => true,
+                .Err(error) => { vision.log.error(NAME, "Error initializing PostgreSQL", describe(error)); false },
+            }
+        },
+    }
+    if done {
+        db.initialized.store(true, .Release)
+        vision.log.info(NAME, "PostgreSQL client initialized successfully")
+    }
+    done
+}
+
+pub fn Db.clip_result(db: Db, clip_id: str) -> Option<std.json.Value> needs { vision.db.Io } {
+    if !db.ready("fetch clip result") { return .None }
+    let row = db.first(
+        "Error getting clip result",
+        "SELECT results FROM clip_results WHERE clip_id = $$1 ORDER BY processed_at DESC LIMIT 1",
+        [.Some(clip_id.clone())],
+    ) ?? return .None
+    vision.log.info(NAME, "Found cached result for clip ID: $clip_id")
+    .Some(vision.pyjson.get(row, "results"))
+}
+
+/// The stored result of a row with its clip.
+priv fn with_clip(row: std.json.Value) -> std.json.Value {
+    let result = vision.pyjson.get(row, "results")
+    if !result.is_object() { return result }
+    vision.pyjson.set(mut result, "clip_id", vision.pyjson.get(row, "clip_id"))
+    vision.pyjson.set(mut result, "clip_url", vision.pyjson.get(row, "clip_url"))
+    result
+}
+
+/// The latest result of the draft of a match.
+pub fn Db.latest_draft(db: Db, match_id: str) -> Option<std.json.Value> needs { vision.db.Io } {
+    if !db.ready("fetch draft for match") { return .None }
+    let row = db.first(
+        "Error getting latest draft for match",
+        "SELECT clip_id, clip_url, results FROM clip_results WHERE match_id = $$1 AND (results->>'is_draft')::boolean = TRUE ORDER BY processed_at DESC LIMIT 1",
+        [.Some(match_id.clone())],
+    ) ?? return .None
+    .Some(with_clip(row))
+}
+
+/// The newest result of a match, with the best read of every hero from all of its clips. A match
+/// with a draft only gives that.
+pub fn Db.match_result(db: Db, match_id: str) -> Option<std.json.Value> needs { vision.db.Io } {
+    if !db.ready("fetch clip result by match ID") { return .None }
+    let rows = db.rows(
+        "Error getting clip result by match ID",
+        "SELECT clip_id, clip_url, results FROM clip_results WHERE match_id = $$1 AND COALESCE((results->>'is_draft')::boolean, FALSE) = FALSE ORDER BY processed_at DESC",
+        [.Some(match_id.clone())],
+    ) ?? return .None
+    if rows.len() == 0 {
+        let row = db.first(
+            "Error getting clip result by match ID",
+            "SELECT clip_id, clip_url, results FROM clip_results WHERE match_id = $$1 AND COALESCE((results->>'is_draft')::boolean, FALSE) = TRUE ORDER BY processed_at DESC LIMIT 1",
+            [.Some(match_id.clone())],
+        ) ?? return .None
+        return .Some(with_clip(row))
+    }
+    let result = with_clip(rows[0])
+    if !result.is_object() {
+        result = common.json.object([("clip_id", vision.pyjson.get(rows[0], "clip_id")), ("clip_url", vision.pyjson.get(rows[0], "clip_url"))])
+    }
+    let results = rows.map { row => vision.pyjson.get(row, "results") }
+    let heroes = vision.rules.merge_heroes(results)
+    if heroes.len() > 0 {
+        vision.pyjson.set(mut result, "players", vision.rules.players_from_heroes(heroes))
+        vision.pyjson.set(mut result, "heroes", common.json.list(heroes))
+    }
+    if db.latest_draft(match_id) is .Some(draft) {
+        let info = vision.pyjson.get(result, "draft_info")
+        if !info.is_object() { info = std.json.object().finish() }
+        for key in ["captains", "draft_lane_names", "draft_player_order", "is_draft"] {
+            if vision.pyjson.has(draft, key) { vision.pyjson.set(mut info, key, vision.pyjson.get(draft, key)) }
+        }
+        vision.pyjson.set(mut result, "draft_info", info)
+    }
+    .Some(result)
+}
+
+/// What is known about a match.
+pub struct MatchStatus {
+    /// `completed`, `pending`, `processing`, `failed` or `draft`.
+    pub status: str,
+    pub clip_id: std.json.Value,
+    pub request_id: std.json.Value = .Null,
+}
+
+/// `None` if nothing is known, and also if the database fails.
+pub fn Db.match_status(db: Db, match_id: str) -> Option<MatchStatus> needs { vision.db.Io } {
+    if !db.ready("check match processing status") { return .None }
+    let params: [Option<str>; 1] = [.Some(match_id.clone())]
+    let failure = "Error checking match processing status"
+    // A result counts only if it has heroes. A frame that was rejected also leaves a row, and that
+    // must not stop the clip that shows the roster.
+    let completed = db.rows(failure, "SELECT clip_id FROM clip_results WHERE match_id = $$1 AND COALESCE((results->>'is_draft')::boolean, FALSE) = FALSE AND jsonb_array_length(COALESCE(results->'heroes', '[]'::jsonb)) > 0 ORDER BY processed_at DESC LIMIT 1", params) ?? return .None
+    if completed.len() > 0 { return .Some(MatchStatus { status: "completed", clip_id: vision.pyjson.get(completed[0], "clip_id") }) }
+    let queued = db.rows(failure, "SELECT request_id, clip_id, status FROM processing_queue WHERE match_id = $$1 AND status IN ('pending', 'processing') ORDER BY CASE WHEN status = 'processing' THEN 0 WHEN status = 'pending' THEN 1 END, created_at ASC LIMIT 1", params) ?? return .None
+    if queued.len() > 0 {
+        return .Some(MatchStatus {
+            status: common.json.text(queued[0], "status"),
+            clip_id: vision.pyjson.get(queued[0], "clip_id"),
+            request_id: vision.pyjson.get(queued[0], "request_id"),
+        })
+    }
+    let failed = db.rows(failure, "SELECT request_id, clip_id FROM processing_queue WHERE match_id = $$1 AND status = 'failed' ORDER BY completed_at DESC LIMIT 1", params) ?? return .None
+    if failed.len() > 0 {
+        return .Some(MatchStatus {
+            status: "failed",
+            clip_id: vision.pyjson.get(failed[0], "clip_id"),
+            request_id: vision.pyjson.get(failed[0], "request_id"),
+        })
+    }
+    let draft = db.rows(failure, "SELECT clip_id FROM clip_results WHERE match_id = $$1 AND COALESCE((results->>'is_draft')::boolean, FALSE) = TRUE ORDER BY processed_at DESC LIMIT 1", params) ?? return .None
+    if draft.len() == 0 { return .None }
+    vision.log.info(NAME, "Found draft-only result for match ID: $match_id")
+    .Some(MatchStatus { status: "draft", clip_id: vision.pyjson.get(draft[0], "clip_id") })
+}
+
+pub fn Db.save_clip_result(
+    db: Db, clip_id: str, clip_url: str, result: std.json.Value, seconds: Option<f64>, match_id: Option<str>,
+) -> bool needs { vision.db.Io } {
+    if !db.ready("save clip result") { return false }
+    let took: Option<str> = if seconds is .Some(value) { .Some("$value") } else { .None }
+    db.rows(
+        "Error saving clip result",
+        """
+        INSERT INTO clip_results (clip_id, clip_url, results, processing_time_seconds, match_id, processed_at)
+        VALUES ($$1, $$2, $$3, $$4, $$5, NOW())
+        ON CONFLICT (clip_id) DO UPDATE SET
+            clip_url = EXCLUDED.clip_url,
+            results = EXCLUDED.results,
+            processing_time_seconds = EXCLUDED.processing_time_seconds,
+            match_id = EXCLUDED.match_id,
+            processed_at = NOW()
+        """,
+        [.Some(clip_id.clone()), .Some(clip_url.clone()), .Some(result.encode()), took, match_id.clone()],
+    ) is .Some(_)
+}
+
+/// How long a request of this kind takes on average, in seconds.
+priv fn Db.average_seconds(db: Db, kind: str) -> f64 needs { vision.db.Io } {
+    let fallback = if kind == "clip" { 15.0 } else { 25.0 }
+    let sql = if kind == "stream" {
+        "SELECT AVG(EXTRACT(EPOCH FROM (completed_at - started_at))) AS avg_time FROM processing_queue WHERE request_type = 'stream' AND status = 'completed' AND started_at IS NOT NULL AND completed_at IS NOT NULL"
+    } else {
+        "SELECT AVG(processing_time_seconds) AS avg_time FROM clip_results WHERE processing_time_seconds IS NOT NULL"
+    }
+    let row = db.first("Error getting average processing time", sql, []) ?? return fallback
+    vision.pyjson.get(row, "avg_time").as_f64() ?? fallback
+}
+
+pub struct NewRequest {
+    /// `clip`, `clip_in_game` or `stream`.
+    pub kind: str,
+    pub clip_id: Option<str> = .None,
+    pub clip_url: Option<str> = .None,
+    pub stream_username: Option<str> = .None,
+    pub num_frames: i64 = 3,
+    pub debug: bool = false,
+    pub force: bool = false,
+    pub include_image: bool = true,
+    pub match_id: Option<str> = .None,
+    pub only_draft: bool = false,
+}
+
+pub struct Queued {
+    pub request_id: str,
+    /// The row of the queue, or `null` if the database failed.
+    pub row: std.json.Value = .Null,
+    /// The row was there already.
+    pub deduplicated: bool = false,
+}
+
+/// Adds a request, unless the same one waits or runs already.
+pub fn Db.enqueue(db: Db, request: NewRequest) -> Queued needs { vision.db.Io } {
+    let request_id = new_id()
+    if !db.ready("add to queue") { return Queued { request_id } }
+    let failure = "Error adding to queue"
+    let is_clip = request.kind != "stream"
+    if is_clip && request.clip_id is .Some(clip_id) {
+        let found = db.rows(failure, "SELECT * FROM processing_queue WHERE clip_id = $$1 AND status IN ('pending', 'processing') AND COALESCE(only_draft, FALSE) = $$2 LIMIT 1", [.Some(clip_id.clone()), .Some(flag_text(request.only_draft))]) ?? return Queued { request_id }
+        if found.len() > 0 {
+            vision.log.info(NAME, "Returning existing queue entry for clip ID: $clip_id")
+            return existing(found[0])
+        }
+        if request.only_draft && request.match_id is .Some(match_id) {
+            let draft = db.rows(failure, "SELECT * FROM processing_queue WHERE match_id = $$1 AND status IN ('pending', 'processing') AND COALESCE(only_draft, FALSE) = TRUE ORDER BY created_at DESC LIMIT 1", [.Some(match_id.clone())]) ?? return Queued { request_id }
+            if draft.len() > 0 {
+                vision.log.info(NAME, "Found existing draft request for match $match_id in queue, returning it instead of enqueuing a duplicate")
+                return existing(draft[0])
+            }
+        }
+    } else if !is_clip && request.stream_username is .Some(username) {
+        let found = db.rows(failure, "SELECT * FROM processing_queue WHERE stream_username = $$1 AND status IN ('pending', 'processing') LIMIT 1", [.Some(username.clone())]) ?? return Queued { request_id }
+        if found.len() > 0 {
+            vision.log.info(NAME, "Returning existing queue entry for stream: $username")
+            return existing(found[0])
+        }
+    }
+    let count = db.first(failure, "SELECT COUNT(*) FROM processing_queue WHERE status = 'pending'", []) ?? return Queued { request_id }
+    let position = (vision.pyjson.get(count, "count").as_i64() ?? 0) + 1
+    let wait = position.to_f64() * db.average_seconds(request.kind)
+    let now = std.sys.Clock.wall()
+    let done_at = std.time.Timestamp { ns: now.ns + (wait * 1_000_000_000.0).to_i64() }
+    let row = db.first(
+        failure,
+        """
+        INSERT INTO processing_queue (
+            request_id, clip_id, clip_url, stream_username, num_frames, debug, force, include_image,
+            request_type, status, created_at, position, estimated_completion_time, estimated_wait_seconds,
+            match_id, only_draft
+        ) VALUES ($$1, $$2, $$3, $$4, $$5, $$6, $$7, $$8, $$9, 'pending', $$10, $$11, $$12, $$13, $$14, $$15)
+        RETURNING *
+        """,
+        [
+            .Some(request_id.clone()), request.clip_id.clone(), request.clip_url.clone(), request.stream_username.clone(),
+            .Some("${request.num_frames}"), .Some(flag_text(request.debug)), .Some(flag_text(request.force)),
+            .Some(flag_text(request.include_image)), .Some(request.kind.clone()), .Some(vision.times.sql(now)), .Some("$position"),
+            .Some(vision.times.sql(done_at)),
+            // The column holds whole seconds, and PostgreSQL rounds the number that psycopg2 writes.
+            .Some("${std.f64.round_ties_even(wait).to_i64()}"),
+            request.match_id.clone(), .Some(flag_text(request.only_draft)),
+        ],
+    ) ?? return Queued { request_id }
+    vision.log.info(NAME, "Added ${request.kind} request to queue: $request_id")
+    Queued { request_id, row }
+}
+
+priv fn flag_text(value: bool) -> str { if value { "true" } else { "false" } }
+
+priv fn existing(row: std.json.Value) -> Queued {
+    Queued { request_id: common.json.text(row, "request_id"), row: row.clone(), deduplicated: true }
+}
+
+priv fn new_id() -> str needs { std.sys.Random } {
+    let bytes = std.sys.Random.bytes(16) ?? []
+    assert bytes.len() == 16
+    // A version 4 UUID.
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    let hex = std.enc.hex_str(bytes)
+    "${hex[0..8]}-${hex[8..12]}-${hex[12..16]}-${hex[16..20]}-${hex[20..32]}"
+}
+
+/// Sets the status of a request. After a completed or failed one, the others move up.
+pub fn Db.update_status(db: Db, request_id: str, status: str, result_id: Option<str>, failure_reason: Option<str>) -> bool
+    needs { vision.db.Io }
+{
+    if !db.ready("update queue") { return false }
+    let now = vision.times.sql(std.sys.Clock.wall())
+    let update = if status == "processing" {
+        Statement { sql: "UPDATE processing_queue SET status = $$1, started_at = $$2 WHERE request_id = $$3", params: [.Some(status.clone()), .Some(now), .Some(request_id.clone())] }
+    } else if status == "failed" {
+        Statement { sql: "UPDATE processing_queue SET status = $$1, completed_at = $$2, result_id = $$3, failure_reason = $$4 WHERE request_id = $$5", params: [.Some(status.clone()), .Some(now), result_id.clone(), failure_reason.clone(), .Some(request_id.clone())] }
+    } else if status == "completed" {
+        Statement { sql: "UPDATE processing_queue SET status = $$1, completed_at = $$2, result_id = $$3 WHERE request_id = $$4", params: [.Some(status.clone()), .Some(now), result_id.clone(), .Some(request_id.clone())] }
+    } else {
+        Statement { sql: "UPDATE processing_queue SET status = $$1 WHERE request_id = $$2", params: [.Some(status.clone()), .Some(request_id.clone())] }
+    }
+    let statements: Vec<Statement> = [move update]
+    if status == "completed" || status == "failed" {
+        statements.push(Statement { sql: """
+            UPDATE processing_queue AS q
+            SET position = q.position - 1,
+                estimated_wait_seconds = q.estimated_wait_seconds -
+                (SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 15)
+                 FROM processing_queue WHERE status = 'completed' AND request_type = t.request_type LIMIT 1),
+                estimated_completion_time = NOW() +
+                (interval '1 second' * (q.position - 1) *
+                (SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 15)
+                 FROM processing_queue WHERE status = 'completed' AND request_type = t.request_type LIMIT 1))
+            FROM processing_queue AS t
+            WHERE q.request_id = t.request_id AND q.status = 'pending' AND q.position > 1
+            """ })
+    }
+    if db.run("Error updating queue status", statements) is .None { return false }
+    vision.log.info(NAME, "Updated queue status for request $request_id: $status")
+    true
+}
+
+/// Puts a request back to be tried again later. `false` once it has used up its tries.
+pub fn Db.requeue(db: Db, request_id: str, delay_seconds: u64) -> bool needs { vision.db.Io } {
+    if !db.ready("requeue request") { return false }
+    let answers = db.run("Error re-queueing request", [Statement {
+        sql: """
+            UPDATE processing_queue
+            SET status = 'pending', started_at = NULL, retry_count = COALESCE(retry_count, 0) + 1,
+                not_before = CURRENT_TIMESTAMP + ($$1 * interval '1 second')
+            WHERE request_id = $$2 AND COALESCE(retry_count, 0) < 6
+            """,
+        params: [.Some("$delay_seconds"), .Some(request_id.clone())],
+    }]) ?? return false
+    let requeued = answers.len() > 0 && answers[0].affected > 0
+    if requeued { vision.log.info(NAME, "Re-queued request $request_id for retry in ${delay_seconds}s") }
+    requeued
+}
+
+/// Failed clips of the last two hours that are worth another try, oldest first: those that Twitch
+/// did not have yet, for matches that still have no result.
+pub fn Db.failed_clips(db: Db) -> Vec<str> needs { vision.db.Io } {
+    if !db.ready("fetch failed clips") { return [] }
+    let rows = db.rows("Error fetching recent failed clips", """
+        SELECT q.request_id
+        FROM processing_queue q
+        WHERE q.status = 'failed'
+          AND q.failure_reason = 'transient'
+          AND q.request_type IN ('clip', 'clip_in_game')
+          AND q.created_at > now() - ('2 hours')::interval
+          AND COALESCE(q.retry_count, 0) < 6
+          AND q.match_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM clip_results r WHERE r.match_id = q.match_id)
+        ORDER BY q.created_at ASC
+        LIMIT 50
+        """, []) ?? return []
+    rows.map { row => common.json.text(row, "request_id") }
+}
+
+/// The row of a request, with its times as `isoformat` writes them.
+pub fn Db.queue_status(db: Db, request_id: str) -> Option<std.json.Value> needs { vision.db.Io } {
+    if !db.ready("get queue status") { return .None }
+    let rows = db.rows("Error getting queue status", "SELECT * FROM processing_queue WHERE request_id = $$1", [.Some(request_id.clone())]) ?? return .None
+    if rows.len() == 0 {
+        vision.log.warn(NAME, "No queue entry found for request ID: $request_id")
+        return .None
+    }
+    let row = rows[0].clone()
+    iso_times(mut row)
+    .Some(row)
+}
+
+priv fn iso_times(mut row: std.json.Value) {
+    for key in ["created_at", "started_at", "completed_at", "estimated_completion_time", "not_before"] {
+        if vision.pyjson.get(row, key).as_str() is .Some(text) {
+            vision.pyjson.set(mut row, key, common.json.string(vision.times.iso(text)))
+        }
+    }
+}
+
+/// The next request that may run.
+pub fn Db.next_pending(db: Db) -> Option<std.json.Value> needs { vision.db.Io } {
+    if !db.ready("get next request") { return .None }
+    let row = db.first(
+        "Error getting next pending request",
+        "SELECT * FROM processing_queue WHERE status = 'pending' AND (not_before IS NULL OR not_before <= CURRENT_TIMESTAMP) ORDER BY position ASC LIMIT 1",
+        [],
+    ) ?? return .None
+    vision.log.info(NAME, "Retrieved next pending request: ${common.json.text(row, "request_id")}")
+    .Some(row)
+}
+
+/// Fails requests that have been processing for too long. Returns their IDs.
+pub fn Db.reset_stuck(db: Db, timeout_minutes: i64) -> Vec<str> needs { vision.db.Io } {
+    let threshold = vision.times.sql(std.time.Timestamp { ns: std.sys.Clock.wall().ns - timeout_minutes * 60_000_000_000 })
+    let answers = db.run("Error resetting stuck processing requests", [
+        Statement {
+            sql: "UPDATE processing_queue SET status = 'failed', completed_at = NOW() WHERE status = 'processing' AND started_at < $$1 RETURNING request_id",
+            params: [.Some(threshold.clone())],
+        },
+        Statement {
+            sql: "UPDATE processing_queue SET status = 'failed', completed_at = NOW() WHERE status = 'processing' AND started_at IS NULL AND created_at < $$1 RETURNING request_id",
+            params: [.Some(threshold.clone())],
+        },
+    ]) ?? return []
+    let ids: Vec<str> = []
+    for at in 0..answers.len() {
+        for row in 0..answers[at].rows.len() { ids.push(common.json.text(answers[at].rows[row], "request_id")) }
+    }
+    ids
+}
+
+/// The counts for each status and the ten newest requests, for `/queue/debug`. `None` with the
+/// reason if the database fails.
+pub fn Db.overview(db: Db) -> (Vec<std.json.Value>, Vec<std.json.Value>) needs { vision.db.Io } fails { pg.Error } {
+    let counts = db.try_run([Statement { sql: "SELECT status, COUNT(*) FROM processing_queue GROUP BY status" }])?
+    let recent = db.try_run([Statement { sql: "SELECT request_id, request_type, status, created_at, started_at, completed_at, clip_id, match_id FROM processing_queue ORDER BY created_at DESC LIMIT 10" }])?
+    let rows = recent[0].rows.clone()
+    for at in 0..rows.len() { iso_times(mut rows[at]) }
+    (counts[0].rows.clone(), rows)
+}

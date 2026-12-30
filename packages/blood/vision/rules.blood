@@ -1,0 +1,118 @@
+/// What the results of a match add up to, and whether a result is worth keeping.
+namespace vision.rules
+
+priv struct Slot {
+    team: str,
+    position: str,
+    dire: bool,
+    number: f64,
+    score: f64,
+    in_game: bool,
+    hero: std.json.Value,
+    name: std.json.Value = .Null,
+    name_score: f64 = 0.0,
+    rank: std.json.Value = .Null,
+    rank_score: f64 = 0.0,
+}
+
+/// One hero for each slot, from the reads of several clips, newest first (`_merge_hero_slots`).
+/// The best match wins a slot, and a live bar wins a tie. Name and rank each come from the best
+/// match that has them, whichever won.
+pub fn merge_heroes(results: [std.json.Value]) -> Vec<std.json.Value> {
+    let slots: Vec<Slot> = []
+    for at in 0..results.len() {
+        let result = results[at]
+        if !result.is_object() { continue }
+        let in_game = common.json.text(result, "detection_source") == "in_game"
+        let heroes = common.json.items(vision.pyjson.get(result, "heroes"))
+        for hero in heroes {
+            let team = vision.pyjson.get(hero, "team")
+            let position = vision.pyjson.get(hero, "position")
+            if team.is_null() || position.is_null() { continue }
+            let score = vision.pyjson.get(hero, "match_score").as_f64() ?? 0.0
+            let team_key = team.encode()
+            let position_key = position.encode()
+            let found = slots.find_index { slot => slot.team == team_key && slot.position == position_key }
+            let index = slots.len()
+            if found is .Some(existing) {
+                index = existing
+                if score > slots[index].score || (score == slots[index].score && in_game && !slots[index].in_game) {
+                    slots[index].score = score
+                    slots[index].in_game = in_game
+                    slots[index].hero = hero.clone()
+                }
+            } else {
+                slots.push(Slot {
+                    team: team_key,
+                    position: position_key,
+                    dire: team.as_str() == .Some("Dire"),
+                    number: position.as_f64() ?? 0.0,
+                    score,
+                    in_game,
+                    hero: hero.clone(),
+                })
+            }
+            let name = vision.pyjson.get(hero, "player_name")
+            if vision.pyjson.truthy(name) && (slots[index].name.is_null() || score > slots[index].name_score) {
+                slots[index].name = move name
+                slots[index].name_score = score
+            }
+            let rank = vision.pyjson.get(hero, "rank")
+            if !rank.is_null() && (slots[index].rank.is_null() || score > slots[index].rank_score) {
+                slots[index].rank = move rank
+                slots[index].rank_score = score
+            }
+        }
+    }
+    slots.sort_by { a, b => if a.dire != b.dire { a.dire.cmp(b.dire) } else { a.number.to_bits().cmp(b.number.to_bits()) } }
+    let merged: Vec<std.json.Value> = []
+    for slot in slots {
+        let hero = slot.hero.clone()
+        if !vision.pyjson.truthy(vision.pyjson.get(hero, "player_name")) && !slot.name.is_null() {
+            vision.pyjson.set(mut hero, "player_name", slot.name)
+        }
+        if vision.pyjson.get(hero, "rank").is_null() && !slot.rank.is_null() {
+            vision.pyjson.set(mut hero, "rank", slot.rank)
+        }
+        merged.push(move hero)
+    }
+    merged
+}
+
+/// The `players` view of merged heroes (`_players_from_heroes`).
+pub fn players_from_heroes(heroes: [std.json.Value]) -> std.json.Value {
+    let players: Vec<std.json.Value> = []
+    for at in 0..heroes.len() {
+        let hero = heroes[at]
+        let player = std.json.object()
+        player.push("position", std.json.Value.from_i64((vision.pyjson.get(hero, "position").as_i64() ?? 0) + 1))
+        player.push("team", vision.pyjson.get(hero, "team"))
+        player.push("hero", vision.pyjson.get(hero, "hero_localized_name"))
+        player.push("hero_id", vision.pyjson.get(hero, "hero_id"))
+        if vision.pyjson.has(hero, "rank") { player.push("rank", vision.pyjson.get(hero, "rank")) }
+        if vision.pyjson.has(hero, "player_name") { player.push("player_name", vision.pyjson.get(hero, "player_name")) }
+        if vision.pyjson.truthy(vision.pyjson.get(hero, "low_confidence")) { player.push("low_confidence", common.json.boolean(true)) }
+        players.push(player.finish())
+    }
+    common.json.list(players)
+}
+
+/// Why a queued result must not be saved (`queue_result_error`). `result` is `null` if there is
+/// none.
+pub fn result_error(result: std.json.Value, only_draft: bool) -> Option<str> {
+    if !result.is_object() { return .Some("Missing detection result") }
+    if vision.pyjson.has(result, "error") {
+        let error = vision.pyjson.get(result, "error")
+        if !vision.pyjson.truthy(error) { return .Some("Detection failed") }
+        return .Some(error.as_str() ?? error.encode())
+    }
+    if only_draft {
+        let is_draft = vision.pyjson.get(result, "is_draft").as_bool() ?? false
+        let names = common.json.items(vision.pyjson.get(result, "draft_player_order"))
+        let named = names.find_index { name => (name.as_str() ?? "").trim().len() > 0 }
+        if is_draft && named is .Some(_) { return .None }
+        return .Some("No draft names detected")
+    }
+    if vision.pyjson.truthy(vision.pyjson.get(result, "players")) { return .None }
+    .Some("No heroes detected")
+}

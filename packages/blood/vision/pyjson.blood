@@ -1,0 +1,178 @@
+/// Results handled like Python dictionaries, and written like Flask's `jsonify`.
+namespace vision.pyjson
+
+/// The text of a reply: keys in order, ASCII only, no spaces and a newline at the end.
+pub fn body(value: std.json.Value) -> str {
+    let out = ""
+    push_value(mut out, value)
+    out.push("\n")
+    out
+}
+
+priv fn push_value(mut out: str, value: std.json.Value) {
+    match value {
+        .Null => out.push("null"),
+        .Bool { value: flag } => out.push(if flag { "true" } else { "false" }),
+        .Number { .. } => push_number(mut out, value.encode()),
+        .Str { value: text } => push_text(mut out, text),
+        .List { items } => {
+            out.push("[")
+            for at in 0..items.len() {
+                if at > 0 { out.push(",") }
+                push_value(mut out, items[at])
+            }
+            out.push("]")
+        },
+        .Object { keys, values } => {
+            let order: Vec<u64> = []
+            for at in 0..keys.len() { order.push(at) }
+            order.sort_by { a, b => keys[a].cmp(keys[b]) }
+            out.push("{")
+            for at in 0..order.len() {
+                if at > 0 { out.push(",") }
+                push_text(mut out, keys[order[at]])
+                out.push(":")
+                push_value(mut out, values[order[at]])
+            }
+            out.push("}")
+        },
+    }
+}
+
+priv fn push_text(mut out: str, text: str) {
+    out.push("\"")
+    for ch in text.chars() {
+        let code = ch.to_u64()
+        if ch == '"' { out.push("\\\"") }
+        else if ch == '\\' { out.push("\\\\") }
+        else if ch == '\n' { out.push("\\n") }
+        else if ch == '\r' { out.push("\\r") }
+        else if ch == '\t' { out.push("\\t") }
+        else if code == 8 { out.push("\\b") }
+        else if code == 12 { out.push("\\f") }
+        else if code >= 0x20 && code < 0x7f { out.push_byte(code.to_u8()) }
+        else if code < 0x10000 { push_escape(mut out, code) }
+        else {
+            push_escape(mut out, 0xd800 + (code - 0x10000) / 0x400)
+            push_escape(mut out, 0xdc00 + (code - 0x10000) % 0x400)
+        }
+    }
+    out.push("\"")
+}
+
+priv fn push_escape(mut out: str, code: u64) {
+    let digits = "0123456789abcdef"
+    out.push("\\u")
+    let step: u64 = 4096
+    while step > 0 {
+        out.push_byte(digits.byte((code / step) % 16))
+        step /= 16
+    }
+}
+
+/// Whole numbers keep their spelling, and the others are written like `repr` of a Python float.
+priv fn push_number(mut out: str, text: str) {
+    if !text.contains(".") && !text.contains("e") && !text.contains("E") { out.push(text); return }
+    let value: f64 = std.num.parse_f64(text) catch { _ => 0.0 }
+    push_float(mut out, value)
+}
+
+/// `repr(x)`: the shortest digits, with an exponent below 1e-4 and from 1e16 up.
+pub fn push_float(mut out: str, x: f64) {
+    if !std.f64.is_finite(x) {
+        out.push(if x != x { "NaN" } else if x > 0.0 { "Infinity" } else { "-Infinity" })
+        return
+    }
+    let shortest = ""
+    std.text.push_f64_shortest(mut shortest, x)
+    // The digits without sign, point and leading zeros, and the power of ten of the first one.
+    let digits = ""
+    let exponent: i64 = 0
+    let before_point: i64 = 0
+    let leading: i64 = 0
+    let seen_point = false
+    let at: u64 = 0
+    while at < shortest.len() {
+        let byte = shortest.byte(at)
+        if byte == 'e' || byte == 'E' {
+            let rest = shortest[at + 1..]
+            let plain = if rest.starts_with("+") { rest[1..] } else { rest }
+            exponent = std.num.parse_i64(plain) catch { _ => 0 }
+            break
+        }
+        if byte == '.' { seen_point = true }
+        else if byte != '-' {
+            if !seen_point { before_point += 1 }
+            if byte == '0' && digits.len() == 0 { leading += 1 } else { digits.push_byte(byte) }
+        }
+        at += 1
+    }
+    if shortest.starts_with("-") { out.push("-") }
+    let length = digits.len()
+    while length > 0 && digits.byte(length - 1) == '0' { length -= 1 }
+    if length == 0 { out.push("0.0"); return }
+    let power = before_point - leading - 1 + exponent
+    if power < -4 || power >= 16 {
+        out.push_byte(digits.byte(0))
+        if length > 1 { out.push("."); out.push(digits[1..length]) }
+        out.push(if power < 0 { "e-" } else { "e+" })
+        let size = if power < 0 { 0 - power } else { power }
+        if size < 10 { out.push("0") }
+        out.push("$size")
+    } else if power < 0 {
+        out.push("0.")
+        for _ in 0..(0 - power - 1).to_u64() { out.push("0") }
+        out.push(digits[0..length])
+    } else {
+        let whole = power.to_u64() + 1
+        for index in 0..whole { out.push_byte(if index < length { digits.byte(index) } else { '0' }) }
+        out.push(".")
+        if length > whole { out.push(digits[whole..length]) } else { out.push("0") }
+    }
+}
+
+/// `object.get(key)`: the value, or `null` if it is missing.
+pub fn get(object: std.json.Value, key: str) -> std.json.Value {
+    object.get(key) ?? std.json.Value.Null
+}
+
+pub fn has(object: std.json.Value, key: str) -> bool { object.get_view(key) is .Some(_) }
+
+/// `object[key] = value`.
+pub fn set(mut object: std.json.Value, key: str, value: std.json.Value) {
+    let out = std.json.object()
+    let found = false
+    if object is .Object { keys, values } {
+        for at in 0..keys.len() {
+            if keys[at] == key { out.push(key, value); found = true } else { out.push(keys[at], values[at]) }
+        }
+    }
+    if !found { out.push(key, value) }
+    object = out.finish()
+}
+
+/// `del object[key]`, if it is there.
+pub fn remove(mut object: std.json.Value, key: str) {
+    let out = std.json.object()
+    if object is .Object { keys, values } {
+        for at in 0..keys.len() {
+            if keys[at] != key { out.push(keys[at], values[at]) }
+        }
+    }
+    object = out.finish()
+}
+
+/// Python's `bool(value)`.
+pub fn truthy(value: std.json.Value) -> bool {
+    match value {
+        .Null => false,
+        .Bool { value: flag } => flag,
+        .Number { .. } => (value.as_f64() ?? 1.0) != 0.0,
+        .Str { value: text } => text.len() > 0,
+        .List { .. } | .Object { .. } => value.len() > 0,
+    }
+}
+
+pub fn optional_text(value: Option<str>) -> std.json.Value {
+    if value is .Some(text) { common.json.string(text) } else { .Null }
+}
