@@ -35,7 +35,12 @@ fn image_case(case: std.json.Value, op: str, input: str, output: str) -> u64 nee
         let want = read_png(output)
         let width = want.w.to_u64()
         let height = want.h.to_u64()
-        return differing(case_image(input).resize(width, height, filter).data, case_image(output).data)
+        let got = case_image(input).resize(width, height, filter).data
+        let want_data = case_image(output).data
+        // The cases were recorded on x86. On ARM, the fused cubic resize rounds a few values the
+        // other way.
+        if filter == .Cubic && std.os.host_cpu() is .Aarch64 && nearly(got, want_data) { return 0 }
+        return differing(got, want_data)
     }
     match op {
         "gaussian5" => differing(case_image(input).blur5().data, case_image(output).data),
@@ -91,4 +96,15 @@ fn check_float_blur() needs { std.sys.Fs, std.test.Asserts } {
             assert std.f64.abs(got[at].to_f64() - number_of(item(want, at))) < 0.001
         }
     }
+}
+
+/// Whether at most four values differ, and those by one.
+fn nearly(got: [u8], want: [u8]) -> bool {
+    if got.len() != want.len() || differing(got, want) > 4 { return false }
+    for at in 0..got.len() {
+        let low = if got[at] < want[at] { got[at] } else { want[at] }
+        let high = if got[at] < want[at] { want[at] } else { got[at] }
+        if high - low > 1 { return false }
+    }
+    true
 }

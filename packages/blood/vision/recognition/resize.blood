@@ -122,6 +122,8 @@ priv fn resize_pixels(
     let out = Vec.filled(row * to_height, 0u8)
     // Cubic resizing is vectorised in OpenCV, in floating point and eight values at a time.
     let vectorised = if filter == .Cubic { row - row % 8 } else { 0 }
+    // OpenCV fuses each multiplication with its addition on ARM, and rounds in between on x86.
+    let fused = std.os.host_cpu() is .Aarch64
     for y in 0..to_height {
         let slots = Vec.filled(taps, 0u64)
         for tap in 0..taps {
@@ -150,21 +152,28 @@ priv fn resize_pixels(
                 for tap in 0..taps { sum += rows[slots[tap] + x] * weights[tap] }
                 line[x] = byte((sum + 2097152) >> 22)
             }
-            if vectorised > 0 { cubic_column(rows, slots, weights, mut line, vectorised) }
+            if vectorised > 0 { cubic_column(rows, slots, weights, mut line, vectorised, fused) }
         }
     }
     out
 }
 
-priv fn cubic_column(rows: [i32], slots: [u64], weights: [i32], mut line: [u8], count: u64) {
+priv fn cubic_column(rows: [i32], slots: [u64], weights: [i32], mut line: [u8], count: u64, fused: bool) {
     let scale = 1.0f32 / 4194304.0f32
     let b0 = weights[0].to_f32() * scale
     let b1 = weights[1].to_f32() * scale
     let b2 = weights[2].to_f32() * scale
     let b3 = weights[3].to_f32() * scale
     for x in 0..count {
-        let sum = rows[slots[0] + x].to_f32() * b0 + (rows[slots[1] + x].to_f32() * b1
-            + (rows[slots[2] + x].to_f32() * b2 + rows[slots[3] + x].to_f32() * b3))
+        let a = rows[slots[0] + x].to_f32()
+        let b = rows[slots[1] + x].to_f32()
+        let c = rows[slots[2] + x].to_f32()
+        let last = rows[slots[3] + x].to_f32() * b3
+        let sum = if fused {
+            std.f32.fma(a, b0, std.f32.fma(b, b1, std.f32.fma(c, b2, last)))
+        } else {
+            a * b0 + (b * b1 + (c * b2 + last))
+        }
         line[x] = byte(std.f64.round_ties_even(sum.to_f64()).to_i64().to_i32())
     }
 }
