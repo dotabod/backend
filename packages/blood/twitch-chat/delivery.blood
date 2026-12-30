@@ -198,7 +198,8 @@ priv fn read_outcome(answer: std.json.Value) -> str {
 
 priv fn disable_user(app: App, broadcaster: str, code: str) needs { common.Work } {
     let query = [("select", "userId"), ("providerAccountId", "eq.$broadcaster")]
-    let user_id = try { common.json.text(app.db.single("accounts", query)?, "userId") } catch { common.database.Error { .. } => "" }
+    let account = (try app.db.single("accounts", query)).ok() ?? .Null
+    let user_id = common.json.text(account, "userId")
     if user_id.len() == 0 {
         common.log.error("Cannot disable chat after blocking rejection: no user found", common.json.object([("dropReasonCode", code.json())]))
         return

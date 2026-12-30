@@ -14,7 +14,7 @@ pub fn crash(reason: str) needs { std.sys.Process, std.sys.Clock, std.sys.Stdio,
 /// The main process of a container ignores SIGTERM unless it listens for it. It ends at once, as the
 /// Node services do, because every service recovers by itself.
 pub fn run(name: str, work: () -> ())
-    needs { std.sys.Signals, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, http.Client, common.report.Reporter }
+    needs { std.sys.Signals, std.sys.Process, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     // Before any other thread starts, so that they all leave the signals to this one.
     let signals = std.sys.Signals.open([.Int, .Term]) catch {

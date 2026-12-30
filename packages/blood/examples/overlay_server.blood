@@ -3,6 +3,7 @@ namespace examples.overlay_server
 
 priv const RECORD_ROOM: str = "profile-wl:7"
 
+@derive(Copy)
 priv enum Kind { Overlay, Diagnostic, Preview, Profile }
 
 priv fn text_of(auth: std.json.Value, key: str) -> str {

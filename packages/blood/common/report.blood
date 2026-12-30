@@ -53,6 +53,7 @@ pub layer Reporter.Off: Reporter {
     fn close() {}
 }
 
+@derive(Copy)
 priv struct Repeated { skipped: u64, until: u64 }
 
 pub layer Reporter.Sentry(move source: Source): Reporter needs { std.sys.Clock, std.sys.Random, std.sys.Stdio, http.Client } {
@@ -81,7 +82,7 @@ pub layer Reporter.Sentry(move source: Source): Reporter needs { std.sys.Clock, 
             try {
                 let reply = http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: REQUEST_MS }))?
                 if reply.status == 429 {
-                    let seconds = std.num.parse_u64(reply.headers.get("Retry-After") ?? "") ?? PAUSE_NS / 1_000_000_000
+                    let seconds = std.num.min(std.num.parse_u64(reply.headers.get("Retry-After") ?? "") ?? PAUSE_NS / 1_000_000_000, 86_400)
                     paused_until = std.sys.Clock.now() + seconds * 1_000_000_000
                 }
             } catch {
@@ -136,7 +137,7 @@ priv fn envelope(source: Source, id: str, at: std.time.Timestamp, operation: str
                     if scalar(value) is .Some(text) {
                         // A match ID is public and is the first thing anyone looks up.
                         let is_match = key == "matchId" || key == "match_id"
-                        let safe = if is_match { text[0..std.num.min(20, text.len())].clone() } else { common.scrub.text(text) }
+                        let safe = if is_match { text[0..text.floor_char_boundary(std.num.min(20, text.len()))].clone() } else { common.scrub.text(text) }
                         extra.field_str(key, safe)
                     }
                 }

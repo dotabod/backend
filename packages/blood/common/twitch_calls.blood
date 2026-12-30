@@ -162,7 +162,8 @@ pub fn Twitch.delete_clips(twitch: Twitch, user_id: str, ids: [str])
     } catch {
         Error.Network { reason } => common.json.object([("failed", common.json.string("could not reach Twitch: $reason"))]),
         Error.Refused { status, message } => common.json.object([("failed", common.json.string("Twitch answered with status $status: $message"))]),
-        _ => common.json.object([("failed", common.json.string("unexpected answer from Twitch to gql"))]),
+        Error.Unreadable { .. } => common.json.object([("failed", common.json.string("unexpected answer from Twitch to gql"))]),
+        problem => { common.log.warn("GQL delete batch could not be sent", common.json.object(fields)); common.json.object([("failed", common.json.string("invalid Twitch credentials"))]) },
     }
     let failed = common.json.text(result, "failed")
     if failed.len() > 0 {

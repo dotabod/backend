@@ -59,7 +59,8 @@ priv fn Limiter.enter(limiter: Limiter) {
         if free { line.busy = true } else { line.waiting.push_linear(.Some(turn.sink())) }
         free
     }
-    if !free { let _ = try turn.recv() }
+    // Only `leave` holds the other end, and it always sends before it lets go.
+    if !free { turn.recv() ?? () }
     turn.release()
 }
 

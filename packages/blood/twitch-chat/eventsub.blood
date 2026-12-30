@@ -133,7 +133,8 @@ priv fn receive(app: App, instance: u64, counter: u64, mut socket: http.WsConn) 
         if ended { return 1005 }
         let event = socket.next_event(now + CHECK_NS) catch {
             http.WsConnError.Transport(.Timeout) => continue,
-            _ => return 1006,
+            // A connection that broke has no close code of its own.
+            http.WsConnError.Transport(_) | http.WsConnError.Protocol(_) => return 1006,
         }
         let .Some(got) = event else { return 1006 }
         match got {

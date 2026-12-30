@@ -1,0 +1,38 @@
+/// Answers every request after two seconds, to measure many waiting connections. Prints its port.
+namespace examples.slow_server
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let listener = common.web.listen(8099)?
+        let waker = common.web.Waker.new()
+        defer waker.release()
+        let hub = common.web.Hub.open(move listener, waker, common.web.Options {})?
+        defer hub.close_all()
+        let waiting: std.VecDeque<(u64, common.web.Conn)> = std.VecDeque.new()
+        std.sys.Stdio.write_out("8099\n")?
+        while true {
+            match move hub.next()? {
+                .Request { conn, request } => {
+                    if request.path() == "/now" {
+                        hub.reply(conn, common.web.Reply { body: "ok" })
+                    } else {
+                        let due = std.sys.Clock.now() + 2_000_000_000
+                        waiting.push_back((due, conn))
+                        if waiting.len() == 1 { hub.set_timer(.Service, 0, .Some(due)) }
+                    }
+                },
+                .Timer { .. } => {
+                    let now = std.sys.Clock.now()
+                    while waiting.front() is .Some(first) {
+                        if first.0 > now {
+                            hub.set_timer(.Service, 0, .Some(first.0))
+                            break
+                        }
+                        if waiting.pop_front() is .Some(done) { hub.reply(done.1, common.web.Reply { body: "late" }) }
+                    }
+                },
+                .Message { .. } | .Closed { .. } | .Woken => (),
+            }
+        }
+    }
+}

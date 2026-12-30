@@ -108,8 +108,8 @@ pub fn Client.request(client: Client, name: str, args: [std.json.Value], within_
     if answer.len() > 1 { answer[1].clone() } else { .Null }
 }
 
-priv fn Client.push(client: Client, move item: Outgoing) {
-    match move client.outbox.try_send(move item) {
+priv fn Client.push(client: Client, move message: Outgoing) {
+    match move client.outbox.try_send(move message) {
         .Ok(_) => client.waker.wake(),
         .Err(.Full { item }) | .Err(.Closed { item }) => item.drop(),
     }
@@ -217,7 +217,7 @@ priv fn Client.session(client: Client, on: (move Incoming) -> ())
         }
         if received is .Err(error) { fail lost("$error") }
     }
-    let _ = try session.socket.send_text("41", mask())
+    session.socket.send_text("41", mask()) ?? ()
     session.flush(fd) ?? ()
 }
 

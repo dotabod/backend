@@ -11,7 +11,7 @@ pub fn shorten(id: str) -> str { "${id[0..id.floor_char_boundary(std.num.min(8, 
 /// Returns the conduit, and creates one if there is none. It is remembered for a day unless
 /// `refresh` is set. `None` means it failed, which is already logged.
 pub fn Twitch.conduit_id(twitch: Twitch, refresh: bool) -> Option<str>
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
 {
     if twitch.config.conduit_id.len() > 0 {
         common.log.info("[CONDUIT_MANAGER] Using conduit ID from environment", .Null)
@@ -34,7 +34,7 @@ pub fn Twitch.conduit_id(twitch: Twitch, refresh: bool) -> Option<str>
 }
 
 priv fn Twitch.find_conduit(twitch: Twitch) -> str
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
 {
     common.log.info("[CONDUIT_MANAGER] Fetching existing conduits", .Null)
     let answer = once(twitch, Request { path: CONDUITS }, REQUEST_MS)?
@@ -92,7 +92,7 @@ pub fn Twitch.assign_shard(twitch: Twitch, session_id: str, conduit_id: str, ret
 
 /// Whether Twitch accepted the shard. An error is worth another try.
 priv fn Twitch.try_shard(twitch: Twitch, body: std.json.Value) -> bool
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
 {
     let _ = twitch.renew_app_token("")?
     let answer = once(twitch, Request { method: .Patch, path: SHARDS, body: body.clone() }, REQUEST_MS)?

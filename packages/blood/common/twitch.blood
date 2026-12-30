@@ -110,6 +110,7 @@ pub const REQUEST_MS: u64 = 30_000
 
 priv struct Remembered { value: str = "", at: u64 = 0 }
 
+@derive(Copy)
 priv struct BotStatus { banned: bool = false, checked: Option<u64> = .None }
 
 priv struct UserTokens {

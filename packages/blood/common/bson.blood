@@ -3,7 +3,8 @@
 /// `{"$double": x}` force a number type.
 namespace common.bson
 
-pub struct Malformed { at: u64 }
+@derive(Copy)
+pub struct Malformed { pub at: u64 }
 
 pub fn date(ms: i64) -> std.json.Value { common.json.object([("$$date", std.json.Value.from_i64(ms))]) }
 

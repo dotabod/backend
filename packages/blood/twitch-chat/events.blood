@@ -125,7 +125,7 @@ pub fn poll_data(event: std.json.Value) -> std.json.Value {
     common.json.object([("choices", common.json.list(choices)), ("endDate", end_date(event, ["ends_at", "ended_at"])), ("title", event.get("title") ?? .Null)])
 }
 
-priv fn on_message(app: App, event: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+priv fn on_message(app: App, event: std.json.Value) {
     // A message from a shared chat belongs to another channel.
     let .Some(source) = event.get_view("source_message_id") else { return }
     if !source.is_null() { return }

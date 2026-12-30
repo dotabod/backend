@@ -263,12 +263,12 @@ pub fn execute_revoke(app: App, id: str) needs { common.Work } {
 /// account.
 priv fn disable_channel(app: App, id: str) needs { common.Work } {
     let about = common.json.object([("twitchId", id.json())])
-    let account = app.db.single("accounts", account_query(id, "userId")) catch {
-        _ => { common.log.info("twitch-events Failed to find user", about); return },
+    let .Ok(account) = try app.db.single("accounts", account_query(id, "userId")) else {
+        return common.log.info("twitch-events Failed to find user", about)
     }
     let user_id = common.json.text(account, "userId")
-    let settings = app.db.select("settings", [("select", "key,value"), ("userId", "eq.$user_id")]) catch {
-        _ => { common.log.info("twitch-events Failed to find settings", about); return },
+    let .Ok(settings) = try app.db.select("settings", [("select", "key,value"), ("userId", "eq.$user_id")]) else {
+        return common.log.info("twitch-events Failed to find settings", about)
     }
     for setting in settings {
         if common.json.text(setting, "key") == "commandDisable" && common.json.is_true(setting, "value") {
