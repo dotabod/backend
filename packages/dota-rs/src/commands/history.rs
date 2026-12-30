@@ -11,6 +11,7 @@ use super::player::Found;
 use super::table::Action;
 use crate::chat_text::{fit, split};
 use crate::heroes::{by_id, by_name, display_name, name_or_color, COLORS};
+use crate::unresolved;
 
 const HERO_DAYS: i64 = 30;
 /// How far back a stream goes when its start is not known.
@@ -52,6 +53,7 @@ pub async fn answer(action: Action, ask: &Ask<'_>, past: Past<'_>) -> Option<Vec
         }),
         Action::Recent => recent(ask, past).await,
         Action::Today => return Some(today(ask, past).await),
+        Action::Unresolved => unresolved(ask, past).await,
         _ => return None,
     };
     Some(vec![line])
@@ -257,6 +259,21 @@ async fn recent(ask: &Ask<'_>, past: Past<'_>) -> String {
         })
         .collect();
     ask.t("bets.recentMatches", json!({ "emote": "PauseChamp", "matchList": list.join(", ") }))
+}
+
+async fn unresolved(ask: &Ask<'_>, past: Past<'_>) -> String {
+    let current = ask.current.match_id().unwrap_or_default();
+    let token = &ask.streamer.token;
+    let matches = unresolved::load(past.database, token, current, past.session_start()).await;
+    let matches = matches.unwrap_or_default();
+    if matches.is_empty() {
+        return ask.t("bets.noUnresolvedMatches", json!({ "emote": "Okayeg" }));
+    }
+    let list: Vec<_> = matches.iter().map(|open| open.describe(past.now)).collect();
+    let options = json!({
+        "count": matches.len(), "emote": "PauseChamp", "matchList": list.join(", "),
+    });
+    ask.t("bets.unresolvedMatches", options)
 }
 
 async fn last_score(ask: &Ask<'_>, database: &Database) -> String {

@@ -11613,5 +11613,483 @@
       ],
       "tr-TR": [["Oyun bulunamadı · Son maç dotabod.com/streamer/matches", true]]
     }
+  },
+  {
+    "text": "!unresolved",
+    "replies": {
+      "af-ZA": [["No unresolved matches found Okayeg", true]],
+      "ar-SA": [["No unresolved matches found Okayeg", true]],
+      "ca-ES": [["No unresolved matches found Okayeg", true]],
+      "cs-CZ": [["No unresolved matches found Okayeg", true]],
+      "da-DK": [["No unresolved matches found Okayeg", true]],
+      "de-DE": [["Keine ungelösten Spiele gefunden Okayeg", true]],
+      "el-GR": [["No unresolved matches found Okayeg", true]],
+      "en": [["No unresolved matches found Okayeg", true]],
+      "es-ES": [["No unresolved matches found Okayeg", true]],
+      "fa-IR": [["No unresolved matches found Okayeg", true]],
+      "fi-FI": [["No unresolved matches found Okayeg", true]],
+      "fr-FR": [["No unresolved matches found Okayeg", true]],
+      "he-IL": [["No unresolved matches found Okayeg", true]],
+      "hu-HU": [["No unresolved matches found Okayeg", true]],
+      "it-IT": [["No unresolved matches found Okayeg", true]],
+      "ja-JP": [["No unresolved matches found Okayeg", true]],
+      "ko-KR": [["No unresolved matches found Okayeg", true]],
+      "nl-NL": [["No unresolved matches found Okayeg", true]],
+      "no-NO": [["No unresolved matches found Okayeg", true]],
+      "pl-PL": [["Nie znaleziono nierozstrzygniętych meczów Okayeg", true]],
+      "pt-BR": [["No unresolved matches found Okayeg", true]],
+      "pt-PT": [["No unresolved matches found Okayeg", true]],
+      "ro-RO": [["No unresolved matches found Okayeg", true]],
+      "ru-RU": [["No unresolved matches found Okayeg", true]],
+      "sr-SP": [["No unresolved matches found Okayeg", true]],
+      "sv-SE": [["No unresolved matches found Okayeg", true]],
+      "th-TH": [["No unresolved matches found Okayeg", true]],
+      "tl-PH": [["No unresolved matches found Okayeg", true]],
+      "tr-TR": [["No unresolved matches found Okayeg", true]],
+      "uk-UA": [["Не знайдено незавершених ставок на матчі Okayeg", true]],
+      "vi-VN": [["No unresolved matches found Okayeg", true]],
+      "zh-CN": [["No unresolved matches found Okayeg", true]],
+      "zh-TW": [["No unresolved matches found Okayeg", true]]
+    }
+  },
+  {
+    "text": "!pending",
+    "rows": [
+      {
+        "created_at": "never",
+        "dire_score": 28,
+        "hero_name": "npc_dota_hero_furion",
+        "kda": { "assists": 7, "deaths": 2, "duration": 2472, "kills": 4 },
+        "matchId": "71",
+        "radiant_score": 32,
+        "updated_at": "never",
+        "won": null
+      }
+    ],
+    "replies": {
+      "af-ZA": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "1 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "1 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "1 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "1 unresolved match PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "1 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "1 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "1 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12)",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!unresolved",
+    "rows": [
+      {
+        "created_at": "never",
+        "dire_score": 28,
+        "hero_name": "npc_dota_hero_furion",
+        "kda": { "assists": 7, "deaths": 2, "duration": 2472, "kills": 4 },
+        "matchId": "71",
+        "radiant_score": 32,
+        "updated_at": "never",
+        "won": null
+      },
+      {
+        "created_at": "never",
+        "dire_score": null,
+        "hero_name": null,
+        "kda": null,
+        "matchId": "72",
+        "radiant_score": 32,
+        "updated_at": "never",
+        "won": null
+      }
+    ],
+    "replies": {
+      "af-ZA": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "2 unresolved matches PauseChamp Use !won or !lost with match ID: 71 (Nature's Prophet, 4/2/7, 32-28, 41:12), 72 (Unknown)",
+          true
+        ]
+      ]
+    }
   }
 ]
