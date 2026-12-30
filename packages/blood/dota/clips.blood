@@ -59,7 +59,7 @@ priv fn Screen.plan(screen: Screen) -> Plan {
 }
 
 /// A scheduled clip as stored in Redis.
-priv struct ClipTask {
+pub struct ClipTask {
     screen: Screen,
     twitch_id: str,
     match_id: Option<str>,
@@ -68,13 +68,13 @@ priv struct ClipTask {
     context: std.json.Value,
 }
 
-priv fn ClipTask.read(member: str) -> Option<ClipTask> {
+pub fn ClipTask.read(member: str) -> Option<ClipTask> {
     let stored = std.json.Value.parse(member) ?? return .None
     let screen: Screen = match common.json.text(stored, "detectPath") { "detect_draft" => .Draft, "detect" => .Strategy, "detect_in_game" => .Game, _ => return .None }
     .Some(ClipTask { screen, twitch_id: text_at(stored, "accountId")?, match_id: text_at(stored, "matchId"), execute_at: number_at(stored, "executeAt")?.to_i64(), context: stored.get("logContext") ?? .Null })
 }
 
-priv fn ClipTask.fields(task: ClipTask, more: [(str, std.json.Value)]) -> std.json.Value {
+pub fn ClipTask.fields(task: ClipTask, more: [(str, std.json.Value)]) -> std.json.Value {
     let out = std.json.object()
     if task.context is .Object { keys, values } { for at in 0..keys.len() { out.push(keys.get(at), values.get(at)) } }
     for (key, value) in more { out.push(key, value) }

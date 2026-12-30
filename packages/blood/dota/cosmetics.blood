@@ -44,7 +44,7 @@ priv fn is_digits(text: str) -> bool {
 }
 
 /// Reads `{ "wearable0": 5867, "style0": 1 }`.
-priv fn Reading.worn_items(reading: Reading) -> Vec<std.json.Value> {
+pub fn Reading.worn_items(reading: Reading) -> Vec<std.json.Value> {
     let items: Vec<std.json.Value> = []
     reading.at(["wearables"]) { wearables =>
         let each = wearables.fields()

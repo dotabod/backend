@@ -106,12 +106,10 @@ pub fn App.send_medal(app: App, token: str) needs { std.sys.Clock } {
         request = .Some(MedalRequest { number, steam_id: channel.streamer.steam_id, mmr: channel.streamer.mmr, refresh_at: now + MEDAL_EVERY_NS })
         channel.game.medal = request
     }
-    let .Some(wanted) = request else { return }
-    // Only leaderboard places have to be looked up. Everything else is sent now, so that it reaches an
-    // overlay that joins later only once.
+    let wanted = request ?? return
     if wanted.mmr >= HIGHEST_MEDAL_MMR.to_f64() { return app.start(.Core { job: .SendMedal { token: token.clone(), request: wanted } }) }
-    let star: Option<Star> = if wanted.mmr > 0.0 { Star.of_mmr(wanted.mmr) } else { .None }
-    app.overlay(token, "update-medal", [if star is .Some(one) { Rank.Medal { mmr: wanted.mmr, star: one }.to_json() } else { .Null }])
+    // Nothing to look up, so it arrives before an overlay that is just joining asks for its own.
+    app.overlay(token, "update-medal", [if Star.of_mmr(wanted.mmr) is .Some(star) && wanted.mmr > 0.0 { Rank.Medal { mmr: wanted.mmr, star }.to_json() } else { .Null }])
 }
 
 pub fn App.show_medal(app: App, token: str, request: MedalRequest) needs { dota.Work } {

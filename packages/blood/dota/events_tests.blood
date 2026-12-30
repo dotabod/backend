@@ -1,0 +1,32 @@
+namespace dota
+
+test "lists heroes like a sentence" {
+    assert list_heroes(["Lina"]) == "Lina"
+    assert list_heroes(["Lina", "Lina"]) == "2x Lina"
+    assert list_heroes(["Lina", "Axe", "Lina"]) == "2x Lina and Axe"
+    assert list_heroes(["Lina", "Axe", "Pudge"]) == "Lina, Axe, and Pudge"
+}
+
+priv fn wand(charges: u64, cooldown: u64, before: str) -> str {
+    let slots: Vec<str> = []
+    for at in 0..17 { slots.push(if at == 2 { "\"slot2\":{\"can_cast\":true,\"charges\":$charges,\"cooldown\":$cooldown,\"name\":\"item_magic_wand\"}" } else { "\"slot$at\":{\"name\":\"empty\"}" }) }
+    let packet = packet_of("{\"items\":{${std.text.join(slots, ",")}},\"previously\":{\"hero\":$before}}")
+    std.text.join(packet.read().unused_items(), ",")
+}
+
+test "names only items that would have helped" {
+    assert wand(10, 0, "{}") == "magic wand"
+    assert wand(9, 0, "{}") == ""
+    assert wand(10, 4, "{}") == ""
+    assert wand(10, 0, r#"{"stunned":true}"#) == ""
+    let cheese = inventory(2, r#"{"can_cast":true,"cooldown":0,"name":"item_cheese"}"#)
+    assert cheese.read().unused_items() == ["cheese"]
+}
+
+/// `packages/dota` checks the same file against the names that Node knows.
+test "knows the same announcements as Node" {
+    let text = provide { std.sys.Host } { std.sys.Fs.read_text("../dota-rs/data/announcements.txt")? }
+    let names = text.trim().split("\n")
+    assert names.len() == ANNOUNCEMENTS.len()
+    for at in 0..names.len() { assert names[at] == ANNOUNCEMENTS[at] }
+}
