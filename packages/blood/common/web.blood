@@ -455,8 +455,8 @@ priv fn Hub.fail_socket(mut hub: Hub, slot: u64, code: u16) needs { std.sys.Net,
     hub.close(conn, code)
 }
 
-/// Lets other threads wake a hub. Orders queued before the hub opens are not lost, because its
-/// first event is `Event.Woken`.
+/// Lets other threads end a wait for sockets. Orders queued before a hub opens are not lost,
+/// because its first event is `Event.Woken`.
 pub struct Waker { priv inner: std.sync.Mutex<Option<std.sys.Waker>> }
 
 pub fn Waker.new() -> Waker { Waker { inner: std.sync.Mutex.new<Option<std.sys.Waker>>(.None) } }
@@ -464,6 +464,13 @@ pub fn Waker.new() -> Waker { Waker { inner: std.sync.Mutex.new<Option<std.sys.W
 pub fn Waker.wake(waker: Waker) {
     waker.inner.with { mut held => if held is .Some(inner) { inner.wake() } }
 }
+
+/// Makes `wake` end a wait of `poller`, until `detach`.
+pub fn Waker.attach(waker: Waker, mut poller: std.sys.Poller) fails { std.sys.IoError } {
+    waker.set(.Some(poller.waker(std.sys.WAKE_TOKEN)?))
+}
+
+pub fn Waker.detach(waker: Waker) { waker.set(.None) }
 
 priv fn Waker.set(waker: Waker, move next: Option<std.sys.Waker>) {
     let before = waker.inner.with { mut held => std.mem.replace<Option<std.sys.Waker>>(mut held, move next) }
@@ -506,7 +513,7 @@ pub fn Hub.open(move listener: std.os.Fd, waker: Waker, options: Options) -> Hub
         options,
     }
     errdefer hub.close_all()
-    waker.set(.Some(hub.poller.waker(std.sys.WAKE_TOKEN)?))
+    waker.attach(mut hub.poller)?
     std.sys.Poll.register_fd(mut hub.poller, hub.listener.borrow(), std.sys.Token { raw: LISTENER }, std.sys.Interest.of(.Readable))?
     hub.events.push_back(.Woken)
     hub

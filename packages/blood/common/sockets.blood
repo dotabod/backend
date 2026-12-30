@@ -197,8 +197,11 @@ priv const JOIN_TIMER: u64 = 1
 priv const PROBE_TIMER: u64 = 2
 priv const PROBE_MS: u64 = 10_000
 
-priv fn event_packet(name: str, args: [std.json.Value]) -> str {
-    let out = "42[${std.json.encode<str>(name)}"
+priv fn event_packet(name: str, args: [std.json.Value]) -> str { "42${event_content(name, args)}" }
+
+/// `["name",...args]`
+pub fn event_content(name: str, args: [std.json.Value]) -> str {
+    let out = "[${std.json.encode<str>(name)}"
     if args.len() > 0 { out.push(",") }
     push_values(mut out, args)
     out
