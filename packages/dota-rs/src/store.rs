@@ -82,6 +82,10 @@ impl Store {
         self.run(cmd("SETEX").arg(key).arg(seconds).arg(value)).await
     }
 
+    pub async fn expire(&self, key: &str, seconds: u64) -> RedisResult<()> {
+        self.run(cmd("EXPIRE").arg(key).arg(seconds)).await
+    }
+
     pub async fn get_json(&self, key: &str) -> RedisResult<Option<Value>> {
         let text: Option<String> = self.run(cmd("JSON.GET").arg(key)).await?;
         Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
