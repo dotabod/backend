@@ -954,3 +954,6 @@ fn players_from_heroes(heroes: &[Value]) -> Value {
     };
     heroes.iter().map(player).collect()
 }
+
+#[cfg(test)]
+mod tests;

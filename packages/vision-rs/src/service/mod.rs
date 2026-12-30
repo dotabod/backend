@@ -30,6 +30,15 @@ pub use log::Logger;
 
 /// How long gunicorn lets running requests finish.
 const GRACE: Duration = Duration::from_secs(30);
+const HEALTH_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// Whether the service of this container answers on its port.
+pub async fn healthy() -> bool {
+    let port = env::var("PORT").unwrap_or_else(|_| "5000".to_owned());
+    let url = format!("http://127.0.0.1:{port}/health");
+    let request = reqwest::Client::new().get(url).timeout(HEALTH_TIMEOUT);
+    request.send().await.is_ok_and(|response| response.status().is_success())
+}
 
 /// Serves until the process is told to stop.
 pub async fn run() -> Result<(), String> {
