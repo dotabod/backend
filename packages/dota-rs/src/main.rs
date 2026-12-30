@@ -18,9 +18,15 @@ use dotabod_dota::server::{serve, IDLE_TIMEOUT, PORT};
 use dotabod_dota::service::Service;
 use dotabod_dota::watcher::{self, Watcher};
 use dotabod_dota::{inputs, jobs, overlay_socket};
+use mimalloc::MiMalloc;
 use serde_json::json;
 use tokio::net::TcpListener;
 use tokio::time::Instant;
+
+/// Packets are parsed into many small pieces. With the allocator of the C library that takes
+/// nearly twice the CPU time.
+#[global_allocator]
+static ALLOCATOR: MiMalloc = MiMalloc;
 
 async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
     let environment = env::var("DOTABOD_ENV").unwrap_or_default();
