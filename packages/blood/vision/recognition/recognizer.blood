@@ -88,3 +88,11 @@ pub fn Recognizer.draft(r: Recognizer, frame: Image) -> Option<Draft>
 {
     .None
 }
+
+/// Whether a frame of a stream shows an advert or a loading screen (`is_preparing_screen` of
+/// `stream_utils.py`).
+pub fn is_preparing_screen(frame: Image) -> bool
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    false
+}
