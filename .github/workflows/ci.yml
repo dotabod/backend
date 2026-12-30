@@ -94,6 +94,13 @@ jobs:
       - name: Check that the lockfile is current
         if: ${{ !cancelled() }}
         run: git diff --exit-code Cargo.lock
+      - uses: ./.github/actions/setup
+      - name: Connect the Socket.IO client that overlays use
+        working-directory: .
+        run: pnpm exec vitest run rust-overlay
+        env:
+          # Built by cargo test.
+          RUST_OVERLAY_SERVER: ${{ github.workspace }}/packages/dota-rs/target/debug/examples/overlay_server
 
   dota-rust-resources:
     if: github.event_name == 'workflow_dispatch' && inputs.compare_dota_rust

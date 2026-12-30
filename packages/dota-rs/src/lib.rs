@@ -10,6 +10,7 @@ pub mod i18n;
 pub mod ingress;
 pub mod objectives;
 pub mod overlay;
+pub mod overlay_socket;
 pub mod packet;
 pub mod reminders;
 pub mod roster;

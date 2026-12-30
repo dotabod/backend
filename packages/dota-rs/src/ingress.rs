@@ -28,7 +28,7 @@ const INVALID_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 /// A failed lookup says nothing about the token, so try again soon.
 const UNAVAILABLE_FOR: Duration = Duration::from_secs(5 * 60);
 
-const ALLOWED_ORIGINS: [&str; 5] = [
+pub const ALLOWED_ORIGINS: [&str; 5] = [
     "http://localhost:3000",
     "http://localhost:3001",
     "https://dotabod.com",
