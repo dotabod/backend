@@ -98,6 +98,8 @@ const VISION_ENVIRONMENT = {
   HERO_LIST_LEGACY_URL: `${FAKES}/heroes/spectral`,
   HERO_LIST_URL: `${FAKES}/heroes/valve`,
   HERO_PORTRAIT_URL: `${FAKES}/heroes/portraits/`,
+  // Production is ARM, where OpenCV has no IPP. On x86, IPP reads some rank badges differently.
+  OPENCV_IPP: 'disabled',
   TWITCH_USHER_URL: `${FAKES}/usher`,
 }
 

@@ -71,6 +71,8 @@ Compare the original with itself to check a new scenario. It must report no diff
 
 The clips are made from drawn screens with `ffmpeg` when the image `dotabod-compare/vision-media` is built ([vision/media.py](vision/media.py)), with made-up heroes, names and portraits. The screens come from the tests of the ports in `packages/clip-processor-py/tests/port_cases`, so no file of Valve or Twitch is needed.
 
+Python runs with `OPENCV_IPP=disabled`. Production is ARM, where OpenCV has no IPP, and with it an x86 machine reads some rank badges differently than production does.
+
 Replies, requests to the fakes and database rows are compared. In addition to the list above:
 
 - Match scores and colour similarities may differ by 0.0005 and OCR confidence by 0.1.
