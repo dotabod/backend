@@ -1,0 +1,35 @@
+/// Starts and stops a service.
+namespace common.service
+
+/// Runs `work` until the process is asked to stop, which ends it with code 0. If `work` returns, it
+/// failed with the reason it returns, and the process ends with code 1.
+///
+/// The main process of a container ignores SIGTERM unless it listens for it. It ends at once, as the
+/// Node services do, because every service recovers by itself.
+pub fn run(name: str, work: () -> str)
+    needs { std.sys.Signals, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, http.Client, common.report.Reporter }
+{
+    // Before any other thread starts, so that they all leave the signals to this one.
+    let signals = std.sys.Signals.open([.Int, .Term]) catch {
+        error => {
+            std.sys.Stdio.eprintln("$name could not listen for signals: $error")
+            std.sys.Process.exit(1)
+            return
+        },
+    }
+    defer signals.close() ?? ()
+    scope {
+        let reports = fork { common.report.Reporter.deliver() }
+        let service = fork {
+            let reason = work()
+            common.log.error("Unhandled error occurred. Exiting...", common.json.object([("error", common.json.string(reason))]))
+            common.report.Reporter.close()
+            std.sys.Process.exit(1)
+        }
+        while true {
+            if (try std.sys.Signals.wait(signals, .None)) is .Ok(.Some(_)) { std.sys.Process.exit(0) }
+        }
+        service.cancel()
+        reports.cancel()
+    }
+}

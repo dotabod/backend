@@ -1,0 +1,115 @@
+/// Reacts to changes in the database. Port of `watcher.ts`.
+namespace twitch_events
+
+priv const RECONNECT_MS: u64 = 5_000
+
+pub fn watch(app: App, url: str, secret: str, production: bool)
+    needs { common.Work, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls }
+{
+    let name = if production { "twitch-events" } else { "dev-twitch-events" }
+    let about = common.json.object([("channelName", name.json())])
+    let subscriptions = [("INSERT", "accounts"), ("UPDATE", "accounts"), ("DELETE", "accounts"), ("UPDATE", "users")]
+    common.realtime.Realtime.new(url, secret, name, subscriptions, RECONNECT_MS).run { move event =>
+        match move event {
+            .Starting => common.log.info("[WATCHER] Starting accounts/users watcher", about),
+            .Joined => common.log.info("[WATCHER] Subscribed to Realtime channel", about),
+            .Lost { reason } => common.log.warn("[WATCHER] Realtime channel down, scheduling reconnect", common.json.object([("delayMs", RECONNECT_MS.json()), ("err", reason.json()), ("status", "CLOSED".json())])),
+            .Changed { change } => app.pool.start(.Changed { change }),
+        }
+        true
+    }
+}
+
+pub fn on_change(app: App, change: common.realtime.Change) needs { common.Work } {
+    if change.table == "users" { return on_user(app, change.new, change.old) }
+    match change.kind {
+        .Insert => on_new_account(app, change.new),
+        .Update => on_account(app, change.new, change.old),
+        .Delete => on_deleted_account(app, change.old),
+    }
+}
+
+priv fn about_account(id: str) -> std.json.Value { common.json.object([("providerAccountId", id.json())]) }
+
+priv fn on_new_account(app: App, account: std.json.Value) needs { common.Work } {
+    if common.json.text(account, "provider") != "twitch" { return }
+    let id = common.json.text(account, "providerAccountId")
+    common.log.info("[WATCHER] INSERT accounts → onboarding new user", about_account(id))
+    if handle_new_user(app, id, true) is .Err(error) {
+        common.log.error("[WATCHER] INSERT handleNewUser failed", common.json.object([("error", "$error".json()), ("providerAccountId", id.json())]))
+    }
+}
+
+priv fn on_account(app: App, account: std.json.Value, old: std.json.Value) needs { common.Work } {
+    let refreshed = common.json.is_true(old, "requires_refresh") && common.json.at(account, ["requires_refresh"]).as_bool() == .Some(false)
+    if common.json.text(account, "provider") != "twitch" || !refreshed { return }
+    let id = common.json.text(account, "providerAccountId")
+    if id == app.twitch.bot_id() {
+        common.log.info("[WATCHER] Bot no longer banned, clearing status", .Null)
+        app.twitch.set_bot_banned(false)
+    }
+    common.log.info("[WATCHER] Refresh token cleared, re-subscribing events", about_account(id))
+    let problem = match handle_new_user(app, id, true) {
+        .Err(error) => "$error",
+        .Ok(_) => try { lift_revoked_disable(app, common.json.text(account, "userId"))?; "" } catch { error => "$error" },
+    }
+    if problem.len() > 0 {
+        common.log.error("[WATCHER] UPDATE handleNewUser failed", common.json.object([("error", problem.json()), ("providerAccountId", id.json())]))
+    }
+}
+
+/// A revoke turned the bot off, and the dashboard told the streamer to reconnect. Now that the new
+/// permission has brought their subscriptions back, turn it on again. A disable for any other reason
+/// stays.
+priv fn lift_revoked_disable(app: App, user_id: str) needs { common.Work } fails { common.database.Error } {
+    if !is_disabled_for(app, user_id, .TokenRevoked)? { return }
+    common.log.info("[WATCHER] Reauthorized, lifting TOKEN_REVOKED disable", common.json.object([("userId", user_id.json())]))
+    common.disable.enable(app.db, user_id, .Some(.TokenRevoked), true)
+}
+
+priv fn on_deleted_account(app: App, account: std.json.Value) needs { common.Work } {
+    let id = common.json.text(account, "providerAccountId")
+    if common.json.text(account, "provider") != "twitch" || id.len() == 0 { return }
+    common.log.info("[WATCHER] Account deleted, stopping subscriptions", about_account(id))
+    stop_subscriptions(app, id)
+}
+
+/// The Twitch ID of a user. `None` if the lookup failed or found nothing, which is already logged.
+priv fn twitch_id_of(app: App, user_id: str, failed: str, missing: str) -> Option<str> needs { common.Work } {
+    let query = [("select", "providerAccountId"), ("userId", "eq.$user_id"), ("provider", "eq.twitch")]
+    let row = app.db.single("accounts", query) catch {
+        error => {
+            common.log.error(failed, common.json.object([("error", error.json()), ("userId", user_id.json())]))
+            return .None
+        },
+    }
+    let id = common.json.text(row, "providerAccountId")
+    if id.len() > 0 { return .Some(id) }
+    common.log.warn(missing, common.json.object([("userId", user_id.json())]))
+    .None
+}
+
+priv fn on_user(app: App, user: std.json.Value, old: std.json.Value) needs { common.Work } {
+    let user_id = common.json.text(user, "id")
+    if common.json.text(old, "banned_at").len() == 0 && common.json.text(user, "banned_at").len() > 0 {
+        let id = twitch_id_of(app, user_id, "[WATCHER] ban: provider lookup failed", "[WATCHER] ban: no twitch account row for user") ?? return
+        common.log.info("[WATCHER] User banned, stopping subscriptions", common.json.object([("providerAccountId", id.json()), ("userId", user_id.json())]))
+        stop_subscriptions(app, id)
+        return
+    }
+    let name = common.json.at(user, ["name"])
+    let display_name = common.json.at(user, ["displayName"])
+    let old_name = common.json.at(old, ["name"])
+    let old_display_name = common.json.at(old, ["displayName"])
+    if name == old_name && display_name == old_display_name { return }
+    common.log.info("[WATCHER] User renamed", common.json.object([
+        ("newDisplayName", display_name), ("newName", name), ("oldDisplayName", old_display_name.clone()), ("oldName", old_name), ("userId", user_id.json()),
+    ]))
+    let id = twitch_id_of(app, user_id, "[WATCHER] DB error during user rename lookup", "[WATCHER] User renamed but no twitch account row found") ?? return
+    if (old_display_name.as_str() ?? "").len() == 0 {
+        common.log.warn("[WATCHER] UPDATE users with legacy empty displayName (frontend not deployed?)", common.json.object([("userId", user_id.json())]))
+    }
+    if handle_new_user(app, id, false) is .Err(error) {
+        common.log.error("[WATCHER] UPDATE users handleNewUser failed", common.json.object([("error", "$error".json()), ("providerAccountId", id.json())]))
+    }
+}

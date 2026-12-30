@@ -1,0 +1,279 @@
+/// Brings Twitch and the database into line: everyone at startup, and what is missing every five
+/// minutes. Port of `index.ts`, `subscribe-to-events.ts` and `subscription-health-check.ts`.
+namespace twitch_events
+
+priv const HEALTH_CHECK_MS: i64 = 300_000
+priv const PAGE_SIZE: u64 = 1000
+priv const SETUP_CHUNK: u64 = 30
+priv const REPAIR_CHUNK: u64 = 25
+priv const CLEANUP_CHUNK: u64 = 30
+priv const FAILURES_BEFORE_PARTIAL_REPAIR: u64 = 3
+priv const PARTIAL_REPAIR_NS: u64 = 240_000_000_000
+/// The order in which the health check repairs the critical types.
+priv const REPAIR_ORDER: [u64; 4] = [2, 1, 3, 0]
+
+/// Every account the bot may serve. Seeking past the last ID keeps each page cheap, and an account
+/// that changes in between cannot move others to another page.
+pub fn account_ids(app: App) -> Result<Vec<str>, Failure> needs { common.Work } {
+    common.log.info("[TWITCHSETUP] Running getAccountIds", .Null)
+    let ids: Vec<str> = []
+    let after = ""
+    while true {
+        let query: Vec<(str, str)> = [
+            ("select", "providerAccountId"), ("provider", "eq.twitch"), ("requires_refresh", "neq.true"), ("scope", "ilike.%channel:bot%"),
+        ]
+        if after.len() > 0 { query.push(("providerAccountId", "gt.$after")) }
+        query.push(("order", "providerAccountId.asc"))
+        query.push(("limit", "$PAGE_SIZE"))
+        let rows = app.db.select("accounts", query) catch {
+            error => {
+                common.log.error("[TWITCHEVENTS] getAccountIds query failed", common.json.object([("error", error.message.json())]))
+                return .Err(failure(error.message))
+            },
+        }
+        // Only an empty page ends the list. A short one may mean that the server allows fewer rows.
+        if rows.len() == 0 { break }
+        for row in rows {
+            after = common.json.text(row, "providerAccountId")
+            if after.len() > 0 { ids.push(after.clone()) }
+        }
+    }
+    if ids.len() < 10 {
+        let list = common.json.list([id.json() for id in ids])
+        common.log.info("[TWITCHEVENTS] joining ${ids.len()} channels", common.json.object([("providerIds", list)]))
+    }
+    common.log.info("[TWITCHEVENTS] joining ${ids.len()} channels", .Null)
+    .Ok(ids)
+}
+
+/// Sets up every account after the scan.
+priv fn subscribe_all(app: App) -> Result<(), Failure> needs { common.Work } {
+    let conduit = app.twitch.conduit_id(false) ?? ""
+    common.log.info("[TWITCHEVENTS] Subscribing to events", common.json.object([("conduitId", conduit.json())]))
+    if conduit.len() == 0 {
+        common.log.error("[TWITCHEVENTS] No conduit ID found", .Null)
+        return .Ok(())
+    }
+    subscribe_to_authorization(app, conduit)
+    let ids = match account_ids(app) { .Ok(found) => found, .Err(error) => return .Err(error) }
+    if ids.len() == 0 {
+        common.log.info("[TWITCHEVENTS] No accounts to subscribe to", .Null)
+        return .Ok(())
+    }
+    common.log.info("[TWITCHEVENTS] Starting subscription process", common.json.object([
+        ("chunks", ((ids.len() + SETUP_CHUNK - 1) / SETUP_CHUNK).json()), ("rateLimit", app.limiter.status()), ("total", ids.len().json()),
+    ]))
+    let began = std.sys.Clock.now()
+    let at: u64 = 0
+    while at < ids.len() {
+        let end = std.num.min(at + SETUP_CHUNK, ids.len())
+        // Most channels are complete already, and then this starts nothing.
+        let repairs = [id.clone() for id in ids.view_of()[at..end] if !has_all(app, id)]
+        std.tasks.for_n_unordered(repairs.len(), SETUP_CHUNK, { one => let _ = init_subscriptions(app, repairs[one]) })
+        at = end
+        if at % 200 == 0 || at == ids.len() { log_setup(app, ids.len(), at, began) }
+    }
+    let seconds = seconds_since(began)
+    common.log.info("[TWITCHEVENTS] Subscription process completed", common.json.object([
+        ("errorCount", 0u64.json()), ("errorSummary", "none".json()), ("success", ids.len().json()),
+        ("timeElapsed", "${round(seconds / 60.0)} minutes ${round(seconds - (seconds / 60.0).floor() * 60.0)} seconds".json()), ("total", ids.len().json()),
+    ]))
+    .Ok(())
+}
+
+priv fn log_setup(app: App, total: u64, processed: u64, began: u64) needs { common.Work } {
+    let share = processed.to_f64() / total.to_f64()
+    let seconds = seconds_since(began)
+    common.log.info("[TWITCHEVENTS] Subscription progress", common.json.object([
+        ("errors", "none".json()), ("estimatedTimeRemaining", "${round(std.num.max(0.0, seconds / share - seconds) / 60.0)} minutes".json()),
+        ("percent", "${round(share * 100.0)}%".json()), ("processed", processed.json()), ("queueLength", app.limiter.len().json()),
+        ("rateLimitRemaining", app.limiter.remaining().json()), ("success", processed.json()), ("total", total.json()),
+    ]))
+}
+
+/// Deletes subscriptions that can never deliver to us.
+priv fn clean_up(app: App) needs { common.Work } {
+    let old = app.known.with { mut known => std.mem.replace(mut known.cleanup, []) }
+    common.log.info("[TWITCHEVENTS] Deleting old subscriptions", common.json.object([("count", old.len().json())]))
+    if old.len() == 0 {
+        common.log.info("[TWITCHEVENTS] No subscriptions to clean up", .Null)
+        return
+    }
+    let began = std.sys.Clock.now()
+    let logged = began
+    for at in 0..old.len() {
+        let deleted = app.limiter.run<()> { =>
+            if (try app.twitch.delete_subscription(old[at])) is .Err(error) { .Err(failure("$error")) } else { .Ok(()) }
+        }
+        if deleted is .Err(error) {
+            common.log.error("[TWITCHEVENTS] Background reconciliation failed", common.json.object([("count", old.len().json()), ("error", "$error".json())]))
+            // The rest stays for the next start, as in Node.
+            return
+        }
+        let completed = at + 1
+        let now = std.sys.Clock.now()
+        if completed % 500 == 0 || completed == old.len() || now - logged > 10_000_000_000 {
+            logged = now
+            let share = completed.to_f64() / old.len().to_f64()
+            let seconds = seconds_since(began)
+            common.log.info("[TWITCHEVENTS] Deletion progress", common.json.object([
+                ("completed", completed.json()), ("percent", "${round(share * 100.0)}%".json()), ("rateLimit", app.limiter.status()),
+                ("timeElapsed", elapsed_text(seconds).json()), ("timeRemaining", "~${round(std.num.max(0.0, seconds / share - seconds) / 60.0)} minutes".json()), ("total", old.len().json()),
+            ]))
+        }
+    }
+    let seconds = seconds_since(began)
+    let timing = common.json.object([
+        ("averageRate", "${round(old.len().to_f64() / seconds)} deletions/sec".json()),
+        ("totalTime", "${(seconds / 60.0).floor().to_i64()}m ${round(seconds - (seconds / 60.0).floor() * 60.0)}s".json()),
+    ])
+    common.log.info("[TWITCHEVENTS] Deletion completed", common.json.object([("timing", timing), ("total", old.len().json())]))
+}
+
+/// Returns whether it got through the accounts.
+priv fn reconcile(app: App) -> bool needs { common.Work } {
+    let result = ensure_loaded(app)
+    if result is .Ok(_) { result = subscribe_all(app) }
+    if result is .Err(error) {
+        let count = app.known.with { mut known => known.cleanup.len() }
+        common.log.error("[TWITCHEVENTS] Background reconciliation failed", common.json.object([("count", count.json()), ("error", "$error".json())]))
+        return false
+    }
+    clean_up(app)
+    true
+}
+
+/// Reconciles everyone now, then looks for missing subscriptions every five minutes. That catches
+/// changes that Realtime did not deliver.
+pub fn keep_reconciled(app: App) needs { common.Work } {
+    let done = reconcile(app)
+    while true {
+        std.tasks.sleep(std.time.millis(HEALTH_CHECK_MS)) ?? return
+        if check_health(app) is .Err(error) {
+            common.log.error("[HEALTHCHECK] subscription scan failed", common.json.object([("error", "$error".json())]))
+        }
+        // The startup scan failed but a later one completed, so finish what startup skipped.
+        let complete = app.known.with { mut known => known.complete }
+        if !done && complete { done = reconcile(app) }
+    }
+}
+
+priv struct Health { issues: u64 = 0, fixed: u64 = 0, errors: u64 = 0, messages: Map<str, u64> = Map.new(), examples: Vec<std.json.Value> = [] }
+
+priv struct Repair { user: str, kind: u64 }
+
+/// Creates the critical subscriptions that are missing. Returns how many it created.
+pub fn check_health(app: App) -> Result<u64, Failure> needs { common.Work } {
+    common.log.info("[TWITCHEVENTS] Starting subscription health check", .Null)
+    let began = std.sys.Clock.now()
+    let conduit = app.twitch.conduit_id(false) ?? ""
+    if conduit.len() == 0 { return .Err(give_up("No valid conduit ID available - health check cannot proceed")) }
+    let banned = app.twitch.bot_is_banned()
+    if banned { common.log.warn("[TWITCHEVENTS] Bot is currently banned, will skip channel.chat.message subscriptions", .Null) }
+    // A scan that keeps failing must not leave missing subscriptions unrepaired, so after a few
+    // failures repair from what is known. The time limit leaves room for the next check to try the
+    // scan again.
+    if ensure_loaded(app) is .Err(error) {
+        let failures = app.known.with { mut known => known.failures }
+        if failures < FAILURES_BEFORE_PARTIAL_REPAIR { return .Err(error) }
+        common.log.warn("[TWITCHEVENTS] Repairing from an incomplete subscription scan", common.json.object([("consecutiveFailures", failures.json()), ("error", "$error".json())]))
+    }
+    let ids = match account_ids(app) { .Ok(found) => found, .Err(error) => return .Err(error) }
+    if ids.len() == 0 { return .Err(give_up("No user accounts found - health check cannot proceed")) }
+    common.log.info("[TWITCHEVENTS] joining ${ids.len()} channels", .Null)
+
+    let complete = app.known.with { mut known => known.complete }
+    let deadline = if complete { std.u64.MAX } else { std.sys.Clock.now() + PARTIAL_REPAIR_NS }
+    let health = Health {}
+    let logged = std.sys.Clock.now()
+    let at: u64 = 0
+    while at < ids.len() {
+        let end = std.num.min(at + REPAIR_CHUNK, ids.len())
+        let repairs = find_missing(app, ids.view_of()[at..end], banned, complete, mut health)
+        at = end
+        if repairs.len() > 0 {
+            let outcomes = std.tasks.for_n_bounded(repairs.len(), 64, { one => subscribe(app, conduit, repairs[one].user, repairs[one].kind, false) })
+            for one in 0..repairs.len() { note_repair(app, repairs[one], outcomes[one], mut health) }
+        }
+        let now = std.sys.Clock.now()
+        if now - logged > 5_000_000_000 {
+            logged = now
+            common.log.info("[TWITCHEVENTS] Health check progress", common.json.object([
+                ("criticalFixed", health.fixed.json()), ("percent", "${round(at.to_f64() * 100.0 / ids.len().to_f64())}%".json()), ("processed", at.json()),
+                ("timeElapsed", elapsed_text(seconds_since(began)).json()), ("total", ids.len().json()), ("usersWithIssues", health.issues.json()),
+            ]))
+        }
+        if repairs.len() > 0 && now >= deadline { break }
+    }
+    log_health(health, ids.len(), seconds_since(began))
+    .Ok(health.fixed)
+}
+
+priv fn give_up(message: str) -> Failure needs { common.Work } {
+    common.log.error("[TWITCHEVENTS] $message", .Null)
+    failure(message)
+}
+
+priv fn find_missing(app: App, ids: [str], banned: bool, complete: bool, mut health: Health) -> Vec<Repair> {
+    app.known.with { mut known =>
+        let repairs: Vec<Repair> = []
+        for at in 0..ids.len() {
+            let missing: Vec<std.json.Value> = []
+            for kind in REPAIR_ORDER {
+                if known.has(ids[at], kind) || (kind == CHAT && banned) || (!complete && known.conflicts_with(ids[at], kind)) { continue }
+                missing.push(TYPES[kind].json())
+                repairs.push(Repair { user: ids[at].clone(), kind })
+            }
+            if missing.len() == 0 { continue }
+            health.issues += 1
+            if health.examples.len() < 10 { health.examples.push(common.json.object([("missingTypes", common.json.list(missing)), ("userId", ids[at].json())])) }
+        }
+        repairs
+    }
+}
+
+priv fn note_repair(app: App, repair: Repair, outcome: Result<bool, Failure>, mut health: Health) needs { common.Work } {
+    let about = [("type", TYPES[repair.kind].json()), ("userId", repair.user.json())]
+    match outcome {
+        .Ok(success) => {
+            let existed = app.known.with { mut known => known.conflicts_with(repair.user, repair.kind) }
+            if success && existed { return }
+            if success {
+                health.fixed += 1
+                common.log.warn("[TWITCHEVENTS] Fixed critical missing subscription", common.json.object(about))
+            } else {
+                health.errors += 1
+                common.log.error("[TWITCHEVENTS] Subscription returned false but did not throw", common.json.object(about))
+            }
+        },
+        .Err(error) => {
+            let message = "$error"
+            health.errors += 1
+            health.messages.insert(message.clone(), (health.messages.lookup(message) ?? 0) + 1)
+            let fields = common.json.object([("error", message.json()), about[0].clone(), about[1].clone()])
+            if error is .MissingAuthorization { .. } {
+                common.log.info("[TWITCHEVENTS] Failed to fix critical subscription", fields)
+            } else {
+                common.log.error("[TWITCHEVENTS] Failed to fix critical subscription", fields)
+            }
+        },
+    }
+}
+
+priv fn log_health(health: Health, users: u64, seconds: f64) needs { common.Work } {
+    if health.examples.len() > 0 {
+        common.log.warn("[TWITCHEVENTS] Users with missing critical subscriptions", common.json.object([("count", health.issues.json()), ("firstTen", common.json.list(health.examples))]))
+    }
+    let results = common.json.object([
+        ("criticalIssuesFixed", health.fixed.json()), ("errorCount", health.errors.json()), ("totalFixed", health.fixed.json()), ("totalUsers", users.json()), ("usersWithIssues", health.issues.json()),
+    ])
+    let thousandths = round(seconds * 1000.0 / users.to_f64())
+    let decimals = "${thousandths % 1000 + 1000}"
+    let timing = common.json.object([
+        ("averageTimePerUser", "${thousandths / 1000}.${decimals[1..]}s".json()),
+        ("totalTime", "${(seconds / 60.0).floor().to_i64()}m ${round(seconds - (seconds / 60.0).floor() * 60.0)}s".json()),
+    ])
+    common.log.info("[TWITCHEVENTS] Health check completed", common.json.object([
+        ("errorSummary", if health.messages.len() > 0 { counts_json(health.messages) } else { "No errors".json() }), ("results", results), ("timing", timing),
+    ]))
+}

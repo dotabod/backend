@@ -1,0 +1,95 @@
+namespace twitch_events
+
+/// Why a request to Twitch failed.
+pub enum Failure {
+    /// The streamer removed Dotabod's access. Revoking them is the whole response, so callers do not
+    /// report it as an error.
+    MissingAuthorization { message: str },
+    Other { message: str, status: u16 = 0, retry_at_ms: i64 = 0 },
+}
+
+pub fn failure(message: str) -> Failure { .Other { message: message.clone() } }
+
+impl std.Show for Failure {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .MissingAuthorization { message } => s.push("Subscription failed with status 403: $message"),
+            .Other { message, .. } => s.push(message),
+        }
+    }
+}
+
+@derive(Copy)
+priv struct Bucket { limit: i64 = 800, remaining: i64 = 800, reset_ms: i64 }
+
+/// Runs one request at a time and waits when Twitch's rate limit is used up.
+pub struct Limiter {
+    priv turn: std.sync.Mutex<()>,
+    priv bucket: std.sync.Mutex<Bucket>,
+    priv waiting: std.sync.Atomic<u64>,
+}
+
+pub fn Limiter.new() -> Limiter needs { std.sys.Clock } {
+    Limiter {
+        turn: std.sync.Mutex.new<()>(()),
+        bucket: std.sync.Mutex.new<Bucket>(Bucket { reset_ms: common.time.now_ms() + 60_000 }),
+        waiting: std.sync.Atomic.new<u64>(0),
+    }
+}
+
+pub fn Limiter.release(move limiter: Limiter) {
+    let Limiter { turn, bucket, .. } = move limiter
+    std.sync.Mutex.into_inner(move turn)
+    let _ = std.sync.Mutex.into_inner(move bucket)
+}
+
+/// How many requests wait for their turn.
+pub fn Limiter.len(limiter: Limiter) -> u64 { limiter.waiting.load(.Relaxed) }
+pub fn Limiter.remaining(limiter: Limiter) -> i64 { limiter.bucket.with { mut bucket => bucket.remaining } }
+
+/// The parts of the state that log lines carry.
+pub fn Limiter.status(limiter: Limiter) -> std.json.Value {
+    common.json.object([("queueLength", limiter.len().json()), ("remaining", limiter.remaining().json())])
+}
+
+/// Call this with the limits of each answer, from inside `run`.
+pub fn Limiter.update(limiter: Limiter, limits: common.twitch.Limits) {
+    limiter.bucket.with { mut bucket =>
+        if limits.limit is .Some(limit) { bucket.limit = limit }
+        if limits.remaining is .Some(remaining) { bucket.remaining = remaining }
+        if limits.reset is .Some(reset) { bucket.reset_ms = reset * 1000 }
+    }
+}
+
+priv fn Limiter.wait(limiter: Limiter) needs { common.Work } {
+    let now = common.time.now_ms()
+    let bucket = limiter.bucket.with { mut held =>
+        if held.remaining <= 0 && now >= held.reset_ms { held = Bucket { limit: held.limit, remaining: held.limit, reset_ms: now + 60_000 } }
+        held
+    }
+    if bucket.remaining > 0 { return }
+    let delay = bucket.reset_ms - now
+    common.log.info("[RateLimiter] Rate limit reached, waiting...", common.json.object([("delay", ((delay + 500) / 1000).json()), ("queueLength", limiter.len().json())]))
+    std.tasks.sleep(std.time.millis(delay)) ?? ()
+    limiter.bucket.with { mut held => held.remaining = held.limit }
+}
+
+/// `task` must not call `run` again, because it would wait for itself.
+pub fn Limiter.run<R: std.Storable>(limiter: Limiter, task: () -> Result<R, Failure>) -> Result<R, Failure> needs { common.Work } {
+    let _ = limiter.waiting.fetch_add(1, .Relaxed)
+    limiter.turn.with { mut _turn =>
+        let _ = limiter.waiting.fetch_sub(1, .Relaxed)
+        limiter.wait()
+        let result = task()
+        if result is .Err(error) {
+            common.log.warn("[RateLimiter] Task failed", common.json.object([("error", "$error".json())]))
+        } else {
+            limiter.bucket.with { mut bucket => bucket.remaining = std.num.max(0, bucket.remaining - 1) }
+        }
+        let waiting = limiter.len()
+        if waiting > 0 && waiting % 100 == 0 {
+            common.log.info("[RateLimiter] Queue status", common.json.object([("rateLimit", limiter.remaining().json()), ("remaining", waiting.json())]))
+        }
+        result
+    }
+}

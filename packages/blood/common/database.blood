@@ -15,6 +15,13 @@ impl std.Show for Error {
     fn show(x: Self, mut s: str) { s.push("${x.code ?? "no code"}: ${x.message}") }
 }
 
+/// As the Node services log it.
+impl common.json.ToJson for Error {
+    fn json(x: Self) -> std.json.Value {
+        if x.detail.is_object() { x.detail.clone() } else { common.json.object([("message", common.json.string(x.message))]) }
+    }
+}
+
 priv fn failure(message: str) -> Error { Error { code: .None, message: message.clone(), detail: .Null } }
 
 pub struct Database { priv rest: str, priv secret: str }
@@ -43,6 +50,18 @@ pub fn Database.first(db: Database, table: str, query: [(str, str)]) -> Option<s
 {
     let found = db.select(table, query)?
     if found.len() > 0 { found.get_cloned(0) } else { .None }
+}
+
+/// The only row that matches. Fails with the code `PGRST116` if there is none, or more than one.
+pub fn Database.single(db: Database, table: str, query: [(str, str)]) -> std.json.Value needs { http.Client } fails { Error } {
+    let found = db.select(table, query)?
+    if found.len() == 1 { return found[0].clone() }
+    let message = "JSON object requested, multiple (or no) rows returned"
+    fail Error {
+        code: .Some("PGRST116"),
+        message,
+        detail: common.json.object([("code", common.json.string("PGRST116")), ("details", common.json.string("The result contains ${found.len()} rows")), ("hint", .Null), ("message", common.json.string(message))]),
+    }
 }
 
 pub fn Database.insert(db: Database, table: str, row: std.json.Value) needs { http.Client } fails { Error } {

@@ -38,3 +38,11 @@ pub fn at(value: std.json.Value, path: [str]) -> std.json.Value {
 pub fn items(value: std.json.Value) -> Vec<std.json.Value> {
     if value.clone() is .List { items: held } { Vec<std.json.Value> { items: held.clone() } } else { [] }
 }
+
+/// Lets log fields be written as `id.json()`.
+pub trait ToJson { fn json(x: Self) -> std.json.Value }
+
+impl ToJson for str { fn json(x: Self) -> std.json.Value { string(x) } }
+impl ToJson for u64 { fn json(x: Self) -> std.json.Value { number(x) } }
+impl ToJson for i64 { fn json(x: Self) -> std.json.Value { std.json.Value.from_i64(x) } }
+impl ToJson for bool { fn json(x: Self) -> std.json.Value { boolean(x) } }
