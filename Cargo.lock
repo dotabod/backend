@@ -355,6 +355,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "dotabod-twitch-events"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dotabod-common",
+ "futures-util",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "socketioxide",
+ "tokio",
+ "tower-http 0.6.11",
+ "uuid",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1912,6 +1929,12 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "uuid"
+version = "1.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 
 [[package]]
 name = "want"
