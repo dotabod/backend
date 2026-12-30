@@ -31,7 +31,8 @@ pub fn strip(text: str) -> str {
     from_chars(chars[first..end])
 }
 
-/// A character of `\w`.
+/// A character of `\w`. Python leaves out some marks that count as alphabetic here, but the English
+/// and Russian models read none of them.
 priv fn is_word(c: std.text.Char) -> bool { std.text.is_alphanumeric(c) || from_chars([c]) == "_" }
 
 /// The characters of `text` that are in `allowed`.
@@ -43,6 +44,11 @@ pub fn only(text: str, allowed: str) -> str {
     }
     out
 }
+
+pub const RANK_ALLOWED: str = "RankАНГ0123456789 "
+
+/// What `extract_rank_text` keeps of its first read of a banner. It reads again if that is nothing.
+pub fn banner_text(read: str) -> str { only(strip(read), RANK_ALLOWED) }
 
 /// A name without what names do not have: `re.sub(r"[^\w\s\-.]", "", text).strip()`.
 pub fn clean_name(text: str) -> str {

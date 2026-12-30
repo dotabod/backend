@@ -7,7 +7,6 @@ priv const BAR_WIDTH: u64 = 1512
 priv const BAR_HEIGHT: u64 = 118
 priv const PITCH: u64 = 123
 priv const MIN_SCORE: f64 = 0.4
-priv const RANK_ALLOWED: str = "RankАНГ0123456789 "
 
 /// The colour of each slot as red, green and blue, Radiant first.
 priv const SLOT_COLORS: [(u64, u64, u64); 10] = [
@@ -146,8 +145,7 @@ pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], de
 /// taken from.
 priv fn read_banner(engine: Engine, banner: Image) -> (Option<u64>, str) needs { Native } {
     let gray = banner.gray()
-    let first = strip(engine.text(gray.adjust_levels(80.0f32, 220.0f32, 3.0f32)) ?? "")
-    let text = only(first, RANK_ALLOWED)
+    let text = banner_text(engine.text(gray.adjust_levels(80.0f32, 220.0f32, 3.0f32)) ?? "")
     if text == "" { text = strip(engine.text(gray) ?? "") }
     (banner_rank(text), text)
 }
