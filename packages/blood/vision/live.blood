@@ -11,6 +11,8 @@ const RETRIES: u64 = 5
 const READS: u64 = 10
 /// Two seconds at the five frames a second that the capture reads.
 const FRAMES_BETWEEN: u64 = 10
+/// `sys.maxsize >> 16`, as large as Python has it, so that equal weights stay equal.
+const LANDSCAPE: f64 = 140_737_488_355_327.0
 
 pub struct Source {
     pub gql_url: str,
@@ -175,12 +177,18 @@ fn number(text: [u8], mut at: u64) -> Option<f64> {
     if at == start { .None } else { .Some(value) }
 }
 
-/// `stream_weight`: how good the rendition of that name is. Zero is for names that say nothing,
-/// which are never "best".
+/// `stream_weight` of streamlink's Twitch plugin: how good the rendition of that name is. Every
+/// video that is not upright comes before those that are, whatever its name says. Zero is for
+/// audio and for upright names without a number, which are never "best".
 pub fn weight(name: str) -> f64 {
-    let portrait = name.ends_with("_portrait")
-    let plain = if portrait { name[0..name.len() - "_portrait".len()].clone() } else { name.clone() }
-    let text = std.bytes.of_str(plain)
+    if name.starts_with("audio") { return 0.0 }
+    if name.ends_with("_portrait") { return size_weight(name[0..name.len() - "_portrait".len()].clone()) }
+    LANDSCAPE + size_weight(name)
+}
+
+/// What the numbers in a name are worth.
+fn size_weight(name: str) -> f64 {
+    let text = std.bytes.of_str(name)
     let at: u64 = 0
     let .Some(first) = number(text, mut at) else { return 0.0 }
     let kind: u8 = 0
@@ -200,7 +208,7 @@ pub fn weight(name: str) -> f64 {
         }
     }
     let penalty: f64 = 0.0
-    if plain[at..plain.len()].starts_with("_alt") {
+    if name[at..name.len()].starts_with("_alt") {
         at += 4
         let which = number(text, mut at) ?? 1.0
         penalty = 0.01 * which
@@ -221,12 +229,10 @@ pub fn preferred(move found: Vec<Rendition>) -> Vec<Rendition> {
     let alone = found.len() == 1
     let ranked: Vec<(f64, u64)> = []
     for i in 0..found.len() {
-        let score = if found[i].name.starts_with("audio") { 0.0 } else { weight(found[i].name) }
-        let portrait = found[i].name.ends_with("_portrait")
+        let score = weight(found[i].name)
         let score = if score == 0.0 && alone { 1.0 } else { score }
         if score == 0.0 { continue }
-        // Upright pictures are the last resort.
-        ranked.push((if portrait { score } else { 1_000_000.0 + score }, i))
+        ranked.push((score, i))
     }
     // Of equals, the later one is preferred.
     ranked.sort_by { a, b => b.0.to_bits().cmp(a.0.to_bits()).then(b.1.cmp(a.1)) }

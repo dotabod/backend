@@ -10,6 +10,11 @@ import logging
 import os
 import random
 import sys
+from urllib.parse import urlparse
+
+from streamlink.plugins.twitch import Twitch
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 logging.disable(logging.CRITICAL)
 sys.path.insert(0, os.getcwd())
@@ -124,6 +129,24 @@ def error_case(result, only_draft):
     }
 
 
+def query_case(text):
+    environ = EnvironBuilder().get_environ()
+    environ["QUERY_STRING"] = text
+    return {"query": text, "url": Request(environ).args.get("url")}
+
+
+def integer_case(text):
+    try:
+        return {"text": text, "integer": str(int(text))}
+    except ValueError:
+        return {"text": text, "integer": None}
+
+
+def url_case(url):
+    parts = urlparse(url)
+    return {"url": url, "scheme": parts.scheme, "netloc": parts.netloc, "path": parts.path}
+
+
 rng = random.Random(1)
 names = [name(rng) for _ in range(300)] + PARTS + ["ΣΑΣ ΣΣ", "ὈΔΥΣΣΕΎΣ", "A\u0345Σ"]
 pairs = [(a, mangle(rng, a)) for a in names[:150]] + [
@@ -176,6 +199,26 @@ json.dump(
         "ratios": [ratio_case(rng, a, b) for a, b in pairs],
         "alignments": [alignment(rng) for _ in range(400)],
         "clip_ids": [clip_id_case(url) for url in urls],
+        "queries": [query_case(text) for text in [
+            "url=a", "x=1&url=b&url=c", "url", "url=", "", "&&url=a+b", "url=a%20b%2", "url=%FF",
+            "url=%D0%AF", "ur%6C=1", "url=a;b=c", "url=a=b", "url=%zz",
+        ]],
+        "flags": [
+            {"value": value, "off": api_server.parse_bool_param(value), "on": api_server.parse_bool_param(value, True)}
+            for value in [None, "", "1", " TRUE ", "Yes", "y", "on", "0", "False", "no", "N", "off", "2", "\u00a0on"]
+        ],
+        "integers": [integer_case(text) for text in [
+            "12", " 12\n", "+3", "-0", "-007", "1_000", "_1", "1_", "1__0", "١٢", "９", "²", "12a",
+            "", "-", "+-1", "0x1", "1.5", "99999999999999999999999",
+        ]],
+        "urls": [url_case(url) for url in urls + [
+            "HTTPS://User@Host:1/A;p?q#f", " https://a/b", "ht\ttp://a/\nb", "//host/path;x",
+            "1http://a", "mailto:x@y", "rtmp://h/a;b", "http://[::1]/x",
+        ]],
+        "weights": [{"name": name, "weight": Twitch.stream_weight(name)[0]} for name in [
+            "1080p60", "720p", "720p30", "480p", "160p_alt", "720p60_alt2", "audio_only", "chunked",
+            "source", "2500k", "1080p60_portrait", "720p+", "best", "", "720p60_alt", "720p_portrait_alt",
+        ]],
         "merges": [merge_case(rng) for _ in range(40)],
         "errors": [error_case(result, only_draft) for result in results for only_draft in (False, True)],
         "titles": [{"tag": tag, "title": tag.replace("_", " ").title()} for tag in [

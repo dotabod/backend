@@ -99,3 +99,72 @@ test "names heroes from their tags like Python" {
 fn optional_text(value: Option<str>) -> std.json.Value {
     if value is .Some(text) { common.json.string(text) } else { .Null }
 }
+
+test "reads the API's parameters like Python" {
+    provide { std.sys.Host } {
+        for case in cases("clip_ids") {
+            let url = text(case, "url")
+            let found = optional_text(vision.args.clip_id(url) ?? .None).encode()
+            std.test.assert_msg(found == vision.pyjson.get(case, "api").encode(), "clip ID of $url: $found")
+        }
+        for case in cases("queries") {
+            let query = text(case, "query")
+            let found = optional_text(vision.args.query(query, "url")).encode()
+            std.test.assert_msg(found == vision.pyjson.get(case, "url").encode(), "$query: $found")
+        }
+        for case in cases("flags") {
+            let value: Option<str> = match vision.pyjson.get(case, "value").as_str() {
+                .Some(word) => .Some(word.clone()),
+                .None => .None,
+            }
+            let off = common.json.boolean(vision.args.flag(value, false)).encode()
+            let on = common.json.boolean(vision.args.flag(value, true)).encode()
+            std.test.assert_msg(off == vision.pyjson.get(case, "off").encode(), "flag $value: $off")
+            std.test.assert_msg(on == vision.pyjson.get(case, "on").encode(), "flag $value: $on")
+        }
+        for case in cases("integers") {
+            let raw = text(case, "text")
+            let found = optional_text(vision.args.integer(raw)).encode()
+            std.test.assert_msg(found == vision.pyjson.get(case, "integer").encode(), "int($raw): $found")
+        }
+        for case in cases("urls") {
+            let address = text(case, "url")
+            let parts = vision.args.url(address) ?? vision.args.Url {}
+            let found = "${parts.scheme} ${parts.netloc} ${parts.path}"
+            let want = "${text(case, "scheme")} ${text(case, "netloc")} ${text(case, "path")}"
+            std.test.assert_msg(found == want, "$address: $found")
+        }
+    }
+}
+
+test "ranks stream qualities like streamlink" {
+    provide { std.sys.Host } {
+        for case in cases("weights") {
+            let quality = text(case, "name")
+            let found = vision.live.weight(quality)
+            let want = vision.pyjson.get(case, "weight").as_f64() ?? -1.0
+            std.test.assert_msg(found - want < 0.000001 && want - found < 0.000001, "$quality: $found")
+        }
+    }
+}
+
+test "tries 1080p60 first and then the best rendition" {
+    let playlist = "#EXTM3U"
+    for (group, resolution, rate) in [("chunked", "852x480", "30.000"), ("720p60", "1280x720", "60.000"), ("720p30", "1280x720", "30.000")] {
+        playlist = "$playlist\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"a,b\",RESOLUTION=$resolution,STABLE-VARIANT-ID=\"$group\",FRAME-RATE=$rate\nhttps://x/$group"
+    }
+    playlist = "$playlist\n#EXT-X-STREAM-INF:BANDWIDTH=1,STABLE-VARIANT-ID=\"audio_only\"\n/audio"
+    let order: Vec<str> = []
+    for rendition in vision.live.preferred(vision.live.renditions("https://x/master.m3u8?sig=1", playlist)) {
+        order.push(rendition.url.clone())
+    }
+    let found = std.text.join(order, " ")
+    std.test.assert_msg(found == "https://x/720p60 https://x/720p30 https://x/chunked", found)
+    let upright = "#EXT-X-STREAM-INF:IVS-GROUPS=\"portrait\",RESOLUTION=1080x1920\ntall\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080,FRAME-RATE=60\nwide\n"
+    let order: Vec<str> = []
+    for rendition in vision.live.preferred(vision.live.renditions("https://x/a/master.m3u8", upright)) {
+        order.push(rendition.url.clone())
+    }
+    let found = std.text.join(order, " ")
+    std.test.assert_msg(found == "https://x/a/wide https://x/a/tall", found)
+}
