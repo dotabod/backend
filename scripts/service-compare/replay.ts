@@ -60,6 +60,7 @@ const runGroup = async (
   const failures: string[] = []
   const world = await startWorld({
     cpus: 2,
+    memoryMb: suite.memoryMb,
     env: Object.fromEntries(scenarios.flatMap(({ env = {} }) => Object.entries(env))),
     seed: (fakes) => {
       suite.seed(fakes)
@@ -146,6 +147,7 @@ const compareGroup = async (group: Group, setup: Setup): Promise<Result> => {
 
 /** Compares several groups at a time. */
 const compareGroups = async (groups: Group[], setup: Setup): Promise<Result[]> => {
+  const atOnce = setup.suite.groupsAtOnce ?? GROUPS_AT_ONCE
   const waiting = [...groups]
   const results: Result[] = []
   const work = async (): Promise<void> => {
@@ -155,7 +157,7 @@ const compareGroups = async (groups: Group[], setup: Setup): Promise<Result[]> =
       await work()
     }
   }
-  await Promise.all(Array.from({ length: GROUPS_AT_ONCE }, work))
+  await Promise.all(Array.from({ length: atOnce }, work))
   return results
 }
 

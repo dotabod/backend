@@ -45,6 +45,15 @@ const readTime = (value: Json): number | null => {
   return z.string().safeParse(value).success && !ISO_TIME.test(text) ? null : time
 }
 
+/** How far apart two versions of these numbers of Vision may be. */
+const TOLERANCES = new Map([
+  ['average_similarity', 0.0005],
+  ['match_score', 0.0005],
+  ['confidence', 0.1],
+  // Rounded measurements, which can round apart.
+  ['kilobytes', 1],
+  ['waitSeconds', 1],
+])
 /** Whole seconds until a moment, which can turn over between two versions. */
 const COUNTDOWNS = new Set(['expireS', 'maxS', 'minS'])
 const BACKGROUND_SETTING = /_(?:first|last)_seen_at$/u
@@ -108,7 +117,7 @@ const findDifferences = (left: Side, right: Side, path = ''): string[] => {
   return [...new Set([...Object.keys(leftRow), ...Object.keys(rightRow)])].flatMap((key) => {
     const place = path === '' ? key : `${path}.${key}`
     const seconds = Math.abs(Number(leftRow[key]) - Number(rightRow[key]))
-    if (COUNTDOWNS.has(key) && seconds <= 1) {
+    if ((COUNTDOWNS.has(key) && seconds <= 1) || seconds <= (TOLERANCES.get(key) ?? -1)) {
       return []
     }
     if (!Object.hasOwn(leftRow, key) || !Object.hasOwn(rightRow, key)) {

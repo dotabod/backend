@@ -6,8 +6,12 @@ import { dota } from './dota.js'
 import { steam } from './steam.js'
 import { twitchChat } from './twitch-chat.js'
 import { twitchEvents } from './twitch-events.js'
+import { vision } from './vision.js'
 
 export interface Suite {
+  /** For services that need much CPU. */
+  groupsAtOnce?: number
+  memoryMb?: number
   isReady: (host: string) => Promise<boolean>
   /** Whether the service has made its connections. */
   isSettled: (fakes: Fakes) => boolean
@@ -24,4 +28,5 @@ export const suites = new Map<Service, Suite>([
   ['steam', steam],
   ['twitch-chat', twitchChat],
   ['twitch-events', twitchEvents],
+  ['vision', vision],
 ])
