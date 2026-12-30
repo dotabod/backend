@@ -1,0 +1,55 @@
+/// Messages for the stream overlays, on their way to the thread that owns the sockets.
+namespace dota
+
+/// For every socket in `room`.
+priv struct ForRoom { room: str, name: str, args: Vec<std.json.Value> }
+
+/// What other threads ask of the thread that serves HTTP and sockets.
+priv enum Outgoing {
+    Room { message: ForRoom },
+    /// The result of a lookup for a packet that waits for its answer.
+    Packet { conn: common.web.Conn, reply: PacketReply },
+    Http { conn: common.web.Conn, reply: common.web.Reply },
+    /// The user was found, or not, for a socket that wants to join.
+    Joined { socket: common.sockets.Socket, token: Option<str> },
+    Answer { socket: common.sockets.Socket, ack: u64, value: std.json.Value },
+}
+
+pub struct Overlays {
+    priv outbox: std.sync.Channel<Outgoing>,
+    priv waker: common.web.Waker,
+    priv open: std.sync.Atomic<u64>,
+    priv number: std.sync.Atomic<u64>,
+}
+
+pub fn Overlays.new() -> Overlays {
+    Overlays { outbox: std.sync.Channel.unbounded<Outgoing>(), waker: common.web.Waker.new(), open: std.sync.Atomic.new<u64>(0), number: std.sync.Atomic.new<u64>(0) }
+}
+
+pub fn Overlays.release(move overlays: Overlays) {
+    let Overlays { outbox, waker, .. } = move overlays
+    outbox.release()
+    waker.release()
+}
+
+/// How many sockets are connected, of any kind.
+pub fn Overlays.count(overlays: Overlays) -> u64 { overlays.open.load(.Acquire) }
+
+priv fn Overlays.next_number(overlays: Overlays) -> u64 { overlays.number.fetch_add(1, .Relaxed) }
+
+priv fn Overlays.push(overlays: Overlays, move message: Outgoing) {
+    let _ = overlays.outbox.try_send(move message)
+    overlays.waker.wake()
+}
+
+/// Sends an event to every overlay of a streamer.
+pub fn App.overlay(app: App, token: str, name: str, args: [std.json.Value]) { app.send_to_room(token, name, args) }
+
+/// Sends the win/loss record to the public profiles and dashboards that show it.
+pub fn App.show_record(app: App, twitch_id: str, args: [std.json.Value]) { app.send_to_room(record_room(twitch_id), "update-wl", args) }
+
+priv fn record_room(twitch_id: str) -> str { "profile-wl:$twitch_id" }
+
+priv fn App.send_to_room(app: App, room: str, name: str, args: [std.json.Value]) {
+    app.overlays.push(.Room { message: ForRoom { room: room.clone(), name: name.clone(), args: args.to_vec() } })
+}

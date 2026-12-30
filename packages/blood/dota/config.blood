@@ -1,0 +1,53 @@
+/// Where the service finds everything else. The variables are those of the Node service, plus the
+/// addresses that tests and the benchmark replace.
+namespace dota
+
+/// Reads the player names and heroes from clips.
+pub struct Vision { pub url: str, pub key: str }
+
+pub struct Config {
+    /// Accepts custom games as matches and does not hold chat back.
+    pub is_dev: bool = false,
+    pub environment: str = "",
+    pub database_url: str = "",
+    pub database_secret: str = "",
+    pub redis_url: str = "",
+    pub mongo_url: str = "",
+    pub steam_host: str = "",
+    pub chat_host: str = "",
+    pub events_host: str = "",
+    pub vision: Option<Vision> = .None,
+    /// Whether Vision can also read clips from the middle of a match.
+    pub reads_game_clips: bool = false,
+    /// The list of patches on dota2.com.
+    pub patch_url: str = "https://www.dota2.com/datafeed/patchnoteslist?language=english",
+    /// Holds a folder with a `translation.json` for each language.
+    pub locales: str = "locales",
+    /// The push monitors for Redis, the Steam service and the database. Empty for none.
+    pub heartbeats: [str; 3] = ["", "", ""],
+}
+
+pub fn Config.from_env() -> Config needs { std.sys.Env } {
+    let environment = common.report.env("DOTABOD_ENV")
+    let read = Config {
+        is_dev: environment == "development",
+        environment,
+        database_url: common.report.env("DB_URL"),
+        database_secret: common.report.env("DB_SECRET"),
+        redis_url: "redis://${common.report.env("HOST_REDIS")}:6379",
+        mongo_url: common.report.env("MONGO_URL"),
+        steam_host: common.report.env("HOST_STEAM"),
+        chat_host: common.report.env("HOST_TWITCH_CHAT"),
+        events_host: common.report.env("HOST_TWITCH_EVENTS"),
+        reads_game_clips: common.report.env("VISION_IN_GAME_ENABLED") == "true",
+        heartbeats: [common.report.env("KUMA_PUSH_URL_REDIS"), common.report.env("KUMA_PUSH_URL_STEAM"), common.report.env("KUMA_PUSH_URL_SUPABASE")],
+    }
+    let patches = common.report.env("DOTA_PATCH_URL")
+    if patches.len() > 0 { read.patch_url = patches }
+    let url = common.report.env("VISION_API_URL")
+    let host = common.report.env("VISION_API_HOST")
+    if url.len() == 0 && host.len() > 0 { url = "https://$host" }
+    while url.ends_with("/") { url = url[0..url.len() - 1].clone() }
+    if url.len() > 0 { read.vision = .Some(Vision { url, key: common.report.env("VISION_API_KEY") }) }
+    read
+}

@@ -1,0 +1,67 @@
+namespace dota
+
+priv const SECOND: u64 = 1_000_000_000
+
+/// Sends packets at a steady rate and returns when it ended.
+priv fn run(health: Health, from: u64, seconds: u64, rate: u64) -> u64 needs { std.sys.Clock, std.sys.Stdio } {
+    let now = from
+    for _ in 0..seconds {
+        for _ in 0..rate { health.record() }
+        now += SECOND
+        health.sample(now)
+    }
+    now
+}
+
+test "counts seconds with under half the usual traffic" {
+    provide { std.sys.Clock.Fixed, std.sys.Stdio.Null } {
+        let health = Health.new(0)
+        let start = run(health, 0, 120, 200)
+        let end = run(health, start, 90, 20)
+        let now = run(health, end, 30, 200)
+        assert health.downtime(start - 30 * SECOND, now) == 90 * SECOND
+        assert health.downtime(start + 60 * SECOND, now) == 30 * SECOND
+        assert health.downtime(end, now) == 0
+        health.record()
+        assert health.total_posts() == 120 * 200 + 90 * 20 + 30 * 200 + 1
+        health.release()
+    }
+}
+
+test "ignores short dips and thin or new traffic" {
+    provide { std.sys.Clock.Fixed, std.sys.Stdio.Null } {
+        let dips = Health.new(0)
+        let now: u64 = 0
+        for (seconds, rate) in [(120, 200), (1, 30), (2, 200), (1, 30), (2, 200), (4, 0), (10, 200)] { now = run(dips, now, seconds, rate) }
+        assert dips.downtime(0, now) == 0
+        dips.release()
+        for (seconds, rate, quiet) in [(120, 10, 90), (30, 200, 20)] {
+            let health = Health.new(0)
+            let end = run(health, run(health, 0, seconds, rate), quiet, 0)
+            assert health.downtime(0, end) == 0
+            health.release()
+        }
+    }
+}
+
+test "excuses ten minutes of a long outage" {
+    provide { std.sys.Clock.Fixed, std.sys.Stdio.Null } {
+        let health = Health.new(0)
+        let start = run(health, 0, 120, 200)
+        let end = run(health, start, 1200, 0)
+        assert health.downtime(start, end) == MAX_EXCUSED_NS && health.downtime(start + MAX_EXCUSED_NS, end) == 0
+        health.release()
+    }
+}
+
+test "keeps a game fresh through an outage only" {
+    provide { std.sys.Clock.Fixed, std.sys.Stdio.Null } {
+        let health = Health.new(0)
+        let last = run(health, 0, 120, 200)
+        assert !health.is_fresh(0, last)
+        let end = run(health, last, 90, 0)
+        assert health.is_fresh(last, end)
+        assert !health.is_fresh(last, run(health, end, 76, 200))
+        health.release()
+    }
+}
