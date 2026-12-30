@@ -1,7 +1,11 @@
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use axum::http::StatusCode;
+use axum::Router;
 use dotabod_dota::blocked_tokens::BlockedTokens;
+use dotabod_dota::patches::PatchChecker;
 use dotabod_dota::setup_signals::SetupSignals;
 use serde_json::{json, Value};
 use tokio::time::{pause, resume, sleep, timeout};
@@ -138,4 +142,36 @@ async fn one_bad_row_does_not_lose_the_others() {
         sleep(Duration::from_millis(1300)).await;
         assert_eq!(written(&tables).len(), expected);
     }
+}
+
+#[tokio::test]
+async fn announces_a_patch_published_since_the_last_check() {
+    let now = jiff::Timestamp::now().as_second();
+    let list = |patches: Value| (200, json!({ "patches": patches }).to_string());
+    let patch = |name: &str, at: i64| json!({ "patch_name": name, "patch_timestamp": at });
+    let answers = Arc::new(Mutex::new(VecDeque::from([
+        list(json!([patch("7.40", 1), patch("7.41", now - 900)])),
+        list(json!([patch("7.41", now - 900)])),
+        // Added late, so it is no news.
+        list(json!([patch("7.41a", now - 600)])),
+        (503, String::new()),
+        list(json!([])),
+        list(json!([patch("7.41", now - 900), patch("7.41b", now + 60)])),
+        list(json!([patch("7.41b", now + 60)])),
+    ])));
+    let app = Router::new().fallback(move || async move {
+        let (status, body) = answers.lock().unwrap().pop_front().unwrap();
+        (StatusCode::from_u16(status).unwrap(), body)
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+
+    let mut checker = PatchChecker::new(reqwest::Client::new(), Some(url));
+    let mut news = Vec::new();
+    for _ in 0..7 {
+        news.push(checker.check().await);
+    }
+    let expected = [None, None, None, None, None, Some("7.41b".to_owned()), None];
+    assert_eq!(news, expected);
 }
