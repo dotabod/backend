@@ -1,0 +1,382 @@
+{
+  "fit": [
+    {
+      "name": "short",
+      "message": ["Same command response"],
+      "first": ["Same command response"],
+      "retry": ["Same command response", " ͏"]
+    },
+    {
+      "name": "exactly 500 units",
+      "message": ["500"],
+      "first": ["500"],
+      "retry": ["497", "…", " ͏"]
+    },
+    {
+      "name": "501 units",
+      "message": ["501"],
+      "first": ["499", "…"],
+      "retry": ["497", "…", " ͏"]
+    },
+    {
+      "name": "counts units, not bytes",
+      "message": [
+        "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      ],
+      "first": [
+        "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      ],
+      "retry": [
+        "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "…",
+        " ͏"
+      ]
+    },
+    {
+      "name": "an emoji at the cut of the retry",
+      "message": ["496", "😀ab"],
+      "first": ["496", "😀ab"],
+      "retry": ["496", "…", " ͏"]
+    },
+    {
+      "name": "emojis at both cuts",
+      "message": ["496", "😀😀a"],
+      "first": ["496", "😀…"],
+      "retry": ["496", "…", " ͏"]
+    },
+    {
+      "name": "a hero link",
+      "message": ["475", " · dota2.com/hero/invoker"],
+      "first": ["475", " · dota2.com/hero/invoker"],
+      "retry": ["472", "…", " · dota2.com/hero/invoker", " ͏"]
+    },
+    {
+      "name": "a link and a hint",
+      "message": ["600", " · dota2.com/hero/invoker", " · Also try !hero"],
+      "first": ["457", "…", " · dota2.com/hero/invoker", " · Also try !hero"],
+      "retry": ["455", "…", " · dota2.com/hero/invoker", " · Also try !hero", " ͏"]
+    },
+    {
+      "name": "a hint that does not fit",
+      "message": ["490", " · Also try !hero"],
+      "first": ["490"],
+      "retry": ["490", " ͏"]
+    },
+    {
+      "name": "a hint after a long text",
+      "message": ["600", " · Also try !hero"],
+      "first": ["499", "…"],
+      "retry": ["497", "…", " ͏"]
+    },
+    {
+      "name": "a cosmetics link",
+      "message": ["600", " → https://example.com/items/123"],
+      "first": ["467", "…", " → https://example.com/items/123"],
+      "retry": ["465", "…", " → https://example.com/items/123", " ͏"]
+    },
+    {
+      "name": "a bare link",
+      "message": ["600", " dotabod.com/dashboard/features"],
+      "first": ["468", "…", " dotabod.com/dashboard/features"],
+      "retry": ["466", "…", " dotabod.com/dashboard/features", " ͏"]
+    },
+    {
+      "name": "an uppercase link",
+      "message": ["600", " HTTPS://a.b"],
+      "first": ["487", "…", " HTTPS://a.b"],
+      "retry": ["485", "…", " HTTPS://a.b", " ͏"]
+    },
+    {
+      "name": "a link that just fits the retry",
+      "message": ["abc", " · example.com/", "482"],
+      "first": ["abc", " · example.com/", "482"],
+      "retry": ["…", " · example.com/", "482", " ͏"]
+    },
+    {
+      "name": "a link that is too long",
+      "message": ["x", " · example.com/", "600"],
+      "first": ["x", " · example.com/", "483", "…"],
+      "retry": ["x", " · example.com/", "481", "…", " ͏"]
+    },
+    {
+      "name": "a link before the end",
+      "message": ["See a.co · ", "500", " · dota2.com/hero/lina"],
+      "first": ["See a.co · ", "466", "… · dota2.com/hero/lina"],
+      "retry": ["See a.co · ", "464", "… · dota2.com/hero/lina", " ͏"]
+    },
+    {
+      "name": "a command that is no hint",
+      "message": ["Damage · ", "500", " !hero"],
+      "first": ["Damage · ", "490", "…"],
+      "retry": ["Damage · ", "488", "…", " ͏"]
+    },
+    {
+      "name": "a link behind a tab",
+      "message": ["600", " a\tb.com"],
+      "first": ["499", "…"],
+      "retry": ["497", "…", " ͏"]
+    }
+  ],
+  "polls": [
+    {
+      "data": {
+        "id": "poll-1",
+        "title": "Play \"Forza\"",
+        "choices": [
+          {
+            "id": "a",
+            "title": "Yes",
+            "votes": 42,
+            "channel_points_votes": 10,
+            "bits_votes": 0
+          },
+          {
+            "id": "b",
+            "title": "Нет",
+            "votes": 7
+          }
+        ],
+        "started_at": "2026-05-25T00:00:00.000Z",
+        "ends_at": "2026-05-25T00:05:00.123456789Z"
+      },
+      "expected": {
+        "choices": [
+          {
+            "title": "Yes",
+            "totalVotes": 42
+          },
+          {
+            "title": "Нет",
+            "totalVotes": 7
+          }
+        ],
+        "endDate": "2026-05-25T00:05:00.123Z",
+        "title": "Play \"Forza\""
+      }
+    },
+    {
+      "data": {
+        "title": "p",
+        "choices": [
+          {
+            "title": "A",
+            "votes": 3
+          }
+        ],
+        "ended_at": "2026-05-25T00:05:00Z"
+      },
+      "expected": {
+        "choices": [
+          {
+            "title": "A",
+            "totalVotes": 3
+          }
+        ],
+        "endDate": "2026-05-25T00:05:00.000Z",
+        "title": "p"
+      }
+    },
+    {
+      "data": {
+        "title": "p",
+        "choices": [
+          {
+            "id": "a",
+            "title": "A"
+          }
+        ]
+      },
+      "expected": {
+        "choices": [
+          {
+            "title": "A",
+            "totalVotes": 0
+          }
+        ],
+        "endDate": "",
+        "title": "p"
+      }
+    },
+    {
+      "data": {
+        "title": "p",
+        "choices": [],
+        "ends_at": "soon"
+      },
+      "expected": {
+        "choices": [],
+        "endDate": null,
+        "title": "p"
+      }
+    }
+  ],
+  "predictions": [
+    {
+      "data": {
+        "title": "Will we win?",
+        "outcomes": [],
+        "locked_at": "2026-05-20T00:00:00.000Z"
+      },
+      "expected": {
+        "endDate": "2026-05-20T00:00:00.000Z",
+        "outcomes": [],
+        "title": "Will we win?"
+      }
+    },
+    {
+      "data": {
+        "title": "No lock",
+        "outcomes": []
+      },
+      "expected": {
+        "endDate": "",
+        "outcomes": [],
+        "title": "No lock"
+      }
+    },
+    {
+      "data": {
+        "title": "Priority",
+        "outcomes": [],
+        "ended_at": "2026-06-01T12:30:00.000Z",
+        "locked_at": "2026-06-01T12:15:00.000Z"
+      },
+      "expected": {
+        "endDate": "2026-06-01T12:15:00.000Z",
+        "outcomes": [],
+        "title": "Priority"
+      }
+    },
+    {
+      "data": {
+        "title": "Priority",
+        "outcomes": [],
+        "ended_at": "2026-06-01T12:30:00.000Z",
+        "locked_at": "2026-06-01T12:15:00.000Z",
+        "locks_at": "2026-06-01T12:00:00.000Z"
+      },
+      "expected": {
+        "endDate": "2026-06-01T12:00:00.000Z",
+        "outcomes": [],
+        "title": "Priority"
+      }
+    },
+    {
+      "data": {
+        "title": "Match",
+        "outcomes": [
+          {
+            "id": "1",
+            "title": "Yes",
+            "color": "blue",
+            "users": 3,
+            "channel_points": 500,
+            "top_predictors": [
+              {
+                "user_id": "5",
+                "user_login": "alice",
+                "user_name": "Alice",
+                "channel_points_won": 200,
+                "channel_points_used": 100
+              },
+              {
+                "user_id": "6",
+                "user_login": "bob",
+                "user_name": "Bob",
+                "channel_points_won": null,
+                "channel_points_used": 100
+              }
+            ]
+          },
+          {
+            "title": "No",
+            "users": 0,
+            "channel_points": 0,
+            "top_predictors": []
+          }
+        ],
+        "locks_at": "2026-06-01T12:00:00.000Z"
+      },
+      "expected": {
+        "endDate": "2026-06-01T12:00:00.000Z",
+        "outcomes": [
+          {
+            "title": "Yes",
+            "topUsers": [
+              {
+                "channelPointsUsed": 100,
+                "channelPointsWon": 200,
+                "userDisplayName": "Alice"
+              },
+              {
+                "channelPointsUsed": 100,
+                "channelPointsWon": null,
+                "userDisplayName": "Bob"
+              }
+            ],
+            "totalUsers": 3,
+            "totalVotes": 500
+          },
+          {
+            "title": "No",
+            "topUsers": [],
+            "totalUsers": 0,
+            "totalVotes": 0
+          }
+        ],
+        "title": "Match"
+      }
+    },
+    {
+      "data": {
+        "title": "Match",
+        "outcomes": [
+          {
+            "title": "No",
+            "channel_points": 500,
+            "users": 3
+          }
+        ]
+      },
+      "expected": {
+        "endDate": "",
+        "outcomes": [
+          {
+            "title": "No"
+          }
+        ],
+        "title": "Match"
+      }
+    },
+    {
+      "data": {
+        "title": "x"
+      },
+      "expected": {
+        "endDate": "",
+        "title": "x"
+      }
+    }
+  ],
+  "blocking": [
+    "banned_phone_alias",
+    "emote_only_mode",
+    "followers_only_mode",
+    "subs_only_mode",
+    "user_warned"
+  ],
+  "passing": [
+    "automod_held",
+    "channel_settings",
+    "channel_suspended",
+    "msg_duplicate",
+    "msg_rejected",
+    "rate_limited",
+    "send_error",
+    "slow_mode",
+    "unique_mode",
+    "user_being_disabled",
+    "user_timed_out"
+  ],
+  "rebooting": "Servers are rebooting...Try again soon PauseChamp"
+}
