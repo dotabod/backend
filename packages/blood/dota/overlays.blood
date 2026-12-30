@@ -35,9 +35,9 @@ pub fn Overlays.release(move overlays: Overlays) {
 /// How many sockets are connected, of any kind.
 pub fn Overlays.count(overlays: Overlays) -> u64 { overlays.open.load(.Acquire) }
 
-priv fn Overlays.next_number(overlays: Overlays) -> u64 { overlays.number.fetch_add(1, .Relaxed) }
+pub fn Overlays.next_number(overlays: Overlays) -> u64 { overlays.number.fetch_add(1, .Relaxed) }
 
-priv fn Overlays.push(overlays: Overlays, move message: Outgoing) {
+pub fn Overlays.push(overlays: Overlays, move message: Outgoing) {
     let _ = overlays.outbox.try_send(move message)
     overlays.waker.wake()
 }

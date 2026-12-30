@@ -54,13 +54,13 @@ priv fn signal_row(token: str, key: str) -> std.json.Value needs { std.sys.Clock
 }
 
 /// The setup wizard waits for this one, so it is not batched.
-priv fn App.write_first_signal(app: App, row: std.json.Value) needs { dota.Work } {
+pub fn App.write_first_signal(app: App, row: std.json.Value) needs { dota.Work } {
     if (try app.database.insert_once("settings", "userId,key", row)) is .Err(error) {
         common.log.info("[setup-signals] upsert failed", common.json.object([("error", error.json()), ("key", common.json.text(row, "key").json()), ("userId", common.json.text(row, "userId").json())]))
     }
 }
 
-priv fn App.write_signals(app: App) needs { dota.Work } {
+pub fn App.write_signals(app: App) needs { dota.Work } {
     let rows = app.signals.with { mut signals => std.mem.replace<Vec<std.json.Value>>(mut signals.waiting, []) }
     if rows.len() == 0 { return }
     let result = try app.database.upsert("settings", "userId,key", common.json.list(rows))

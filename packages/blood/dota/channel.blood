@@ -13,8 +13,9 @@ pub struct Channel {
 /// One streamer's state at one moment.
 pub struct View {
     pub streamer: Streamer,
-    /// The latest packet of a live stream, however old. See `App.is_fresh`.
-    pub packet: Option<Packet>,
+    /// The latest packet of a live stream, however old. Empty without one. See `App.is_fresh`.
+    pub packet: Packet,
+    /// When it arrived. `None` without one.
     pub received: Option<u64>,
     pub online: bool,
     pub disabled: bool,
@@ -22,10 +23,8 @@ pub struct View {
     pub multi_account: bool,
 }
 
-/// The latest packet, to ask questions about it. Empty without one.
-pub fn View.read(view: View) -> Reading from { view } {
-    if view.packet is .Some(packet) { packet.read() } else { Reading.empty() }
-}
+/// The latest packet, to ask questions about it.
+pub fn View.read(view: View) -> Reading from { view } { view.packet.read() }
 
 /// The name of something in Redis that belongs to the streamer.
 pub fn View.key(view: View, name: str) -> str { "${view.streamer.token}:$name" }
@@ -46,7 +45,7 @@ pub fn Channel.set_online(mut channel: Channel, online: bool, now: u64) {
 pub fn Channel.view(channel: Channel) -> View {
     View {
         streamer: channel.streamer.clone(),
-        packet: if channel.session.packet() is .Some(packet) { .Some(packet.to_owned()) } else { .None },
+        packet: if channel.session.packet() is .Some(packet) { packet.to_owned() } else { Packet.new("") },
         received: channel.session.received_at(),
         online: channel.session.is_online(),
         disabled: channel.disabled,

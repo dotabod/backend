@@ -73,4 +73,4 @@ pub fn Ask.roster_match_id(ask: Ask) -> Option<str> {
 pub fn Ask.has_hero(ask: Ask) -> bool { ask.is_active() && (ask.is_playing() || ask.reading.is_spectator() || ask.reading.is_arcade()) }
 
 pub fn Ask.is_custom_game(ask: Ask) -> bool { ask.is_active() && ask.reading.is_arcade() }
-pub fn Ask.is_playing(ask: Ask) -> bool { ask.reading.is_playing_match(true, ask.is_dev) }
+pub fn Ask.is_playing(ask: Ask) -> bool { ask.reading.is_playing_match(ask.is_dev) }

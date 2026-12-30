@@ -51,12 +51,12 @@ pub struct App {
     pub overlays: Overlays,
     pub pool: common.work.Pool<Job>,
     /// Chat lines that wait for the stream delay.
-    priv lines: std.sync.Mutex<Vec<Line>>,
-    priv whispers: std.sync.Channel<Whisper>,
+    pub lines: std.sync.Mutex<Vec<Line>>,
+    pub whispers: std.sync.Channel<Whisper>,
     /// Users that are being looked up.
-    priv looking_up: std.sync.Mutex<Set<str>>,
+    pub looking_up: std.sync.Mutex<Set<str>>,
     /// Users the bot was just turned on or off for.
-    priv toggled: std.sync.Mutex<Map<str, Toggled>>,
+    pub toggled: std.sync.Mutex<Map<str, Toggled>>,
 }
 
 /// At once, as in Node. Far more than ever wait at the same time.
@@ -75,11 +75,14 @@ pub struct Parts {
     pub translations: common.i18n.I18n,
 }
 
+pub struct CannotStart { pub why: str }
+
 /// Fails only if the address of Redis is invalid. Outages, also at the start, end by themselves.
-pub fn App.new(move parts: Parts) -> App needs { dota.Work } fails { redis.Error, std.sys.IoError } {
+pub fn App.new(move parts: Parts) -> App needs { dota.Work } fails { CannotStart } {
     let Parts { config, twitch, moderator, translator, commands, translations } = move parts
-    let blocked = Blocked.new()?
-    let store = common.store.Store.connect(config.redis_url, common.store.Timing {})?
+    let store = common.store.Store.connect(config.redis_url, common.store.Timing {}) catch { error => fail CannotStart { why: "$error" } }
+    errdefer store.release()
+    let blocked = Blocked.new() catch { error => fail CannotStart { why: "$error" } }
     let database = common.database.Database.new(config.database_url, config.database_secret)
     App {
         database: database.clone(),
@@ -222,7 +225,8 @@ pub fn App.known(app: App, who: Who) -> Option<Lookup> needs { std.sys.Clock } {
 pub fn App.look_up(app: App, who: Who) -> Lookup needs { dota.Work } {
     if app.known(who) is .Some(answer) { return answer }
     let key = who.key()
-    if !app.looking_up.with { mut running => running.insert(key.clone()) } { return .Running }
+    let is_first = app.looking_up.with { mut running => running.insert(key.clone()) }
+    if !is_first { return .Running }
     let answer = app.load(who)
     let _ = app.looking_up.with { mut running => running.remove(key) }
     answer

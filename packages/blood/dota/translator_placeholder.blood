@@ -1,0 +1,7 @@
+/// Placeholder. The commands agent (port/blood-dota-commands) replaces this file.
+namespace dota
+
+pub struct TranslatorConfig { pub key: str }
+pub fn TranslatorConfig.from_env() -> TranslatorConfig needs { std.sys.Env } { TranslatorConfig { key: common.report.env("DEEPL_KEY") } }
+pub struct Translator { pub config: TranslatorConfig }
+pub fn Translator.new(move config: TranslatorConfig) -> Translator { Translator { config } }

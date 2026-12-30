@@ -13,50 +13,59 @@ pub fn Mongo.release(move mongo: Mongo) needs { std.sys.Net, std.sys.Poll, std.s
     idle.close_drain { move client => client.close() }
 }
 
-/// Runs `use` with a connection. A connection that broke while it was idle is replaced once.
-priv fn Mongo.with(mongo: Mongo, use: (mut common.mongo.Client) -> () fails common.mongo.Error) needs { dota.Work } fails { common.mongo.Error } {
-    let taken = (try mongo.idle.try_recv()).ok()
-    let was_idle = taken is .Some(_)
-    let client = match move taken {
-        .Some(held) => move held,
-        .None => common.mongo.Client.connect(mongo.url)?,
+priv enum Query {
+    Find { filter: std.json.Value, sort: std.json.Value, limit: u64 },
+    Update { updates: Vec<common.mongo.Update> },
+    Delete { filter: std.json.Value },
+}
+
+/// What was found, or one `null` if something was deleted.
+priv fn perform(mut client: common.mongo.Client, collection: str, query: Query) -> Vec<std.json.Value>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { common.mongo.Error }
+{
+    match query {
+        .Find { filter, sort, limit } => client.find(collection, filter, sort, .Null, limit)?,
+        .Update { updates } => { let _ = client.update(collection, updates)?; [] },
+        .Delete { filter } => if client.delete_one(collection, filter)? { [.Null] } else { [] },
     }
-    let result = try use(mut client)
-    if client.is_broken() && was_idle {
-        client.close()
-        client = common.mongo.Client.connect(mongo.url)?
-        result = try use(mut client)
+}
+
+priv fn Mongo.run(mongo: Mongo, collection: str, query: Query) -> Vec<std.json.Value> needs { dota.Work } fails { common.mongo.Error } {
+    // A connection may have broken while it was idle. None of the queries does harm if it runs twice.
+    while mongo.idle.try_recv() is .Ok(held) {
+        let result = try perform(mut held, collection, query)
+        if held.is_broken() { held.close(); continue }
+        mongo.keep(move held)
+        return result?
     }
-    if client.is_broken() { client.close() } else {
-        match move mongo.idle.try_send(move client) {
-            .Ok(_) => (),
-            .Err(.Full { item }) | .Err(.Closed { item }) => item.close(),
-        }
-    }
+    let client = common.mongo.Client.connect(mongo.url)?
+    let result = try perform(mut client, collection, query)
+    if client.is_broken() { client.close() } else { mongo.keep(move client) }
     result?
 }
 
+priv fn Mongo.keep(mongo: Mongo, move client: common.mongo.Client) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    match move mongo.idle.try_send(move client) {
+        .Ok(_) => (),
+        .Err(.Full { item }) | .Err(.Closed { item }) => item.close(),
+    }
+}
+
 pub fn Mongo.find_one(mongo: Mongo, collection: str, filter: std.json.Value) -> Option<std.json.Value> needs { dota.Work } fails { common.mongo.Error } {
-    let found: Option<std.json.Value> = .None
-    mongo.with { mut client => found = client.find_one(collection, filter, .Null)? }?
-    found
+    mongo.find(collection, filter, .Null, 1)?.get_cloned(0)
 }
 
 /// `sort` may be `null`, and a `limit` of 0 means all.
 pub fn Mongo.find(mongo: Mongo, collection: str, filter: std.json.Value, sort: std.json.Value, limit: u64) -> Vec<std.json.Value> needs { dota.Work } fails { common.mongo.Error } {
-    let found: Vec<std.json.Value> = []
-    mongo.with { mut client => found = client.find(collection, filter, sort, .Null, limit)? }?
-    found
+    mongo.run(collection, .Find { filter: filter.clone(), sort: sort.clone(), limit })?
 }
 
 /// Changes the first document that matches each update.
-pub fn Mongo.update(mongo: Mongo, collection: str, updates: [common.mongo.Update]) needs { dota.Work } fails { common.mongo.Error } {
-    mongo.with { mut client => let _ = client.update(collection, updates)? }?
+pub fn Mongo.update(mongo: Mongo, collection: str, move updates: Vec<common.mongo.Update>) needs { dota.Work } fails { common.mongo.Error } {
+    let _ = mongo.run(collection, .Update { updates })?
 }
 
 /// Returns whether there was a document to delete.
 pub fn Mongo.delete_one(mongo: Mongo, collection: str, filter: std.json.Value) -> bool needs { dota.Work } fails { common.mongo.Error } {
-    let deleted = false
-    mongo.with { mut client => deleted = client.delete_one(collection, filter)? }?
-    deleted
+    mongo.run(collection, .Delete { filter: filter.clone() })?.len() > 0
 }

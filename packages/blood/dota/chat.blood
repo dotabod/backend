@@ -71,7 +71,7 @@ priv fn App.emit_line(app: App, streamer: Streamer, text: str, message_id: str, 
 }
 
 /// Sends the lines that are due. Called once a second, like the queue in Node.
-priv fn App.send_due_lines(app: App) needs { std.sys.Clock } {
+pub fn App.send_due_lines(app: App) needs { std.sys.Clock } {
     let now = std.sys.Clock.now()
     let due = app.lines.with { mut lines =>
         let count: u64 = 0
@@ -85,7 +85,7 @@ priv fn App.send_due_lines(app: App) needs { std.sys.Clock } {
 }
 
 /// Sends whispers one after another, because Twitch limits them. Runs until the service ends.
-priv fn App.send_whispers(app: App) needs { std.sys.Clock, std.tasks.Tasks } {
+pub fn App.send_whispers(app: App) needs { std.sys.Clock, std.tasks.Tasks } {
     let sent: std.VecDeque<u64> = std.VecDeque.new()
     while (try app.whispers.recv()) is .Ok(whisper) {
         if sent.len() == WHISPERS_PER_MINUTE {

@@ -1,0 +1,25 @@
+/// The background jobs of the shared parts.
+namespace dota
+
+pub enum BaseJob {
+    /// Keeps a blocked user in Redis, or removes them.
+    StoreBlock { key: str, blocked: bool },
+    WriteFirstSignal { row: std.json.Value },
+    WriteSignals,
+}
+
+pub fn run_base_job(app: App, move job: BaseJob) needs { dota.Work } {
+    match move job {
+        .StoreBlock { key, blocked } => app.store_block(key, blocked),
+        .WriteFirstSignal { row } => app.write_first_signal(row),
+        .WriteSignals => app.write_signals(),
+    }
+}
+
+/// When the bot was last turned on or off for a user, and which of the two.
+@derive(Copy)
+priv struct Toggled { at: u64, disabled: bool }
+
+/// The answer to a packet.
+@derive(Copy, Eq)
+pub enum PacketReply { Ok, Offline, Invalid, Missing, Pending, Malformed }

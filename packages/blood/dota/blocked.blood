@@ -35,7 +35,7 @@ pub fn Blocked.contains(blocked: Blocked, key: str, now: u64) -> bool {
 /// For a lookup that failed. Limits the retries during an outage, and ends by itself.
 pub fn Blocked.block_briefly(blocked: Blocked, key: str, now: u64) { blocked.remember(key, now, BRIEFLY_SECONDS) }
 
-priv fn Blocked.remember(blocked: Blocked, key: str, now: u64, seconds: u64) {
+pub fn Blocked.remember(blocked: Blocked, key: str, now: u64, seconds: u64) {
     blocked.until.with { mut until => until.insert(key.clone(), now + seconds * 1_000_000_000) }
 }
 
@@ -52,7 +52,7 @@ pub fn App.unblock(app: App, key: str) {
     if app.store.is_ready() { app.start(.Base { job: .StoreBlock { key: key.clone(), blocked: false } }) }
 }
 
-priv fn App.store_block(app: App, key: str, blocked: bool) needs { dota.Work } {
+pub fn App.store_block(app: App, key: str, blocked: bool) needs { dota.Work } {
     let name = "$PREFIX$key"
     let result = if blocked { try app.store.set_for(name, BLOCKED_SECONDS, "1") } else { try app.store.delete([name]) }
     if result is .Err(error) {

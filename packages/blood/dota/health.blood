@@ -56,7 +56,7 @@ pub fn Health.is_fresh(health: Health, received: u64, now: u64) -> bool {
 }
 
 /// How long packets could not arrive between two times, ten minutes at most.
-priv fn Health.downtime(health: Health, from: u64, to: u64) -> u64 {
+pub fn Health.downtime(health: Health, from: u64, to: u64) -> u64 {
     health.traffic.with { mut traffic =>
         let total: u64 = 0
         for outage in traffic.outages {
