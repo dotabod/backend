@@ -117,7 +117,7 @@ async fn countries(ask: &Ask<'_>, profiles: &impl Profiles) -> Result<String, St
 }
 
 /// The flag emoji for a code such as `SE`, which is spelled with special letters.
-fn flag(code: &str) -> String {
+pub fn flag(code: &str) -> String {
     let letter = |c: char| {
         let offset = u32::from(c.to_ascii_uppercase()) - u32::from('A');
         char::from_u32(u32::from('🇦') + offset)
