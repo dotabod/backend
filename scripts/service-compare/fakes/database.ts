@@ -1,0 +1,264 @@
+import { createHash } from 'node:crypto'
+
+import type { Row } from '../json.js'
+
+export interface Change {
+  kind: 'DELETE' | 'INSERT' | 'UPDATE'
+  old: Row
+  record: Row
+  /** The columns the writer named. */
+  set: Row
+  table: string
+}
+
+interface Relation {
+  /** Column of the embedded table. */
+  column: string
+  one: boolean
+  /** Column of the table that embeds it. */
+  parentColumn: string
+  table: string
+}
+
+const ownedByUser = (table: string, one = false): Relation => ({
+  column: 'userId',
+  one,
+  parentColumn: 'id',
+  table,
+})
+
+// Embedded tables by the table that embeds them.
+export const RELATIONS = new Map<string, Map<string, Relation>>([
+  [
+    'admin',
+    new Map([['users', { column: 'id', one: true, parentColumn: 'userId', table: 'users' }]]),
+  ],
+  [
+    'users',
+    new Map([
+      ['accounts', ownedByUser('accounts', true)],
+      ['settings', ownedByUser('settings')],
+      ['steam_accounts', ownedByUser('steam_accounts')],
+      ['subscriptions', ownedByUser('subscriptions')],
+    ]),
+  ],
+])
+
+// Columns whose combination identifies a row. The first set is also the primary identity.
+const UNIQUE = new Map([
+  ['MessageDelivery', ['scheduledMessageId', 'userId']],
+  ['accounts', ['provider', 'providerAccountId']],
+  ['cosmetic_loadouts', ['userId', 'heroId']],
+  ['matches', ['matchId', 'userId']],
+  ['settings', ['userId', 'key']],
+  ['steam_accounts', ['steam32Id']],
+])
+
+const now = (): string => new Date().toISOString()
+
+const DEFAULTS = new Map<string, () => Row>([
+  ['MessageDelivery', () => ({ createdAt: now(), deliveredAt: null, status: 'PENDING' })],
+  ['ScheduledMessage', () => ({ createdAt: now(), isForAllUsers: false, status: 'PENDING' })],
+  [
+    'accounts',
+    () => ({
+      created_at: now(),
+      expires_at: null,
+      expires_in: null,
+      obtainment_timestamp: null,
+      provider: 'twitch',
+      requires_refresh: false,
+      scope: null,
+      type: 'oauth',
+      updated_at: now(),
+    }),
+  ],
+  ['cosmetic_loadouts', () => ({ updated_at: now() })],
+  [
+    'disable_notifications',
+    () => ({
+      acknowledged: false,
+      auto_resolved: false,
+      created_at: now(),
+      metadata: null,
+      resolved_at: null,
+    }),
+  ],
+  [
+    'gift_subscriptions',
+    () => ({
+      created_at: now(),
+      giftMessage: null,
+      giftQuantity: 1,
+      giftType: 'monthly',
+      gifterId: null,
+      senderName: 'Anonymous',
+      updated_at: now(),
+    }),
+  ],
+  [
+    'matches',
+    () => ({
+      created_at: now(),
+      dire_score: null,
+      game_mode: null,
+      hero_name: null,
+      hero_slot: null,
+      is_doubledown: false,
+      is_party: false,
+      kda: null,
+      lobby_type: null,
+      predictionId: null,
+      radiant_score: null,
+      steam32Id: null,
+      updated_at: now(),
+      verification: null,
+      verified_at: null,
+      won: null,
+    }),
+  ],
+  [
+    'notifications',
+    () => ({
+      created_at: now(),
+      giftSubscriptionId: null,
+      isRead: false,
+      type: 'GIFT_SUBSCRIPTION',
+      updated_at: now(),
+    }),
+  ],
+  [
+    'settings',
+    () => ({
+      auto_disabled_at: null,
+      auto_disabled_by: null,
+      created_at: now(),
+      disable_metadata: null,
+      disable_reason: null,
+      updated_at: now(),
+      value: null,
+    }),
+  ],
+  [
+    'steam_accounts',
+    () => ({
+      connectedUserIds: [],
+      created_at: now(),
+      leaderboard_rank: null,
+      mmr: 0,
+      name: null,
+      updated_at: now(),
+    }),
+  ],
+  [
+    'subscriptions',
+    () => ({
+      cancelAtPeriodEnd: false,
+      created_at: now(),
+      isGift: false,
+      status: 'ACTIVE',
+      tier: 'PRO',
+      transactionType: 'RECURRING',
+      updated_at: now(),
+    }),
+  ],
+  [
+    'users',
+    () => ({
+      banned_at: null,
+      beta_tester: false,
+      created_at: now(),
+      displayName: null,
+      email: null,
+      locale: 'en',
+      mmr: 0,
+      steam32Id: null,
+      stream_online: false,
+      stream_start_date: null,
+      updated_at: now(),
+    }),
+  ],
+  ['win_loss_adjustments', () => ({ created_at: now() })],
+])
+
+type Listener = (change: Change) => void
+
+/** Tables in memory with the defaults and unique columns the services depend on. */
+export class Database {
+  private readonly listeners: Listener[] = []
+  private readonly tables = new Map<string, Set<Row>>()
+
+  onChange(listener: Listener): void {
+    this.listeners.push(listener)
+  }
+
+  rows(table: string): Set<Row> {
+    let rows = this.tables.get(table)
+    if (rows === undefined) {
+      rows = new Set()
+      this.tables.set(table, rows)
+    }
+    return rows
+  }
+
+  /** Adds a row without telling anyone, as if it had always been there. */
+  seed(table: string, values: Row) {
+    const row: Row = { ...DEFAULTS.get(table)?.(), ...values }
+    row.id ??= this.createId(table, row)
+    this.rows(table).add(row)
+    return row
+  }
+
+  /** Returns null if the row breaks a unique constraint. */
+  insert(table: string, values: Row): Row | null {
+    if (this.findDuplicate(table, values, UNIQUE.get(table)) !== undefined) {
+      return null
+    }
+    const row = this.seed(table, values)
+    this.publish({ kind: 'INSERT', old: {}, record: { ...row }, set: values, table })
+    return row
+  }
+
+  update(table: string, row: Row, values: Row): void {
+    const old = { ...row }
+    Object.assign(row, values)
+    this.publish({ kind: 'UPDATE', old, record: { ...row }, set: values, table })
+  }
+
+  delete(table: string, row: Row): void {
+    this.rows(table).delete(row)
+    this.publish({ kind: 'DELETE', old: { ...row }, record: {}, set: {}, table })
+  }
+
+  findDuplicate(table: string, values: Row, columns: string[] = []): Row | undefined {
+    if (columns.length === 0) {
+      return undefined
+    }
+    for (const row of this.rows(table)) {
+      if (columns.every((column) => row[column] === values[column])) {
+        return row
+      }
+    }
+    return undefined
+  }
+
+  private publish(change: Change): void {
+    for (const listener of this.listeners) {
+      listener(change)
+    }
+  }
+
+  // The same row gets the same ID in every run, so that runs can be compared.
+  private createId(table: string, row: Row): string {
+    const owner = row.userId ?? row.user_id ?? null
+    const identity = UNIQUE.get(table)?.map((column) => row[column]) ?? [
+      owner,
+      [...this.rows(table)].filter((other) => (other.userId ?? other.user_id ?? null) === owner)
+        .length,
+    ]
+    const digest = createHash('sha1')
+      .update(JSON.stringify([table, identity]))
+      .digest('hex')
+    return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-5${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`
+  }
+}

@@ -1,0 +1,219 @@
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+import { hostname } from 'node:os'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import {
+  containerLogs,
+  containerState,
+  createNetwork,
+  joinNetwork,
+  leaveNetwork,
+  removeContainer,
+  removeNetwork,
+  startContainer,
+} from './docker.js'
+import type { ContainerOptions } from './docker.js'
+import { startFakes } from './fakes/index.js'
+import type { Fakes } from './fakes/index.js'
+import { createRedis, MongoClient } from './packages.js'
+import type { Service, Version } from './versions.js'
+
+export const BOT_ID = '700000001'
+
+// oxlint-disable-next-line sonarjs/no-clear-text-protocols -- This name only exists in the closed network.
+const FAKES = 'http://fakes:8080'
+const PORTS = { dota: 5120, steam: 5035, 'twitch-chat': 5005, 'twitch-events': 5011 }
+const HEARTBEATS = ['', '_EVENTSUB', '_GC', '_REDIS', '_STEAM', '_SUPABASE']
+
+// Every address is a container beside the service and every credential is made up.
+const ENVIRONMENT = {
+  DB_SECRET: 'database-secret',
+  DB_URL: FAKES,
+  DEEPL_KEY: 'deepl-key:fx',
+  DEEPL_URL: `${FAKES}/deepl`,
+  DOTABOD_ENV: 'production',
+  DOTA_PATCH_URL: `${FAKES}/patches`,
+  EVENTSUB_URL: `${FAKES.replace('http', 'ws')}/eventsub`,
+  HOST_REDIS: 'redis',
+  HOST_STEAM: 'fakes',
+  HOST_TWITCH_CHAT: 'fakes',
+  HOST_TWITCH_EVENTS: 'fakes',
+  LASTFM_API_KEY: 'lastfm-key',
+  LASTFM_URL: `${FAKES}/lastfm`,
+  MONGO_URL: 'mongodb://mongo:27017/dotabod',
+  OPENAI_API_KEY: 'openai-key',
+  OPENAI_URL: `${FAKES}/openai`,
+  STEAM_API_URL: `${FAKES}/steam`,
+  STEAM_PASS: 'steam-password',
+  STEAM_USER: 'steam-user',
+  STEAM_WEB_API: 'steam-key',
+  TWITCH_API_URL: `${FAKES}/helix`,
+  TWITCH_AUTH_URL: `${FAKES}/oauth2`,
+  TWITCH_BOT_PROVIDERID: BOT_ID,
+  TWITCH_BOT_USERNAME: 'dotabod',
+  TWITCH_CLIENT_ID: 'client-id',
+  TWITCH_CLIENT_SECRET: 'client-secret',
+  TWITCH_EXT_CLIENT_ID: 'extension-id',
+  TWITCH_EXT_SECRET: Buffer.from('extension-secret').toString('base64'),
+  TWITCH_GQL_URL: `${FAKES}/gql`,
+  VISION_API_HOST: 'vision.invalid',
+  VISION_API_KEY: 'vision-key',
+  VISION_API_URL: `${FAKES}/vision`,
+  VISION_IN_GAME_ENABLED: 'true',
+  ...Object.fromEntries(
+    HEARTBEATS.map((name) => [`KUMA_PUSH_URL${name}`, `${FAKES}/push/kuma${name}`])
+  ),
+}
+
+const redirectOptions = (): string => {
+  const source = readFileSync(new URL('redirect.ts', import.meta.url), 'utf-8')
+  const script = Buffer.from(stripTypeScriptTypes(source)).toString('base64')
+  return `--import=data:text/javascript;base64,${script}`
+}
+
+/** Runs a check until it returns a value. */
+export const until = async <T>(
+  what: string,
+  check: () => Promise<T | null> | T | null,
+  { every = 20, timeout = 30_000 } = {}
+): Promise<T> => {
+  const deadline = Date.now() + timeout
+  const attempt = async (): Promise<T> => {
+    const value = await check()
+    if (value !== null) {
+      return value
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out waiting for ${what}`)
+    }
+    await sleep(every)
+    return await attempt()
+  }
+  return await attempt()
+}
+
+export interface WorldOptions {
+  cpus?: number
+  env?: Record<string, string>
+  memoryMb?: number
+  seed: (fakes: Fakes) => void
+  service: Service
+  version: Version
+}
+
+/**
+ * One running service with its own network, fakes, Redis and MongoDB. The network has no way
+ * out, so nothing here can reach a real server.
+ */
+export const startWorld = async (options: WorldOptions) => {
+  const { service, version } = options
+  const prefix = `dotabod-compare-${randomBytes(4).toString('hex')}`
+  const containers: string[] = []
+  const closers: (() => Promise<void> | void)[] = []
+  const serviceName = `${prefix}-service`
+
+  const close = async (): Promise<void> => {
+    await Promise.allSettled(
+      closers.map(async (closer) => {
+        await closer()
+      })
+    )
+    await Promise.all(containers.map(removeContainer))
+    await leaveNetwork(prefix, hostname())
+    await removeNetwork(prefix)
+  }
+
+  const start = async (
+    alias: string,
+    container: Omit<ContainerOptions, 'alias' | 'name' | 'network'>
+  ): Promise<void> => {
+    const name = `${prefix}-${alias}`
+    containers.push(name)
+    await startContainer({ alias, name, network: prefix, ...container })
+  }
+
+  const startRedis = async () => {
+    // Without files, so that a stop loses everything that a real restart could lose.
+    const command = ['redis-stack-server', '--save', '', '--appendonly', 'no']
+    await start('redis', { command, image: 'redis/redis-stack-server:latest' })
+    const redis = createRedis({ url: `redis://${prefix}-redis:6379` })
+    // The client reconnects by itself. The scenarios stop the server on purpose.
+    redis.on('error', () => {
+      // Expected.
+    })
+    await redis.connect()
+    closers.push(async () => {
+      await redis.disconnect()
+    })
+    return redis
+  }
+
+  const startMongo = async () => {
+    await start('mongo', { image: 'mongo:8', tmpfs: ['/data/db'] })
+    const mongo = new MongoClient(`mongodb://${prefix}-mongo:27017/dotabod`)
+    closers.push(async () => {
+      await mongo.close()
+    })
+    await mongo.connect()
+    return mongo.db()
+  }
+
+  await createNetwork(prefix)
+  try {
+    const address = await joinNetwork(prefix, hostname(), 'fakes')
+    const fakes = await startFakes(address)
+    closers.push(fakes.close)
+    options.seed(fakes)
+    const [redis, mongo] = await Promise.all([
+      service === 'dota' ? startRedis() : null,
+      service === 'dota' || service === 'steam' ? startMongo() : null,
+    ])
+
+    const startService = async (): Promise<void> => {
+      const node = version.redirect ? { NODE_OPTIONS: redirectOptions() } : null
+      const env = { ...ENVIRONMENT, ...version.env, ...options.env, ...node }
+      const { command, image, volumes } = version
+      const { cpus, memoryMb } = options
+      await start('service', { command, cpus, env, image, memoryMb, volumes })
+    }
+
+    return {
+      address: `${serviceName}:${PORTS[service]}`,
+      close,
+      fakes,
+      host: serviceName,
+      logs: async (): Promise<string> => await containerLogs(serviceName),
+      mongo,
+      name: serviceName,
+      redis,
+      redisName: `${prefix}-redis`,
+      /** Starts the service and returns how many milliseconds it took to answer. */
+      start: async (isReady: () => Promise<boolean>): Promise<number> => {
+        await startService()
+        await until(`${service} to answer`, async () => {
+          if (await isReady()) {
+            return true
+          }
+          const { ExitCode, Running } = await containerState(serviceName)
+          if (!Running) {
+            throw new Error(
+              `${service} stopped with code ${ExitCode}\n${await containerLogs(serviceName)}`
+            )
+          }
+          return null
+        })
+        const readyAt = Date.now()
+        const { StartedAt } = await containerState(serviceName)
+        return readyAt - Date.parse(StartedAt)
+      },
+      state: async () => await containerState(serviceName),
+    }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
+
+export type World = Awaited<ReturnType<typeof startWorld>>

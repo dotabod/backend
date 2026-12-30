@@ -1,0 +1,49 @@
+import { createServer } from 'node:http'
+import type { IncomingMessage, Server } from 'node:http'
+import { text } from 'node:stream/consumers'
+
+import type { Json } from '../json.js'
+
+export interface Call {
+  body: string
+  headers: IncomingMessage['headers']
+  method: string
+  path: string
+  query: URLSearchParams
+}
+
+export interface Reply {
+  body?: Json
+  headers?: Record<string, string>
+  status: number
+}
+
+/** Serves JSON replies. A handler that returns null leaves the request unanswered. */
+export const serveJson = (handle: (call: Call) => Promise<Reply | null> | Reply | null): Server =>
+  createServer((request, response) => {
+    const answer = async (): Promise<void> => {
+      try {
+        const url = new URL(request.url ?? '/', 'http://localhost')
+        const reply = await handle({
+          body: await text(request),
+          headers: request.headers,
+          method: request.method ?? 'GET',
+          path: url.pathname,
+          query: url.searchParams,
+        })
+        if (reply === null) {
+          return
+        }
+        const body = reply.body === undefined ? '' : JSON.stringify(reply.body)
+        response.writeHead(reply.status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          ...reply.headers,
+        })
+        response.end(request.method === 'HEAD' ? undefined : body)
+      } catch (error) {
+        console.error('A fake failed to answer', request.method, request.url, error)
+        response.writeHead(500).end()
+      }
+    }
+    void answer()
+  })

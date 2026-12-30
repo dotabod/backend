@@ -1,0 +1,7 @@
+{
+  "node": {
+    "binary": "/app/dist",
+    "image": "dotabod-compare/node-{service}",
+    "redirect": true
+  }
+}
