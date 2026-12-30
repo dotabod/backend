@@ -1,0 +1,259 @@
+/// The Steam and Dota messages this service writes and reads, from the public domain definitions at
+/// <https://github.com/SteamDatabase/Protobufs>. Fields nobody reads are left out.
+namespace steam
+
+pub const MULTI: u32 = 1
+pub const SERVICE_METHOD_RESPONSE: u32 = 147
+pub const SERVICE_METHOD_CALL: u32 = 151
+pub const HEARTBEAT: u32 = 703
+pub const LOG_OFF: u32 = 706
+pub const LOG_ON_RESPONSE: u32 = 751
+pub const LOGGED_OFF: u32 = 757
+pub const PERSONA_STATE: u32 = 766
+pub const REQUEST_FRIEND_DATA: u32 = 815
+pub const GAMES_PLAYED: u32 = 5410
+pub const TO_GC: u32 = 5452
+pub const FROM_GC: u32 = 5453
+pub const LOG_ON: u32 = 5514
+pub const SERVICE_METHOD_CALL_NON_AUTHED: u32 = 9804
+pub const HELLO: u32 = 9805
+
+pub const GC_WELCOME: u32 = 4004
+pub const GC_HELLO: u32 = 4006
+pub const GC_CONNECTION_STATUS: u32 = 4009
+pub const GC_SPECTATE_FRIEND: u32 = 7073
+pub const GC_GET_PROFILE_CARD: u32 = 7534
+pub const GC_FIND_SOURCE_TV_GAMES: u32 = 8009
+pub const GC_SOURCE_TV_GAMES: u32 = 8010
+pub const GC_MATCHES_MINIMAL: u32 = 8063
+
+priv const DOTA: u32 = 570
+priv const PROTOCOL_VERSION: u32 = 65580
+/// What Steam calls an unknown Linux and Windows 11.
+priv const LINUX: u32 = 4_294_967_093
+priv const WINDOWS_11: i32 = 20
+/// Everything the Node library asks for about a person.
+priv const PERSONA_FLAGS: u32 = 0x7fff
+
+pub fn hello() -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint32(1, PROTOCOL_VERSION)
+    w.finish()
+}
+
+/// What a logon needs. Kept from one to the next, so that a lost connection does not need the password.
+pub struct LogOn {
+    pub token: str = "",
+    pub machine_name: str = "",
+    pub machine_id: Vec<u8> = [],
+    pub cell_id: u32 = 0,
+    pub last_session: Option<i32> = .None,
+    pub instance: u64 = 0,
+}
+
+pub fn LogOn.encode(logon: LogOn) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint32(1, PROTOCOL_VERSION)
+    w.uint32(3, logon.cell_id)
+    if logon.last_session is .Some(id) { w.present_uint32(4, id.to_u32()) }
+    w.string(6, "english")
+    w.uint32(7, LINUX)
+    w.bool(8, true)
+    let address = proto.Writer.new()
+    address.present_fixed32(1, 0)
+    w.message(11, address.view_of())
+    w.bytes(30, logon.machine_id)
+    w.uint32(33, 2)
+    w.present_string(96, logon.machine_name)
+    w.uint64(100, logon.instance)
+    w.bool(102, true)
+    w.string(108, logon.token)
+    w.finish()
+}
+
+pub struct LoggedOn { pub result: i32 = 2, pub heartbeat_s: i32 = 0, pub cell_id: u32 = 0, pub instance: u64 = 0 }
+
+pub fn LoggedOn.decode(data: [u8]) -> LoggedOn fails { proto.Error } {
+    let out = LoggedOn {}
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            1 => { out.result = reader.int32(data, field)? },
+            3 => { out.heartbeat_s = reader.int32(data, field)? },
+            7 => { out.cell_id = reader.uint32(data, field)? },
+            27 => { out.instance = reader.uint64(data, field)? },
+            _ => (),
+        }
+    }
+    out
+}
+
+/// Reads the number in field 1, which is all that matters in some messages.
+pub fn first_number(data: [u8], default: i32) -> i32 {
+    let out = default
+    try {
+        let reader = proto.Reader.new(data, LIMITS)?
+        while reader.next(data)? is .Some(field) { if field.number() == 1 { out = reader.int32(data, field)? } }
+    } catch { proto.Error { .. } => return default }
+    out
+}
+
+pub fn games_played(playing: bool) -> Vec<u8> {
+    let w = proto.Writer.new()
+    if playing {
+        let game = proto.Writer.new()
+        game.fixed64(2, DOTA.to_u64())
+        w.message(1, game.view_of())
+    }
+    w.finish()
+}
+
+pub fn request_friend_data(steam_ids: [u64]) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint32(1, PERSONA_FLAGS)
+    for at in 0..steam_ids.len() { w.present_fixed64(2, steam_ids[at]) }
+    w.finish()
+}
+
+pub struct Persona { pub steam_id: u64 = 0, pub name: str = "" }
+
+pub fn personas(data: [u8]) -> Vec<Persona> fails { proto.Error } {
+    let out: Vec<Persona> = []
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        if field.number() != 2 { continue }
+        let one = Persona {}
+        let inner = reader.child(data, field)?
+        while inner.next(data)? is .Some(part) {
+            match part.number() {
+                1 => { one.steam_id = inner.fixed64(data, part)? },
+                15 => { one.name = std.text.from_utf8_lossy(inner.bytes_view(data, part)?) },
+                _ => (),
+            }
+        }
+        out.push(one)
+    }
+    out
+}
+
+/// Wraps a message for the Game Coordinator.
+pub fn to_gc(kind: u32, job: u64, body: [u8]) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint32(1, DOTA)
+    w.uint32(2, kind | PROTOBUF)
+    w.bytes(3, encode(kind, Header { source_job: job }, body))
+    w.finish()
+}
+
+/// Unwraps a message of the Game Coordinator. `None` if it is for another game.
+pub fn from_gc(data: [u8]) -> Option<Packet> {
+    try {
+        let app: u32 = 0
+        let payload: Vec<u8> = []
+        let reader = proto.Reader.new(data, LIMITS)?
+        while reader.next(data)? is .Some(field) {
+            match field.number() {
+                1 => { app = reader.uint32(data, field)? },
+                3 => { payload = reader.bytes(data, field)? },
+                _ => (),
+            }
+        }
+        if app == DOTA { decode(payload) } else { .None }
+    } catch { proto.Error { .. } => .None }
+}
+
+pub fn get_profile_card(account: u32) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_uint32(1, account)
+    w.finish()
+}
+
+pub fn matches_minimal(match_id: Option<u64>) -> Vec<u8> {
+    let w = proto.Writer.new()
+    if match_id is .Some(id) { w.present_uint64(1, id) }
+    w.finish()
+}
+
+pub fn spectate_friend(steam_id: u64) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_fixed64(1, steam_id)
+    w.finish()
+}
+
+/// The server the friend plays on.
+pub fn spectated_server(data: [u8]) -> Option<u64> {
+    let server: Option<u64> = .None
+    try {
+        let reader = proto.Reader.new(data, LIMITS)?
+        while reader.next(data)? is .Some(field) { if field.number() == 4 { server = .Some(reader.fixed64(data, field)?) } }
+    } catch { proto.Error { .. } => return .None }
+    server
+}
+
+pub fn find_source_tv_games(start: u32) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_string(1, "")
+    w.present_uint32(2, 0)
+    w.present_uint32(3, 0)
+    w.present_uint32(4, start)
+    w.present_uint32(5, 0)
+    w.finish()
+}
+
+pub struct SourceTvPage { pub league: Option<u32> = .None, pub start: Option<u32> = .None, pub games: Vec<SourceTvGame> = [] }
+
+pub struct SourceTvGame {
+    pub server: Option<u64> = .None,
+    pub lobby: Option<u64> = .None,
+    pub match_id: Option<u64> = .None,
+    pub lobby_type: Option<u32> = .None,
+    pub spectators: Option<u32> = .None,
+    pub game_mode: Option<u32> = .None,
+    pub average_mmr: Option<u32> = .None,
+    /// The account and the hero.
+    pub players: Vec<(Option<u32>, Option<u32>)> = [],
+}
+
+pub fn SourceTvPage.decode(data: [u8]) -> SourceTvPage fails { proto.Error } {
+    let out = SourceTvPage {}
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            2 => { out.league = .Some(reader.uint32(data, field)?) },
+            4 => { out.start = .Some(reader.uint32(data, field)?) },
+            7 => out.games.push(read_game(data, reader.child(data, field)?)?),
+            _ => (),
+        }
+    }
+    out
+}
+
+priv fn read_game(data: [u8], start: proto.Reader) -> SourceTvGame fails { proto.Error } {
+    let out = SourceTvGame {}
+    let reader = start
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            3 => { out.server = .Some(reader.uint64(data, field)?) },
+            4 => { out.lobby = .Some(reader.uint64(data, field)?) },
+            6 => { out.lobby_type = .Some(reader.uint32(data, field)?) },
+            9 => { out.spectators = .Some(reader.uint32(data, field)?) },
+            10 => { out.game_mode = .Some(reader.uint32(data, field)?) },
+            11 => { out.average_mmr = .Some(reader.uint32(data, field)?) },
+            12 => { out.match_id = .Some(reader.uint64(data, field)?) },
+            22 => {
+                let player: (Option<u32>, Option<u32>) = (.None, .None)
+                let inner = reader.child(data, field)?
+                while inner.next(data)? is .Some(part) {
+                    match part.number() {
+                        1 => { player.0 = .Some(inner.uint32(data, part)?) },
+                        2 => { player.1 = .Some(inner.uint32(data, part)?) },
+                        _ => (),
+                    }
+                }
+                out.players.push(player)
+            },
+            _ => (),
+        }
+    }
+    out
+}

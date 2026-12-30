@@ -1,0 +1,47 @@
+namespace steam
+
+priv const SECOND: u64 = 1_000_000_000
+
+priv fn relaunch(after: u64) -> Action { .Relaunch { reason: "GC not ready for ${after}s" } }
+
+test "starts down and becomes ready" {
+    let dog = Watchdog.new(0)
+    assert !dog.is_ready()
+    assert dog.step(.Ready, 0) == .Nothing
+    assert dog.is_ready()
+    assert dog.step(.Tick, 10_000 * SECOND) == .Nothing
+}
+
+test "spaces relaunches and then gives up" {
+    let dog = Watchdog.new(0)
+    dog.step(.Ready, 0)
+    assert dog.step(.Unready, 0) == relaunch(0)
+    assert dog.step(.HelloTimeout, 29 * SECOND) == .Nothing
+    for after in [30u64, 60, 90, 120, 150] {
+        assert dog.step(.HelloTimeout, after * SECOND) == relaunch(after)
+        assert dog.step(.Tick, (after + 5) * SECOND) == .Nothing
+    }
+    let reason = "GC not ready for 180s (>= 180s ceiling); exiting for a clean restart"
+    assert dog.step(.HelloTimeout, 180 * SECOND) == .Exit { reason }
+}
+
+test "a recovery starts over" {
+    let dog = Watchdog.new(0)
+    dog.step(.Unready, 0)
+    dog.step(.Ready, 170 * SECOND)
+    dog.step(.Unready, 1_170 * SECOND)
+    assert dog.step(.HelloTimeout, 1_200 * SECOND) == relaunch(30)
+}
+
+test "a silent connection gives up too" {
+    for event in [Event.LoggedOn, Event.Disconnected] {
+        let dog = Watchdog.new(0)
+        dog.step(event, 0)
+        assert dog.step(.Tick, 180 * SECOND) is .Exit { .. }
+    }
+}
+
+test "logon retries grow up to a limit" {
+    assert [reconnect_ms(attempt, 1.0) for attempt in [0u64, 1, 2, 3, 4, 7, 50, 1000]] == [5_000, 5_000, 10_000, 20_000, 40_000, 300_000, 300_000, 300_000]
+    assert [reconnect_ms(attempt, 0.0) for attempt in [1u64, 2, 7]] == [2_500, 5_000, 150_000]
+}

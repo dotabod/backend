@@ -1,0 +1,108 @@
+/// The messages between Steam and its clients: a type, a header and a body, sometimes in batches. The
+/// messages of the Game Coordinator have the same layout and travel inside others.
+namespace steam
+
+pub const NO_JOB: u64 = std.u64.MAX
+/// Set in the message type if the message is a protobuf, which all of ours are.
+priv const PROTOBUF: u32 = 0x8000_0000
+priv const LARGEST_BATCH: u64 = 67_108_864
+priv const LIMITS: proto.Options = proto.Options { max_message_bytes: 67_108_864 }
+
+pub struct Header {
+    pub steam_id: Option<u64> = .None,
+    pub session_id: Option<i32> = .None,
+    pub app: Option<u32> = .None,
+    pub source_job: u64 = NO_JOB,
+    pub target_job: Option<u64> = .None,
+    /// Such as `Authentication.PollAuthSessionStatus#1`.
+    pub job_name: str = "",
+    pub result: i32 = 2,
+}
+
+pub struct Packet { pub kind: u32, pub header: Header, pub body: Vec<u8> }
+
+pub fn encode(kind: u32, header: Header, body: [u8]) -> Vec<u8> {
+    let head = proto.Writer.new()
+    if header.steam_id is .Some(id) { head.present_fixed64(1, id) }
+    if header.session_id is .Some(id) { head.present_int32(2, id) }
+    if header.app is .Some(app) { head.present_uint32(3, app) }
+    head.present_fixed64(10, header.source_job)
+    if header.target_job is .Some(job) { head.present_fixed64(11, job) }
+    if header.job_name.len() > 0 {
+        head.string(12, header.job_name)
+        head.uint32(32, 1)
+    }
+    let out: Vec<u8> = []
+    out.push_u32_le(kind | PROTOBUF)
+    out.push_u32_le(head.len().to_u32())
+    out.push_bytes(head.view_of())
+    out.push_bytes(body)
+    out
+}
+
+/// `None` for the few messages that are not protobufs, and for broken ones.
+pub fn decode(bytes: [u8]) -> Option<Packet> {
+    if bytes.len() < 8 { return .None }
+    let kind = std.bytes.load_u32_le(bytes, 0)
+    let size = std.bytes.load_u32_le(bytes, 4).to_u64()
+    if kind & PROTOBUF == 0 || size > bytes.len() - 8 { return .None }
+    let header = read_header(bytes[8..8 + size]) ?? return .None
+    .Some(Packet { kind: kind ^ PROTOBUF, header, body: bytes[8 + size..].to_vec() })
+}
+
+priv fn read_header(data: [u8]) -> Header fails { proto.Error } {
+    let out = Header {}
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            1 => { out.steam_id = .Some(reader.fixed64(data, field)?) },
+            2 => { out.session_id = .Some(reader.int32(data, field)?) },
+            11 => { out.target_job = .Some(reader.fixed64(data, field)?) },
+            13 => { out.result = reader.int32(data, field)? },
+            _ => (),
+        }
+    }
+    out
+}
+
+/// A batch that makes no sense. The connection cannot be trusted after it.
+@derive(Copy)
+pub struct Broken { priv depth: u64 }
+
+/// Adds the messages of a frame to `out`. A batch can hold further batches.
+pub fn unpack(frame: [u8], mut out: std.VecDeque<Packet>, depth: u64 = 0) fails { Broken } {
+    let .Some(packet) = decode(frame) else { return }
+    if packet.kind != MULTI {
+        out.push_back(packet)
+        return
+    }
+    if depth > 8 { fail Broken { depth } }
+    let messages = read_batch(packet.body) catch { proto.Error { .. } => fail Broken { depth } }
+    if messages.0 > 0 {
+        messages.1 = std.compress.gzip.decompress(messages.1, LARGEST_BATCH) catch { _ => fail Broken { depth } }
+    }
+    let at: u64 = 0
+    while at < messages.1.len() {
+        if messages.1.len() - at < 4 { fail Broken { depth } }
+        let size = std.bytes.load_u32_le(messages.1, at).to_u64()
+        at += 4
+        if size > messages.1.len() - at { fail Broken { depth } }
+        unpack(messages.1.view_of()[at..at + size], mut out, depth + 1)?
+        at += size
+    }
+}
+
+/// The size after unpacking, or 0 if it is not packed, and the messages.
+priv fn read_batch(data: [u8]) -> (u64, Vec<u8>) fails { proto.Error } {
+    let size: u64 = 0
+    let body: Vec<u8> = []
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            1 => { size = reader.uint32(data, field)?.to_u64() },
+            2 => { body = reader.bytes(data, field)? },
+            _ => (),
+        }
+    }
+    (size, body)
+}
