@@ -1,0 +1,330 @@
+/// A Socket.IO client for the services that talk to each other.
+///
+/// Reconnects forever. Messages sent while disconnected wait for the connection, as in the
+/// JavaScript client. One thread runs `Client.run`, and any thread may send.
+namespace common.socket_client
+
+priv const CONNECT_MS: u64 = 20_000
+priv const RETRY_MS: u64 = 1_000
+priv const RETRY_AT_MOST_MS: u64 = 5_000
+priv const READ_BYTES: u64 = 16_384
+priv const SOCKET: std.sys.Token = std.sys.Token { raw: 1 }
+
+pub enum Incoming {
+    Connected,
+    /// A connection attempt failed.
+    Failed { error: str },
+    Disconnected { reason: str },
+    Event { name: str, args: Vec<std.json.Value> },
+}
+
+pub enum RequestError {
+    /// No answer in time, which includes a service that is not connected.
+    TimedOut,
+    /// The service answered with an error.
+    Refused { reason: str },
+}
+
+impl std.Show for RequestError {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .TimedOut => s.push("timed out"),
+            .Refused { reason } => s.push(reason),
+        }
+    }
+}
+
+priv linear struct Outgoing {
+    /// The event name followed by its arguments, as JSON.
+    content: str,
+    answer: Option<Waiting>,
+}
+
+priv linear struct Waiting { until: u64, sink: std.sync.Sink<Vec<std.json.Value>> }
+
+pub struct Client {
+    priv host: str,
+    priv port: u16,
+    priv outbox: std.sync.Channel<Outgoing>,
+    priv waker: common.web.Waker,
+    priv connected: std.sync.Atomic<bool>,
+    priv stopped: std.sync.Atomic<bool>,
+}
+
+/// Connects once `Client.run` runs.
+pub fn Client.new(host: str, port: u16) -> Client {
+    Client {
+        host: host.clone(),
+        port,
+        outbox: std.sync.Channel.unbounded<Outgoing>(),
+        waker: common.web.Waker.new(),
+        connected: std.sync.Atomic.new<bool>(false),
+        stopped: std.sync.Atomic.new<bool>(false),
+    }
+}
+
+pub fn Client.release(move client: Client) {
+    let Client { outbox, waker, .. } = move client
+    outbox.close_drain { move item => item.drop() }
+    waker.release()
+}
+
+pub fn Client.is_connected(client: Client) -> bool { client.connected.load(.Acquire) }
+
+/// Makes `Client.run` return.
+pub fn Client.stop(client: Client) {
+    client.stopped.store(true, .Release)
+    client.waker.wake()
+}
+
+pub fn Client.emit(client: Client, name: str, args: [std.json.Value]) {
+    client.push(Outgoing { content: common.sockets.event_content(name, args), answer: .None })
+}
+
+/// Waits for everything the service answers with, without looking for an error. `None` if it did
+/// not answer in time.
+pub fn Client.ask(client: Client, name: str, args: [std.json.Value], within_ms: u64) -> Option<Vec<std.json.Value>>
+    needs { std.sys.Clock }
+{
+    let answers = std.sync.Channel.new<Vec<std.json.Value>>(1)
+    let until = std.sys.Clock.now() + within_ms * 1_000_000
+    client.push(Outgoing {
+        content: common.sockets.event_content(name, args),
+        answer: .Some(Waiting { until, sink: answers.sink() }),
+    })
+    let answer = answers.recv_timeout(within_ms * 1_000_000).ok()
+    answers.release()
+    answer
+}
+
+/// Asks a service that answers with `(error, result)`.
+pub fn Client.request(client: Client, name: str, args: [std.json.Value], within_ms: u64) -> std.json.Value
+    needs { std.sys.Clock } fails { RequestError }
+{
+    let .Some(answer) = client.ask(name, args, within_ms) else { fail .TimedOut }
+    if answer.len() > 0 && !answer[0].is_null() {
+        fail .Refused { reason: answer[0].as_str() ?? answer[0].encode() }
+    }
+    if answer.len() > 1 { answer[1].clone() } else { .Null }
+}
+
+priv fn Client.push(client: Client, move message: Outgoing) {
+    match move client.outbox.try_send(move message) {
+        .Ok(_) => client.waker.wake(),
+        .Err(.Full { item }) | .Err(.Closed { item }) => item.drop(),
+    }
+}
+
+priv fn Outgoing.drop(move item: Outgoing) {
+    let Outgoing { answer, .. } = move item
+    if move answer is .Some(waiting) { waiting.drop() }
+}
+
+priv fn Waiting.drop(move waiting: Waiting) {
+    let Waiting { sink, .. } = move waiting
+    sink.release()
+}
+
+/// Keeps the connection open and passes on what arrives, until `Client.stop`.
+pub fn Client.run(client: Client, on: (move Incoming) -> ())
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.tasks.Tasks }
+{
+    let retry_ms = RETRY_MS
+    while !client.stopped.load(.Acquire) {
+        let ended = try client.session(on)
+        let reason = if ended is .Err(error) { error.reason } else { "io client disconnect" }
+        if client.connected.swap(false, .AcqRel) {
+            retry_ms = RETRY_MS
+            on(.Disconnected { reason })
+        } else {
+            on(.Failed { error: reason })
+        }
+        if client.stopped.load(.Acquire) { return }
+        std.tasks.sleep(std.time.millis(retry_ms.to_i64())) ?? ()
+        retry_ms = std.num.min(retry_ms * 2, RETRY_AT_MOST_MS)
+    }
+}
+
+priv struct Lost { reason: str }
+
+priv fn lost(reason: str) -> Lost { Lost { reason: reason.clone() } }
+
+priv struct Session {
+    poller: std.sys.Poller,
+    socket: http.WsClient,
+    /// The server pings, so silence for this long means that the connection is dead.
+    silence_ns: u64,
+    heard: u64,
+    joined: bool = false,
+    watches_write: bool = false,
+    last_id: u64 = 0,
+}
+
+priv fn Client.session(client: Client, on: (move Incoming) -> ())
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Lost }
+{
+    let fd = client.dial()?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.set_nonblocking(fd, true) catch { error => fail lost("$error") }
+    let nonce = [0u8; 16]
+    let bytes_of_nonce = std.sys.Random.bytes(16) ?? []
+    for at in 0..bytes_of_nonce.len() { nonce[at] = bytes_of_nonce[at] }
+    let host = "${client.host}:${client.port}"
+    let socket = http.WsClient.connect(host, "/socket.io/?EIO=4&transport=websocket", nonce, [], .None, http.WsClientConfig {}) catch { error => fail lost("$error") }
+    let session = Session {
+        poller: std.sys.Poll.open() catch { error => fail lost("$error") },
+        socket,
+        silence_ns: CONNECT_MS * 1_000_000,
+        heard: std.sys.Clock.now(),
+    }
+    defer std.sys.Poll.close(mut session.poller) ?? ()
+    let answers = Vec.new_linear<(u64, Waiting)>()
+    defer Vec.drain_with<(u64, Waiting)>(move answers) { move entry =>
+        let (_, waiting) = move entry
+        waiting.drop()
+    }
+    client.waker.attach(mut session.poller) catch { error => fail lost("$error") }
+    defer client.waker.detach()
+    std.sys.Poll.register_fd(mut session.poller, fd.borrow(), SOCKET, std.sys.Interest.of(.Readable)) catch { error => fail lost("$error") }
+
+    let ready: Vec<std.sys.PollEvent> = []
+    let bytes = std.bytes.Bytes.new()
+    let events: Vec<http.WsEvent> = []
+    while !client.stopped.load(.Acquire) {
+        if session.joined { client.send_queued(mut session, mut answers) }
+        session.flush(fd)?
+        let now = std.sys.Clock.now()
+        if now >= session.heard + session.silence_ns { fail lost("ping timeout") }
+        let _ = std.sys.Poll.wait(mut session.poller, mut ready, .Some(session.heard + session.silence_ns - now)) catch { error => fail lost("$error") }
+        let readable = false
+        for event in ready { if event.token == SOCKET && (event.readable || event.hangup) { readable = true } }
+        if !readable { continue }
+        bytes.clear()
+        let count = std.sys.Net.recv_upto(fd, mut bytes, READ_BYTES) catch {
+            error => { if error.kind is .WouldBlock || error.is_interrupted() { continue }; fail lost("transport error") },
+        }
+        if count == 0 { fail lost("transport close") }
+        session.heard = std.sys.Clock.now()
+        events.clear()
+        let received = try session.socket.receive(bytes.view_of(), mut events)
+        while session.socket.has_pending_reply() { let _ = session.socket.encode_next_reply(mask()) }
+        for event in events {
+            match event {
+                .Message(.Text(text)) => client.receive(mut session, text, mut answers, on)?,
+                .Closed(_) => fail lost("transport close"),
+                .Opened { .. } | .Message(_) | .Ping(_) | .Pong(_) => (),
+            }
+        }
+        if received is .Err(error) { fail lost("$error") }
+    }
+    session.socket.send_text("41", mask()) ?? ()
+    session.flush(fd) ?? ()
+}
+
+priv fn mask() -> [u8; 4] needs { std.sys.Random } {
+    let bytes = std.sys.Random.bytes(4) ?? [1, 2, 3, 4]
+    [bytes[0], bytes[1], bytes[2], bytes[3]]
+}
+
+priv fn Client.dial(client: Client) -> std.os.Fd needs { std.sys.Net, std.sys.Dns } fails { Lost } {
+    let hosts = std.sys.Dns.resolve(client.host) catch { error => fail lost("$error") }
+    let addresses = std.sys.SocketAddr.from_dns(hosts, client.port) ?? []
+    let reason = "no address for ${client.host}"
+    for address in addresses {
+        match move (try std.sys.Net.connect(address, .Some(std.os.Timespec { sec: (CONNECT_MS / 1000).to_i64(), nsec: 0 }))) {
+            .Ok(fd) => return move fd,
+            .Err(error) => { reason = "$error" },
+        }
+    }
+    fail lost(reason)
+}
+
+priv fn Session.flush(mut session: Session, fd: std.os.Fd) needs { std.sys.Net, std.sys.Poll } fails { Lost } {
+    while session.socket.has_tx() {
+        match (try std.sys.Net.send_vectored2(fd, session.socket.tx_view(), "")) {
+            .Ok(count) => session.socket.consume_tx(count),
+            .Err(error) => {
+                if error.kind is .WouldBlock { break }
+                if !error.is_interrupted() { fail lost("transport error") }
+            },
+        }
+    }
+    let blocked = session.socket.has_tx()
+    if blocked != session.watches_write {
+        session.watches_write = blocked
+        let interest = std.sys.Interest.of(.Readable)
+        std.sys.Poll.modify_fd(mut session.poller, fd.borrow(), SOCKET, if blocked { interest.with(.Writable) } else { interest }) ?? ()
+    }
+}
+
+priv fn Client.send_queued(client: Client, mut session: Session, mut answers: Vec<(u64, Waiting)>)
+    needs { std.sys.Clock, std.sys.Random }
+{
+    let now = std.sys.Clock.now()
+    while client.outbox.try_recv() is .Ok(item) {
+        let Outgoing { content, answer } = move item
+        if move answer is .Some(waiting) {
+            // Given up while it waited for the connection.
+            if waiting.until <= now { waiting.drop(); continue }
+            session.last_id += 1
+            answers.push_linear((session.last_id, move waiting))
+            session.socket.send_text("42${session.last_id}$content", mask()) ?? ()
+        } else {
+            session.socket.send_text("42$content", mask()) ?? ()
+        }
+    }
+}
+
+priv fn Client.receive(client: Client, mut session: Session, text: str, mut answers: Vec<(u64, Waiting)>, on: (move Incoming) -> ())
+    needs { std.sys.Clock, std.sys.Random } fails { Lost }
+{
+    if text == "2" {
+        session.socket.send_text("3", mask()) ?? ()
+    } else if text.starts_with("0") {
+        let settings = std.json.Value.parse(text[1..]) catch { _ => fail lost("parse error") }
+        session.silence_ns = (millis(settings, "pingInterval")? + millis(settings, "pingTimeout")?) * 1_000_000
+        session.socket.send_text("40", mask()) ?? ()
+    } else if text.starts_with("40") {
+        session.joined = true
+        client.connected.store(true, .Release)
+        on(.Connected)
+    } else if text.starts_with("44") {
+        let answer = std.json.Value.parse(text[2..]) ?? .Null
+        let message = if answer.get_view("message") is .Some(message) { message.as_str() ?? "" } else { "" }
+        fail lost(message)
+    } else if text.starts_with("42") {
+        let (_, args) = split_id(text[2..]) ?? return
+        let name = args.remove(0) ?? return
+        if move name is .Str { value } { on(.Event { name: value, args }) }
+    } else if text.starts_with("43") {
+        let (id, args) = split_id(text[2..]) ?? return
+        let now = std.sys.Clock.now()
+        let before = std.mem.replace<Vec<(u64, Waiting)>>(mut answers, Vec.new_linear<(u64, Waiting)>())
+        Vec.drain_with<(u64, Waiting)>(move before) { move entry =>
+            let (own, waiting) = move entry
+            if id == .Some(own) {
+                let _ = waiting.sink.try_send(args.clone())
+                waiting.drop()
+            } else if waiting.until <= now {
+                waiting.drop()
+            } else {
+                answers.push_linear((own, move waiting))
+            }
+        }
+    } else if text.starts_with("41") || text.starts_with("1") {
+        fail lost(if text.starts_with("41") { "io server disconnect" } else { "transport close" })
+    }
+}
+
+priv fn millis(settings: std.json.Value, key: str) -> u64 fails { Lost } {
+    let .Some(value) = settings.get_view(key) else { fail lost("parse error") }
+    value.as_u64() ?? fail lost("parse error")
+}
+
+/// Splits `12["name",1]` into the ID and the content.
+pub fn split_id(text: str) -> Option<(Option<u64>, Vec<std.json.Value>)> {
+    let start = text.find("[") ?? return .None
+    let id: Option<u64> = if start == 0 { .None } else { .Some(std.num.parse_u64(text[0..start]) ?? return .None) }
+    let content = std.json.Value.parse(text[start..]) ?? return .None
+    if move content is .List { items } { .Some((id, Vec<std.json.Value> { items })) } else { .None }
+}

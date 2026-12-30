@@ -1,0 +1,15 @@
+namespace common.sockets
+
+test "half of an emoji does not break a message" {
+    // JavaScript sends this when a text was cut in the middle of a character.
+    let (id, args) = common.socket_client.split_id(r#"7["say","a\ud83d","ok"]"#) ?? (.None, [])
+    assert id == .Some(7)
+    assert args.len() == 3
+    assert args[2].as_str() == .Some("ok")
+}
+
+test "reads the ID and the content of a packet" {
+    assert (common.socket_client.split_id(r#"["a",1]"#) ?? (.Some(1), [])).0 == .None
+    assert common.socket_client.split_id("/other,1[]") is .None
+    assert common.socket_client.split_id("12") is .None
+}

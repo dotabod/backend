@@ -1,0 +1,282 @@
+/// Sets up and removes the subscriptions of one user.
+namespace twitch_events
+
+priv const REPLICA_LAG_MS: i64 = 1_000
+priv const REVOKE_AFTER_MS: u64 = 3_000
+
+pub fn account_query(id: str, columns: str) -> Vec<(str, str)> {
+    [("select", columns.clone()), ("providerAccountId", "eq.$id"), ("provider", "eq.twitch")]
+}
+
+pub fn has_all(app: App, id: str) -> bool {
+    app.known.with { mut known =>
+        for kind in 0..REQUIRED { if !known.has(id, kind) { return false } }
+        true
+    }
+}
+
+/// Creates the subscriptions a channel is missing. Returns whether all critical ones exist.
+pub fn init_subscriptions(app: App, id: str) -> bool needs { common.Work } {
+    // A full channel needs neither a bot lookup nor a moderator check. This is the usual case when
+    // replaying the subscription list after a restart.
+    if has_all(app, id) { return true }
+    let banned = app.twitch.bot_is_banned()
+    let (existed, needs_chat) = app.known.with { mut known => (known.users.contains_str(id), !known.has(id, CHAT)) }
+    let banned_here = false
+    // The moderator check runs whenever chat is missing, so that Twitch authorizes chat when the
+    // broadcaster lacks channel:bot, and so that a ban in this channel is caught here instead of as a
+    // 403 that would revoke the user.
+    if needs_chat && !banned && ensure_moderator(app, id) {
+        banned_here = true
+        record_channel_ban(app, id)
+    }
+    let missing: Vec<u64> = app.known.with { mut known =>
+        [kind for kind in 0..REQUIRED if !known.has(id, kind) && !(kind == CHAT && (banned || banned_here))]
+    }
+    if missing.len() == 0 { return true }
+    let critical_failed: u64 = 0
+    let critical_done: u64 = 0
+    let failed: u64 = 0
+    let done: u64 = 0
+    for kind in missing {
+        let critical = kind < CRITICAL
+        if subscribe_with_retry(app, id, kind, critical) {
+            done += 1
+            if critical { critical_done += 1 }
+        } else {
+            failed += 1
+            if critical { critical_failed += 1 }
+        }
+    }
+    if existed {
+        common.log.info("[TWITCHEVENTS] Fixed missing subscriptions", common.json.object([
+            ("criticalFailed", critical_failed.json()), ("criticalFixed", critical_done.json()), ("failed", failed.json()), ("fixed", done.json()), ("providerAccountId", id.json()),
+        ]))
+    } else {
+        common.log.info("[TWITCHEVENTS] Initial subscription setup", common.json.object([
+            ("botBannedInChannel", banned_here.json()), ("criticalFailed", critical_failed.json()), ("criticalSuccess", critical_done.json()),
+            ("failed", failed.json()), ("providerAccountId", id.json()), ("success", done.json()), ("total", (failed + done).json()),
+        ]))
+    }
+    critical_failed == 0
+}
+
+priv fn subscribe_with_retry(app: App, id: str, kind: u64, critical: bool) -> bool needs { common.Work } {
+    let about = [("providerAccountId", id.json()), ("type", TYPES[kind].json())]
+    if app.conduit.len() == 0 {
+        common.log.error("[TWITCHEVENTS] Missing conduit ID for subscription", common.json.object(about))
+        return false
+    }
+    let attempts: u64 = if critical { 3 } else { 1 }
+    let message = "Unknown error"
+    let expected = false
+    for attempt in 1..=attempts {
+        let numbered = common.json.object([("attempt", attempt.json()), about[0].clone(), about[1].clone()])
+        match subscribe(app, app.conduit, id, kind, attempt > 1) {
+            .Ok(success) => {
+                if success {
+                    if attempt > 1 { common.log.info("[TWITCHEVENTS] Subscription succeeded after retry", numbered) }
+                    return true
+                }
+                message = "Unknown error"
+                common.log.warn("[TWITCHEVENTS] genericSubscribe returned false", numbered)
+            },
+            .Err(error) => {
+                message = "$error"
+                expected = error is .MissingAuthorization { .. }
+                if !critical || !(message.contains("Rate limit") || message.contains("network")) { break }
+                if attempt < attempts { std.tasks.sleep(std.time.millis(1000 * attempt.to_i64())) ?? break }
+            },
+        }
+    }
+    let fields = common.json.object([("error", message.json()), about[0].clone(), about[1].clone()])
+    if !critical {
+        common.log.warn("[TWITCHEVENTS] Failed to create non-critical subscription", fields)
+    } else if expected {
+        common.log.info("[TWITCHEVENTS] Failed to create critical subscription after retries", fields)
+    } else {
+        common.log.error("[TWITCHEVENTS] Failed to create critical subscription after retries", fields)
+    }
+    false
+}
+
+/// Makes the bot a moderator. Returns true if it is banned in the channel.
+priv fn ensure_moderator(app: App, id: str) -> bool needs { common.Work } {
+    let bot = app.twitch.bot_id()
+    if bot.len() == 0 || app.twitch.client_id().len() == 0 {
+        common.log.warn("[TWITCHEVENTS] Missing bot ID or client ID, cannot check moderator status", common.json.object([("broadcasterId", id.json()), ("hasBotId", (bot.len() > 0).json())]))
+        return false
+    }
+    try {
+        // Reconnecting can grant new scopes while the old token is still cached.
+        app.twitch.reload(id)?
+        common.log.info("[TWITCHEVENTS] Adding bot as moderator", common.json.object([("broadcasterId", id.json())]))
+        app.twitch.add_moderator(id, bot)?
+    } catch {
+        error => {
+            let message = error.message()
+            if message.contains("user is already a mod") { return false }
+            if message.contains("user is banned") {
+                common.log.warn("[TWITCHEVENTS] Bot is banned in channel, cannot add as moderator", common.json.object([("broadcasterId", id.json())]))
+                return true
+            }
+            common.log.error("[TWITCHEVENTS] Error ensuring bot is moderator", common.json.object([("broadcasterId", id.json()), ("error", "$error".json())]))
+        },
+    }
+    false
+}
+
+/// Whether the bot is already turned off for `reason`.
+priv fn is_disabled_for(app: App, user_id: str, reason: common.disable.Reason) -> bool needs { common.Work } fails { common.database.Error } {
+    for setting in app.db.select("settings", [("select", "value,disable_reason"), ("userId", "eq.$user_id"), ("key", "eq.commandDisable")])? {
+        if common.json.is_true(setting, "value") && common.json.text(setting, "disable_reason") == reason.name() { return true }
+    }
+    false
+}
+
+priv fn record_channel_ban(app: App, id: str) needs { common.Work } {
+    try {
+        let .Some(account) = app.db.first("accounts", account_query(id, "userId"))? else { return }
+        let user_id = common.json.text(account, "userId")
+        if user_id.len() == 0 || is_disabled_for(app, user_id, .BotBanned)? { return }
+        let metadata = common.json.object([("additional_info", "Bot is banned in broadcaster chat".json()), ("ban_detected_at", common.time.now_iso().json())])
+        let _ = common.disable.disable(app.db, user_id, .BotBanned, metadata)
+    } catch {
+        error => common.log.warn("[TWITCHEVENTS] Failed to record BOT_BANNED disable reason", common.json.object([("error", "$error".json()), ("providerAccountId", id.json())])),
+    }
+}
+
+/// Updates a user's profile and, with `resubscribe`, creates what is missing. Fails if a critical
+/// subscription could not be created.
+pub fn handle_new_user(app: App, id: str, resubscribe: bool) -> Result<(), Failure> needs { common.Work } {
+    let about = common.json.object([("providerAccountId", id.json())])
+    common.log.info("[TWITCHEVENTS] New user, let's get their info", about)
+    if id.len() == 0 {
+        common.log.warn("[TWITCHEVENTS] handleNewUser called without providerAccountId", .Null)
+        return .Ok(())
+    }
+    match update_profile(app, id) {
+        .Ok(banned) => if banned { return .Ok(()) },
+        .Err(error) => common.log.error("[TWITCHEVENTS] handleNewUser: profile update failed", common.json.object([("error", error), ("providerAccountId", id.json())])),
+    }
+    if resubscribe && !init_subscriptions(app, id) {
+        return .Err(failure("[TWITCHEVENTS] initUserSubscriptions: critical subscription failed for $id"))
+    }
+    .Ok(())
+}
+
+/// Returns whether the user is banned from Dotabod, or what went wrong.
+priv fn update_profile(app: App, id: str) -> Result<bool, std.json.Value> needs { common.Work } {
+    try {
+        let user_id = find_user(app, id)?
+        if user_id.len() > 0 && is_banned_user(app, id, user_id) { return .Ok(true) }
+        let started = app.twitch.stream_started_at(id)?
+        let profile = app.twitch.user("id", id)?
+        let changes: Vec<(str, std.json.Value)> = []
+        if profile is .Some(user) {
+            if user.display_name.len() > 0 { changes.push(("displayName", user.display_name.json())) }
+            if user.login.len() > 0 { changes.push(("name", user.login.json())) }
+        }
+        if started is .Some(at) {
+            changes.push(("stream_online", true.json()))
+            changes.push(("stream_start_date", (if common.time.parse(at) is .Some(time) { common.time.iso(time) } else { at }).json()))
+        }
+        if user_id.len() == 0 {
+            common.log.error("[TWITCHEVENTS] handleNewUser: no accounts row after retry", common.json.object([("providerAccountId", id.json())]))
+            return .Ok(false)
+        }
+        if changes.len() > 0 { let _ = app.db.update("users", [("id", "eq.$user_id")], common.json.object(changes)) ?? [] }
+        .Ok(false)
+    } catch {
+        common.database.Error { code, message, detail } => .Err(common.database.Error { code, message, detail }.json()),
+        error => .Err("$error".json()),
+    }
+}
+
+/// The ID of the user, or an empty text. Asks twice, because a new row may not have reached the
+/// replica yet.
+priv fn find_user(app: App, id: str) -> str needs { common.Work } fails { common.database.Error } {
+    let query = account_query(id, "userId")
+    if (try app.db.single("accounts", query)) is .Ok(row) {
+        let user_id = common.json.text(row, "userId")
+        if user_id.len() > 0 { return user_id }
+    }
+    std.tasks.sleep(std.time.millis(REPLICA_LAG_MS)) ?? ()
+    common.json.text(app.db.single("accounts", query)?, "userId")
+}
+
+priv fn is_banned_user(app: App, id: str, user_id: str) -> bool needs { common.Work } {
+    let about = [("providerAccountId", id.json()), ("userId", user_id.json())]
+    let row = app.db.single("users", [("select", "banned_at"), ("id", "eq.$user_id")]) catch {
+        error => {
+            common.log.error("[TWITCHEVENTS] handleNewUser: ban check failed", common.json.object([("error", error.json()), about[0].clone(), about[1].clone()]))
+            return false
+        },
+    }
+    if common.json.text(row, "banned_at").len() == 0 { return false }
+    common.log.info("[TWITCHEVENTS] handleNewUser: skipping banned user", common.json.object(about))
+    true
+}
+
+/// Deletes all subscriptions of a user.
+pub fn stop_subscriptions(app: App, id: str) needs { common.Work } {
+    let owned = app.known.with { mut known =>
+        let _ = known.conflicts.remove(id)
+        known.users.lookup(id) ?? []
+    }
+    if owned.len() == 0 { return }
+    std.tasks.for_n_unordered(owned.len(), 11, { at =>
+        if (try app.twitch.delete_subscription(owned[at].id)) is .Err(error) {
+            common.log.info("[TWITCHEVENTS] could not delete subscription", common.json.object([("error", "$error".json()), ("id", owned[at].id.json())]))
+        }
+    })
+    app.known.with { mut known => let _ = known.users.remove(id) }
+}
+
+/// Removes a user who took away our permission, three seconds after the last call for them. Twitch
+/// sends one message for each subscription.
+pub fn revoke(app: App, id: str) needs { std.sys.Clock, std.sys.Stdio } {
+    if id == app.twitch.bot_id() {
+        common.log.info("Bot was revoked by Twitch in events!", .Null)
+        app.twitch.set_bot_banned(true)
+    }
+    let timer = app.pool.after(REVOKE_AFTER_MS, .Revoke { id: id.clone() })
+    let before = app.revokes.with { mut revokes =>
+        let before = revokes.lookup(id)
+        revokes.insert(id.clone(), timer)
+        before
+    }
+    if before is .Some(old) { app.pool.cancel(old) }
+}
+
+pub fn execute_revoke(app: App, id: str) needs { common.Work } {
+    common.log.info("$id revoke executing after debounce", .Null)
+    app.revokes.with { mut revokes => let _ = revokes.remove(id) }
+    stop_subscriptions(app, id)
+    let changes = common.json.object([("requires_refresh", true.json()), ("updated_at", common.time.now_iso().json())])
+    let _ = app.db.update("accounts", [("provider", "eq.twitch"), ("providerAccountId", "eq.$id")], changes) ?? []
+    disable_channel(app, id)
+}
+
+/// Keeps the user's steam_accounts rows. Twitch also revokes on routine events such as a password
+/// change, and deleting them lost the MMR and leaderboard rank. requires_refresh already blocks the
+/// account.
+priv fn disable_channel(app: App, id: str) needs { common.Work } {
+    let about = common.json.object([("twitchId", id.json())])
+    let .Ok(account) = try app.db.single("accounts", account_query(id, "userId")) else {
+        return common.log.info("twitch-events Failed to find user", about)
+    }
+    let user_id = common.json.text(account, "userId")
+    let .Ok(settings) = try app.db.select("settings", [("select", "key,value"), ("userId", "eq.$user_id")]) else {
+        return common.log.info("twitch-events Failed to find settings", about)
+    }
+    for setting in settings {
+        if common.json.text(setting, "key") == "commandDisable" && common.json.is_true(setting, "value") {
+            common.log.info("twitch-events User already disabled", about)
+            return
+        }
+    }
+    common.log.info("twitch-events Disabling user", about)
+    let metadata = common.json.object([("additional_info", "User revoked app permissions on Twitch".json()), ("requires_reauth", true.json())])
+    let _ = common.disable.disable(app.db, user_id, .TokenRevoked, metadata)
+}

@@ -1,0 +1,310 @@
+/// The one websocket that Twitch sends events through. Port of `event-sub-socket.ts` and
+/// `conduit-setup.ts`.
+///
+/// Several live sockets once kept reconnecting side by side until Twitch blocked the bot. So each
+/// initialization gets a new `instance`, each connection a new `counter`, and only the newest pair may
+/// reconnect or change the shared state.
+namespace twitch_chat
+
+priv const RATE_LIMITED_MS: u64 = 30_000
+priv const BACKOFF_MS: u64 = 100
+priv const MAX_BACKOFF: u64 = 10
+priv const CONDUIT_NS: u64 = 15_000_000_000
+priv const CHECK_NS: u64 = 1_000_000_000
+priv const WATCHDOG_MS: i64 = 30_000
+priv const OUTAGE_NS: u64 = 60_000_000_000
+
+pub struct EventSub {
+    priv instance: u64 = 0,
+    priv counter: u64 = 0,
+    priv conduit: str = "",
+    priv backoff: u64 = 0,
+    priv reconnects: bool = true,
+    /// How long Twitch may stay silent, in seconds.
+    priv silence_s: u64 = 10,
+    /// When it has been silent for too long. `None` until the first message.
+    priv silent_at: Option<u64> = .None,
+}
+
+priv fn is_current(app: App, instance: u64, counter: u64) -> bool {
+    app.eventsub.with { mut held => held.instance == instance && held.counter == counter }
+}
+
+/// Connects to Twitch unless that is done or in progress. Runs whenever the link to twitch-events comes
+/// up, so that EventSub recovers by itself.
+pub fn initialize(app: App, reason: str) needs { common.Work } {
+    if app.initializing.swap(true, .AcqRel) { return }
+    defer app.initializing.store(false, .Release)
+    if app.listening.load(.Acquire) { return }
+    common.log.info("[TWITCHCHAT] Ensuring EventSub is initialized", common.json.object([("reason", reason.json())]))
+    let conduit = ask_conduit(app, false) catch {
+        error => {
+            common.log.error("Exception when initializing socket", common.json.object([("error", "$error".json())]))
+            return
+        },
+    }
+    common.log.info("[TWITCHCHAT] Using conduit ID from twitch-events service", common.json.object([("conduitId", common.twitch.shorten(conduit).json())]))
+    let instance = app.eventsub.with { mut held =>
+        held = EventSub { instance: held.instance + 1, counter: 1, conduit: conduit.clone() }
+        held.instance
+    }
+    app.state.with { mut state => state.revocations.clear() }
+    app.pool.start(.Listen { instance, counter: 1, url: app.eventsub_url.clone() })
+}
+
+priv struct NoConduit { reason: str }
+impl std.Show for NoConduit { fn show(x: Self, mut s: str) { s.push(x.reason) } }
+
+/// Asks twitch-events, which owns the conduit.
+priv fn ask_conduit(app: App, refresh: bool) -> str needs { std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { NoConduit } {
+    // Answers that came too late for an earlier question.
+    while app.conduits.try_recv() is .Ok(_) {}
+    let options = common.json.object([("forceRefresh", refresh.json())])
+    common.log.info("[TWITCHCHAT] Requesting conduit data", options)
+    app.events.emit("getConduitData", [options])
+    let answer = app.conduits.recv_timeout(CONDUIT_NS).ok() ?? fail NoConduit { reason: "Timeout waiting for conduit data" }
+    let id = common.json.text(answer, "conduitId")
+    if id.len() > 0 {
+        common.log.info("[TWITCHCHAT] Received conduit ID", common.json.object([("conduitId", common.twitch.shorten(id).json())]))
+        return id
+    }
+    let problem = common.json.text(answer, "error")
+    if problem.len() == 0 { fail NoConduit { reason: "Invalid conduit data received" } }
+    common.log.error("[TWITCHCHAT] Error getting conduit ID", common.json.object([("error", problem.json())]))
+    fail NoConduit { reason: problem }
+}
+
+/// Lets the conduit deliver to a session. Gets a fresh conduit if Twitch does not accept it.
+pub fn assign_shard(app: App, session: str, first_conduit: str) needs { common.Work } {
+    let conduit = first_conduit.clone()
+    for retry in 0u64..=5u64 {
+        if app.twitch.assign_shard(session, conduit, retry) || retry == 5 { return }
+        common.log.info("[TWITCHCHAT] Shared conduit update failed, fetching fresh conduit", .Null)
+        conduit = ask_conduit(app, true) catch {
+            error => {
+                common.log.error("[TWITCHCHAT] Error updating conduit shard", common.json.object([("error", "$error".json())]))
+                let delay: u64 = 1000 << retry
+                common.log.info("[TWITCHCHAT] Retrying shard update after error in ${delay}ms, attempt ${retry + 1}", .Null)
+                std.tasks.sleep(std.time.millis(delay.to_i64())) ?? return
+                conduit.clone()
+            },
+        }
+    }
+}
+
+/// Runs one connection until it ends.
+pub fn listen(app: App, instance: u64, counter: u64, url: str)
+    needs { common.Work, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls }
+{
+    if !is_current(app, instance, counter) { return }
+    let config = http.WsDialConfig { allow_insecure: true, allow_private_ips: true }
+    let rate_limited = false
+    let code: u64 = 1006
+    let connected = try http.WsConn.connect(url, [], .None, config)
+    match move connected {
+        .Err(error) => {
+            let message = "$error"
+            if error is .Protocol(.BadUpgrade { status, .. }) {
+                message = "Unexpected server response: $status"
+                rate_limited = status == 429
+            }
+            if is_current(app, instance, counter) {
+                common.log.error("[EVENTSUB] WebSocket error", common.json.object([("counter", counter.json()), ("message", message.json()), ("rateLimited", rate_limited.json()), ("type", "error".json())]))
+            }
+        },
+        .Ok(socket) => {
+            app.eventsub.with { mut held => if held.instance == instance { held.backoff = 0 } }
+            common.log.info("[EVENTSUB] WebSocket open", common.json.object([("counter", counter.json()), ("url", app.eventsub_url.json())]))
+            code = receive(app, instance, counter, mut socket)
+            socket.close(http.WsClose.NoStatus, 1000)
+        },
+    }
+    on_close(app, instance, counter, code, rate_limited)
+}
+
+/// Handles messages until the connection ends, and returns the code it ended with.
+priv fn receive(app: App, instance: u64, counter: u64, mut socket: http.WsConn) -> u64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio, tls.Tls }
+{
+    while true {
+        let now = std.sys.Clock.now()
+        // Replaced by a new initialization, or told to stay down.
+        let ended = app.eventsub.with { mut held => held.instance != instance || !held.reconnects }
+        if ended { return 1005 }
+        let event = socket.next_event(now + CHECK_NS) catch {
+            http.WsConnError.Transport(.Timeout) => continue,
+            // A connection that broke has no close code of its own.
+            http.WsConnError.Transport(_) | http.WsConnError.Protocol(_) => return 1006,
+        }
+        let .Some(got) = event else { return 1006 }
+        match got {
+            .Message(.Text(text)) => on_text(app, instance, counter, text),
+            .Closed(.Clean(.Status { code, .. })) => return code.to_u64(),
+            .Closed(.Clean(.NoStatus)) => return 1005,
+            .Closed(.Abnormal) => return 1006,
+            .Opened { .. } | .Message(_) | .Ping(_) | .Pong(_) => (),
+        }
+    }
+    1006
+}
+
+/// Any message proves that the connection works. A stale close must not leave the flag wrong while
+/// events still arrive.
+priv fn heard(app: App, keepalive_s: u64) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    app.eventsub.with { mut held =>
+        if keepalive_s > 0 { held.silence_s = keepalive_s + 1 }
+        held.silent_at = .Some(now + held.silence_s * 1_000_000_000)
+    }
+    app.listening.store(true, .Release)
+}
+
+priv fn on_text(app: App, instance: u64, counter: u64, text: str) needs { std.sys.Clock, std.sys.Stdio } {
+    let message = std.json.Value.parse(text) ?? .Null
+    let metadata = message.get("metadata") ?? .Null
+    let payload = message.get("payload") ?? .Null
+    match common.json.text(metadata, "message_type") {
+        "session_welcome" => {
+            let session = common.json.at(payload, ["session", "id"]).as_str() ?? ""
+            let keepalive = common.json.at(payload, ["session", "keepalive_timeout_seconds"]).as_u64() ?? 0
+            common.log.info("[EVENTSUB] Session welcome", common.json.object([("counter", counter.json()), ("isReconnect", false.json()), ("keepaliveSeconds", keepalive.json()), ("sessionId", session.json())]))
+            let conduit = app.eventsub.with { mut held => held.conduit.clone() }
+            common.log.info("[TWITCHCHAT] Socket connected (initial)", common.json.object([("conduitId", common.twitch.shorten(conduit).json()), ("sessionId", session.json())]))
+            app.pool.start(.AssignShard { session, conduit })
+            heard(app, keepalive)
+        },
+        "session_keepalive" => heard(app, 0),
+        "notification" => {
+            on_notification(app, payload)
+            heard(app, 0)
+        },
+        "session_reconnect" => {
+            let url = common.json.at(payload, ["session", "reconnect_url"]).as_str() ?? ""
+            common.log.info("[EVENTSUB] session_reconnect received", common.json.object([("oldCounter", counter.json()), ("reconnectUrl", url.json())]))
+            // From now on this connection is the old one, so that its close is ignored.
+            let next = app.eventsub.with { mut held => held.counter += 1; held.counter }
+            app.pool.start(.Listen { instance, counter: next, url })
+        },
+        "websocket_disconnect" => common.log.info("[EVENTSUB] Received websocket_disconnect from Twitch", common.json.object([("payload", payload)])),
+        "revocation" => {
+            common.log.info("[TWITCHEVENTS] Revocation", common.json.object([("data", message)]))
+            on_revocation(app, payload)
+        },
+        _ => common.log.warn("[EVENTSUB] Unexpected message type", common.json.object([("metadata", metadata), ("payload", payload)])),
+    }
+}
+
+/// The initialization that follows owns the recovery, so this socket stays down.
+priv fn on_silence(app: App) needs { std.sys.Clock, std.sys.Stdio } {
+    app.listening.store(false, .Release)
+    let (counter, seconds) = app.eventsub.with { mut held =>
+        held.reconnects = false
+        held.silent_at = .None
+        (held.counter, held.silence_s)
+    }
+    common.log.warn("[EVENTSUB] session_silenced — no keepalive in window", common.json.object([("counter", counter.json()), ("silenceTimeSec", seconds.json()), ("willClose", true.json())]))
+    common.log.warn("[TWITCHCHAT] session_silenced — re-initializing in 5s", .Null)
+    let _ = app.pool.after(5_000, .Initialize { reason: "session_silenced" })
+}
+
+/// Notices when Twitch goes silent. The time also counts while a reconnect waits, so a long wait ends
+/// in a new initialization.
+pub fn watch_silence(app: App) needs { std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    while true {
+        let now = std.sys.Clock.now()
+        let silent_at = app.eventsub.with { mut held => held.silent_at ?? std.u64.MAX }
+        if now >= silent_at { on_silence(app) }
+        let left = if silent_at > now { silent_at - now } else { CHECK_NS }
+        std.tasks.sleep(std.time.nanos(std.num.min(left, CHECK_NS))) ?? return
+    }
+}
+
+priv fn close_text(code: u64) -> str {
+    match code {
+        4000 => "Internal Server Error",
+        4001 => "Client sent inbound traffic",
+        4002 => "Client failed ping-pong",
+        4003 => "Connection unused",
+        4004 => "Reconnect grace time expired",
+        4005 => "Network Timeout",
+        4006 => "Network error",
+        4007 => "Invalid Reconnect",
+        _ => "Unknown",
+    }
+}
+
+priv fn on_close(app: App, instance: u64, counter: u64, code: u64, rate_limited: bool) needs { std.sys.Clock, std.sys.Stdio, std.sys.Random } {
+    let (own, current, reconnects, backoff) = app.eventsub.with { mut held =>
+        let own = held.instance == instance
+        let current = own && held.counter == counter
+        if current && held.reconnects { held.backoff = std.num.min(held.backoff + 1, MAX_BACKOFF) }
+        (own, current, held.reconnects, held.backoff)
+    }
+    if !own { return common.log.info("[EVENTSUB] Socket disposed", common.json.object([("counter", counter.json())])) }
+    let fields = common.json.object([("code", code.json()), ("counter", counter.json()), ("reason", close_text(code).json())])
+    if !current { return common.log.info("[EVENTSUB] Stale close ignored", fields) }
+    app.listening.store(false, .Release)
+    common.log.info("[TWITCHCHAT] EventSub close event surfaced", common.json.object([("code", code.json())]))
+    common.log.info("[EVENTSUB] WebSocket closed", fields)
+    if !reconnects { return common.log.warn("[EVENTSUB] Auto-reconnect disabled — staying down", common.json.object([("code", code.json())])) }
+    let delay = common.random.jitter(if rate_limited { RATE_LIMITED_MS } else { backoff * BACKOFF_MS })
+    let about = common.json.object([("backoff", backoff.json()), ("code", code.json()), ("delayMs", delay.json())])
+    if rate_limited {
+        common.log.warn("[EVENTSUB] Reconnecting after 429 (rate limited)", about)
+    } else if code == 4003 {
+        common.log.info("[EVENTSUB] Reconnecting after 4003 (connection unused)", about)
+    } else if code == 4004 {
+        // Usually this comes on the old socket after a handoff, which is ignored above.
+        common.log.warn("[EVENTSUB] 4004 on live socket — reconnect grace expired without handoff, retrying", about)
+    } else {
+        common.log.info("[EVENTSUB] Scheduling reconnect", about)
+    }
+    let next = app.eventsub.with { mut held => held.counter += 1; held.counter }
+    let _ = app.pool.after(delay, .Listen { instance, counter: next, url: app.eventsub_url.clone() })
+}
+
+/// Keeps the link to twitch-events and starts EventSub whenever it comes up.
+pub fn follow_events(app: App) needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } {
+    let down_since: Option<u64> = .None
+    let reported = false
+    app.events.run { move incoming =>
+        match move incoming {
+            .Connected => {
+                down_since = .None
+                reported = false
+                common.log.info("We alive on dotabod twitch events server!", .Null)
+                common.log.info("[TWITCHCHAT] Connected to twitch-events service", .Null)
+                app.pool.start(.Initialize { reason: "eventsSocket connect" })
+            },
+            // Every deploy of twitch-events drops the link for a few seconds. Report it once for each
+            // outage, and only if it lasts.
+            .Failed { error } => {
+                let now = std.sys.Clock.now()
+                let since = down_since ?? now
+                down_since = .Some(since)
+                let fields = common.json.object([("error", error.json())])
+                if !reported && now - since >= OUTAGE_NS {
+                    reported = true
+                    common.log.error("[TWITCHCHAT] Failed to connect to twitch-events service", fields)
+                } else {
+                    common.log.warn("[TWITCHCHAT] Failed to connect to twitch-events service", fields)
+                }
+            },
+            .Disconnected { reason } => common.log.info("[TWITCHCHAT] Disconnected from twitch-events service", common.json.object([("reason", reason.json())])),
+            .Event { name, args } => if name == "conduitData" || name == "conduitError" { let _ = app.conduits.try_send(args.get_cloned(0) ?? .Null) },
+        }
+    }
+}
+
+/// If the link drops while a conduit is being asked for, the reconnect finds that attempt still running
+/// and does nothing. This notices that EventSub is down although nobody works on it.
+pub fn watch(app: App) needs { common.Work } {
+    while true {
+        std.tasks.sleep(std.time.millis(WATCHDOG_MS)) ?? return
+        forget_old(app)
+        if app.events.is_connected() && !app.listening.load(.Acquire) && !app.initializing.load(.Acquire) {
+            common.log.warn("[TWITCHCHAT] Watchdog: twitch-events link up but EventSub down, re-initializing", .Null)
+            app.pool.start(.Initialize { reason: "watchdog" })
+        }
+    }
+}
