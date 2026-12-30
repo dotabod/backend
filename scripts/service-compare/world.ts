@@ -21,6 +21,7 @@ import { startFakes } from './fakes/index.js'
 import type { Fakes } from './fakes/index.js'
 import { BOT_STEAM_ID } from './fakes/steam.js'
 import { EXTENSION_SECRET } from './fakes/twitch.js'
+import type { Db } from './library-types.js'
 import { createRedis, MongoClient } from './packages.js'
 import type { Service, Version } from './versions.js'
 
@@ -135,6 +136,25 @@ export const closeWorldsOnExit = (): void => {
   }
 }
 
+type Redis = ReturnType<typeof createRedis>
+
+export interface World {
+  address: string
+  close: () => Promise<void>
+  fakes: Fakes
+  host: string
+  logs: () => Promise<string>
+  mongo: Db | null
+  name: string
+  redis: Redis | null
+  redisName: string
+  /** Stops the service as a new release would, and starts it again. */
+  restart: (isReady: () => Promise<boolean>) => Promise<void>
+  /** Starts the service and returns how many milliseconds it took to answer. */
+  start: (isReady: () => Promise<boolean>) => Promise<number>
+  state: () => ReturnType<typeof containerState>
+}
+
 export interface WorldOptions {
   cpus?: number
   env?: Record<string, string>
@@ -148,7 +168,7 @@ export interface WorldOptions {
  * One running service with its own network, fakes, Redis and MongoDB. The network has no way
  * out, so nothing here can reach a real server.
  */
-export const startWorld = async (options: WorldOptions) => {
+export const startWorld = async (options: WorldOptions): Promise<World> => {
   const { service, version } = options
   const prefix = `dotabod-compare-${randomBytes(4).toString('hex')}`
   const containers: string[] = []
@@ -182,7 +202,7 @@ export const startWorld = async (options: WorldOptions) => {
     await startContainer({ alias, name, network: prefix, ...container })
   }
 
-  const startRedis = async () => {
+  const startRedis = async (): Promise<Redis> => {
     // Without files, so that a stop loses everything that a real restart could lose.
     const command = ['redis-stack-server', '--save', '', '--appendonly', 'no']
     await start('redis', { command, image: 'redis/redis-stack-server:latest' })
@@ -198,7 +218,7 @@ export const startWorld = async (options: WorldOptions) => {
     return redis
   }
 
-  const startMongo = async () => {
+  const startMongo = async (): Promise<Db> => {
     await start('mongo', { image: 'mongo:8', tmpfs: ['/data/db'] })
     const mongo = new MongoClient(`mongodb://${prefix}-mongo:27017/dotabod`)
     closers.push(async () => {
@@ -256,13 +276,11 @@ export const startWorld = async (options: WorldOptions) => {
       name: serviceName,
       redis,
       redisName: `${prefix}-redis`,
-      /** Stops the service as a new release would, and starts it again. */
       restart: async (isReady: () => Promise<boolean>): Promise<void> => {
         await stopContainer(serviceName)
         await resumeContainer(serviceName)
         await waitUntilReady(isReady)
       },
-      /** Starts the service and returns how many milliseconds it took to answer. */
       start: async (isReady: () => Promise<boolean>): Promise<number> => {
         await startService()
         await waitUntilReady(isReady)
@@ -277,5 +295,3 @@ export const startWorld = async (options: WorldOptions) => {
     throw error
   }
 }
-
-export type World = Awaited<ReturnType<typeof startWorld>>

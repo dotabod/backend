@@ -34,7 +34,7 @@ Add an entry to `versions.json`. `{service}` becomes the name of the service.
 ```json
 {
   "rust": {
-    "image": "debian:trixie-slim",
+    "image": "gcr.io/distroless/cc-debian12",
     "command": ["/out/dotabod-{service}"],
     "volumes": ["my-build-volume:/out:ro"],
     "binary": "/out/dotabod-{service}"
