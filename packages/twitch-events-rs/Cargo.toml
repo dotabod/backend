@@ -1,0 +1,25 @@
+[package]
+name = "dotabod-twitch-events"
+description = "Keeps the Twitch event subscriptions of every streamer alive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+dotabod-common.workspace = true
+futures-util.workspace = true
+jiff.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+socketioxide.workspace = true
+tokio.workspace = true
+tower-http = { version = "0.6", features = ["cors"] }
+uuid = { version = "1", default-features = false }
+
+[dev-dependencies]
+reqwest.workspace = true
+
+[lints]
+workspace = true

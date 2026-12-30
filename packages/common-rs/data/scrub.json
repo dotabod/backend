@@ -1,0 +1,17 @@
+[
+  ["Failed to connect", "Failed to connect"],
+  [
+    "GET https://api.twitch.tv/users?id=1 returned 401",
+    "GET https://api.twitch.tv/users returned 401"
+  ],
+  ["see http://example.com/page#part now", "see http://example.com/page now"],
+  ["Bearer abc.def and oauth  xyz", "Bearer <redacted> and oauth <redacted>"],
+  ["redis://user:secret@host:6379 refused", "redis://<redacted>@host:6379 refused"],
+  ["mail to streamer@mail.example.com failed", "mail to <email> failed"],
+  ["user cm3x9k2p10000abcd1234efgh rejected", "user <id> rejected"],
+  ["ids 123456 and 12345", "ids <id> and 12345"],
+  ["token-with-dashes-and-1-digit", "<id>"],
+  ["averyveryverylongwordwithoutanynumbers", "averyveryverylongwordwithoutanynumbers"],
+  ["Zahl 1234567 für Größe", "Zahl <id> für Größe"],
+  ["", ""]
+]
