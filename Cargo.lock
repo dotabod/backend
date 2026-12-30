@@ -681,6 +681,7 @@ dependencies = [
 name = "dotabod-vision"
 version = "0.1.0"
 dependencies = [
+ "dotabod-common",
  "freetype-rs",
  "png",
  "realfft",
