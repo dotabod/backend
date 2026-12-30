@@ -49,6 +49,8 @@ async fn ignores_messages_from_other_channels_and_unreadable_ones() {
     let mut twitch = service.session().await;
     let mut shared = message("from another channel");
     shared["source_message_id"] = "other".into();
+    twitch.event("channel.chat.message", json!({}), shared.clone()).await;
+    shared.as_object_mut().unwrap().remove("source_message_id");
     twitch.event("channel.chat.message", json!({}), shared).await;
     twitch.event("channel.chat.message", json!({}), json!({ "message": null })).await;
     twitch.event("channel.follow", json!({}), json!({})).await;

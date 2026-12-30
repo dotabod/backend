@@ -134,7 +134,7 @@ async fn waits_after_too_many_connections() {
 /// The watchdog runs every 30 seconds, and the wait is up to 30 seconds long.
 #[tokio::test]
 async fn the_watchdog_does_not_cut_that_wait_short() {
-    let service = start_alone().await;
+    let mut service = start_alone().await;
     service.eventsub.refuse_with(429);
     service.start_events_service().await;
     sleep(scaled(75)).await;
@@ -195,6 +195,16 @@ async fn starts_as_soon_as_the_events_service_is_up() {
     service.session().await;
     // The watchdog would have taken longer.
     assert!(reachable.elapsed() < scaled(8), "{:?}", reachable.elapsed());
+}
+
+/// `logs.rs` checks what this logs.
+#[tokio::test]
+async fn outlasts_a_long_outage_of_the_events_service() {
+    let mut service = start_alone().await;
+    // Twice as long as it takes to be reported.
+    sleep(scaled(130)).await;
+    service.start_events_service().await;
+    service.session().await;
 }
 
 /// The answer can get lost while the connection to the Twitch events service comes back. Nothing

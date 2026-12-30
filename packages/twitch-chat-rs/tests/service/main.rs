@@ -4,6 +4,7 @@
 mod fake;
 
 mod channels;
+mod logs;
 mod relay;
 mod replies;
 mod session;

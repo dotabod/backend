@@ -33,7 +33,9 @@ struct Event<'a> {
     badges: Vec<Badge<'a>>,
     #[serde(borrow)]
     reply: Option<Parent<'a>>,
-    /// Set if the message was written in another channel of a shared chat.
+    /// Set if the message was written in another channel of a shared chat. Required, because
+    /// without it nobody could tell.
+    #[serde(deserialize_with = "Option::deserialize")]
     source_message_id: Option<IgnoredAny>,
 }
 

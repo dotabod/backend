@@ -18,7 +18,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use socketioxide::extract::{Data, SocketRef};
 use socketioxide::SocketIo;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
@@ -264,8 +264,8 @@ pub struct Fixture {
     pub eventsub: EventSub,
     /// Where dota connects to.
     pub address: String,
-    /// Where the Twitch events service is expected.
-    events_address: String,
+    /// Refuses connections until the Twitch events service starts, and keeps its port reserved.
+    events_port: Option<TcpSocket>,
     world: Shared,
 }
 
@@ -296,7 +296,7 @@ impl Fixture {
         connection
     }
 
-    pub async fn start_events_service(&self) {
+    pub async fn start_events_service(&mut self) {
         let (service, sockets) = SocketIo::new_svc();
         let world = Arc::clone(&self.world);
         sockets.ns("/", async move |socket: SocketRef| {
@@ -322,7 +322,8 @@ impl Fixture {
                 });
             }
         });
-        let listener = TcpListener::bind(&self.events_address).await.unwrap();
+        let port = self.events_port.take().expect("it starts only once");
+        let listener = port.listen(1024).unwrap();
         let app = Router::new().route_service("/socket.io/", service);
         tokio::spawn(async move { axum::serve(listener, app).await });
     }
@@ -334,9 +335,8 @@ pub async fn start_alone() -> Fixture {
     let web = Router::new().fallback(respond).with_state(Arc::clone(&world));
     let web = format!("http://{}", serve(web).await);
     let eventsub = EventSub::start().await;
-    let free = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let events_address = free.local_addr().unwrap().to_string();
-    drop(free);
+    let events_port = TcpSocket::new_v4().unwrap();
+    events_port.bind("127.0.0.1:0".parse().unwrap()).unwrap();
 
     let config = Config {
         client_id: "client".to_owned(),
@@ -352,18 +352,18 @@ pub async fn start_alone() -> Fixture {
     let database = Arc::new(Database::new(&web, "secret").unwrap());
     let twitch = Twitch::new(config, Arc::clone(&database)).unwrap();
     let settings = Settings {
-        events_url: &format!("ws://{events_address}"),
+        events_url: &format!("ws://{}", events_port.local_addr().unwrap()),
         eventsub_url: format!("{}/ws", eventsub.url),
         speed: SPEED,
     };
     let Service { chat, sockets, link } = Service::new(database, twitch, settings);
     let address = format!("ws://{}", serve(sockets).await);
     tokio::spawn(link.run());
-    Fixture { chat, eventsub, address, events_address, world }
+    Fixture { chat, eventsub, address, events_port: Some(events_port), world }
 }
 
 pub async fn start() -> Fixture {
-    let fixture = start_alone().await;
+    let mut fixture = start_alone().await;
     fixture.start_events_service().await;
     fixture
 }
