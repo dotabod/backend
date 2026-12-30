@@ -244,7 +244,7 @@ class Recorder:
 
         names = []
         for name in ["Zorvak", "  quartz owl  ", "nine_lives", "Dr. Fennel", "mid-or-feed",
-                     "★ Vellum ★", "|Brisket|", "Зорвак", "Ночной дозор", "José", "Jose\u0301",
+                     "★ Vellum ★", "|Brisket|", "Зорвак", "Дозорный", "José", "Jose\u0301",
                      "½ ² ٣ Ⅻ", "！？—–", "a\u00a0b", "a\tb\nc", "x", "..", "-_-", "()[]{}",
                      "漢字 かな", "👑king👑", "l'amour", "", "Il1|", "ooo", "aa", "ab", "Ab",
                      "12", "1a", "éé", "ẞß", "İi"]:
@@ -301,7 +301,7 @@ class Recorder:
         ten = [p(i) for i in range(1, 11)]
         latin = ["Zorvak", "Mellowtide", "quartz owl", "Brisket", "nine_lives", "Vellum",
                  "Captain Oat", "Dr. Fennel", "Ruzzle", "Skylark"]
-        cyrillic = ["Зорвак", "Тихий омут", "quartz owl", "Борщ", "Ночной дозор", "Пергамент",
+        cyrillic = ["Зорвак", "Тихий омут", "quartz owl", "Борщ", "Дозорный", "Пергамент",
                     "Капитан", "Dr. Fennel", "Ёжик", "Жаворонок"]
         english = ["Rank 30", "Rank 4 812", None, "Rank 111", "Rank 7", "Rank 2 499", None,
                    "Rank 988", "Rank 5000", "Rank 61"]

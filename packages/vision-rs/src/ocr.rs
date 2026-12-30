@@ -9,6 +9,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use dotabod_common::log;
+use serde_json::json;
 use tesseract::{PageSegMode, Tesseract};
 
 use crate::Image;
@@ -86,11 +88,7 @@ impl Engines {
         };
         let engine = match kept {
             Some(engine) => engine,
-            // Tesseract's warnings are dropped, as `pytesseract` drops them.
-            None => Tesseract::new(None, Some(options.language))
-                .ok()?
-                .set_variable("debug_file", "/dev/null")
-                .ok()?,
+            None => open(options.language)?,
         };
         let mut engine = engine
             .set_variable("tessedit_char_whitelist", options.whitelist)
@@ -109,6 +107,18 @@ impl Engines {
             idle.push((language, engine));
         }
     }
+}
+
+fn open(language: &str) -> Option<Tesseract> {
+    let engine = Tesseract::new(None, Some(language))
+        .inspect_err(|error| {
+            // Without this a missing model would only show as names that are never read.
+            let fields = json!({ "language": language, "error": error.to_string() });
+            log::warn("Tesseract could not be started", fields);
+        })
+        .ok()?;
+    // Its own warnings are dropped, as `pytesseract` drops them.
+    engine.set_variable("debug_file", "/dev/null").ok()
 }
 
 /// The word of a TSV row, if the row is one with text.
