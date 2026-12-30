@@ -1,0 +1,58 @@
+/// Takes packets from Dota. Port of `validate-token.ts` and `event-handler.ts`.
+namespace dota
+
+/// Whose packet it is. `Err` holds the answer for one without a usable token.
+priv fn token_of(doc: std.json.Doc) -> Result<str, PacketReply> {
+    let auth = doc.root().get("auth") ?? return .Err(.Invalid)
+    let token = auth.get("token") ?? return .Err(.Invalid)
+    if token.as_str() is .Some(text) { return if text.len() > 0 { .Ok(text) } else { .Err(.Invalid) } }
+    // Missing, null and 0 are on Node's list of blocked tokens. Other types are not.
+    .Err(if token.is_null() || token.as_f64() == .Some(0.0) { .Invalid } else { .Missing })
+}
+
+/// Handles a packet and returns the answer, or `None` if the user has to be looked up first. Then the
+/// answer follows as `Outgoing.Packet`.
+pub fn receive(app: App, conn: common.web.Conn, move json: str) -> Option<PacketReply> needs { std.sys.Clock } {
+    // Bad tokens count too, because this measures the tunnel.
+    app.health.record()
+    let token = match token_of(std.json.Doc.parse(json) ?? std.json.Doc.new()) {
+        .Ok(token) => token,
+        .Err(answer) => return .Some(answer),
+    }
+    match app.known(.Token { token: token.clone() }) {
+        .Some(.Found { token: own }) => .Some(app.accept_packet(own, move json)),
+        .Some(_) => .Some(.Invalid),
+        .None => if app.is_looking_up(token) { .Some(.Pending) } else {
+            app.start(.Base { job: .FindForPacket { conn, token, json } })
+            .None
+        },
+    }
+}
+
+/// Keeps the packet of a streamer in memory, and starts the work on what changed in it.
+pub fn App.accept_packet(app: App, token: str, move json: str) -> PacketReply needs { std.sys.Clock } {
+    app.seen(token, .Gsi)
+    let now = std.sys.Clock.now()
+    let is_dev = app.config.is_dev
+    let changed: Option<Vec<Event>> = .None
+    let view: Option<View> = .None
+    let packet = Packet.new(move json)
+    let _ = app.edit(token) { mut channel =>
+        changed = channel.session.receive(std.mem.replace<Packet>(mut packet, Packet.new("")), now, is_dev)
+        // Ignored packets need no copy.
+        if changed is .Some(_) && !channel.disabled { view = .Some(channel.view()) }
+    }
+    let .Some(events) = move changed else { return .Offline }
+    if move view is .Some(seen) { app.start(.Core { job: .Packet { view: seen, events } }) }
+    .Ok
+}
+
+/// Looks the user of a packet up, and then handles it.
+pub fn App.find_for_packet(app: App, conn: common.web.Conn, token: str, move json: str) needs { dota.Work } {
+    let reply: PacketReply = match app.look_up(.Token { token: token.clone() }) {
+        .Found { token: own } => app.accept_packet(own, move json),
+        .Blocked => .Invalid,
+        .Running => .Pending,
+    }
+    app.overlays.push(.Packet { conn, reply })
+}

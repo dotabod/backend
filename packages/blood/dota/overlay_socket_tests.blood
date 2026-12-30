@@ -1,0 +1,25 @@
+namespace dota
+
+priv fn window_of(text: str) -> Window fails { NoRecord } { read_window(std.json.Value.parse(text) ?? .Null)? }
+
+test "tells a cleared period from a missing one" {
+    assert window_of("null")?.is_empty() && window_of("{}")?.is_empty()
+    let cleared = window_of(r#"{"statsDays":null,"statsStartDate":null}"#)?
+    assert cleared.days == .Some(.None) && cleared.first_day == .Some(.None)
+    let set = window_of(r#"{"statsDays":30,"statsStartDate":"2026-08-21"}"#)?
+    assert set.days == .Some(.Some(30.0)) && set.first_day == .Some(.Some("2026-08-21"))
+}
+
+test "rejects impossible periods" {
+    for days in ["0", "366", "1.5", "\"30\""] { assert (try window_of("{\"statsDays\":$days}")) is .Err(_) }
+    for start in ["2026-02-30", "2026-2-3", "2026-08-21T00:00:00", ""] { assert (try window_of("{\"statsStartDate\":\"$start\"}")) is .Err(_) }
+    assert (try window_of("[]")) is .Err(_)
+}
+
+priv fn who(text: str) -> str { if wanted_by(std.json.Value.parse(text) ?? .Null) is .Some(who) { who.key() } else { "nobody" } }
+
+test "reads whom a socket asks for" {
+    assert who(r#"{"token":"a"}"#) == "a" && who(r#"{"client":"profile-wl","twitchId":"7"}"#) == "7"
+    // A Twitch ID opens nothing but the public record.
+    assert who(r#"{"twitchId":"7"}"#) == "nobody" && who(r#"{"token":7}"#) == "nobody" && who("null") == "nobody"
+}

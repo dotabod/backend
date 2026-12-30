@@ -3,52 +3,101 @@ namespace dota
 
 /// Many jobs wait for the same host at once.
 priv const HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 32 }
+priv const REMIND_MS: u64 = 300_000
+priv const VERIFY_MS: u64 = 120_000
 
 pub fn main() {
     provide { std.sys.Host, std.tasks.PoolTasks, tls.Unaudited, http.DnsLookup, http.Client.Reactor(HTTP) } {
-        let started = std.sys.Clock.now()
         // The environment belongs to the first thread, so everything is read here.
-        let settings = Environment {
+        let environment = Environment {
+            started: std.sys.Clock.now(),
             config: Config.from_env(),
             twitch: common.twitch.Config.from_env(),
             commands: dota.commands.Config.from_env(),
             moderator: ModeratorConfig.from_env(),
             translator: TranslatorConfig.from_env(),
-            started,
         }
         provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
-            common.service.run("dota") { => start(settings) }
+            common.service.run("dota") { => start(environment) }
         }
     }
 }
 
 priv struct Environment {
+    /// When the process began.
+    started: u64,
     config: Config,
     twitch: common.twitch.Config,
     commands: dota.commands.Config,
     moderator: ModeratorConfig,
     translator: TranslatorConfig,
-    /// When the process began.
-    started: u64,
 }
 
-priv fn start(settings: Environment) needs { dota.Work, std.sys.Process, std.sys.Fs, http.HostLookup } {
+priv fn start(environment: Environment) needs { dota.Work, std.sys.Process, std.sys.Fs, http.HostLookup } {
     common.log.info("Starting 'dota' package", .Null)
-    common.log.info("Starting on", common.json.object([("env", settings.config.environment.json())]))
-    let moderator = Moderator.new(settings.moderator.clone()) catch { error => return common.service.crash("$error") }
-    let parts = Parts {
-        config: settings.config.clone(),
-        twitch: settings.twitch.clone(),
+    common.log.info("Starting on", common.json.object([("env", environment.config.environment.json())]))
+    let moderator = Moderator.new(environment.moderator.clone()) catch { error => return common.service.crash("$error") }
+    let started = try App.new(Parts {
+        config: environment.config.clone(),
+        twitch: environment.twitch.clone(),
         moderator,
-        translator: Translator.new(settings.translator.clone()),
-        commands: dota.commands.Commands.new(settings.commands.clone()),
+        translator: Translator.new(environment.translator.clone()),
+        commands: dota.commands.Commands.new(environment.commands.clone()),
         translations: common.i18n.I18n.new(.Null),
-    }
-    let started = try App.new(move parts)
+    })
     let app = match move started {
         .Ok(app) => move app,
         .Err(error) => return common.service.crash(error.why),
     }
     defer app.release()
-    app.pool.run { move job => run_job(app, move job) }
+    let locales = Locales.new(app.config.locales)
+    if (try locales.update(app)) is .Err(error) { common.log.error("Translations setup failed", common.json.object([("error", "$error".json())])) }
+    let _ = all {
+        app.pool.run { move job => run_job(app, move job) },
+        app.store.supervise(),
+        follow_steam(app),
+        follow_chat(app),
+        follow_events(app),
+        app.send_whispers(),
+        watch(app),
+        open_port(app),
+        follow_patches(app),
+        follow_locales(app, locales),
+        report_telemetry(app, environment.started),
+        every(app, REMIND_MS, .Remind),
+        every(app, VERIFY_MS, .Verify),
+        // Whether the service itself runs is seen from outside. These tell what it cannot reach.
+        common.heartbeat.run("dota redis heartbeat", app.config.heartbeats[0], 60_000, { => status(app.store.is_ready(), "redis disconnected") }),
+        common.heartbeat.run("dota steam-socket heartbeat", app.config.heartbeats[1], 90_000, { => status(app.steam.is_connected(), "steam socket disconnected") }),
+        common.heartbeat.run("dota supabase heartbeat", app.config.heartbeats[2], 90_000, { => common.heartbeat.database_status(app.database) }),
+    }
+}
+
+priv fn status(up: bool, problem: str) -> common.heartbeat.Status { common.heartbeat.Status { up, message: if up { "connected" } else { problem.clone() } } }
+
+/// Takes requests once everything is ready that the first packet needs.
+priv fn open_port(app: App) needs { dota.Work, std.sys.Process } {
+    // The first packet could schedule a clip again or look a dead token up.
+    app.restore_clips()
+    app.load_blocked()
+    dota.commands.load_admins(app)
+    app.start(.Command { job: .CleanCooldowns })
+    let listener = common.web.listen(PORT) catch { error => return common.service.crash("$error") }
+    common.log.info("[GSI] Dota 2 GSI listening on *:$PORT", .Null)
+    let ended = try serve(app, move listener)
+    if ended is .Err(error) { common.service.crash("$error") }
+}
+
+@derive(Copy)
+priv enum Chore { Remind, Verify }
+
+/// A slow run delays the next one, so two never overlap.
+priv fn every(app: App, ms: u64, chore: Chore) needs { dota.Work } {
+    let interval = common.time.Interval.new(ms)
+    while interval.wait() {
+        match chore {
+            .Remind => app.remind_unresolved(),
+            .Verify => app.verify_matches(),
+        }
+    }
 }

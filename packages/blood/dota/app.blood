@@ -233,6 +233,8 @@ pub fn App.look_up(app: App, who: Who) -> Lookup needs { dota.Work } {
     answer
 }
 
+pub fn App.is_looking_up(app: App, key: str) -> bool { app.looking_up.with { mut running => running.contains(key) } }
+
 pub fn App.lookups_running(app: App) -> u64 { app.looking_up.with { mut running => running.len() } }
 
 priv fn App.load(app: App, who: Who) -> Lookup needs { dota.Work } {

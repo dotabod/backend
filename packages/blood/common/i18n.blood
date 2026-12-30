@@ -10,17 +10,18 @@ pub struct I18n { priv languages: Map<str, Map<str, str>> }
 
 /// `resources` maps each language to the contents of its `translation.json`.
 pub fn I18n.new(resources: std.json.Value) -> I18n {
-    let languages: Map<str, Map<str, str>> = Map.new()
-    if resources is .Object { keys, values } {
-        for at in 0..keys.len() {
-            // i18next looks for Tagalog under its newer name, "fil", so Node answers in English.
-            if keys.get(at).starts_with("tl") { continue }
-            let messages: Map<str, str> = Map.new()
-            flatten("", values.get(at), mut messages)
-            languages.insert(keys.get(at).clone(), messages)
-        }
-    }
-    I18n { languages }
+    let i18n = I18n { languages: Map.new() }
+    if resources is .Object { keys, values } { for at in 0..keys.len() { i18n.set(keys.get(at), values.get(at)) } }
+    i18n
+}
+
+/// Replaces the messages of one language.
+pub fn I18n.set(mut i18n: I18n, language: str, resources: std.json.Value) {
+    // i18next looks for Tagalog under its newer name, "fil", so Node answers in English.
+    if language.starts_with("tl") { return }
+    let messages: Map<str, str> = Map.new()
+    flatten("", resources, mut messages)
+    i18n.languages.insert(language.clone(), messages)
 }
 
 /// Returns the key itself when no language has it. `options` may hold `count` and `context`
