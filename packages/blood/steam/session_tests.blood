@@ -1,0 +1,251 @@
+/// Runs the session against the fake. Its timers are real, so each test takes a few seconds.
+namespace steam
+
+priv fn settings(fake: Fake, folder: str, production: bool) -> Settings {
+    Settings {
+        account: Account { name: "BotName|other", password: "hunter2|other", folder: folder.clone() },
+        environment: if production { .Production } else { .Other },
+        api: "http://127.0.0.1:${fake.port}",
+        api_key: "",
+        mongo_url: "",
+    }
+}
+
+/// Runs `check` next to a session, and returns what it returned and whether the session has crashed.
+priv fn with_session(fake: Fake, folder: str, production: bool, check: App -> bool) -> (bool, bool) needs { Bench, http.Client, std.sys.TlsRoots } {
+    let app = App.new(settings(fake, folder, production))
+    defer app.release()
+    scope {
+        let steam = fork { fake.run() }
+        let session = fork { keep_logged_on(app) }
+        let passed = check(app)
+        app.steam.command(.LogOff)
+        let crashed = session.join_ok()
+        // The last messages may still be on their way.
+        let _ = until { => fake.count("706") > 0 || !passed || app.steam.link() == .Down }
+        fake.stopped.store(true, .Release)
+        steam.join_ok()
+        (passed, crashed)
+    }
+}
+
+priv fn saved_file(folder: str, file: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text("$folder/$file") ?? "" }
+
+/// Compares what the service sent with what Node sent, and returns the names of those that differ.
+priv fn differences(fake: Fake, scenario: str, names: [str]) -> str {
+    let out = ""
+    for at in 0..names.len() { if fake.frames(names[at]) != fake.expected(scenario, names[at]) { out.push("${names[at]}: ${fake.frames(names[at])} ") } }
+    out
+}
+
+test "sends the bytes of Node with a saved token" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } {
+        let folder = std.r#test.TempDir.with_prefix("steam")?
+        defer folder.close()?
+        let fake = Fake.new(Script {})?
+        defer fake.release()
+        std.sys.write_text(folder.join("refresh_token"), fake.token("saved"))?
+        let (passed, crashed) = with_session(fake, folder.path(), true) { app =>
+            if !until({ => app.steam.link() == .Ready }) { return false }
+            let account = 5u64.json()
+            let answers = [
+                card(app, 5) ?? .Null, summaries(app, [account.clone(), 4_294_967_295u64.json()]),
+            ]
+            find_server(app, 1, account, 1, std.u64.MAX)
+            let server = if app.outbox.try_recv() is .Ok(.Answer { result, .. }) { result.ok() ?? std.json.Value.Null } else { std.json.Value.Null }
+            let result = match_details(app, 8_123_456_789u64.json(), std.sys.Clock.now() + 5_000_000_000)
+            let replies = common.json.list([answers[0].clone(), answers[1].clone(), server, result.ok() ?? .Null])
+            let expected = common.json.list([reply.at(1) ?? .Null for reply in common.json.items(fake.recorded.get("replies") ?? .Null)])
+            if replies.encode() != expected.encode() { return false }
+            if !until({ => fake.count("703") >= 1 }) { return false }
+            fake.order([])
+            // The heartbeats of both sessions, which come every two seconds.
+            until({ => fake.count("gc 4006") >= 2 && fake.frames("703").len() == 2 })
+        }
+        assert passed && !crashed
+        assert differences(fake, "token", ["703", "706", "815", "5410", "5514", "Authentication.GenerateAccessTokenForApp#1", "gc 4006", "gc 7534", "gc 7073", "gc 8063"]) == ""
+        assert saved_file(folder.path(), "refresh_token") == fake.token("renewed")
+        assert saved_file(folder.path(), "cell_id") == "66"
+        assert saved_file(folder.path(), "gc-health.json").starts_with("{\"gcReady\":true,\"updatedAt\":1")
+    }
+}
+
+test "sends the bytes of Node with a password, also after the token was refused" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } {
+        let folder = std.r#test.TempDir.with_prefix("steam")?
+        defer folder.close()?
+        let fake = Fake.new(Script {})?
+        defer fake.release()
+        let saved = ""
+        let (passed, crashed) = with_session(fake, folder.path(), true) { app =>
+            if !until({ => app.steam.link() == .Ready }) { return false }
+            saved = saved_file(folder.path(), "refresh_token")
+            fake.order(steam_frame(LOGGED_OFF, number_message(1, 5), 1))
+            until({ => fake.count("gc 4006") >= 2 })
+        }
+        assert passed && !crashed
+        assert saved == fake.token("saved")
+        assert saved_file(folder.path(), "machineAuthToken.botname.txt") == fake.token("machine")
+        assert fake.passwords() == ["hunter2", "hunter2"]
+        assert differences(fake, "password", ["706", "5410", "5514", "9805", "Authentication.GetPasswordRSAPublicKey#1", "Authentication.PollAuthSessionStatus#1", "gc 4006"]) == ""
+        // The encrypted password differs every time.
+        let begin = "Authentication.BeginAuthSessionViaCredentials#1"
+        let sides = [fake.frames(begin), fake.expected("password", begin)]
+        assert sides[0].len() == 2 && sides[1].len() == 2
+        for at in 0..2u64 {
+            let (sent, expected) = (sides[0][at].split(" "), sides[1][at].split(" "))
+            assert sent[0] == expected[0]
+            assert without_field(std.enc.hex_decode_vec(sent[1])?, 3) == without_field(std.enc.hex_decode_vec(expected[1])?, 3)
+        }
+    }
+}
+
+test "asks again for a Steam Guard code until it is right" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } {
+        let folder = std.r#test.TempDir.with_prefix("steam")?
+        defer folder.close()?
+        let fake = Fake.new(Script { asks_for_code: true })?
+        defer fake.release()
+        let guard = "Authentication.UpdateAuthSessionWithSteamGuardCode#1"
+        let (passed, crashed) = with_session(fake, folder.path(), true) { app =>
+            if !until({ => fake.passwords().len() == 1 }) { return false }
+            app.steam.command(.GuardCode { code: "WRONG" })
+            if !until({ => fake.count(guard) == 1 }) { return false }
+            app.steam.command(.GuardCode { code: "RIGHT" })
+            until({ => app.steam.link() == .Ready })
+        }
+        assert passed && !crashed
+        assert differences(fake, "code", [guard]) == ""
+    }
+}
+
+test "tries again while Steam is busy" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } {
+        let folder = std.r#test.TempDir.with_prefix("steam")?
+        defer folder.close()?
+        let fake = Fake.new(Script { logons: [20, 48], broken_lists: 1 })?
+        defer fake.release()
+        std.sys.write_text(folder.join("refresh_token"), fake.token("saved"))?
+        let began = std.sys.Clock.now()
+        let (passed, crashed) = with_session(fake, folder.path(), true) { app => until({ => app.steam.link() == .Ready }) }
+        assert passed && !crashed
+        assert fake.count("5514") == 3
+        // One second for the list, one and two for the logons, and one before the hello.
+        assert std.sys.Clock.now() - began >= 5_000_000_000
+    }
+}
+
+/// Refuses the first logon and returns how many there were.
+priv fn logons_after_refusal(production: bool) -> u64 needs { Bench, std.sys.TlsRoots, http.Client, std.sys.Env } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let folder = std.r#test.TempDir.with_prefix("steam")?
+    defer folder.close()?
+    let fake = Fake.new(Script { logons: [15] })?
+    defer fake.release()
+    std.sys.write_text(folder.join("refresh_token"), fake.token("saved"))?
+    let (passed, crashed) = with_session(fake, folder.path(), production) { app =>
+        if production { return until({ => app.steam.link() == .Ready }) }
+        // Longer than the first wait of production.
+        std.tasks.sleep(std.time.millis(5_500)) ?? ()
+        app.steam.link() == .Down
+    }
+    // Only a wrong password makes the saved token useless.
+    if !passed || crashed || saved_file(folder.path(), "refresh_token").len() == 0 { return 0 }
+    fake.count("5514")
+}
+
+test "production logs on again after a refusal" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } { assert logons_after_refusal(true)? == 2 }
+}
+
+test "others do not log on again after a refusal" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } { assert logons_after_refusal(false)? == 1 }
+}
+
+test "starts a new session with the coordinator after losing it" {
+    provide { Bench, std.sys.TlsRoots.Live, http.Client.Reactor(HTTP), std.sys.Env.Test } {
+        let folder = std.r#test.TempDir.with_prefix("steam")?
+        defer folder.close()?
+        let fake = Fake.new(Script {})?
+        defer fake.release()
+        std.sys.write_text(folder.join("refresh_token"), fake.token("saved"))?
+        let (passed, crashed) = with_session(fake, folder.path(), true) { app =>
+            if !until({ => app.steam.link() == .Ready }) { return false }
+            // Another game has a coordinator of its own. The second of these answers comes after its message.
+            fake.order(gc_frame(730, GC_CONNECTION_STATUS, .None, number_message(1, 1), 1))
+            if card(app, 6) is .None || card(app, 7) is .None || app.steam.link() != .Ready { return false }
+            fake.set_away(true)
+            fake.order(gc_frame(DOTA, GC_CONNECTION_STATUS, .None, number_message(1, 1), 1))
+            if !until({ => app.steam.link() == .Down }) { return false }
+            if !until({ => saved_file(folder.path(), "gc-health.json").contains("\"gcReady\":false") }) || card(app, 5) is .Some(_) { return false }
+            fake.set_away(false)
+            if !until({ => app.steam.link() == .Ready }) { return false }
+            // This card can only come from the new session.
+            card(app, 5) is .Some(_)
+        }
+        assert passed && !crashed
+        assert fake.count("5514") == 1
+        // Started, stopped and started again, all in one session with Steam. The last one is the end.
+        assert [frame.ends_with(" ") for frame in fake.frames("5410")] == [false, true, false, true]
+    }
+}
+
+/// Trusts only the authority of this test.
+priv layer OwnRoots(move pem: Vec<u8>): std.sys.TlsRoots {
+    fn system_roots() -> std.sys.RootSource fails { std.sys.IoError } { std.sys.RootSource.Pem { bytes: std.bytes.Bytes.from_vec(pem.clone()) } }
+}
+
+priv fn authority() -> Vec<u8> fails { tls.CertWriteError } {
+    tls.cert_ca_p256(tls.CertAuthority { common_name: "Test", key: [1u8; 32], serial: [1u8; 16], validity: always() })?
+}
+priv fn always() -> tls.CertValidity {
+    tls.CertValidity { not_before: std.time.Timestamp { ns: 1_600_000_000_000_000_000 }, not_after: std.time.Timestamp { ns: 2_500_000_000_000_000_000 } }
+}
+
+/// Sends one message over a new connection, and returns whether an answer came.
+priv fn gets_answer(port: u16) -> bool needs { Bench, std.sys.TlsRoots, http.Client } {
+    let poller = std.sys.Poll.open() ?? return false
+    defer std.sys.Poll.close(mut poller) ?? ()
+    match move (try Connection.open(mut poller, "127.0.0.1:$port", true, 5_000)) {
+        .Err(_) => false,
+        .Ok(connection) => {
+            connection.send(encode(LOG_ON, Header {}, []))
+            let frames: Vec<Vec<u8>> = []
+            let ready: Vec<std.sys.PollEvent> = []
+            let ended = false
+            while frames.len() == 0 && !ended {
+                connection.flush(mut poller) ?? ()
+                let _ = std.sys.Poll.wait(mut poller, mut ready, .Some(5_000_000_000)) ?? 0
+                ended = connection.receive(mut frames)
+            }
+            connection.close(mut poller)
+            frames.len() == 1
+        },
+    }
+}
+
+/// Whether the service talks to a server with a certificate for `host`.
+priv fn trusts(host: str) -> bool needs { Bench } fails { std.sys.IoError, std.Malformed, std.json.Bad, tls.CertWriteError } {
+    let root = authority()?
+    let chain = tls.cert_pem(tls.cert_leaf_p256(host, always(), root, [1u8; 32], [2u8; 32], [2u8; 16])?)
+    chain.push_bytes(tls.cert_pem(root))
+    let key = tls.p256_pkcs8_pem([2u8; 32])?
+    let fake = Fake.new(Script {})?
+    defer fake.release()
+    provide { OwnRoots(tls.cert_pem(root)), http.Client.Reactor(HTTP) } {
+        scope {
+            let steam = fork { fake.run_secure(chain, key) }
+            let answered = gets_answer(fake.port)
+            fake.stopped.store(true, .Release)
+            // Without a server, nothing would answer either.
+            assert steam.join_ok()
+            answered
+        }
+    }
+}
+
+test "talks over TLS, but only with a server that proves its name" {
+    provide { Bench } {
+        assert trusts("127.0.0.1")?
+        assert !trusts("steam.example")?
+    }
+}

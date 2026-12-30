@@ -1,0 +1,118 @@
+/// The messages that exchange a password for a token.
+namespace steam
+
+pub fn rsa_key_request(name: str) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.string(1, name)
+    w.finish()
+}
+
+pub struct RsaKey { pub modulus: str = "", pub exponent: str = "", pub timestamp: u64 = 0 }
+
+pub fn RsaKey.decode(data: [u8]) -> RsaKey fails { proto.Error } {
+    let out = RsaKey {}
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            1 => { out.modulus = reader.string(data, field)? },
+            2 => { out.exponent = reader.string(data, field)? },
+            3 => { out.timestamp = reader.uint64(data, field)? },
+            _ => (),
+        }
+    }
+    out
+}
+
+pub fn begin_auth_request(name: str, password: str, timestamp: u64, machine_id: [u8], guard: str) -> Vec<u8> {
+    let device = proto.Writer.new()
+    device.string(1, "dotabod")
+    device.int32(2, 1)
+    device.int32(3, WINDOWS_11)
+    device.uint32(4, 1)
+    device.bytes(6, machine_id)
+    let w = proto.Writer.new()
+    w.string(2, name)
+    w.string(3, password)
+    w.uint64(4, timestamp)
+    w.bool(5, true)
+    w.int32(7, 1)
+    w.string(8, "Unknown")
+    w.message(9, device.view_of())
+    w.string(10, guard)
+    w.finish()
+}
+
+pub struct AuthSession {
+    pub client_id: u64 = 0,
+    pub request_id: Vec<u8> = [],
+    pub interval_ms: u64 = 100,
+    /// How Steam Guard wants the login to be approved.
+    pub approvals: Vec<i32> = [],
+    pub steam_id: u64 = 0,
+}
+
+pub fn AuthSession.decode(data: [u8]) -> AuthSession fails { proto.Error } {
+    let out = AuthSession {}
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            1 => { out.client_id = reader.uint64(data, field)? },
+            2 => { out.request_id = reader.bytes(data, field)? },
+            3 => { out.interval_ms = std.num.min(std.num.max((reader.float(data, field)?.to_f64() * 1000.0).to_u64(), 100), 30_000) },
+            4 => out.approvals.push(first_number(reader.bytes_view(data, field)?, 0)),
+            5 => { out.steam_id = reader.uint64(data, field)? },
+            _ => (),
+        }
+    }
+    out
+}
+
+pub fn guard_code_request(client_id: u64, steam_id: u64, code: str, kind: i32) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint64(1, client_id)
+    w.present_fixed64(2, steam_id)
+    w.string(3, code)
+    w.int32(4, kind)
+    w.finish()
+}
+
+pub fn poll_auth_request(client_id: u64, request_id: [u8]) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint64(1, client_id)
+    w.bytes(2, request_id)
+    w.finish()
+}
+
+pub struct AuthStatus { pub client_id: u64 = 0, pub refresh_token: str = "", pub guard_token: str = "" }
+
+pub fn AuthStatus.decode(data: [u8]) -> AuthStatus fails { proto.Error } {
+    let out = AuthStatus {}
+    let reader = proto.Reader.new(data, LIMITS)?
+    while reader.next(data)? is .Some(field) {
+        match field.number() {
+            1 => { out.client_id = reader.uint64(data, field)? },
+            3 => { out.refresh_token = reader.string(data, field)? },
+            7 => { out.guard_token = reader.string(data, field)? },
+            _ => (),
+        }
+    }
+    out
+}
+
+pub fn access_token_request(token: str, steam_id: u64) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.string(1, token)
+    w.present_fixed64(2, steam_id)
+    w.int32(3, 1)
+    w.finish()
+}
+
+/// The text in one field, or an empty text.
+pub fn text_field(data: [u8], number: u32) -> str {
+    let out = ""
+    try {
+        let reader = proto.Reader.new(data, LIMITS)?
+        while reader.next(data)? is .Some(field) { if field.number() == number { out = reader.string(data, field)? } }
+    } catch { proto.Error { .. } => return "" }
+    out
+}

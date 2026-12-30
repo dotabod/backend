@@ -1,0 +1,140 @@
+/// Reads the two Dota messages that are passed on whole, as JSON in the shape of the Node library: every
+/// field in the order of its definition, and `null` for those that are missing.
+namespace steam.schema
+
+@derive(Copy, Eq)
+pub enum Shape { Card, Slot, Trophy, Stat, Item, Hero, Emoticon, Team, Victory, Matches, Match, Player, Tourney }
+
+@derive(Copy, Eq)
+priv enum Kind {
+    U32,
+    /// A 64-bit number, which JavaScript splits in two.
+    Long,
+    Fixed32,
+    FixedLong,
+    Bool,
+    Text,
+    Bytes,
+    /// Only enums have a default in these messages.
+    Enum { default: i32 },
+    One { shape: Shape },
+    Many { shape: Shape },
+    Numbers,
+}
+
+priv struct Field { number: u32, name: str, kind: Kind }
+
+priv fn field(number: u32, name: str, kind: Kind) -> Field { Field { number, name: name.clone(), kind } }
+
+/// From <https://github.com/SteamDatabase/Protobufs>.
+priv fn fields(shape: Shape) -> Vec<Field> {
+    match shape {
+        .Card => [
+            field(1, "account_id", .U32), field(3, "slots", .Many { shape: .Slot }), field(4, "badge_points", .U32),
+            field(5, "event_points", .U32), field(6, "event_id", .U32), field(7, "recent_battle_cup_victory", .One { shape: .Victory }),
+            field(8, "rank_tier", .U32), field(9, "leaderboard_rank", .U32), field(10, "is_plus_subscriber", .Bool),
+            field(11, "plus_original_start_date", .U32), field(12, "rank_tier_score", .U32), field(13, "previous_rank_tier", .U32),
+            field(14, "rank_tier_mmr_type", .U32), field(17, "leaderboard_rank_core", .U32), field(21, "rank_tier_peak", .U32),
+            field(23, "title", .U32), field(24, "favorite_team_packed", .Long), field(25, "lifetime_games", .U32),
+        ],
+        .Slot => [
+            field(1, "slot_id", .U32), field(2, "trophy", .One { shape: .Trophy }), field(3, "stat", .One { shape: .Stat }),
+            field(4, "item", .One { shape: .Item }), field(5, "hero", .One { shape: .Hero }),
+            field(6, "emoticon", .One { shape: .Emoticon }), field(7, "team", .One { shape: .Team }),
+        ],
+        .Trophy => [field(1, "trophy_id", .U32), field(2, "trophy_score", .U32)],
+        .Stat => [field(1, "stat_id", .Enum { default: 3 }), field(2, "stat_score", .U32)],
+        .Item => [field(1, "serialized_item", .Bytes), field(2, "item_id", .Long)],
+        .Hero => [field(1, "hero_id", .U32), field(2, "hero_wins", .U32), field(3, "hero_losses", .U32)],
+        .Emoticon => [field(1, "emoticon_id", .U32)],
+        .Team => [field(1, "team_id", .U32)],
+        .Victory => [
+            field(1, "account_id", .U32), field(2, "win_date", .U32), field(3, "valid_until", .U32), field(4, "skill_level", .U32),
+            field(5, "tournament_id", .U32), field(6, "division_id", .U32), field(7, "team_id", .U32), field(8, "streak", .U32),
+            field(9, "trophy_id", .U32),
+        ],
+        .Matches => [field(1, "matches", .Many { shape: .Match }), field(2, "last_match", .Bool)],
+        .Match => [
+            field(1, "match_id", .Long), field(2, "start_time", .Fixed32), field(3, "duration", .U32), field(4, "game_mode", .Enum { default: 0 }),
+            field(6, "players", .Many { shape: .Player }), field(7, "tourney", .One { shape: .Tourney }),
+            field(8, "match_outcome", .Enum { default: 0 }), field(9, "radiant_score", .U32), field(10, "dire_score", .U32),
+            field(11, "lobby_type", .U32),
+        ],
+        .Player => [
+            field(1, "account_id", .U32), field(2, "hero_id", .U32), field(3, "kills", .U32), field(4, "deaths", .U32),
+            field(5, "assists", .U32), field(6, "items", .Numbers), field(7, "player_slot", .U32), field(8, "pro_name", .Text),
+            field(9, "level", .U32), field(10, "team_number", .Enum { default: 0 }),
+        ],
+        .Tourney => [
+            field(1, "league_id", .U32), field(8, "series_type", .U32), field(9, "series_game", .U32),
+            field(10, "weekend_tourney_tournament_id", .U32), field(11, "weekend_tourney_season_trophy_id", .U32),
+            field(12, "weekend_tourney_division", .U32), field(13, "weekend_tourney_skill_level", .U32),
+            field(2, "radiant_team_id", .U32), field(3, "radiant_team_name", .Text), field(4, "radiant_team_logo", .FixedLong),
+            field(14, "radiant_team_logo_url", .Text), field(5, "dire_team_id", .U32), field(6, "dire_team_name", .Text),
+            field(7, "dire_team_logo", .FixedLong), field(15, "dire_team_logo_url", .Text),
+        ],
+    }
+}
+
+pub fn decode(shape: Shape, data: [u8]) -> std.json.Value fails { proto.Error } {
+    read(shape, data, proto.Reader.new(data, proto.Options {})?)?
+}
+
+priv fn read(shape: Shape, data: [u8], start: proto.Reader) -> std.json.Value fails { proto.Error } {
+    let reader = start
+    let known = fields(shape)
+    let single: Vec<std.json.Value> = []
+    let lists: Vec<Vec<std.json.Value>> = []
+    for at in 0..known.len() {
+        single.push(if known[at].kind is .Enum { default } { std.json.Value.from_i64(default.to_i64()) } else { .Null })
+        lists.push([])
+    }
+    while reader.next(data)? is .Some(found) {
+        let at: u64 = 0
+        while at < known.len() && known[at].number != found.number() { at += 1 }
+        if at == known.len() { continue }
+        match known[at].kind {
+            .Many { shape: inner } => lists[at].push(read(inner, data, reader.child(data, found)?)?),
+            .Numbers => {
+                let numbers: Vec<u32> = []
+                reader.read_repeated_uint32(data, found, mut numbers)?
+                for number in numbers { lists[at].push(number.to_u64().json()) }
+            },
+            kind => { single[at] = read_one(kind, data, reader, found)? },
+        }
+    }
+    let out = std.json.object()
+    for at in 0..known.len() {
+        let is_list = known[at].kind is .Many { .. } | .Numbers
+        out.push(known[at].name, if is_list { common.json.list(lists[at]) } else { single[at].clone() })
+    }
+    out.finish()
+}
+
+priv fn read_one(kind: Kind, data: [u8], reader: proto.Reader, found: proto.Field) -> std.json.Value fails { proto.Error } {
+    match kind {
+        .U32 => reader.uint32(data, found)?.to_u64().json(),
+        .Fixed32 => reader.fixed32(data, found)?.to_u64().json(),
+        .Long => long(reader.uint64(data, found)?),
+        .FixedLong => long(reader.fixed64(data, found)?),
+        .Bool => reader.bool(data, found)?.json(),
+        .Text => reader.string(data, found)?.json(),
+        .Bytes => byte_buffer(reader.bytes_view(data, found)?),
+        .Enum { .. } => reader.enum_i32(data, found)?.to_i64().json(),
+        .One { shape } => read(shape, data, reader.child(data, found)?)?,
+        .Many { .. } | .Numbers => .Null,
+    }
+}
+
+/// How the `long` package shows a 64-bit number.
+pub fn long(value: u64) -> std.json.Value {
+    common.json.object([("low", value.to_u32().to_i32().to_i64().json()), ("high", (value >> 32).to_u32().to_i32().to_i64().json()), ("unsigned", true.json())])
+}
+
+/// How the `bytebuffer` package shows bytes. `$binary` is how `common.bson` marks them.
+priv fn byte_buffer(bytes: [u8]) -> std.json.Value {
+    common.json.object([
+        ("buffer", common.bson.binary(bytes)), ("offset", 0u64.json()), ("markedOffset", (-1i64).json()), ("limit", bytes.len().json()),
+        ("littleEndian", true.json()), ("noAssert", false.json()),
+    ])
+}

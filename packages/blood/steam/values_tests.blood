@@ -1,0 +1,58 @@
+namespace steam
+
+priv fn parsed(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+
+test "knows what is truthy in JavaScript" {
+    for text in ["null", "0", "0.0", "false", r#""""#] { assert !is_truthy(parsed(text)) }
+    for text in ["1", r#""0""#, "true", "[]", "{}"] { assert is_truthy(parsed(text)) }
+}
+
+test "reads only real accounts" {
+    // Numbers above 31 bits come back from the database as doubles.
+    assert account_id(parsed("4294967295.0")) == .Some(4_294_967_295)
+    assert account_id(parsed("7")) == .Some(7)
+    for text in ["0", "-1", "1.5", "4294967296", "null", r#""7""#] { assert account_id(parsed(text)) is .None }
+}
+
+test "replies with what JSON.stringify writes" {
+    let files: Vec<Vec<u8>> = []
+    let out = ""
+    write_reply(mut out, parsed(r#"{"at":{"$date":1798623566700},"id":{"$oid":"0123456789abcdef01234567"},"part":0.25,"none":null,"list":[true,{"raw":{"$binary":"AP8H"}},{"raw":{"$binary":""}}]}"#), mut files)
+    assert out == r#"{"at":"2026-12-30T09:39:26.700Z","id":"0123456789abcdef01234567","part":0.25,"none":null,"list":[true,{"raw":{"_placeholder":true,"num":0}},{"raw":{"_placeholder":true,"num":1}}]}"#
+    assert files.len() == 2 && files[0] == [0, 255, 7]
+}
+
+test "turns saved bytes into text" {
+    let saved = from_database(parsed(r#"{"at":{"$date":5},"items":[{"buffer":{"$binary":"AP8H"},"limit":3}]}"#))
+    assert saved.encode() == r#"{"at":{"$date":5},"items":[{"buffer":"AP8H","limit":3}]}"#
+}
+
+test "replaces and adds fields" {
+    let changed = with_fields(parsed(r#"{"a":1,"b":2}"#), [("b", parsed("3")), ("c", parsed("4"))])
+    assert changed.encode() == r#"{"a":1,"b":3,"c":4}"#
+    assert with_fields(.Null, [("a", parsed("1"))]).encode() == r#"{"a":1}"#
+}
+
+test "forgets after ten minutes" {
+    let recent = Recent.new<str>()
+    recent.insert(42, "card", 0)
+    assert recent.get(42, KEEP_NS - 1) == .Some("card")
+    assert recent.remove_expired(KEEP_NS - 1) == 0
+    assert recent.get(42, KEEP_NS) is .None
+    assert recent.remove_expired(KEEP_NS) == 1
+    assert recent.len() == 0
+}
+
+test "removes the oldest first" {
+    let recent = Recent.new<u64>()
+    recent.insert(42, 1, 0)
+    recent.insert(43, 2, 1)
+    // Replacing an entry makes it the newest.
+    recent.insert(42, 3, 2)
+    recent.insert(44, 4, 3)
+    assert recent.enforce_capacity(2) == 1
+    assert recent.get(42, 3) == .Some(3)
+    assert recent.get(43, 3) is .None
+    assert recent.remove_expired(KEEP_NS + 2) == 1
+    assert recent.len() == 1
+}
