@@ -19,6 +19,9 @@ pub struct Game {
     pub sharing_told: Vec<(u32, u64)> = [],
     /// The last medal sent to the overlay.
     pub medal: Option<MedalRequest> = .None,
+    /// The overlay needs the medal again. `App.update_blocker` sends it, so that it goes out once even
+    /// if the match begins in the same packet.
+    pub medal_wanted: bool = false,
     /// What the overlay hides. The outer `None` means that it was not told yet, the inner one that
     /// it hides nothing.
     pub block: Option<Option<Block>> = .None,
@@ -78,6 +81,7 @@ pub fn Game.reset(mut game: Game) -> Vec<common.work.Timer> {
         linking: game.linking,
         sharing_told: game.sharing_told.clone(),
         medal: game.medal,
+        medal_wanted: game.medal_wanted,
         closed_match: game.closed_match.clone(),
         lobby_checked: game.lobby_checked.clone(),
         lobby_retry_at: game.lobby_retry_at,

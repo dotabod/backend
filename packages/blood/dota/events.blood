@@ -79,10 +79,14 @@ pub fn App.handle_new_events(app: App, tick: Tick, reading: Reading) needs { std
         let _ = app.edit(tick.streamer.token) { mut channel => places = select_new(mut channel.game.seen_events, events) }
         for place in places { if events.at(place) is .Some(event) { found.push(event.to_value()) } }
     }
+    // OpenAI checks each line of chat, and a later answer must not change their order.
+    let chat: Vec<Event> = []
     for event in found {
-        app.dispatch(tick, Event { name: "event:${common.json.text(event, "event_type")}", data: event.clone() })
+        let one = Event { name: "event:${common.json.text(event, "event_type")}", data: event.clone() }
+        if one.name == "event:chat_message" { chat.push(one) } else { app.dispatch(tick, [one]) }
         app.log_unknown(event)
     }
+    if chat.len() > 0 { app.dispatch(tick, chat) }
 }
 
 /// New kinds of events appear with patches.

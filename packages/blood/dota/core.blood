@@ -4,8 +4,8 @@ namespace dota
 pub enum CoreJob {
     /// A packet of a live stream, with what changed in it. See `App.act_on_packet`.
     Packet { view: View, events: Vec<Event> },
-    /// A change or game event that has a handler.
-    Handle { tick: Tick, event: Event },
+    /// Changes or game events that have a handler, in this order.
+    Handle { tick: Tick, events: Vec<Event> },
     /// Says something later, such as a kill streak that may still grow.
     Say { token: str, gate: Gate, text: str },
     ThankForRunes { token: str, value: f64 },
@@ -28,7 +28,7 @@ pub enum CoreJob {
 pub fn run_core_job(app: App, move job: CoreJob) needs { dota.Work } {
     match move job {
         .Packet { view, events } => app.act_on_packet(move view, events),
-        .Handle { tick, event } => app.handle(tick, event),
+        .Handle { tick, events } => for event in events { app.handle(tick, event) },
         .Say { token, gate, text } => if app.view(token) is .Some(view) { app.say(view.streamer, gate, text) },
         .ThankForRunes { token, value } => app.thank_for_runes(token, value),
         .CheckSmoke { token } => app.check_smoke(token),

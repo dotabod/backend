@@ -14,16 +14,14 @@ pub fn App.link_account(app: App, mut streamer: Streamer, reading: Reading) -> b
     let steam_id = (long_id - FIRST_STEAM_ID).to_u32()
     let now = std.sys.Clock.now()
     if streamer.account(steam_id) is .Some(account) {
-        let sends_medal = false
         let _ = app.edit(streamer.token) { mut channel =>
             channel.streamer.steam_id = .Some(steam_id)
             channel.streamer.mmr = account.mmr
-            sends_medal = channel.game.multi_account is .Some(_) || channel.game.medal_is_due(steam_id, account.mmr, now)
+            if channel.game.multi_account is .Some(_) || channel.game.medal_is_due(steam_id, account.mmr, now) { channel.game.medal_wanted = true }
             channel.game.multi_account = .None
         }
         streamer.steam_id = .Some(steam_id)
         streamer.mmr = account.mmr
-        if sends_medal { app.send_medal(streamer.token) }
         return true
     }
     let may_ask = false
