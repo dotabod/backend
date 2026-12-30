@@ -30,8 +30,6 @@ def load_python(work):
     os.chdir(work)
     sys.path[:0] = [str(package), str(HERE)]
     os.environ["LOG_LEVEL"] = "CRITICAL"
-    # Production is ARM, where OpenCV has no IPP. On x86, IPP reads some badges differently.
-    os.environ["OPENCV_IPP"] = "disabled"
     # What `process_media` sets for every request.
     for name in ("ADD_BORDER", "APPLY_BLUR", "EXTRACT_RANK_BANNERS", "OCR_RANKS",
                  "EXTRACT_PLAYERS"):
@@ -462,6 +460,8 @@ def check(fresh):
 
 def main():
     checking = sys.argv[1:] == ["--check"]
+    # Production is ARM, where OpenCV has no IPP. On x86, IPP reads some badges differently.
+    os.environ["OPENCV_IPP"] = "disabled"
     with tempfile.TemporaryDirectory(prefix="port-cases-") as directory:
         work = Path(directory)
         python = load_python(work)
