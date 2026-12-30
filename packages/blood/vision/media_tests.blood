@@ -1,0 +1,31 @@
+namespace vision
+
+fn whole(value: std.json.Value, key: str) -> u64 { vision.pyjson.get(value, key).as_u64() ?? 0 }
+
+/// The values come from `data/record_media.py`.
+fn check_media() needs { std.sys.Fs, vision.media.Media, std.test.Asserts } {
+    let recorded = std.json.Value.parse(std.sys.Fs.read_text("vision/data/media.json") ?? "") ?? std.json.Value.Null
+    let .Some(video) = vision.media.Video.open("vision/data/clip.mp4") else {
+        std.test.assert_msg(false, "cannot open the clip")
+        return
+    }
+    std.test.assert_msg(video.fps() == 30.0, "fps ${video.fps()}")
+    std.test.assert_msg(video.frame_count() == 120, "frames ${video.frame_count()}")
+    for read in common.json.items(vision.pyjson.get(recorded, "reads")) {
+        let index = whole(read, "index")
+        if index > 0 { video.seek(index.to_i64()) }
+        let .Some(frame) = video.read() else {
+            std.test.assert_msg(false, "no frame $index")
+            continue
+        }
+        let large = vision.media.resize(move frame, 1920, 1080)
+        std.test.assert_msg(std.hash.crc32(large.data).to_u64() == whole(read, "resized"), "pixels of frame $index")
+        let jpeg = vision.media.jpeg(large) ?? []
+        std.test.assert_msg(std.hash.crc32(jpeg).to_u64() == whole(read, "jpeg"), "JPEG of frame $index")
+    }
+    video.close()
+}
+
+test "decodes, resizes and encodes like OpenCV" {
+    provide { std.sys.Host, vision.media.Media } { check_media() }
+}

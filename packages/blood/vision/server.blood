@@ -1,0 +1,673 @@
+/// The HTTP server: the routes, statuses and error pages of the Flask app. One thread owns the
+/// connections, and requests that can take long run on the pool, so that `/health` still answers.
+namespace vision.app
+
+const ALLOW: str = "OPTIONS, HEAD, GET"
+
+@derive(Copy)
+pub enum DetectKind { Strategy, InGame, Draft }
+
+pub enum Route {
+    Health,
+    Canary,
+    QueueDebug,
+    QueueStatus { request_id: str },
+    Image { name: str },
+    Detect { kind: DetectKind },
+    Stream,
+    Metrics,
+    Match { match_id: str },
+}
+
+pub enum Target {
+    Route { route: Route },
+    /// The router's own answer: an error page, a redirect or `OPTIONS`.
+    Ready { reply: common.web.Reply },
+}
+
+/// What a handler reads of a request.
+pub struct Ask {
+    pub target: Target,
+    pub path: str,
+    pub query: str,
+    /// `request.host_url` without the slash.
+    pub host: str,
+    pub key: str,
+    pub conditions: vision.conditional.Headers,
+}
+
+pub fn json_reply(status: u16, value: std.json.Value) -> common.web.Reply {
+    common.web.Reply { status, headers: [("Content-Type", "application/json")], body: vision.pyjson.body(value) }
+}
+
+fn error_json(status: u16, message: str) -> common.web.Reply {
+    json_reply(status, common.json.object([("error", common.json.string(message))]))
+}
+
+fn page(status: u16, title: str, text: str) -> common.web.Reply {
+    common.web.Reply {
+        status,
+        headers: [("Content-Type", "text/html; charset=utf-8")],
+        body: "<!doctype html>\n<html lang=en>\n<title>$title</title>\n<h1>${title_text(title)}</h1>\n<p>$text</p>\n",
+    }
+}
+
+fn title_text(title: str) -> str { title[(title.find(" ") ?? 0) + 1..].clone() }
+
+fn not_found() -> common.web.Reply {
+    page(404, "404 Not Found", "The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.")
+}
+
+fn server_error() -> common.web.Reply {
+    page(500, "500 Internal Server Error", "The server encountered an internal error and was unable to complete your request. Either the server is overloaded or there is an error in the application.")
+}
+
+fn after(path: str, prefix: str) -> Option<str> {
+    if !path.starts_with(prefix) { return .None }
+    let rest = path[prefix.len()..].clone()
+    if rest.len() == 0 || rest.contains("/") { return .None }
+    .Some(rest)
+}
+
+fn find(path: str) -> Option<Route> {
+    if path == "/health" { return .Some(.Health) }
+    if path == "/health/twitch_gql" { return .Some(.Canary) }
+    if path == "/queue/debug" { return .Some(.QueueDebug) }
+    if path == "/detect" { return .Some(.Detect { kind: .Strategy }) }
+    if path == "/detect_in_game" { return .Some(.Detect { kind: .InGame }) }
+    if path == "/detect_draft" { return .Some(.Detect { kind: .Draft }) }
+    if path == "/detect-stream" { return .Some(.Stream) }
+    if path == "/metrics" { return .Some(.Metrics) }
+    if after(path, "/queue/status/") is .Some(request_id) { return .Some(.QueueStatus { request_id }) }
+    if after(path, "/images/") is .Some(name) { return .Some(.Image { name }) }
+    if after(path, "/match/") is .Some(match_id) { return .Some(.Match { match_id }) }
+    .None
+}
+
+fn merge_slashes(path: str) -> str {
+    let out = path.clone()
+    while out.contains("//") { out = std.text.replace(out, "//", "/") }
+    out
+}
+
+/// `raw` is the path as it was sent. Werkzeug ignores extra slashes at the start, and redirects to
+/// the path without doubled ones if only that one exists.
+pub fn route(method: str, raw: str, query: str, host: str) -> Target {
+    let decoded = ""
+    std.enc.push_percent_decode_lossy(mut decoded, raw)
+    let start: u64 = 0
+    while start < decoded.len() && decoded.byte(start) == '/' { start += 1 }
+    let path = "/${decoded[start..]}"
+    if find(path) is .Some(found) {
+        if method == "GET" || method == "HEAD" { return .Route { route: found } }
+        if method == "OPTIONS" {
+            return .Ready { reply: common.web.Reply { headers: [("Content-Type", "text/html; charset=utf-8"), ("Allow", ALLOW)] } }
+        }
+        let reply = page(405, "405 Method Not Allowed", "The method is not allowed for the requested URL.")
+        reply.headers.push(("Allow", ALLOW))
+        return .Ready { reply }
+    }
+    let merged = merge_slashes(path)
+    if merged != path && find(merged) is .Some(_) {
+        let to = "$host${merge_slashes(raw)}"
+        if query.len() > 0 { to.push("?"); to.push(query) }
+        let shown = std.text.replace(to, "&", "&amp;")
+        return .Ready { reply: common.web.Reply {
+            status: 308,
+            headers: [("Content-Type", "text/html; charset=utf-8"), ("Location", to)],
+            body: "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"$shown\">$shown</a>. If not, click the link.\n",
+        } }
+    }
+    .Ready { reply: not_found() }
+}
+
+fn method_name(method: http.Method) -> str {
+    match method {
+        .Get => "GET",
+        .Head => "HEAD",
+        .Options => "OPTIONS",
+        _ => "OTHER",
+    }
+}
+
+/// Serves until the process stops.
+pub fn serve(app: App, move listener: std.os.Fd) needs { vision.app.Io } fails { std.sys.IoError } {
+    // Gunicorn keeps an idle connection for two seconds.
+    let hub = common.web.Hub.open(move listener, app.waker, common.web.Options { keep_alive_ms: 2_000 })?
+    defer hub.close_all()
+    while true {
+        if move hub.next()? is .Request { conn, request } { app.on_request(mut hub, conn, request) }
+        while app.outbox.try_recv() is .Ok(answer) {
+            let Answer { conn, reply } = move answer
+            hub.reply(conn, reply)
+            let _ = app.busy.fetch_sub(1, .AcqRel)
+        }
+    }
+}
+
+fn header(request: common.web.Request, name: str) -> Option<str> {
+    if request.header(name) is .Some(value) { .Some(value.clone()) } else { .None }
+}
+
+fn App.on_request(app: App, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request) needs { vision.app.Io } {
+    let host = "http://${request.header("Host") ?? "localhost"}"
+    let raw = request.path()
+    let query = request.query()
+    let target = route(method_name(request.method()), raw, query, host)
+    let path = ""
+    std.enc.push_percent_decode_lossy(mut path, raw)
+    let conditions = vision.conditional.Headers {
+        range: header(request, "Range"),
+        if_range: header(request, "If-Range"),
+        if_modified_since: header(request, "If-Modified-Since"),
+        if_none_match: header(request, "If-None-Match"),
+        if_match: header(request, "If-Match"),
+    }
+    let ask = Ask { target, path, query, host, key: request.header("X-API-Key") ?? "", conditions }
+    // What needs no work is answered here, however busy the pool is.
+    if app.is_initialized() {
+        if app.quick(ask) is .Some(reply) { return hub.reply(conn, reply) }
+    }
+    let _ = app.busy.fetch_add(1, .AcqRel)
+    app.requests.start(.Request { conn, ask })
+}
+
+fn needs_key(route: Route) -> bool { !(route is .Health || route is .Canary) }
+
+fn App.quick(app: App, ask: Ask) -> Option<common.web.Reply> needs { std.sys.Clock, std.sys.Stdio } {
+    match ask.target {
+        .Ready { reply } => .Some(reply.clone()),
+        .Route { route } => {
+            if route is .Health {
+                return .Some(json_reply(200, common.json.object([("status", common.json.string("ok")), ("service", common.json.string("dota-hero-detection-api"))])))
+            }
+            if needs_key(route) && !app.config.run_locally && (ask.key.len() == 0 || ask.key != app.config.api_key) {
+                vision.log.warn(NAME, "Unauthorized access attempt: ${ask.path}")
+                return .Some(error_json(401, "Unauthorized. Valid API key required."))
+            }
+            .None
+        },
+    }
+}
+
+/// Answers a request. The first one prepares the service.
+pub fn App.handle(app: App, ask: Ask) -> common.web.Reply needs { vision.app.Io } {
+    if !app.is_initialized() {
+        vision.log.info(NAME, "Initializing app before first request...")
+        let _ = app.initialize()
+    }
+    if app.quick(ask) is .Some(reply) { return move reply }
+    let .Route { route } = ask.target else { return not_found() }
+    match route {
+        .Health => not_found(),
+        .Canary => app.canary(),
+        .QueueDebug => app.queue_debug(ask),
+        .QueueStatus { request_id } => app.queue_state(ask, request_id),
+        .Image { name } => app.image(name, ask.conditions),
+        .Detect { kind } => app.detect(ask, kind),
+        .Stream => app.detect_stream(ask),
+        .Metrics => app.metrics(),
+        .Match { match_id } => app.match_route(ask, match_id),
+    }
+}
+
+fn canary_failed(reason: str) -> common.web.Reply {
+    json_reply(503, common.json.object([("status", common.json.string("fail")), ("reason", common.json.string(reason))]))
+}
+
+fn App.canary(app: App) -> common.web.Reply needs { vision.app.Io } {
+    let slug = app.config.canary.clone()
+    if slug.len() == 0 {
+        return json_reply(200, common.json.object([("status", common.json.string("skipped")), ("reason", common.json.string("no canary configured"))]))
+    }
+    match try vision.clips.details(app.config.clips, "https://clips.twitch.tv/$slug", 2) {
+        .Ok(clip) => {
+            if clip.download_url.len() == 0 { return canary_failed("no download_url") }
+            json_reply(200, common.json.object([("status", common.json.string("ok")), ("broadcaster", clip.broadcaster), ("quality", clip.quality)]))
+        },
+        .Err(error) => {
+            // The endpoint is open to all, so the reason stays in the log.
+            vision.log.error(NAME, "[TwitchCanary] the canary clip failed", "$slug: ${error.message}")
+            canary_failed("twitch_gql_error")
+        },
+    }
+}
+
+/// A column as an f-string writes it.
+fn python_text(row: std.json.Value, key: str) -> str { vision.pyjson.get(row, key).as_str() ?? "None" }
+
+fn App.queue_debug(app: App, ask: Ask) -> common.web.Reply needs { vision.app.Io } {
+    let (counts, recent) = match move (try app.db.overview()) {
+        .Ok(found) => move found,
+        .Err(error) => {
+            let message = "$error"
+            vision.log.error(NAME, "Error in debug endpoint", message)
+            return json_reply(500, common.json.object([("error", common.json.string(message)), ("trace", common.json.string(message))]))
+        },
+    }
+    for at in 0..recent.len() {
+        let again = "http://localhost:5000/detect?clip_id=${python_text(recent[at], "clip_id")}&force=true&match_id=${python_text(recent[at], "match_id")}"
+        vision.pyjson.set(mut recent[at], "force_process_again", common.json.string(again))
+    }
+    let alive = app.worker_names()
+    let status = if app.worker_running() { "running" } else { "not running" }
+    if vision.args.flag(vision.args.query(ask.query, "restart"), false) && !app.worker_running() {
+        app.start_workers()
+        status = "restarted"
+    }
+    if vision.args.flag(vision.args.query(ask.query, "reset_stuck"), false) {
+        let count = app.reset_stuck()
+        status = "$status, reset $count stuck requests"
+    }
+    let names = alive.map { name => common.json.string(name) }
+    json_reply(200, common.json.object([
+        ("worker_status", common.json.string(status)),
+        ("num_workers", common.json.number(app.config.workers)),
+        ("alive_threads", common.json.list(names)),
+        ("app_initialized", common.json.boolean(app.is_initialized())),
+        ("queue_status", common.json.list(counts)),
+        ("recent_requests", common.json.list(recent)),
+    ]))
+}
+
+fn App.queue_state(app: App, ask: Ask, request_id: str) -> common.web.Reply needs { vision.app.Io } {
+    let .Some(row) = app.db.queue_status(request_id) else { return error_json(404, "Request not found") }
+    let out = std.json.object()
+    out.push("request_id", common.json.string(request_id))
+    for key in ["clip_id", "status", "position", "created_at", "started_at", "completed_at", "estimated_wait_seconds", "estimated_completion_time"] {
+        out.push(key, vision.pyjson.get(row, key))
+    }
+    let status = common.json.text(row, "status")
+    if status == "completed" || status == "failed" {
+        out.push("result_id", vision.pyjson.get(row, "result_id"))
+        let result_id = common.json.text(row, "result_id")
+        if status == "completed" && result_id.len() > 0 && common.json.text(row, "request_type") == "clip" {
+            if app.db.clip_result(result_id) is .Some(result) {
+                fill_host(mut result, ask.host)
+                out.push("result", result)
+            }
+        }
+    }
+    json_reply(200, out.finish())
+}
+
+/// The name in a header value, quoted if it is not a token.
+fn header_name(name: str) -> str {
+    let plain = true
+    for at in 0..name.len() {
+        let byte = name.byte(at)
+        let letter = (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') || (byte >= '0' && byte <= '9')
+        if !letter && byte != '.' && byte != '-' && byte != '_' { plain = false }
+    }
+    if plain { name.clone() } else { "\"${std.text.replace(std.text.replace(name, "\\", "\\\\"), "\"", "\\\"")}\"" }
+}
+
+fn printable(name: str) -> bool {
+    for at in 0..name.len() {
+        let byte = name.byte(at)
+        if byte < ' ' || byte > '~' { return false }
+    }
+    true
+}
+
+fn no_image(name: str) -> common.web.Reply needs { std.sys.Clock, std.sys.Stdio } {
+    vision.log.warn(NAME, "Image not found or is not a file: $name")
+    error_json(404, "Image not found")
+}
+
+fn App.image(app: App, name: str, conditions: vision.conditional.Headers) -> common.web.Reply needs { vision.app.Io } {
+    if name.contains("/") || name.contains("\\") || name.contains("..") {
+        vision.log.warn(NAME, "Attempted path traversal with invalid characters: $name")
+        return error_json(400, "Invalid filename")
+    }
+    let dot: Option<u64> = .None
+    for at in 0..name.len() { if name.byte(at) == '.' { dot = .Some(at) } }
+    let kind = if dot is .Some(at) { name[at + 1..].clone() } else { "" }
+    let lower = std.text.ascii_lower_str(kind)
+    if lower != "jpg" && lower != "jpeg" && lower != "png" {
+        vision.log.warn(NAME, "Invalid file extension requested: $name")
+        return error_json(400, "Invalid file type")
+    }
+    let path = "${app.config.clips.temp}/frames/$name"
+    if !printable(name) { return no_image(name) }
+    let .Ok(found) = try std.sys.Fs.stat(path) else { return no_image(name) }
+    if found.kind == .Symlink {
+        vision.log.warn(NAME, "Attempted symlink attack: $name")
+        return error_json(403, "Access denied")
+    }
+    if found.kind != .File { return no_image(name) }
+    let .Ok(bytes) = try std.sys.Fs.read(path) else {
+        vision.log.error(NAME, "Error serving image", name)
+        return error_json(500, "Internal server error")
+    }
+    let size = bytes.len()
+    let tag = "${found.modified.ns}-$size"
+    let modified = std.i64.div_floor(found.modified.ns, 1_000_000_000)
+    let reply = common.web.Reply {
+        headers: [
+            ("Content-Disposition", "inline; filename=${header_name(name)}"),
+            ("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0"),
+            ("Content-Security-Policy", "default-src 'self'"),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Pragma", "no-cache"),
+            ("ETag", "\"$tag\""),
+            ("Accept-Ranges", "bytes"),
+        ],
+        bytes,
+    }
+    match vision.conditional.outcome(conditions, tag, modified, size) {
+        .NotModified => {
+            reply.status = 304
+            reply.bytes = []
+            return reply
+        },
+        .PreconditionFailed => reply.status = 412,
+        .Unsatisfiable => {
+            vision.log.error(NAME, "Error serving image", "$name: 416 Requested Range Not Satisfiable")
+            return error_json(500, "Internal server error")
+        },
+        .Part { from, end } => {
+            reply.status = 206
+            let part = reply.bytes[from..end].to_vec()
+            reply.bytes = part
+            reply.headers.push(("Content-Range", "bytes $from-${end - 1}/$size"))
+        },
+        .Whole => {},
+    }
+    reply.headers.push(("Content-Type", "image/$kind"))
+    reply.headers.push(("Last-Modified", vision.times.http(found.modified)))
+    reply
+}
+
+/// The parameters that the three clip routes share.
+fn App.clip_wish(app: App, ask: Ask) -> Result<ClipWish, common.web.Reply>
+    needs { std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    let query = ask.query.clone()
+    let clip_url = vision.args.query(query, "url") ?? ""
+    let clip_id = vision.args.query(query, "clip_id") ?? ""
+    let match_id = vision.args.query(query, "match_id") ?? ""
+    let use_queue = vision.args.flag(vision.args.query(query, "queue"), true)
+    if app.config.run_locally {
+        use_queue = false
+        vision.log.info(NAME, "Running locally, overriding queue parameter to process immediately")
+    }
+    if match_id.len() == 0 { return .Err(error_json(400, "Missing required parameter: match_id")) }
+    let .Some(number) = vision.args.integer(match_id) else { return .Err(error_json(400, "Invalid match_id: must be a number")) }
+    if clip_url.len() == 0 && clip_id.len() == 0 {
+        return .Err(error_json(400, "Missing required parameter: either url or clip_id must be provided"))
+    }
+    if clip_url.len() == 0 {
+        clip_url = "https://clips.twitch.tv/$clip_id"
+        vision.log.info(NAME, "Constructed clip URL from ID: $clip_url")
+    } else if clip_id.len() == 0 {
+        let .Ok(extracted) = try vision.args.clip_id(clip_url) else {
+            vision.log.error(NAME, "Exception on ${ask.path} [GET]", "Invalid IPv6 URL")
+            return .Err(server_error())
+        }
+        if extracted is .Some(found) {
+            clip_id = found.clone()
+            vision.log.info(NAME, "Extracted clip ID from URL: $clip_id")
+        } else {
+            vision.log.warn(NAME, "Could not extract clip ID from URL: $clip_url")
+            clip_id = clip_url.clone()
+        }
+    }
+    .Ok(ClipWish {
+        clip_url,
+        clip_id,
+        debug: vision.args.flag(vision.args.query(query, "debug"), false),
+        force: vision.args.flag(vision.args.query(query, "force"), false),
+        include_image: vision.args.flag(vision.args.query(query, "include_image"), true),
+        add_to_queue: use_queue,
+        match_id: .Some(number),
+        host: .Some(ask.host.clone()),
+    })
+}
+
+fn processing_error(what: str, message: str, debug: bool) -> common.web.Reply {
+    json_reply(500, common.json.object([
+        ("error", common.json.string(what)),
+        ("message", common.json.string(message)),
+        // Blood has no tracebacks.
+        ("trace", if debug { common.json.string(message) } else { std.json.Value.Null }),
+    ]))
+}
+
+fn App.detect(app: App, ask: Ask, kind: DetectKind) -> common.web.Reply needs { vision.app.Io } {
+    let wish = match move app.clip_wish(ask) {
+        .Ok(wish) => move wish,
+        .Err(reply) => return move reply,
+    }
+    if kind is .Strategy {
+        match try vision.args.url(wish.clip_url) {
+            .Ok(parsed) => {
+                if parsed.scheme.len() == 0 || parsed.netloc.len() == 0 { return error_json(400, "Invalid URL format") }
+                if !parsed.netloc.contains("twitch.tv") { vision.log.warn(NAME, "URL may not be a Twitch clip: ${wish.clip_url}") }
+            },
+            .Err(_) => return error_json(400, "URL parsing error: Invalid IPv6 URL"),
+        }
+    }
+    wish.in_game = kind is .InGame
+    wish.only_draft = kind is .Draft
+    let what = match kind {
+        .Strategy => "Error processing clip",
+        .InGame => "Error processing in-game clip",
+        .Draft => "Error processing draft clip",
+    }
+    match try app.clip_request(wish) {
+        .Ok(result) => json_reply(200, result),
+        .Err(failed) => {
+            vision.log.error(NAME, what, failed.message)
+            processing_error(what, failed.message, wish.debug)
+        },
+    }
+}
+
+fn App.detect_stream(app: App, ask: Ask) -> common.web.Reply needs { vision.app.Io } {
+    let query = ask.query.clone()
+    let username = vision.args.query(query, "username") ?? ""
+    // Python converts it before it checks anything, and fails without an answer of its own.
+    let .Some(frames) = vision.args.integer(vision.args.query(query, "frames") ?? "3") else {
+        vision.log.error(NAME, "Exception on /detect-stream [GET]", "frames is not a number")
+        return server_error()
+    }
+    let debug = vision.args.flag(vision.args.query(query, "debug"), false)
+    let use_queue = vision.args.flag(vision.args.query(query, "queue"), true)
+    if app.config.run_locally {
+        use_queue = false
+        vision.log.info(NAME, "Running locally, overriding queue parameter to process immediately")
+    }
+    if username.len() == 0 { return error_json(400, "Missing required parameter: username") }
+    // A number too large to parse is out of range too.
+    let num_frames: u64 = (try std.num.parse_u64(frames)).ok() ?? 0
+    if num_frames < 1 || num_frames > 10 { return error_json(400, "Invalid frames parameter: must be between 1 and 10") }
+    let wish = StreamWish {
+        username,
+        num_frames,
+        debug,
+        include_image: vision.args.flag(vision.args.query(query, "include_image"), false),
+        add_to_queue: use_queue,
+        host: .Some(ask.host.clone()),
+    }
+    match try app.stream_request(wish) {
+        .Ok(result) => json_reply(200, result),
+        .Err(failed) => {
+            vision.log.error(NAME, "Error processing stream", failed.message)
+            processing_error("Error processing stream", failed.message, debug)
+        },
+    }
+}
+
+/// `psutil`'s processor time, in hundredths of a second.
+fn processor_ticks() -> u64 needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text("/proc/self/stat")
+    let stat = text ?? ""
+    // The second field is the name in parentheses, which can hold spaces.
+    let name_end: u64 = 0
+    for at in 0..stat.len() { if stat.byte(at) == ')' { name_end = at } }
+    let total: u64 = 0
+    let field: u64 = 0
+    let fields = stat[name_end..].clone()
+    for part in fields.split(" ") {
+        if field == 12 || field == 13 { total += (try std.num.parse_u64(part)).ok() ?? 0 }
+        field += 1
+    }
+    total
+}
+
+/// The number on the line of `/proc/self/status` that starts with `name`.
+fn process_status(name: str) -> u64 needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text("/proc/self/status")
+    for line in (text ?? "").split("\n") {
+        if !line.starts_with(name) { continue }
+        let digits = ""
+        for at in 0..line.len() {
+            let byte = line.byte(at)
+            if byte >= '0' && byte <= '9' { digits.push_scalar(byte.to_u32()) }
+        }
+        return (try std.num.parse_u64(digits)).ok() ?? 0
+    }
+    0
+}
+
+fn App.metrics(app: App) -> common.web.Reply needs { vision.app.Io } {
+    let before = processor_ticks()
+    let started = std.sys.Clock.now()
+    std.tasks.sleep(std.time.millis(1000)) ?? ()
+    let elapsed = (std.sys.Clock.now() - started).to_f64() / 1_000_000_000.0
+    let used = (processor_ticks() - before).to_f64() / elapsed
+    json_reply(200, common.json.object([
+        ("cpu_percent", std.json.Value.from_f64(std.f64.round_ties_even(used * 10.0) / 10.0)),
+        ("memory_mb", std.json.Value.from_f64(process_status("VmRSS:").to_f64() / 1024.0)),
+        ("num_threads", common.json.number(process_status("Threads:"))),
+        ("worker_running", common.json.boolean(app.worker_running())),
+        ("app_initialized", common.json.boolean(app.is_initialized())),
+    ]))
+}
+
+/// The draft of a match as a reply: names, with heroes that wait or failed.
+fn App.draft_reply(app: App, match_id: str, status: Option<str>, heroes_status: str) -> Option<common.web.Reply>
+    needs { vision.app.Io }
+{
+    let .Some(draft) = app.db.latest_draft(match_id) else { return .None }
+    vision.pyjson.set(mut draft, "match_id", common.json.string(match_id))
+    if status is .Some(value) { vision.pyjson.set(mut draft, "status", common.json.string(value)) }
+    vision.pyjson.set(mut draft, "heroes_status", common.json.string(heroes_status))
+    .Some(json_reply(200, draft))
+}
+
+/// What the address of a clip gives in `/match`.
+priv struct Named { url: str, id: str }
+
+priv fn named(clip_url: str) -> Result<Named, common.web.Reply> {
+    match try vision.args.clip_id(clip_url) {
+        .Ok(found) => match move found {
+            .Some(id) => .Ok(Named { url: clip_url.clone(), id }),
+            .None => .Err(error_json(400, "Could not extract clip ID from URL")),
+        },
+        .Err(_) => .Err(processing_error("Error processing match", "Invalid IPv6 URL", false)),
+    }
+}
+
+fn App.match_route(app: App, ask: Ask, raw: str) -> common.web.Reply needs { vision.app.Io } {
+    let query = ask.query.clone()
+    let force = vision.args.flag(vision.args.query(query, "force"), false)
+    let clip_url = vision.args.query(query, "clip_url") ?? ""
+    let debug = vision.args.flag(vision.args.query(query, "debug"), false)
+    let include_image = vision.args.flag(vision.args.query(query, "include_image"), true)
+    let .Some(match_id) = vision.args.integer(raw) else { return error_json(400, "Invalid match_id: must be a number") }
+
+    if force && clip_url.len() > 0 {
+        let clip = match move named(clip_url) {
+            .Ok(clip) => move clip,
+            .Err(reply) => return move reply,
+        }
+        match move app.match_submit(ask, match_id, clip, true, debug, include_image) {
+            .Ok(result) => if common.json.is_true(result, "queued") { return json_reply(200, result) },
+            .Err(reply) => return move reply,
+        }
+    }
+
+    let status = app.db.match_status(match_id)
+    let failed = status is .Some(found) && found.status != "completed" && found.status != "pending" && found.status != "processing" && found.status != "draft"
+    if status is .None || (failed && clip_url.len() > 0) {
+        if clip_url.len() == 0 {
+            return json_reply(404, common.json.object([
+                ("error", common.json.string("No results found for this match ID")),
+                ("message", common.json.string("Please provide a clip_url to process")),
+            ]))
+        }
+        let clip = match move named(clip_url) {
+            .Ok(clip) => move clip,
+            .Err(reply) => return move reply,
+        }
+        return match move app.match_submit(ask, match_id, clip, failed, debug, include_image) {
+            .Ok(result) => json_reply(200, result),
+            .Err(reply) => move reply,
+        }
+    }
+    let .Some(found) = status else { return not_found() }
+
+    if found.status == "completed" {
+        let .Some(result) = app.db.match_result(match_id) else {
+            return json_reply(500, common.json.object([
+                ("error", common.json.string("Inconsistent state")),
+                ("message", common.json.string("Match is marked as completed but no result found")),
+            ]))
+        }
+        fill_host(mut result, ask.host)
+        vision.pyjson.set(mut result, "match_id", common.json.string(match_id))
+        return json_reply(200, result)
+    }
+    if found.status == "pending" || found.status == "processing" {
+        if app.draft_reply(match_id, .Some(found.status.clone()), "waiting") is .Some(reply) { return move reply }
+        return json_reply(200, common.json.object([
+            ("status", common.json.string(found.status)),
+            ("clip_id", found.clip_id),
+            ("request_id", found.request_id),
+            ("match_id", common.json.string(match_id)),
+            ("message", common.json.string("Match is currently ${found.status}")),
+        ]))
+    }
+    if found.status == "draft" {
+        if app.draft_reply(match_id, .None, "waiting") is .Some(reply) { return move reply }
+        return json_reply(404, common.json.object([
+            ("error", common.json.string("Draft result not found")),
+            ("status", common.json.string("draft")),
+            ("match_id", common.json.string(match_id)),
+        ]))
+    }
+    if app.draft_reply(match_id, .Some("failed"), "failed") is .Some(reply) { return move reply }
+    json_reply(400, common.json.object([
+        ("error", common.json.string("Previous processing failed")),
+        ("status", common.json.string("failed")),
+        ("clip_id", found.clip_id),
+        ("request_id", found.request_id),
+        ("match_id", common.json.string(match_id)),
+        ("message", common.json.string("Previous processing failed. Provide a clip_url to try again.")),
+    ]))
+}
+
+priv fn App.match_submit(app: App, ask: Ask, match_id: str, clip: Named, force: bool, debug: bool, include_image: bool)
+    -> Result<std.json.Value, common.web.Reply>
+    needs { vision.app.Io }
+{
+    let wish = ClipWish {
+        clip_url: clip.url.clone(),
+        clip_id: clip.id.clone(),
+        debug,
+        force,
+        include_image,
+        add_to_queue: true,
+        match_id: .Some(match_id.clone()),
+        host: .Some(ask.host.clone()),
+    }
+    match try app.clip_request(wish) {
+        .Ok(result) => .Ok(result),
+        .Err(failed) => {
+            vision.log.error(NAME, "Error processing match", failed.message)
+            .Err(processing_error("Error processing match", failed.message, debug))
+        },
+    }
+}

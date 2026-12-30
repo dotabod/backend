@@ -1,0 +1,51 @@
+/// The rules that need no picture: which frame to read and which reads to believe.
+namespace vision.recognition
+
+/// A frame with fewer matching colour bars than this has no roster.
+pub const MIN_COLOR_SCORE: f64 = 0.7
+
+/// Chooses the frame to read from. Python scores the frames from the last to the first, so offer
+/// them in that order, and stop when `offer` returns `true`.
+pub struct BestFrame {
+    /// Missing if no frame had a single matching bar. Python's index is -1 then.
+    pub index: Option<u64>,
+    pub score: f64,
+    pub bars: Option<ColorBars>,
+}
+
+pub fn BestFrame.new() -> BestFrame { BestFrame { index: .None, score: 0.0, bars: .None } }
+
+pub fn BestFrame.offer(mut best: BestFrame, index: u64, move bars: Option<ColorBars>) -> bool {
+    let score = if bars is .Some(found) { found.score() } else { 0.0 }
+    if score > best.score {
+        best.score = score
+        best.index = .Some(index)
+        best.bars = move bars
+        return score == 1.0
+    }
+    false
+}
+
+pub fn BestFrame.usable(best: BestFrame) -> bool { best.score >= MIN_COLOR_SCORE }
+
+pub fn is_low_confidence(hero: Hero, threshold: f64) -> bool { hero.match_score < threshold }
+
+/// Marks every slot that is still below the threshold.
+pub fn flag_low_confidence(mut heroes: Vec<Hero>, threshold: f64) {
+    for at in 0..heroes.len() {
+        if is_low_confidence(heroes[at], threshold) { heroes[at].low_confidence = true }
+    }
+}
+
+pub fn strong_slots(heroes: [Hero], threshold: f64) -> u64 {
+    let strong: u64 = 0
+    for at in 0..heroes.len() {
+        if !is_low_confidence(heroes[at], threshold) { strong += 1 }
+    }
+    strong
+}
+
+/// Whether a frame looks like a live Dota match, and not like whatever else a streamer shows.
+pub fn is_valid_hud(heroes: [Hero], threshold: f64, min_valid: u64) -> bool {
+    !heroes.is_empty() && strong_slots(heroes, threshold) >= min_valid
+}

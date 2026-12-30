@@ -1,0 +1,31 @@
+/// Log lines in the format of the Python service, so saved searches keep working.
+namespace vision.log
+
+/// `name` is the name of the Python module that logged.
+pub fn info(name: str, message: str) needs { std.sys.Clock, std.sys.Stdio } {
+    write(name, "INFO", message)
+}
+
+pub fn warn(name: str, message: str) needs { std.sys.Clock, std.sys.Stdio } {
+    write(name, "WARNING", message)
+}
+
+/// Also reports it. `message` is fixed, because errors are grouped by it.
+pub fn error(name: str, message: str, detail: str)
+    needs { std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    write(name, "ERROR", if detail.len() == 0 { message.clone() } else { "$message: $detail" })
+    let fields = if detail.len() == 0 { std.json.Value.Null } else { common.json.object([("error", common.json.string(detail))]) }
+    common.report.Reporter.report(message, fields)
+}
+
+priv fn write(name: str, level: str, message: str) needs { std.sys.Clock, std.sys.Stdio } {
+    // Nothing useful is left to do when the log itself cannot be written.
+    std.sys.Stdio.write_out(line(std.sys.Clock.wall(), name, level, message)) ?? ()
+}
+
+/// `2026-01-02 03:04:05,678 - name - LEVEL - message`.
+pub fn line(at: std.time.Timestamp, name: str, level: str, message: str) -> str {
+    let iso = common.time.iso(at)
+    "${iso[0..10]} ${iso[11..19]},${iso[20..23]} - $name - $level - $message\n"
+}

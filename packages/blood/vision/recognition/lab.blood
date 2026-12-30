@@ -1,0 +1,117 @@
+/// The round trip through CIE Lab that `COLOR_CORRECTION` applies to every loaded picture:
+/// `cv2.cvtColor` to Lab and back, with the integer tables of OpenCV.
+namespace vision.recognition
+
+priv struct LabTables {
+    /// sRGB to linear, in units of 1/2040.
+    gamma: Vec<i32>,
+    cube_root: Vec<i32>,
+    /// Y and f(Y) of each L.
+    y: Vec<i32>,
+    fy: Vec<i32>,
+    /// Linear to sRGB, from units of 1/4096.
+    inverse_gamma: Vec<i32>,
+}
+
+priv fn round_i32(x: f32) -> i32 {
+    std.f64.round_ties_even(x.to_f64()).to_i64().to_i32()
+}
+
+priv fn lab_tables() -> LabTables {
+    let gamma: Vec<i32> = []
+    let y: Vec<i32> = []
+    let fy: Vec<i32> = []
+    for i in 0..256u64 {
+        let x = (i.to_f32() / 255.0f32).to_f64()
+        let linear = if x <= 0.04045 { x / 12.92 } else { std.f64.pow((x + 0.055) / 1.055, 2.4) }
+        gamma.push(round_i32(2040.0f32 * linear.to_f32()))
+        if i <= 20 {
+            y.push(round_i32((i * 16384 * 20 * 9).to_f32() / (17u64 * 29 * 29 * 29).to_f32()))
+            fy.push(round_i32(16384.0f32 * (16.0f32 / 116.0f32 + (i * 5).to_f32() / (3u64 * 17 * 29).to_f32())))
+        } else {
+            let value = (i * 100 * 16384).to_f32() / (255u64 * 116).to_f32() + (16u64 * 16384).to_f32() / 116.0f32
+            fy.push(round_i32(value))
+            y.push(round_i32(value * value * value / (16384u64 * 16384).to_f32()))
+        }
+    }
+    let cube_root: Vec<i32> = []
+    let step = 1.0f32 / 2040.0f32
+    for i in 0..3072u64 {
+        let x = step * i.to_f32()
+        let value = if x < 216.0f32 / 24389.0f32 {
+            x * (841.0f32 / 108.0f32) + 16.0f32 / 116.0f32
+        } else {
+            cube_root_of(x)
+        }
+        cube_root.push(round_i32(32768.0f32 * value))
+    }
+    let inverse_gamma: Vec<i32> = []
+    for i in 0..4096u64 {
+        let x = i.to_f64() / 4096.0
+        let curved = if x <= 0.0031308 { x * 12.92 } else { std.f64.pow(x, 1.0 / 2.4) * 1.055 - 0.055 }
+        inverse_gamma.push(round_i32(255.0f32 * curved.to_f32()))
+    }
+    LabTables { gamma, cube_root, y, fy, inverse_gamma }
+}
+
+/// The cube root of OpenCV, which cuts off the result where the standard one rounds it. `x` is
+/// positive and normal.
+priv fn cube_root_of(x: f32) -> f32 {
+    let bits = std.f32.to_bits(x)
+    let exponent = ((bits >> 23) & 255).to_i64() - 127
+    let shift = exponent % 3
+    if shift >= 0 { shift -= 3 }
+    let third = (exponent - shift) / 3 - 1
+    // A value from 0.125 to 1 with the same cube root up to a power of two.
+    let fraction = std.f64.from_bits(((shift + 1023).to_u64() << 52) | ((bits & 8388607).to_u64() << 29))
+    let above = (((45.2548339756803022511987494 * fraction + 192.2798368355061050458134625) * fraction
+        + 119.1654824285581628956914143) * fraction + 13.43250139086239872172837314) * fraction
+        + 0.1636161226585754240958355063
+    let below = (((14.80884093219134573786480845 * fraction + 151.9714051044435648658557668) * fraction
+        + 168.5254414101568283957668343) * fraction + 33.9905941350215598754191872) * fraction + 1.0
+    let root = std.f64.to_bits(above / below)
+    std.f32.from_bits((third + 127).to_u32() << 23 | ((root & 4503599627370495) >> 29).to_u32())
+}
+
+/// `v / 2^bits`, rounded half up.
+priv fn descale(v: i32, bits: u32) -> i32 { (v + (1i32 << (bits - 1).to_i32())) >> bits.to_i32() }
+
+/// X or Z from its f value, both in units of 1/16384.
+priv fn from_cube_root(f: i32) -> i32 {
+    if f <= 3390 { f * 108 / 841 - 290 } else { f * f / 16384 * f / 16384 }
+}
+
+pub fn Image.lab_round_trip(img: Image) -> Image {
+    let t = lab_tables()
+    let data: Vec<u8> = Vec.with_capacity<u8>(img.data.len())
+    for at in 0..img.width * img.height {
+        let b = t.gamma[img.data[at * 3].to_u64()]
+        let g = t.gamma[img.data[at * 3 + 1].to_u64()]
+        let r = t.gamma[img.data[at * 3 + 2].to_u64()]
+        // To Lab, with the white point of D65.
+        let x = t.cube_root[descale(b * 778 + g * 1541 + r * 1777, 12).to_u64()]
+        let y = t.cube_root[descale(b * 296 + g * 2929 + r * 871, 12).to_u64()]
+        let z = t.cube_root[descale(b * 3575 + g * 448 + r * 73, 12).to_u64()]
+        let lightness = byte(descale(296 * y - 1336934, 15))
+        let green_red = byte(descale(500 * (x - y) + 128 * 32768, 15)).to_i32()
+        let blue_yellow = byte(descale(200 * (y - z) + 128 * 32768, 15)).to_i32()
+        // And back.
+        let luminance = t.y[lightness.to_u64()]
+        let fy = t.fy[lightness.to_u64()]
+        let fx = fy + (((5 * green_red * 53687 + 128) >> 13) - 4194)
+        let fz = fy - (((blue_yellow * 41943 + 16) >> 9) - 10484)
+        let back_x = from_cube_root(fx)
+        let back_z = from_cube_root(fz)
+        let red = descale(12615 * back_x - 6296 * luminance - 2223 * back_z, 14)
+        let green = descale(7684 * luminance - 3773 * back_x + 185 * back_z, 14)
+        let blue = descale(217 * back_x - 836 * luminance + 4715 * back_z, 14)
+        data.push(byte(t.inverse_gamma[linear_index(blue)]))
+        data.push(byte(t.inverse_gamma[linear_index(green)]))
+        data.push(byte(t.inverse_gamma[linear_index(red)]))
+    }
+    Image { width: img.width, height: img.height, data }
+}
+
+priv fn linear_index(v: i32) -> u64 {
+    if v < 0 { 0 } else if v > 4095 { 4095 } else { v.to_u64() }
+}

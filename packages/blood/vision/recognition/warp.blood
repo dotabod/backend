@@ -1,0 +1,138 @@
+/// `cv2.getPerspectiveTransform` and `cv2.warpPerspective` with linear interpolation and a black
+/// border.
+namespace vision.recognition
+
+@derive(Copy)
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+pub fn Point.new(x: f64, y: f64) -> Point { Point { x, y } }
+
+/// The 3 by 3 matrix, row by row, that takes the four corners `from` to the corners `to`.
+pub fn perspective_transform(from: [Point], to: [Point]) -> Vec<f64>
+    requires from.len() == 4 && to.len() == 4
+{
+    let a = Vec.filled(64, 0.0f64)
+    let b = Vec.filled(8, 0.0f64)
+    for i in 0..4u64 {
+        let upper = i * 8
+        let lower = (i + 4) * 8
+        a[upper] = from[i].x
+        a[upper + 1] = from[i].y
+        a[upper + 2] = 1.0
+        a[upper + 6] = 0.0 - from[i].x * to[i].x
+        a[upper + 7] = 0.0 - from[i].y * to[i].x
+        a[lower + 3] = from[i].x
+        a[lower + 4] = from[i].y
+        a[lower + 5] = 1.0
+        a[lower + 6] = 0.0 - from[i].x * to[i].y
+        a[lower + 7] = 0.0 - from[i].y * to[i].y
+        b[i] = to[i].x
+        b[i + 4] = to[i].y
+    }
+    solve8(mut a, mut b)
+    b.push(1.0)
+    b
+}
+
+/// Solves the 8 by 8 system `a x = b` by elimination with partial pivoting, leaving `x` in `b`.
+priv fn solve8(mut a: Vec<f64>, mut b: Vec<f64>) {
+    for i in 0..8u64 {
+        let pivot = i
+        for j in i + 1..8 {
+            if std.f64.abs(a[j * 8 + i]) > std.f64.abs(a[pivot * 8 + i]) { pivot = j }
+        }
+        if pivot != i {
+            for k in i..8 {
+                let held = a[i * 8 + k]
+                a[i * 8 + k] = a[pivot * 8 + k]
+                a[pivot * 8 + k] = held
+            }
+            let held = b[i]
+            b[i] = b[pivot]
+            b[pivot] = held
+        }
+        let d = -1.0 / a[i * 8 + i]
+        for j in i + 1..8 {
+            let factor = a[j * 8 + i] * d
+            for k in i + 1..8 { a[j * 8 + k] = a[j * 8 + k] + factor * a[i * 8 + k] }
+            b[j] = b[j] + factor * b[i]
+        }
+    }
+    for back in 0..8u64 {
+        let i = 7 - back
+        let sum = b[i]
+        for k in i + 1..8 { sum -= a[i * 8 + k] * b[k] }
+        b[i] = sum / a[i * 8 + i]
+    }
+}
+
+priv fn invert3(m: [f64]) -> Vec<f64> {
+    let d = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6])
+        + m[2] * (m[3] * m[7] - m[4] * m[6])
+    if d != 0.0 { d = 1.0 / d }
+    [
+        (m[4] * m[8] - m[5] * m[7]) * d,
+        (m[2] * m[7] - m[1] * m[8]) * d,
+        (m[1] * m[5] - m[2] * m[4]) * d,
+        (m[5] * m[6] - m[3] * m[8]) * d,
+        (m[0] * m[8] - m[2] * m[6]) * d,
+        (m[2] * m[3] - m[0] * m[5]) * d,
+        (m[3] * m[7] - m[4] * m[6]) * d,
+        (m[1] * m[6] - m[0] * m[7]) * d,
+        (m[0] * m[4] - m[1] * m[3]) * d,
+    ]
+}
+
+/// The picture of `width` by `height` that `matrix` maps `img` onto. `matrix` has nine values.
+pub fn Image.warp(img: Image, matrix: [f64], width: u64, height: u64) -> Image
+    requires matrix.len() == 9 && width > 0 && height > 0
+{
+    let m = invert3(matrix)
+    let data = Vec.filled(width * height * 3, 0u8)
+    // OpenCV works in blocks, and computes the start of each row of a block on its own.
+    let block_height = min_u64(16, height)
+    let block_width = min_u64(1024 / block_height, width)
+    for y in 0..height {
+        for x in 0..width {
+            let start = (x / block_width * block_width).to_f64()
+            let step = (x % block_width).to_f64()
+            let x0 = m[0] * start + m[1] * y.to_f64() + m[2]
+            let y0 = m[3] * start + m[4] * y.to_f64() + m[5]
+            let w0 = m[6] * start + m[7] * y.to_f64() + m[8]
+            let w = w0 + m[6] * step
+            if w != 0.0 { w = 32.0 / w }
+            let fx = fixed((x0 + m[0] * step) * w)
+            let fy = fixed((y0 + m[3] * step) * w)
+            sample(img, fx >> 5, fy >> 5, fx & 31, fy & 31, mut data.slice_mut((y * width + x) * 3, (y * width + x + 1) * 3))
+        }
+    }
+    Image { width, height, data }
+}
+
+priv fn fixed(value: f64) -> i64 {
+    let limited = if value < -2147483648.0 { -2147483648.0 } else if value > 2147483647.0 { 2147483647.0 } else { value }
+    std.f64.round_ties_even(limited).to_i64()
+}
+
+/// The mix of the four pixels at `(x, y)`, `ax`/32 and `ay`/32 of the way to their neighbours.
+/// Pixels outside the picture are black.
+priv fn sample(img: Image, x: i64, y: i64, ax: i64, ay: i64, mut out: [u8]) {
+    let width = img.width.to_i64()
+    let height = img.height.to_i64()
+    for c in 0..3u64 {
+        let sum: i64 = 0
+        for corner in 0..4u64 {
+            let right = (corner % 2).to_i64()
+            let below = (corner / 2).to_i64()
+            let px = x + right
+            let py = y + below
+            if px < 0 || py < 0 || px >= width || py >= height { continue }
+            let weight = (if right == 1 { ax } else { 32 - ax }) * (if below == 1 { ay } else { 32 - ay }) * 32
+            sum += img.data[(py * width + px).to_u64() * 3 + c].to_i64() * weight
+        }
+        out[c] = ((sum + 16384) >> 15).to_u8()
+    }
+}
