@@ -36,6 +36,7 @@ const QUOTE: &AsciiSet =
 pub const NOT_FOUND: &str = "Clip not found or inaccessible";
 pub const NOT_RENDERED: &str = "Clip renditions not yet available";
 
+// An ID goes into file names. It cannot leave the folder, because it can hold no slash.
 static CLIP_URL: LazyLock<Regex> =
     LazyLock::new(|| regex(r"clips\.twitch\.tv/([^/\s\-]+)(?:-([^/\s]+))?"));
 static QUALITY_PATH: LazyLock<Regex> = LazyLock::new(|| regex(r"/(\d+)/index\.mp4"));
