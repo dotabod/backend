@@ -80,6 +80,7 @@ impl Bench {
             chat_url: socket_server(&chat).await.0,
             events_url: socket_server(&other).await.0,
             vision: None,
+            deepl: None,
             patch_url: None,
             reads_game_clips: false,
             locales: "unused".into(),

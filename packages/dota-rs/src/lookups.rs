@@ -9,7 +9,7 @@ use tokio::time::sleep;
 
 use crate::app::App;
 use crate::channel::View;
-use crate::config::Vision;
+use crate::config::Api;
 use crate::packet::Object;
 use crate::roster::{resolve, Lookup, Roster};
 
@@ -66,7 +66,7 @@ impl Lookup for App {
 
 async fn ask_vision(
     http: &reqwest::Client,
-    vision: &Vision,
+    vision: &Api,
     match_id: &str,
 ) -> reqwest::Result<Response> {
     let request = || {

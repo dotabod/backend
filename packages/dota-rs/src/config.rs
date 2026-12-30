@@ -8,9 +8,9 @@ use dotabod_common::twitch;
 
 use crate::store::Timing;
 
-/// Reads the player names and heroes from clips.
-#[derive(Clone, Debug)]
-pub struct Vision {
+/// Where a service answers, and the key for it.
+#[derive(Clone)]
+pub struct Api {
     pub url: String,
     pub key: String,
 }
@@ -26,7 +26,10 @@ pub struct Config {
     pub steam_url: String,
     pub chat_url: String,
     pub events_url: String,
-    pub vision: Option<Vision>,
+    /// Reads the player names and heroes from clips.
+    pub vision: Option<Api>,
+    /// Translates in-game chat.
+    pub deepl: Option<Api>,
     /// Replaces the list of patches on dota2.com.
     pub patch_url: Option<String>,
     /// Whether Vision can also read clips from the middle of a match.
@@ -43,6 +46,12 @@ impl Config {
         let vision_url = read("VISION_API_URL")
             .or_else(|| Some(format!("https://{}", read("VISION_API_HOST")?)))
             .map(|url| url.trim_end_matches('/').to_owned());
+        let deepl = read("DEEPL_KEY").map(|key| {
+            // Keys of free accounts end like this.
+            let host = if key.ends_with(":fx") { "api-free" } else { "api" };
+            let url = read("DEEPL_URL").unwrap_or_else(|| format!("https://{host}.deepl.com"));
+            Api { url, key }
+        });
         Self {
             is_dev: text("DOTABOD_ENV") == "development",
             database_url: text("DB_URL"),
@@ -53,7 +62,8 @@ impl Config {
             steam_url: format!("ws://{}:5035", text("HOST_STEAM")),
             chat_url: format!("ws://{}:5005", text("HOST_TWITCH_CHAT")),
             events_url: format!("ws://{}:5015", text("HOST_TWITCH_EVENTS")),
-            vision: vision_url.map(|url| Vision { url, key: text("VISION_API_KEY") }),
+            vision: vision_url.map(|url| Api { url, key: text("VISION_API_KEY") }),
+            deepl,
             patch_url: read("DOTA_PATCH_URL"),
             reads_game_clips: text("VISION_IN_GAME_ENABLED") == "true",
             locales: PathBuf::from("locales"),

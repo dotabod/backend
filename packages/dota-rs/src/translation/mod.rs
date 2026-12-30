@@ -7,7 +7,6 @@
 //! `data/translation.txt` holds the word lists of those files and the language data of `franc`. A
 //! Vitest test there keeps the file in step, and checks the same example messages as the test here.
 
-use std::env;
 use std::hash::{BuildHasher, RandomState};
 use std::time::Duration;
 
@@ -108,16 +107,6 @@ pub struct Translator {
 impl Translator {
     pub fn new(http: Client, url: &str, key: &str) -> Self {
         Self { http, url: url.trim_end_matches('/').to_owned(), key: key.to_owned() }
-    }
-
-    /// Reads `DEEPL_KEY` and `DEEPL_URL`. `None` without a key: nothing is translated then.
-    pub fn from_env(http: Client) -> Option<Self> {
-        let read = |name| env::var(name).ok().filter(|value: &String| !value.is_empty());
-        let key = read("DEEPL_KEY")?;
-        // Keys of free accounts end like this.
-        let host = if key.ends_with(":fx") { "api-free" } else { "api" };
-        let url = read("DEEPL_URL").unwrap_or_else(|| format!("https://{host}.deepl.com"));
-        Some(Self::new(http, &url, &key))
     }
 
     /// The moderated text of a chat event and where its translation goes. `None` if it is not

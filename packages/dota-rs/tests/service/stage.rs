@@ -16,7 +16,7 @@ use dotabod_common::twitch;
 use dotabod_dota::accounts::Who;
 use dotabod_dota::app::{App, Inputs};
 use dotabod_dota::channel::Channel;
-use dotabod_dota::config::{Config, Vision};
+use dotabod_dota::config::{Api, Config};
 use dotabod_dota::overlay_socket;
 use dotabod_dota::service::Service;
 use futures_util::{SinkExt, StreamExt};
@@ -49,6 +49,9 @@ pub struct FakeTwitch {
     pub refusals: Vec<(u16, &'static str)>,
     /// The next answers of Vision about a match. Afterwards it knows nothing.
     pub vision: Vec<(u16, Value)>,
+    /// The next answers of DeepL, and the text and context of every request to it.
+    pub translations: Vec<&'static str>,
+    pub translated: Vec<(String, String)>,
     requests: usize,
 }
 
@@ -96,6 +99,11 @@ impl FakeTwitch {
                 }
             }
             (_, path) if path.starts_with("detect") => (200, json!({})),
+            (_, "v2/translate") => {
+                let field = |name: &str| body[name].as_str().unwrap().to_owned();
+                self.translated.push((field("text"), field("context")));
+                (200, json!({ "translations": [{ "text": self.translations.remove(0) }] }))
+            }
             (_, "token") => (200, json!({ "access_token": "app", "expires_in": 5_000_000 })),
             other => panic!("unexpected request {other:?}"),
         }
@@ -108,8 +116,12 @@ async fn answer_twitch(
 ) -> Response {
     let (parts, body) = request.into_parts();
     let body = to_bytes(body, 100_000).await.unwrap();
-    let body = serde_json::from_slice(&body).unwrap_or_default();
     let path = parts.uri.path().trim_start_matches('/');
+    let body = if path == "v2/translate" {
+        form_urlencoded::parse(&body).map(|(name, value)| (name, json!(value))).collect()
+    } else {
+        serde_json::from_slice(&body).unwrap_or_default()
+    };
     let mut twitch = twitch.lock().unwrap();
     if path.starts_with("detect") {
         twitch.calls.push(parts.uri.to_string());
@@ -208,7 +220,8 @@ impl Addresses {
             steam_url: self.steam.clone(),
             chat_url: self.chat.clone(),
             events_url: self.chat.clone(),
-            vision: Some(Vision { url: self.web.clone(), key: "key".to_owned() }),
+            vision: Some(Api { url: self.web.clone(), key: "key".to_owned() }),
+            deepl: Some(Api { url: self.web.clone(), key: "key".to_owned() }),
             patch_url: None,
             reads_game_clips: false,
             locales: "unused".into(),

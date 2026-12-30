@@ -243,3 +243,48 @@ async fn starts_the_streamers_commands_with_the_match() {
     assert!(stage.matches.try_recv().is_ok());
     assert!(stage.matches.try_recv().is_err());
 }
+
+#[tokio::test]
+async fn translates_split_lines_once_and_gives_the_next_message_its_context() {
+    let settings = ["autoTranslate", "translateOnOverlay"];
+    let settings = settings.map(|key| json!({ "key": key, "value": true }));
+    let stage = in_match(json!({ "settings": settings })).await;
+    let players = json!([{ "accountid": 1, "heroid": 14, "playerid": 2 }]);
+    let teams = json!([{ "players": players }, { "players": [] }]);
+    let game = json!({ "match": { "match_id": "1" }, "teams": teams });
+    stage.mongo.lock().unwrap().collections.insert("delayedGames", vec![game]);
+    stage.twitch.lock().unwrap().translations =
+        vec!["Let's take Roshan and finish", "They took it"];
+    let write = async |player: i64, text: &str| {
+        let event = json!({
+            "channel_type": 11, "event_type": "chat_message", "game_time": 200, "message": text,
+            "player_id": player
+        });
+        stage.send("1", json!({ "events": [event] })).await;
+    };
+    let after_a_while = async || {
+        stage.pass(Duration::from_secs(6)).await;
+        let shown = stage.next_overlay("chatMessage").await;
+        stage.run_delayed().await;
+        let shown: Vec<_> = shown.iter().map(|event| event["message"].clone()).collect();
+        (shown, stage.chat())
+    };
+
+    write(2, "го рошу").await;
+    write(3, "gg").await;
+    write(2, "и закончим").await;
+    assert!(stage.twitch.lock().unwrap().translated.is_empty());
+    let in_chat = |text: &str| format!("{text} (translation of in-game chat)");
+    let first = "Pudge: Let's take Roshan and finish";
+    assert_eq!(after_a_while().await, (vec![json!(first)], vec![in_chat(first)]));
+    write(2, "забрали").await;
+    let second = "Pudge: They took it";
+    assert_eq!(after_a_while().await, (vec![json!(second)], vec![in_chat(second)]));
+
+    let asked = stage.twitch.lock().unwrap().translated.clone();
+    let texts: Vec<_> = asked.iter().map(|(text, _)| text.as_str()).collect();
+    assert_eq!(texts, ["давай рошу и закончим", "забрали"]);
+    let context = &asked[1].1;
+    let expected = "\nHeroes in this match: Pudge.\nго рошу и закончим\ngg";
+    assert!(context.ends_with(expected), "{context}");
+}

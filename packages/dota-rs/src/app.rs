@@ -148,7 +148,10 @@ impl App {
             draft_clips: MatchIds::default(),
             game_clips: MatchIds::default(),
             moderator: Moderator::from_env(http.clone()),
-            translator: Translator::from_env(http.clone()),
+            translator: config
+                .deepl
+                .as_ref()
+                .map(|deepl| Translator::new(http.clone(), &deepl.url, &deepl.key)),
             unknown_events: UnknownEvents::default(),
             signals: SetupSignals::new(Arc::clone(&database)),
             health: IngressHealth::new(Instant::now()),

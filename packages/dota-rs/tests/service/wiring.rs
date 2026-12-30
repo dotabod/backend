@@ -125,6 +125,7 @@ impl Bench {
             chat_url,
             events_url,
             vision: None,
+            deepl: None,
             patch_url: Some(nowhere.clone()),
             reads_game_clips: false,
             locales: "unused".into(),
