@@ -699,6 +699,7 @@ dependencies = [
 name = "dotabod-vision"
 version = "0.1.0"
 dependencies = [
+ "adler2",
  "axum",
  "dotabod-common",
  "ffmpeg-next",

@@ -7,6 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+adler2 = "2"
 axum.workspace = true
 dotabod-common.workspace = true
 # Only what clips and streams need of FFmpeg.

@@ -2,6 +2,7 @@
 
 mod align;
 mod app;
+mod conditional;
 mod db;
 mod frames;
 mod heroes;

@@ -1,6 +1,7 @@
 //! The routes of `api_server.py`, answered as Flask and Werkzeug answer them.
 
 use std::net::SocketAddr;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -8,17 +9,20 @@ use std::time::{Duration, Instant};
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::header::{
-    HeaderName, HeaderValue, ALLOW, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HOST,
-    LOCATION, PRAGMA, X_CONTENT_TYPE_OPTIONS,
+    HeaderName, HeaderValue, ACCEPT_RANGES, ALLOW, CACHE_CONTROL, CONTENT_DISPOSITION,
+    CONTENT_RANGE, CONTENT_SECURITY_POLICY, CONTENT_TYPE, ETAG, HOST, LAST_MODIFIED, LOCATION,
+    PRAGMA, X_CONTENT_TYPE_OPTIONS,
 };
-use axum::http::{Method, Response, StatusCode};
+use axum::http::{HeaderMap, Method, Response, StatusCode};
 use axum::Router;
+use futures_util::stream;
 use jiff::civil::DateTime;
 use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use serde_json::{json, Value};
 
 use super::app::{App, LOG};
-use super::json::{dumps, isoformat, truthy};
+use super::conditional::{self, Outcome};
+use super::json::{dumps, http_date, isoformat, truthy};
 use super::params::{extract_clip_id, python_int, urlparse, Query};
 use super::requests::{with_host, ClipRequest, StreamRequest};
 use super::twitch;
@@ -58,6 +62,7 @@ struct Call {
     path: String,
     raw_query: String,
     query: Query,
+    headers: HeaderMap,
     host: String,
     key: Option<Vec<u8>>,
     remote: String,
@@ -216,7 +221,7 @@ fn merge_slashes(path: &str) -> String {
     merged
 }
 
-fn image(app: &App, name: &str) -> Reply {
+fn image(app: &App, name: &str, headers: &HeaderMap) -> Reply {
     if name.contains(['/', '\\']) || name.contains("..") {
         LOG.warning(format!("Attempted path traversal with invalid characters: {name}"));
         return bad_request("Invalid filename");
@@ -238,21 +243,59 @@ fn image(app: &App, name: &str) -> Reply {
         LOG.warning(format!("Attempted symlink attack: {name}"));
         return refused(StatusCode::FORBIDDEN, "Access denied");
     }
-    let bytes = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            LOG.error(format!("Error serving image {name}: {error}"));
-            return refused(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
+    file(&path, name, headers).unwrap_or_else(|error| {
+        LOG.error(format!("Error serving image {name}: {error}"));
+        refused(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+    })
+}
+
+/// `send_file`, with the headers that the image route adds.
+fn file(path: &Path, name: &str, headers: &HeaderMap) -> std::io::Result<Reply> {
+    let path = std::path::absolute(path)?;
+    let metadata = std::fs::metadata(&path)?;
+    let bytes = std::fs::read(&path)?;
+    let tag = conditional::entity_tag(&path, &metadata);
+    let length = bytes.len() as u64;
+    let suffix = Path::new(name).extension().and_then(|suffix| suffix.to_str());
+    let content_type = format!("image/{}", suffix.unwrap_or_default());
+    let mut response = match conditional::outcome(headers, &tag, metadata.mtime(), length) {
+        Outcome::Whole => reply(StatusCode::OK, &content_type, bytes),
+        Outcome::PreconditionFailed => reply(StatusCode::PRECONDITION_FAILED, &content_type, bytes),
+        Outcome::Part(range) => {
+            let part = bytes[range.start as usize..range.end as usize].to_vec();
+            let mut response = reply(StatusCode::PARTIAL_CONTENT, &content_type, part);
+            let content = format!("bytes {}-{}/{length}", range.start, range.end - 1);
+            set(&mut response, CONTENT_RANGE, &content);
+            response
+        }
+        Outcome::NotModified => {
+            // A body of unknown length, or axum would say `Content-Length: 0` to a `HEAD`.
+            let nothing = stream::empty::<Result<Vec<u8>, std::io::Error>>();
+            let mut response = Response::new(Body::from_stream(nothing));
+            *response.status_mut() = StatusCode::NOT_MODIFIED;
+            response
+        }
+        // Python answers 500 here, because its route catches the error that says 416.
+        Outcome::Unsatisfiable => {
+            let status = StatusCode::RANGE_NOT_SATISFIABLE;
+            let mut response = page(status, "The server cannot provide the requested range.");
+            set(&mut response, CONTENT_RANGE, &format!("bytes */{length}"));
+            return Ok(response);
         }
     };
-    let suffix = Path::new(name).extension().and_then(|suffix| suffix.to_str());
-    let mut response =
-        reply(StatusCode::OK, &format!("image/{}", suffix.unwrap_or_default()), bytes);
+    if response.status() != StatusCode::NOT_MODIFIED {
+        let modified = jiff::Timestamp::from_second(metadata.mtime()).unwrap_or_default();
+        let modified = modified.to_zoned(jiff::tz::TimeZone::UTC).datetime();
+        set(&mut response, LAST_MODIFIED, &http_date(modified));
+    }
+    set(&mut response, CONTENT_DISPOSITION, &conditional::disposition(name));
+    set(&mut response, ETAG, &format!("\"{tag}\""));
+    set(&mut response, ACCEPT_RANGES, "bytes");
     set(&mut response, CONTENT_SECURITY_POLICY, "default-src 'self'");
     set(&mut response, X_CONTENT_TYPE_OPTIONS, "nosniff");
     set(&mut response, CACHE_CONTROL, "no-store, no-cache, must-revalidate, max-age=0");
     set(&mut response, PRAGMA, "no-cache");
-    response
+    Ok(response)
 }
 
 async fn canary(app: &App) -> Reply {
@@ -696,7 +739,7 @@ async fn answer(app: Arc<App>, call: Call) -> Reply {
         Route::Canary => canary(&app).await,
         Route::QueueDebug => queue_debug(&app, &call.query).await,
         Route::QueueStatus(id) => queue_status(&app, id, &call.host_url()).await,
-        Route::Image(name) => image(&app, name),
+        Route::Image(name) => image(&app, name, &call.headers),
         Route::Detect => detect(&app, &call, Kind::Clip).await,
         Route::DetectInGame => detect(&app, &call, Kind::InGame).await,
         Route::DetectDraft => detect(&app, &call, Kind::Draft).await,
@@ -724,6 +767,7 @@ async fn handle(
         path,
         query: Query::parse(&raw_query),
         raw_query,
+        headers: headers.clone(),
         host: text(HOST.as_str())
             .map_or_else(|| format!("localhost:{}", app.config.port), str::to_owned),
         key: headers.get("x-api-key").map(|key| key.as_bytes().to_vec()).filter(|k| !k.is_empty()),
