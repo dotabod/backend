@@ -132,7 +132,7 @@ pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], de
         let banner = frame.crop(left, 51, 73, 15)
         heroes[at].rank_banner_shape = .Some((banner.height, banner.width))
         let area = boxes[slot]
-        if r.font.read(frame, area.left, area.top, area.right, area.bottom) is .Some(rank) {
+        if r.font_rank(frame, area) is .Some(rank) {
             heroes[at].rank = .Some(rank)
             heroes[at].rank_text = .Some("Rank $rank")
             continue
