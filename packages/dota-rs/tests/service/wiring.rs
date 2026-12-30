@@ -291,7 +291,8 @@ async fn a_match_start_runs_the_commands_the_streamer_chose() {
     let matches = std::mem::replace(&mut stage.matches, unbounded_channel().1);
     inputs::listen(&stage.app, commands, nothing(), nothing(), nothing(), matches);
     // The second packet belongs to the same match, so it must not run them again.
-    for expected in [&["Game was not found"][..], &[]] {
+    let answer = "On Oct 9, 2025, Valve disabled player data in live matches.";
+    for expected in [&[answer][..], &[]] {
         stage.send("7", json!({})).await;
         sleep(Duration::from_millis(600)).await;
         let mut lines = stage.chat();
