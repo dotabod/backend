@@ -1,5 +1,6 @@
 //! The whole application state with every other service replaced by a local one.
 
+use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -7,14 +8,18 @@ use axum::Router;
 use dotabod_common::i18n::I18n;
 use dotabod_common::{time, twitch};
 use dotabod_dota::accounts::Who;
-use dotabod_dota::app::App;
+use dotabod_dota::app::{App, Inputs};
+use dotabod_dota::commands::run::Commands;
+use dotabod_dota::commands::song::Moderator;
 use dotabod_dota::config::Config;
 use dotabod_dota::http::Site;
-use dotabod_dota::jobs;
 use dotabod_dota::overlay_socket::{Client, Service as _};
 use dotabod_dota::service::Service;
 use dotabod_dota::watcher::Streamers;
+use dotabod_dota::{inputs, jobs};
 use jiff::{SignedDuration, Timestamp};
+use serde::de::{SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 use socketioxide::extract::{Data, Event, SocketRef};
 use socketioxide::SocketIo;
@@ -25,21 +30,55 @@ use crate::redis::{FakeRedis, TIMING};
 
 type Sent = Arc<Mutex<Vec<String>>>;
 
+struct Unfiltered;
+
+impl Moderator for Unfiltered {
+    async fn moderate(&self, text: &str) -> Option<String> {
+        Some(text.to_owned())
+    }
+}
+
 struct Bench {
     app: Arc<App>,
     service: Arc<Service>,
     tables: Shared,
     sent: Sent,
+    chat: SocketIo,
     _redis: Arc<FakeRedis>,
 }
 
+/// Every argument of an event, however many there are.
+struct Arguments(Vec<Value>);
+
+impl<'de> Deserialize<'de> for Arguments {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Reader;
+        impl<'de> Visitor<'de> for Reader {
+            type Value = Arguments;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("arguments")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut list: A) -> Result<Arguments, A::Error> {
+                let mut arguments = Vec::new();
+                while let Some(argument) = list.next_element()? {
+                    arguments.push(argument);
+                }
+                Ok(Arguments(arguments))
+            }
+        }
+        deserializer.deserialize_tuple(5, Reader)
+    }
+}
+
 /// Records what a service was sent as `name arguments`.
-async fn socket_server(sent: &Sent) -> String {
+async fn socket_server(sent: &Sent) -> (String, SocketIo) {
     let (layer, io) = SocketIo::new_layer();
     let sent = Arc::clone(sent);
     io.ns("/", async move |socket: SocketRef| {
         let lines = Arc::clone(&sent);
-        socket.on("say", async move |Data(args): Data<(Value, Value, Value)>| {
+        socket.on("say", async move |Data(Arguments(args)): Data<Arguments>| {
             lines.lock().unwrap().push(format!("say {}", json!(args)));
         });
         socket.on_fallback(async move |Event(name): Event, Data(argument): Data<Value>| {
@@ -49,7 +88,7 @@ async fn socket_server(sent: &Sent) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("ws://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, Router::new().layer(layer)).await });
-    address
+    (address, io)
 }
 
 fn user(token: &str, online: bool) -> Value {
@@ -67,6 +106,9 @@ impl Bench {
         let (redis, redis_url) = FakeRedis::listen().await;
         let (tables, database_url) = database::listen().await;
         let sent = Sent::default();
+        let (steam_url, _) = socket_server(&sent).await;
+        let (chat_url, chat) = socket_server(&sent).await;
+        let (events_url, _) = socket_server(&sent).await;
         let nowhere = "http://127.0.0.1:1".to_owned();
         let config = Config {
             is_dev: true,
@@ -75,9 +117,9 @@ impl Bench {
             redis_url,
             redis_timing: TIMING,
             mongo_url: "mongodb://127.0.0.1:1".to_owned(),
-            steam_url: socket_server(&sent).await,
-            chat_url: socket_server(&sent).await,
-            events_url: socket_server(&sent).await,
+            steam_url,
+            chat_url,
+            events_url,
             vision: None,
             patch_url: Some(nowhere.clone()),
             reads_game_clips: false,
@@ -96,16 +138,20 @@ impl Bench {
         };
         let english = json!({ "en": {
             "bets": { "unresolvedReminder": "Resolve {{count}}: {{- matchList}}" },
+            "ping": "Pong",
             "dotapatch": { "newPatch": "Patch {{version}}" },
             "toggle_disabled": "Off", "toggle_enabled": "On"
         } });
-        let (app, _inputs) =
+        let (app, inputs) =
             App::start(config, I18n::new(english.as_object().unwrap())).await.unwrap();
+        let commands = Commands::start(Arc::clone(&app), Unfiltered).await.unwrap();
+        let Inputs { steam, chat: messages, events, .. } = inputs;
+        inputs::listen(&app, commands, steam, messages, events);
         tables.lock().unwrap().insert("users", [user("a", false)]);
         let accounts = [json!({ "provider": "twitch", "providerAccountId": "7", "userId": "a" })];
         tables.lock().unwrap().insert("accounts", accounts);
         let service = Service::new(Arc::clone(&app));
-        Self { app, service, tables, sent, _redis: redis }
+        Self { app, service, tables, sent, chat, _redis: redis }
     }
 
     /// Loads the streamer and has their stream start.
@@ -210,4 +256,21 @@ async fn a_failed_lookup_blocks_a_user_only_briefly() {
     tokio::time::advance(Duration::from_secs(5 * 60)).await;
     tokio::time::resume();
     assert!(bench.service.find(Who::Token("a")).await.is_some());
+}
+
+#[tokio::test]
+async fn answers_a_command_from_chat() {
+    let bench = Bench::new().await;
+    bench.go_live().await;
+    while !bench.app.chat.is_connected() {
+        sleep(Duration::from_millis(5)).await;
+    }
+    let details = json!({
+        "channelId": "7", "messageId": "m1",
+        "userInfo": { "isBroadcaster": false, "isMod": false, "isSubscriber": false, "userId": "9" }
+    });
+    for text in ["hello", "!ping"] {
+        bench.chat.emit("msg", &("anna", "viewer", text, &details)).await.unwrap();
+    }
+    assert_eq!(bench.sent(1).await, [r#"say ["7","Pong","m1","m1",0]"#]);
 }
