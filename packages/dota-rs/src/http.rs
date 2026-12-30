@@ -27,7 +27,7 @@ use flate2::read::{GzDecoder, ZlibDecoder};
 use futures_util::{stream, StreamExt};
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
-use tokio::time::{sleep, Instant};
+use tokio::time::{sleep, timeout, Instant};
 
 use crate::packet::Object;
 
@@ -44,6 +44,8 @@ pub const ALLOWED_ORIGINS: [&str; 5] = [
 ];
 
 const BODY_LIMIT: usize = 1024 * 1024;
+/// Node also gives up on a request that takes this long to arrive.
+const BODY_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const FORM_FIELDS: usize = 1000;
 const FORM_DEPTH: usize = 32;
 /// Large enough for the dashboard to notice connections that are cut off after 16 KB.
@@ -122,9 +124,10 @@ impl<S: Site> Shared<S> {
     ) -> Response {
         let is_read = matches!(*method, Method::GET | Method::HEAD);
         let body = if *method == Method::POST {
-            match read_body(headers, body).await {
-                Ok(body) => body,
-                Err(failure) => return failure.reply(),
+            match timeout(BODY_TIMEOUT, read_body(headers, body)).await {
+                Ok(Ok(body)) => body,
+                Ok(Err(failure)) => return failure.reply(),
+                Err(_) => return reply(StatusCode::REQUEST_TIMEOUT, JSON, ""),
             }
         } else {
             Object::new()
