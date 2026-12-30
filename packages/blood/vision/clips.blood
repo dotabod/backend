@@ -539,7 +539,7 @@ fn save_picture(path: str, move picture: vision.recognition.Image)
     needs { vision.media.Media, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { Failed }
 {
-    let picture = vision.media.resize(move picture, 1920, 1080)
-    if !vision.media.write_jpeg(path, picture) { fail Failed { message: "Failed to save frame to $path" } }
+    let full = vision.media.resize(move picture, 1920, 1080)
+    if !vision.media.write_jpeg(path, full) { fail Failed { message: "Failed to save frame to $path" } }
     vision.log.info("clip_utils", "Successfully extracted first frame to $path")
 }

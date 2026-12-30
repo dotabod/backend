@@ -59,7 +59,7 @@ test "reads clip IDs like Python" {
     provide { std.sys.Host } {
         for case in cases("clip_ids") {
             let url = text(case, "url")
-            let found = vision.pyjson.optional_text(vision.clips.clip_id(url)).encode()
+            let found = optional_text(vision.clips.clip_id(url)).encode()
             std.test.assert_msg(found == vision.pyjson.get(case, "id").encode(), "$url: $found")
         }
     }
@@ -82,7 +82,7 @@ test "fails queued results like Python" {
         for case in cases("errors") {
             let result = vision.pyjson.get(case, "result")
             let only_draft = vision.pyjson.truthy(vision.pyjson.get(case, "only_draft"))
-            let found = vision.pyjson.optional_text(vision.rules.result_error(result, only_draft)).encode()
+            let found = optional_text(vision.rules.result_error(result, only_draft)).encode()
             std.test.assert_msg(found == vision.pyjson.get(case, "error").encode(), "${result.encode()} $only_draft: $found")
         }
     }
@@ -94,4 +94,8 @@ test "names heroes from their tags like Python" {
             std.test.assert_msg(vision.heroes.title(text(case, "tag")) == text(case, "title"), text(case, "tag"))
         }
     }
+}
+
+fn optional_text(value: Option<str>) -> std.json.Value {
+    if value is .Some(text) { common.json.string(text) } else { .Null }
 }

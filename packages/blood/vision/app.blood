@@ -283,9 +283,9 @@ priv fn App.sweep_failed(app: App) needs { vision.app.Io } {
 
 /// Downloaded clips and frames are kept for retries, and nothing else removes them.
 priv fn App.clean_temp(app: App) needs { vision.app.Io } {
+    let frames = "${app.config.clips.temp}/frames"
     while true {
-        let temp = app.config.clips.temp.clone()
-        let removed = remove_old(temp, ".mp4", app.config.temp_ttl_s) + remove_old("$temp/frames", ".jpg", app.config.temp_ttl_s)
+        let removed = remove_old(app.config.clips.temp, ".mp4", app.config.temp_ttl_s) + remove_old(frames, ".jpg", app.config.temp_ttl_s)
         if removed > 0 { vision.log.info(NAME, "[TempCleanup] removed $removed stale clip/frame file(s)") }
         if !pause(app.config.cleanup_ms) { return }
     }

@@ -40,8 +40,8 @@ fn unquote(text: str) -> str {
             .Err(_) => {
                 let digits = "0123456789ABCDEF"
                 out.push("%")
-                out.push_byte(digits.byte((lead / 16).to_u64()))
-                out.push_byte(digits.byte((lead % 16).to_u64()))
+                out.push_scalar(digits.byte((lead / 16).to_u64()).to_u32())
+                out.push_scalar(digits.byte((lead % 16).to_u64()).to_u32())
                 at += 1
             },
         }
@@ -96,7 +96,7 @@ pub fn integer(text: str) -> Option<str> {
             continue
         }
         let .Some(value) = digit(code) else { return .None }
-        if digits.len() > 0 || value > 0 { digits.push_byte('0' + value) }
+        if digits.len() > 0 || value > 0 { digits.push_scalar(48 + value.to_u32()) }
         count += 1
         after_digit = true
     }
@@ -128,8 +128,9 @@ pub struct Url {
 }
 
 /// `urlparse` raises `ValueError` for this.
-@derive(Show)
+@derive(Copy, Show)
 pub struct BadUrl {}
+
 
 pub fn url(text: str) -> Url fails { BadUrl } {
     let start: u64 = 0

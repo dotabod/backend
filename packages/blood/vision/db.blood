@@ -110,8 +110,8 @@ priv fn cell(value: Option<Vec<u8>>, kind: u32) -> std.json.Value {
         let text = std.text.from_utf8_lossy(bytes)
         // The object identifiers of bool, the integers, the floats and JSON.
         if kind == 16 { common.json.boolean(text == "t") }
-        else if kind == 20 || kind == 21 || kind == 23 { std.json.Value.from_i64(std.num.parse_i64(text) catch { _ => 0 }) }
-        else if kind == 700 || kind == 701 || kind == 1700 { std.json.Value.from_f64(std.num.parse_f64(text) catch { _ => 0.0 }) }
+        else if kind == 20 || kind == 21 || kind == 23 { std.json.Value.from_i64((try std.num.parse_i64(text)).ok() ?? 0) }
+        else if kind == 700 || kind == 701 || kind == 1700 { std.json.Value.from_f64((try std.num.parse_f64(text)).ok() ?? 0.0) }
         else if kind == 114 || kind == 3802 { std.json.Value.parse(text) ?? .Null }
         else { common.json.string(text) }
     } else {
@@ -128,6 +128,7 @@ priv fn transaction(mut conn: pg.Conn, statements: [Statement]) -> Vec<Answer>
         match move (try execute(mut conn, statements[at])) {
             .Ok(answer) => answers.push(move answer),
             .Err(error) => {
+                // Without a rollback the connection is not kept, and the first failure counts.
                 let _ = try conn.simple_query("ROLLBACK")
                 fail error
             },

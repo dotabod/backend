@@ -65,7 +65,7 @@ priv fn push_escape(mut out: str, code: u64) {
     out.push("\\u")
     let step: u64 = 4096
     while step > 0 {
-        out.push_byte(digits.byte((code / step) % 16))
+        out.push_scalar(digits.byte((code / step) % 16).to_u32())
         step /= 16
     }
 }
@@ -73,7 +73,7 @@ priv fn push_escape(mut out: str, code: u64) {
 /// Whole numbers keep their spelling, and the others are written like `repr` of a Python float.
 priv fn push_number(mut out: str, text: str) {
     if !text.contains(".") && !text.contains("e") && !text.contains("E") { out.push(text); return }
-    let value: f64 = std.num.parse_f64(text) catch { _ => 0.0 }
+    let value: f64 = (try std.num.parse_f64(text)).ok() ?? 0.0
     push_float(mut out, value)
 }
 
@@ -97,13 +97,13 @@ pub fn push_float(mut out: str, x: f64) {
         if byte == 'e' || byte == 'E' {
             let rest = shortest[at + 1..]
             let plain = if rest.starts_with("+") { rest[1..] } else { rest }
-            exponent = std.num.parse_i64(plain) catch { _ => 0 }
+            exponent = (try std.num.parse_i64(plain)).ok() ?? 0
             break
         }
         if byte == '.' { seen_point = true }
         else if byte != '-' {
             if !seen_point { before_point += 1 }
-            if byte == '0' && digits.len() == 0 { leading += 1 } else { digits.push_byte(byte) }
+            if byte == '0' && digits.len() == 0 { leading += 1 } else { digits.push_scalar(byte.to_u32()) }
         }
         at += 1
     }
@@ -113,7 +113,7 @@ pub fn push_float(mut out: str, x: f64) {
     if length == 0 { out.push("0.0"); return }
     let power = before_point - leading - 1 + exponent
     if power < -4 || power >= 16 {
-        out.push_byte(digits.byte(0))
+        out.push_scalar(digits.byte(0).to_u32())
         if length > 1 { out.push("."); out.push(digits[1..length]) }
         out.push(if power < 0 { "e-" } else { "e+" })
         let size = if power < 0 { 0 - power } else { power }
@@ -125,7 +125,7 @@ pub fn push_float(mut out: str, x: f64) {
         out.push(digits[0..length])
     } else {
         let whole = power.to_u64() + 1
-        for index in 0..whole { out.push_byte(if index < length { digits.byte(index) } else { '0' }) }
+        for index in 0..whole { out.push_scalar(if index < length { digits.byte(index).to_u32() } else { 48 }) }
         out.push(".")
         if length > whole { out.push(digits[whole..length]) } else { out.push("0") }
     }
@@ -171,8 +171,4 @@ pub fn truthy(value: std.json.Value) -> bool {
         .Str { value: text } => text.len() > 0,
         .List { .. } | .Object { .. } => value.len() > 0,
     }
-}
-
-pub fn optional_text(value: Option<str>) -> std.json.Value {
-    if value is .Some(text) { common.json.string(text) } else { .Null }
 }

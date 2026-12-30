@@ -115,6 +115,7 @@ pub fn App.publish_image(app: App, frame: str, name: str, host: str) -> Option<s
     }
     // Keeps the time of the frame, which the cleanup of old files looks at.
     if (try std.sys.Fs.stat(frame)) is .Ok(found) {
+        // The copy only lives a little longer if this fails.
         let _ = try std.sys.Fs.set_times(target, .Omit, .At { value: found.modified })
     }
     let link = "$host/images/$name.jpg"

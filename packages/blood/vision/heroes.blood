@@ -20,6 +20,7 @@ pub struct Sources {
     pub folder: str,
 }
 
+@derive(Copy)
 enum Kind { Valve, OpenDota, Spectral }
 
 struct NotFetched { status: u16, message: str }

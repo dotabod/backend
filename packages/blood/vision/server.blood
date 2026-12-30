@@ -431,7 +431,8 @@ fn App.detect_stream(app: App, ask: Ask) -> common.web.Reply needs { vision.app.
         vision.log.info(NAME, "Running locally, overriding queue parameter to process immediately")
     }
     if username.len() == 0 { return error_json(400, "Missing required parameter: username") }
-    let num_frames: u64 = std.num.parse_u64(frames) catch { _ => 0 }
+    // A number too large to parse is out of range too.
+    let num_frames: u64 = (try std.num.parse_u64(frames)).ok() ?? 0
     if num_frames < 1 || num_frames > 10 { return error_json(400, "Invalid frames parameter: must be between 1 and 10") }
     let wish = StreamWish {
         username,
@@ -461,7 +462,7 @@ fn processor_ticks() -> u64 needs { std.sys.Fs } {
     let field: u64 = 0
     let fields = stat[name_end..].clone()
     for part in fields.split(" ") {
-        if field == 12 || field == 13 { total += std.num.parse_u64(part) catch { _ => 0 } }
+        if field == 12 || field == 13 { total += (try std.num.parse_u64(part)).ok() ?? 0 }
         field += 1
     }
     total
@@ -474,9 +475,10 @@ fn process_status(name: str) -> u64 needs { std.sys.Fs } {
         if !line.starts_with(name) { continue }
         let digits = ""
         for at in 0..line.len() {
-            if line.byte(at) >= '0' && line.byte(at) <= '9' { digits.push_byte(line.byte(at)) }
+            let byte = line.byte(at)
+            if byte >= '0' && byte <= '9' { digits.push_scalar(byte.to_u32()) }
         }
-        return std.num.parse_u64(digits) catch { _ => 0 }
+        return (try std.num.parse_u64(digits)).ok() ?? 0
     }
     0
 }

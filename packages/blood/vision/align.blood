@@ -28,6 +28,7 @@ fn names(raw: [str]) -> Vec<Name> {
     out
 }
 
+@derive(Copy)
 struct Candidate { score: f64, draft: u64, player: u64 }
 
 /// How many of the draft name's words are part of one of the player's.
