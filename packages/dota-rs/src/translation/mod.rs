@@ -179,18 +179,7 @@ impl Translator {
         language: &str,
         context: &str,
     ) -> Result<String, String> {
-        // In a block, because a task that still holds the serializer cannot change threads.
-        let body = {
-            let mut body = form_urlencoded::Serializer::new(String::new());
-            body.append_pair("target_lang", language);
-            if let Some(source) = request.source {
-                body.append_pair("source_lang", source);
-            }
-            body.append_pair("show_billed_characters", "1");
-            body.append_pair("text", &request.text).append_pair("context", context);
-            body.finish()
-        };
-
+        let body = form(request, language, context);
         let mut wait = Duration::from_secs(1);
         let mut retry_at = Instant::now() + wait;
         let mut attempt = 1;
@@ -231,6 +220,16 @@ impl Translator {
         let response = request.send().await?;
         Ok((response.status(), response.text().await?))
     }
+}
+
+fn form(request: &lingo::Request, language: &str, context: &str) -> String {
+    let mut form = form_urlencoded::Serializer::new(String::new());
+    form.append_pair("target_lang", language);
+    if let Some(source) = request.source {
+        form.append_pair("source_lang", source);
+    }
+    form.append_pair("show_billed_characters", "1");
+    form.append_pair("text", &request.text).append_pair("context", context).finish()
 }
 
 /// Between 0.77 and 1.23, so that messages that failed together are not sent together again.
