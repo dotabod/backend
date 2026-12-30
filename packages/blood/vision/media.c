@@ -52,6 +52,12 @@ static void set_up(void) {
 
 static double ratio(AVRational r) { return r.num == 0 || r.den == 0 ? 0.0 : (double)r.num / (double)r.den; }
 
+/* No video has so many frames. Pictures and streams without a time can give such numbers. */
+static int64_t whole(double value) {
+    if (value > -1e15 && value < 1e15) return (int64_t)value;
+    return value < 0 ? -1000000000000000 : 1000000000000000;
+}
+
 static double fps_of(const Video *video) {
     double fps = ratio(video->stream->avg_frame_rate);
     if (fps < 0.000025) fps = ratio(av_guess_frame_rate(video->format, video->stream, NULL));
@@ -64,14 +70,14 @@ static int64_t total_of(const Video *video) {
     if (frames == 0) {
         double seconds = (double)video->format->duration / (double)AV_TIME_BASE;
         if (seconds < 0.000025) seconds = (double)video->stream->duration * ratio(video->stream->time_base);
-        frames = (int64_t)floor(seconds * fps_of(video) + 0.5);
+        frames = whole(floor(seconds * fps_of(video) + 0.5));
     }
     return frames;
 }
 
 static int64_t number_of(const Video *video, int64_t pts) {
-    double seconds = (double)(pts - video->stream->start_time) * ratio(video->stream->time_base);
-    return (int64_t)(fps_of(video) * seconds + 0.5);
+    double seconds = ((double)pts - (double)video->stream->start_time) * ratio(video->stream->time_base);
+    return whole(fps_of(video) * seconds + 0.5);
 }
 
 static void video_free(Video *video) {
@@ -194,7 +200,7 @@ void vs_seek(uint64_t handle, int64_t wanted) {
     for (;;) {
         int64_t from = wanted - delta > 0 ? wanted - delta : 0;
         double seconds = (double)from / fps_of(video);
-        int64_t stamp = video->stream->start_time + (int64_t)(seconds / ratio(video->stream->time_base) + 0.5);
+        int64_t stamp = video->stream->start_time + whole(seconds / ratio(video->stream->time_base) + 0.5);
         if (total > 1) av_seek_frame(video->format, video->index, stamp, AVSEEK_FLAG_BACKWARD);
         avcodec_flush_buffers(video->codec);
         if (wanted <= 0) {
@@ -220,28 +226,35 @@ void vs_seek(uint64_t handle, int64_t wanted) {
     }
 }
 
+/* OpenCV scales by the size of the decoder, which is that of the picture in whole blocks. When a
+ * stream changes its resolution, the decoder can be ahead of the picture. Its size would then lead
+ * out of the memory of the picture. */
+static int scaled(int coded, int shown) { return coded >= shown && coded - shown < 16 ? coded : shown; }
+
 /* `read` of OpenCV: decodes the next frame and converts it. Returns 0 at the end. */
 int32_t vs_read(uint64_t handle, uint32_t *width, uint32_t *height) {
     Video *video = (Video *)(uintptr_t)handle;
     if (!grab(video) || !video->picture->data[0]) return 0;
 
-    int coded_width = video->codec->coded_width, coded_height = video->codec->coded_height;
-    if (!video->bgr->data[0] || video->bgr->width != coded_width || video->bgr->height != coded_height) {
-        video->scaler = sws_getCachedContext(video->scaler, coded_width, coded_height, video->picture->format,
-                                             coded_width, coded_height, AV_PIX_FMT_BGR24, SWS_BICUBIC,
-                                             NULL, NULL, NULL);
-        if (!video->scaler) return 0;
+    const AVFrame *picture = video->picture;
+    int full_width = scaled(video->codec->coded_width, picture->width);
+    int full_height = scaled(video->codec->coded_height, picture->height);
+    /* This keeps the scaler as long as the size and the format stay the same. */
+    video->scaler = sws_getCachedContext(video->scaler, full_width, full_height, picture->format, full_width,
+                                         full_height, AV_PIX_FMT_BGR24, SWS_BICUBIC, NULL, NULL, NULL);
+    if (!video->scaler) return 0;
+    if (!video->bgr->data[0] || video->bgr->width != full_width || video->bgr->height != full_height) {
         av_frame_unref(video->bgr);
         video->bgr->format = AV_PIX_FMT_BGR24;
-        video->bgr->width = coded_width;
-        video->bgr->height = coded_height;
+        video->bgr->width = full_width;
+        video->bgr->height = full_height;
         if (av_frame_get_buffer(video->bgr, 32) != 0) return 0;
     }
-    sws_scale(video->scaler, (const uint8_t *const *)video->picture->data, video->picture->linesize, 0,
-              video->picture->height, video->bgr->data, video->bgr->linesize);
+    if (sws_scale(video->scaler, (const uint8_t *const *)picture->data, picture->linesize, 0, picture->height,
+                  video->bgr->data, video->bgr->linesize) <= 0) return 0;
     const AVCodecParameters *parameters = video->stream->codecpar;
-    *width = (uint32_t)(parameters->width < coded_width ? parameters->width : coded_width);
-    *height = (uint32_t)(parameters->height < coded_height ? parameters->height : coded_height);
+    *width = (uint32_t)(parameters->width < full_width ? parameters->width : full_width);
+    *height = (uint32_t)(parameters->height < full_height ? parameters->height : full_height);
     return 1;
 }
 
