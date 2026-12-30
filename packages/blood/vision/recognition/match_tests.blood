@@ -1,0 +1,17 @@
+namespace vision.recognition
+
+test "template scores are those of OpenCV" {
+    provide { std.sys.Host } { check_matches() }
+}
+
+fn check_matches() needs { std.sys.Fs, std.test.Asserts } {
+    let cases = member(case_json("ops.json"), "match")
+    assert cases.len() > 40
+    for index in 0..cases.len() {
+        let case = item(cases, index)
+        let icon = Icon.new(case_image(text_of(member(case, "icon"))))
+        let portrait = Portrait.new(case_image(text_of(member(case, "portrait"))), true)
+        assert std.f64.abs(correlation(icon, portrait) - number_of(member(case, "correlation"))) < 0.00005
+        assert std.f64.abs(coefficient(icon, portrait) - number_of(member(case, "coefficient"))) < 0.00005
+    }
+}
