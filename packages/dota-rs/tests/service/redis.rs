@@ -1,4 +1,4 @@
-//! Runs the real client against a small Redis that can drop connections or stop answering.
+//! A small Redis that can drop connections or stop answering, and tests of the client with it.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,17 +18,23 @@ const TIMING: Timing = Timing {
     retry_after: Duration::from_millis(20),
 };
 
-struct FakeRedis {
-    data: Mutex<HashMap<String, String>>,
+pub struct FakeRedis {
+    pub data: Mutex<HashMap<String, String>>,
     drop_all: broadcast::Sender<()>,
     hanging: AtomicBool,
     refusing: AtomicBool,
 }
 
 impl FakeRedis {
-    async fn start() -> (Arc<Self>, Arc<Store>) {
+    pub async fn start() -> (Arc<Self>, Arc<Store>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("redis://{}", listener.local_addr().unwrap());
+        let redis = Self::serve_on(listener);
+        let store = Store::connect(&url, TIMING).await.unwrap();
+        (redis, store)
+    }
+
+    fn serve_on(listener: TcpListener) -> Arc<Self> {
         let redis = Arc::new(Self {
             data: Mutex::default(),
             drop_all: broadcast::channel(1).0,
@@ -50,8 +56,7 @@ impl FakeRedis {
                 });
             }
         });
-        let store = Store::connect(&url, TIMING).await.unwrap();
-        (redis, store)
+        redis
     }
 
     async fn serve(&self, socket: TcpStream) -> std::io::Result<()> {
@@ -91,6 +96,14 @@ impl FakeRedis {
             "SET" | "SETEX" | "JSON.SET" => {
                 data.insert(args[1].clone(), args[args.len() - 1].clone());
                 "+OK\r\n".to_owned()
+            }
+            // Everything in one page, with a cursor of 0 for the end.
+            "SCAN" => {
+                let prefix = args[3].trim_end_matches('*');
+                let keys: Vec<_> = data.keys().filter(|key| key.starts_with(prefix)).collect();
+                let list: String =
+                    keys.iter().map(|key| format!("${}\r\n{key}\r\n", key.len())).collect();
+                format!("*2\r\n$1\r\n0\r\n*{}\r\n{list}", keys.len())
             }
             "DEL" => format!(":{}\r\n", u8::from(data.remove(&args[1]).is_some())),
             _ => "+OK\r\n".to_owned(),
@@ -158,6 +171,18 @@ async fn fails_at_once_during_an_outage_and_then_recovers() {
     redis.refusing.store(false, Ordering::Relaxed);
     wait_until(&store, true).await;
     assert_eq!(store.get("key").await.unwrap().as_deref(), Some("kept"));
+}
+
+#[tokio::test]
+async fn starts_without_redis_and_connects_later() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    drop(listener);
+    let store = Store::connect(&format!("redis://{address}"), TIMING).await.unwrap();
+    assert!(!store.is_ready());
+    let listener = TcpListener::bind(address).await.unwrap();
+    FakeRedis::serve_on(listener);
+    wait_until(&store, true).await;
 }
 
 #[tokio::test]

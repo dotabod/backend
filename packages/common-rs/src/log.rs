@@ -3,6 +3,8 @@
 use jiff::Timestamp;
 use serde_json::Value;
 
+use crate::time::iso;
+
 pub fn info(message: &str, fields: Value) {
     write("info", message, &fields);
 }
@@ -21,7 +23,7 @@ fn write(level: &str, message: &str, fields: &Value) {
 }
 
 fn line(at: Timestamp, level: &str, message: &str, fields: &Value) -> String {
-    let at = at.strftime("%Y-%m-%dT%H:%M:%S.%3fZ");
+    let at = iso(at);
     match fields.as_object().filter(|fields| !fields.is_empty()) {
         Some(_) => format!("[{at}] {level}: {message} {fields}"),
         None => format!("[{at}] {level}: {message}"),

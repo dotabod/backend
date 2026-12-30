@@ -1,0 +1,141 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use dotabod_dota::blocked_tokens::BlockedTokens;
+use dotabod_dota::setup_signals::SetupSignals;
+use serde_json::{json, Value};
+use tokio::time::{pause, resume, sleep, timeout};
+
+use crate::database::{self, Shared};
+use crate::redis::FakeRedis;
+
+const PREFIX: &str = "dotabod:invalid_token:";
+
+async fn eventually(what: &str, check: impl Fn() -> bool) {
+    let waiting = async {
+        while !check() {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(Duration::from_secs(5), waiting).await.expect(what);
+}
+
+#[tokio::test]
+async fn blocked_tokens_are_kept_in_redis_until_unblocked() {
+    let (redis, store) = FakeRedis::start().await;
+    let blocked = BlockedTokens::new(store);
+    let stored = |token: &str| redis.data.lock().unwrap().contains_key(&format!("{PREFIX}{token}"));
+    blocked.block("banned");
+    blocked.block_briefly("unlucky");
+    eventually("the block to be stored", || stored("banned")).await;
+    assert!(blocked.contains("banned") && blocked.contains("unlucky") && blocked.contains(""));
+    assert!(!stored("unlucky"), "a failed lookup is no proof");
+    blocked.unblock("banned");
+    assert!(!blocked.contains("banned"));
+    eventually("the block to be removed", || !stored("banned")).await;
+}
+
+#[tokio::test]
+async fn blocks_end_by_themselves() {
+    let (_redis, store) = FakeRedis::start().await;
+    let blocked = BlockedTokens::new(store);
+    pause();
+    blocked.block("banned");
+    blocked.block_briefly("unlucky");
+    tokio::time::advance(Duration::from_secs(5 * 60)).await;
+    assert!(blocked.contains("banned") && !blocked.contains("unlucky"));
+    tokio::time::advance(Duration::from_secs(24 * 60 * 60)).await;
+    assert!(!blocked.contains("banned"));
+    resume();
+}
+
+#[tokio::test]
+async fn loads_blocked_tokens_at_startup() {
+    let (redis, store) = FakeRedis::start().await;
+    let (tables, database) = database::start().await;
+    for key in ["known", "tw-1", ""] {
+        redis.data.lock().unwrap().insert(format!("{PREFIX}{key}"), "old".to_owned());
+    }
+    let account = |provider: &str, twitch: Value, user: Value| {
+        json!({
+            "provider": provider, "providerAccountId": twitch, "requires_refresh": true,
+            "userId": user
+        })
+    };
+    tables.lock().unwrap().insert(
+        "accounts",
+        [
+            account("twitch", json!("tw-1"), json!("user-1")),
+            account("twitch", Value::Null, json!("")),
+            account("other", json!("tw-2"), json!("user-2")),
+        ],
+    );
+    let blocked = BlockedTokens::new(store);
+    blocked.load(&database).await;
+    assert!(["known", "tw-1", "user-1"].iter().all(|token| blocked.contains(token)));
+    assert!(!blocked.contains("tw-2"));
+    let stored = |token: &str| redis.data.lock().unwrap().get(&format!("{PREFIX}{token}")).cloned();
+    eventually("the new block to be stored", || stored("user-1").is_some()).await;
+    // Writing a known one again would extend it on every restart.
+    assert_eq!(stored("tw-1").as_deref(), Some("old"));
+}
+
+/// The keys written, one list per request.
+fn written(tables: &Shared) -> Vec<Vec<String>> {
+    let tables = tables.lock().unwrap();
+    let key = |row: &Value| {
+        format!("{} {}", row["key"].as_str().unwrap(), row["userId"].as_str().unwrap())
+    };
+    let rows = |body: &Value| match body.as_array() {
+        Some(rows) => rows.iter().map(key).collect(),
+        None => vec![key(body)],
+    };
+    tables.writes.iter().map(|(_, _, _, body)| rows(body)).collect()
+}
+
+#[tokio::test]
+async fn setup_signals_are_batched_after_the_first() {
+    let (tables, database) = database::start().await;
+    let signals = SetupSignals::new(database);
+    for _ in 0..3 {
+        signals.gsi_seen("a");
+        signals.overlay_seen("b");
+    }
+    eventually("the first signals", || written(&tables).len() == 2).await;
+    let mut first = written(&tables);
+    first.sort();
+    assert_eq!(first, [["gsi_first_seen_at a"], ["overlay_first_seen_at b"]]);
+    eventually("the batch", || written(&tables).len() == 3).await;
+    assert_eq!(written(&tables)[2], ["gsi_last_seen_at a", "overlay_socket_last_seen_at b"]);
+    let tables = tables.lock().unwrap();
+    assert!(tables.writes[0].2.contains("ignore-duplicates"));
+    assert!(tables.writes[2].2.contains("merge-duplicates"));
+}
+
+#[tokio::test]
+async fn a_full_batch_does_not_wait() {
+    let (tables, database) = database::start().await;
+    let signals = SetupSignals::new(database);
+    for user in 0..50 {
+        signals.gsi_seen(&format!("user-{user}"));
+    }
+    eventually("the batch", || written(&tables).iter().any(|keys| keys.len() == 50)).await;
+    sleep(Duration::from_millis(1100)).await;
+    assert_eq!(written(&tables).len(), 51);
+}
+
+#[tokio::test]
+async fn one_bad_row_does_not_lose_the_others() {
+    for (failure, expected) in
+        [((409, r#"{"code":"23503","message":"no user"}"#), 5), ((503, ""), 3)]
+    {
+        let (tables, database) = database::start().await;
+        let signals = SetupSignals::new(Arc::clone(&database));
+        signals.gsi_seen("a");
+        signals.gsi_seen("b");
+        eventually("the first signals", || written(&tables).len() == 2).await;
+        tables.lock().unwrap().failures.push(failure);
+        sleep(Duration::from_millis(1300)).await;
+        assert_eq!(written(&tables).len(), expected);
+    }
+}

@@ -2,10 +2,12 @@
 //! both produce the same output for the same packets.
 
 pub mod accounts;
+pub mod blocked_tokens;
 pub mod changes;
 pub mod game_events;
 pub mod heroes;
 pub mod ingress;
+pub mod ingress_health;
 pub mod objectives;
 pub mod overlay;
 pub mod overlay_socket;
@@ -14,6 +16,8 @@ pub mod reminders;
 pub mod roster;
 pub mod session;
 pub mod settings;
+pub mod setup_signals;
 pub mod snapshot;
 pub mod store;
 pub mod streamer;
+pub mod verification;
