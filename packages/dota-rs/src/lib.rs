@@ -9,6 +9,7 @@ pub mod ingress;
 pub mod overlay;
 pub mod packet;
 pub mod reminders;
+pub mod roster;
 pub mod session;
 pub mod settings;
 pub mod snapshot;
