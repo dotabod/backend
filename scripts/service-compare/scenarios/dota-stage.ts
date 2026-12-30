@@ -6,6 +6,7 @@ import type { Fakes } from '../fakes/index.js'
 import { Game } from '../game.js'
 import { asText } from '../json.js'
 import type { Json, Row } from '../json.js'
+import type { Socket } from '../library-types.js'
 import type { Snapshot, Stage } from '../stage.js'
 import type { World } from '../world.js'
 import { ago, channelOf, seedChannel } from './accounts.js'
@@ -93,7 +94,7 @@ export const post = async (
 }
 
 /** Connects an overlay and waits for everything it gets at the start. */
-export const connectOverlay = async (stage: Stage) => {
+export const connectOverlay = async (stage: Stage): Promise<Socket> => {
   const auth = { token: channelOf(stage.owner).userId }
   const overlay = await stage.connect('overlay', PORT, { auth })
   await stage.settle()
