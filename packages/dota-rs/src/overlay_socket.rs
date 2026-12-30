@@ -172,7 +172,8 @@ async fn connected<S: Service>(service: Arc<S>, socket: SocketRef) {
     let Client { token, twitch_id } = client;
     match kind {
         Kind::Diagnostic => {
-            let _ = socket.to(token).emit("diagnostic-overlay-probe", &()).await;
+            // An empty list of arguments. `()` would arrive as one that is null.
+            let _ = socket.to(token).emit("diagnostic-overlay-probe", &[(); 0]).await;
             let _ = socket.emit("diagnostic-ready", &json!({ "status": "ok" }));
         }
         Kind::RecordPreview | Kind::Profile => {
