@@ -1,0 +1,41 @@
+/// Skill descriptions and item names from `dotaconstants`.
+namespace dota
+
+@derive(Copy, Eq)
+pub enum SkillKind { Innate, Scepter, Shard }
+
+/// Without a title, the hero has no such skill.
+pub struct Skill { pub title: str = "", pub description: str = "" }
+
+priv struct HeroSkills { hero: str, innate: Skill, scepter: Skill, shard: Skill }
+
+/// Items without a name are called by their key.
+priv struct Item { id: u64, key: str, name: str }
+
+/// `None` if the hero is not in the data.
+pub fn hero_skill(hero_key: str, kind: SkillKind) -> Option<Skill> {
+    for at in 0..SKILLS.len() {
+        if SKILLS[at].hero != hero_key { continue }
+        return .Some(match kind {
+            .Innate => SKILLS[at].innate.clone(),
+            .Scepter => SKILLS[at].scepter.clone(),
+            .Shard => SKILLS[at].shard.clone(),
+        })
+    }
+    .None
+}
+
+pub fn item_name_by_id(id: u64) -> Option<str> {
+    for at in 0..ITEMS.len() {
+        if ITEMS[at].id == id { return .Some(if ITEMS[at].name.len() > 0 { ITEMS[at].name.clone() } else { ITEMS[at].key.clone() }) }
+    }
+    .None
+}
+
+/// The name for a key such as `blink`, or the key itself.
+pub fn item_name_by_key(key: str) -> str {
+    for at in 0..ITEMS.len() {
+        if ITEMS[at].key == key && ITEMS[at].name.len() > 0 { return ITEMS[at].name.clone() }
+    }
+    key.clone()
+}

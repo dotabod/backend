@@ -1,0 +1,59 @@
+/// Read-only questions about one GSI packet.
+namespace dota
+
+/// Follows `path` through nested objects. `None` if a key is missing.
+pub fn get(packet: std.json.Value, path: [str]) -> Option<view std.json.Value> from { packet } {
+    let current: view std.json.Value = packet
+    for at in 0..path.len() {
+        let .Some(next) = current.get_first_view(path[at]) else { return .None }
+        current = next
+    }
+    .Some(current)
+}
+
+pub fn get_text(packet: std.json.Value, path: [str]) -> Option<view str> from { packet } {
+    let .Some(value) = get(packet, path) else { return .None }
+    value.as_str_view()
+}
+
+pub fn get_number(packet: std.json.Value, path: [str]) -> Option<f64> {
+    let .Some(value) = get(packet, path) else { return .None }
+    value.as_f64()
+}
+
+/// Whether the text at `path` is exactly `wanted`.
+pub fn text_is(packet: std.json.Value, path: [str], wanted: str) -> bool {
+    if get_text(packet, path) is .Some(text) { text == wanted } else { false }
+}
+
+/// Whether the value at `path` is `wanted`. A missing value is neither.
+pub fn flag_is(packet: std.json.Value, path: [str], wanted: bool) -> bool {
+    if get(packet, path) is .Some(value) { value.as_bool() == .Some(wanted) } else { false }
+}
+
+/// Writes a number like JavaScript does. A database column for whole numbers refuses `25.0`.
+pub fn to_number(value: f64) -> std.json.Value {
+    if value.trunc() == value && value.abs() < 9_000_000_000_000_000.0 { std.json.Value.from_i64(value.to_i64()) } else { std.json.Value.from_f64(value) }
+}
+
+/// Like `to_number`, with `null` for a missing one.
+pub fn number_or_null(value: Option<f64>) -> std.json.Value {
+    if value is .Some(number) { to_number(number) } else { .Null }
+}
+
+/// Watching a replay or a live match.
+pub fn is_spectator(packet: std.json.Value) -> bool {
+    text_is(packet, ["player", "team_name"], "spectator") || get(packet, ["player", "team2"]) is .Some(_)
+}
+
+/// Playing a custom game or hero demo.
+pub fn is_arcade(packet: std.json.Value) -> bool {
+    get(packet, ["map", "customgamename"]) is .Some(_) && !text_is(packet, ["map", "customgamename"], "")
+}
+
+/// `is_dev` also accepts custom games, so the bot can be tested in a lobby.
+pub fn is_playing_match(packet: std.json.Value, requires_playing: bool, is_dev: bool) -> bool {
+    if requires_playing && !text_is(packet, ["player", "activity"], "playing") { return false }
+    let arcade = is_arcade(packet)
+    (is_dev && arcade) || (!arcade && !is_spectator(packet))
+}
