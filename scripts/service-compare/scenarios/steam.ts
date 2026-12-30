@@ -218,6 +218,8 @@ const withSteam: Scenario[] = [
     name: 'coordinator away',
     run: async (stage) => {
       const client = await connectDota(stage)
+      const { entries } = stage.fakes.recorder
+      await until('the login', () => (entries.some(({ name }) => name === 'log on') ? true : null))
       await stage.step(
         'logged in to Steam only',
         async () => {

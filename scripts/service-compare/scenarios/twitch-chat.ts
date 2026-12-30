@@ -323,9 +323,14 @@ const outgoing: Scenario[] = [
         plan(stage, dropped(code))
         say('Hello')
       })
-      await stage.step('silent afterwards', () => {
-        say('Still there?')
-      })
+      // Nothing shows when the service has dropped this message, so leave it time.
+      await stage.step(
+        'silent afterwards',
+        () => {
+          say('Still there?')
+        },
+        { wait: 1500 }
+      )
       await stage.step('enabled again', () => {
         dota.emit('clear-disable-cache', { userId })
         say('Back')
