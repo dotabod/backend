@@ -13,6 +13,8 @@ pub struct MmrChange {
     /// Also sets the MMR of an uncalibrated account.
     pub force: bool = false,
     pub tell_chat: bool = false,
+    /// The viewer's message that asked for it. Empty for none.
+    pub command_id: str = "",
 }
 
 pub fn App.update_mmr(app: App, change: MmrChange) needs { dota.Work } fails { common.database.Error } {
@@ -36,7 +38,7 @@ pub fn App.update_mmr(app: App, change: MmrChange) needs { dota.Work } fails { c
         }
         if change.steam_id is .None || channel.streamer.steam_id == change.steam_id { channel.streamer.mmr = mmr }
     }
-    if change.tell_chat { if app.view(owner) is .Some(view) { app.tell_new_mmr(view.streamer, mmr, change.current) } }
+    if change.tell_chat { if app.view(owner) is .Some(view) { app.tell_new_mmr(view.streamer, mmr, change) } }
 }
 
 priv fn mmr_row(mmr: f64) -> std.json.Value needs { std.sys.Clock } { common.json.object([("mmr", to_number(mmr)), ("updated_at", common.time.now_iso().json())]) }
@@ -45,13 +47,14 @@ priv fn App.store_user_mmr(app: App, token: str, mmr: f64) needs { dota.Work } f
     let _ = app.database.update("users", [("id", "eq.$token"), ("select", "id")], mmr_row(mmr))?
 }
 
-priv fn App.tell_new_mmr(app: App, streamer: Streamer, mmr: f64, old: f64) needs { std.sys.Clock } {
-    if !streamer.is_on("mmr-tracker") || !streamer.is_on("tellChatNewMMR") || mmr == 0.0 { return }
-    let change = mmr - old
-    if change == 0.0 { return app.say_now(streamer, .None, app.t(streamer, "updateMmrNoChange", common.json.object([("mmr", to_number(mmr))]))) }
+priv fn App.tell_new_mmr(app: App, streamer: Streamer, mmr: f64, cause: MmrChange) needs { std.sys.Clock } {
+    if !streamer.is_on("mmr-tracker") || !streamer.is_on("tellChatNewMMR") || !streamer.may_say(.None) || mmr == 0.0 { return }
+    let asked = Asked { command_id: cause.command_id.clone() }
+    let change = mmr - cause.current
+    if change == 0.0 { return app.reply(streamer, asked, [app.t(streamer, "updateMmrNoChange", common.json.object([("mmr", to_number(mmr))]))]) }
     // A change of this size is most likely a match that viewers are still watching.
     let is_match = change.abs() == PARTY_MMR || change.abs() == SOLO_MMR
     let delta = "${if change > 0.0 { "+" } else { "" }}${common.i18n.number_text(change)}"
     let text = app.t(streamer, "updateMmr", common.json.object([("context", (if is_match { "auto" } else { "manual" }).json()), ("delta", delta.json()), ("mmr", to_number(mmr))]))
-    if is_match { app.say(streamer, .None, text) } else { app.say_now(streamer, .None, text) }
+    if is_match { app.say(streamer, .None, text) } else { app.reply(streamer, asked, [text]) }
 }
