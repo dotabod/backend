@@ -1,7 +1,7 @@
 //! Player names in the top bar of the strategy panel, `_player_names`.
 
 use crate::matching::Slot;
-use crate::ocr::{self, Options, Word};
+use crate::ocr::{Options, Word};
 use crate::strategy::Bar;
 use crate::{text, Image, Recognizer};
 
@@ -29,7 +29,9 @@ impl Recognizer {
         if images.is_empty() {
             return Vec::new();
         }
-        let english: Vec<_> = ocr::words(&images, Options::line("eng"))
+        let english: Vec<_> = self
+            .engines
+            .words(&images, Options::line("eng"))
             .into_iter()
             .map(|words| words.as_deref().and_then(read))
             .collect();
@@ -38,7 +40,8 @@ impl Recognizer {
             .collect();
         let mut russian = vec![None; images.len()];
         if !unsure.is_empty() {
-            let pages = ocr::words(unsure.iter().map(|&i| &images[i]), Options::line("rus"));
+            let pages =
+                self.engines.words(unsure.iter().map(|&i| &images[i]), Options::line("rus"));
             for (i, words) in unsure.into_iter().zip(pages) {
                 russian[i] = words.as_deref().and_then(read);
             }
@@ -55,7 +58,7 @@ impl Recognizer {
                     (None, russian) => russian.map(|(name, _)| name).unwrap_or_default(),
                 };
                 if name.is_empty() {
-                    name = ocr::text(image, Options::line("eng+rus"))?;
+                    name = self.engines.text(image, Options::line("eng+rus"))?;
                 }
                 let name = text::clean_name(&name);
                 (name.chars().count() >= 2).then_some(name)

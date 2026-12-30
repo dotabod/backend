@@ -222,9 +222,16 @@ fn vertical(lines: &[i32], weights: &[i16], filter: Filter, out: &mut [u8]) {
             let b: [f32; 4] =
                 std::array::from_fn(|k| f32::from(weights[k]) * (1.0 / (SCALE * SCALE)));
             let (l0, l1, l2, l3) = (line(0), line(1), line(2), line(3));
+            // ARM fuses each multiplication with its addition, x86 rounds in between.
+            let add = |a: i32, b: f32, sum: f32| {
+                if cfg!(target_arch = "aarch64") {
+                    (a as f32).mul_add(b, sum)
+                } else {
+                    a as f32 * b + sum
+                }
+            };
             for (x, value) in out[..vectorized].iter_mut().enumerate() {
-                let sum = l0[x] as f32 * b[0]
-                    + (l1[x] as f32 * b[1] + (l2[x] as f32 * b[2] + l3[x] as f32 * b[3]));
+                let sum = add(l0[x], b[0], add(l1[x], b[1], add(l2[x], b[2], l3[x] as f32 * b[3])));
                 *value = sum.round_ties_even().clamp(0.0, 255.0) as u8;
             }
             for (x, value) in out.iter_mut().enumerate().skip(vectorized) {

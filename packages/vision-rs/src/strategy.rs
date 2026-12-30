@@ -2,7 +2,7 @@
 
 use crate::glyphs::RankReader;
 use crate::matching::{self, Candidate, Slot};
-use crate::ocr::{self, Options};
+use crate::ocr::{Engines, Options};
 use crate::ops::color;
 use crate::ops::correlate::{Correlator, Method, HEIGHT, WIDTH};
 use crate::ops::{filter, resize};
@@ -255,7 +255,7 @@ impl Recognizer {
             let index = usize::from(hero.position) + if hero.team == Team::Dire { 5 } else { 0 };
             let read = match self.ranks().and_then(|reader| reader.read(frame, boxes[index])) {
                 Some(rank) => Some((rank, format!("Rank {rank}"))),
-                None => banner_text(&banner),
+                None => banner_text(&self.engines, &banner),
             };
             // A debug request drops a rank of 0.
             if let Some((rank, text)) = read.filter(|&(rank, _)| !debug || rank != 0) {
@@ -272,15 +272,12 @@ impl Recognizer {
 }
 
 /// `extract_rank_text`, for a badge that the font reader declines.
-fn banner_text(banner: &Image) -> Option<(u32, String)> {
-    const OPTIONS: Options = Options {
-        variables: &[
-            ("tessedit_char_whitelist", "RankАНГ0123456789 "),
-            ("tessedit_char_blacklist", ":;,./\\|"),
-        ],
-        ..Options::line("eng")
-    };
+fn banner_text(engines: &Engines, banner: &Image) -> Option<(u32, String)> {
+    const OPTIONS: Options =
+        Options {
+            whitelist: "RankАНГ0123456789 ", blacklist: ":;,./\\|", ..Options::line("eng")
+        };
     let gray = color::gray(banner);
-    let first = ocr::text(&color::adjust_levels(&gray), OPTIONS)?;
-    text::read_banner(&first, || ocr::text(&gray, OPTIONS))
+    let first = engines.text(&color::adjust_levels(&gray), OPTIONS)?;
+    text::read_banner(&first, || engines.text(&gray, OPTIONS))
 }

@@ -1,7 +1,9 @@
 //! The screens before the match, which are read by their text: the Team Draft, the All Pick
 //! screen and the screens that Twitch shows instead of the game.
 
-use crate::ocr::{self, Options, Word};
+use tesseract::PageSegMode;
+
+use crate::ocr::{Engines, Options, Word};
 use crate::ops::{color, resize, round};
 use crate::strategy::Bar;
 use crate::{text, Captains, Draft, DraftLanes, Hero, Image, Layout, Recognizer, Settings, Team};
@@ -108,6 +110,7 @@ fn best_reading(pages: [Vec<Word>; 2]) -> Reading {
 
 /// `_ocr_regions`: reads every crop as black on white and as white on black, all in one run.
 fn read_regions(
+    engines: &Engines,
     frame: &Image,
     boxes: &[Area],
     options: Options,
@@ -125,7 +128,7 @@ fn read_regions(
             Some([binary, inverted])
         })
         .collect();
-    let mut pages = ocr::words(images.iter().flatten().flatten(), options).into_iter();
+    let mut pages = engines.words(images.iter().flatten().flatten(), options).into_iter();
     images
         .iter()
         .map(|image| {
@@ -137,8 +140,8 @@ fn read_regions(
 }
 
 /// `_ocr_name_boxes`
-fn read_name_boxes(frame: &Image, boxes: &[Area]) -> Vec<Option<String>> {
-    read_regions(frame, boxes, Options::line("eng+rus"), 1)
+fn read_name_boxes(engines: &Engines, frame: &Image, boxes: &[Area]) -> Vec<Option<String>> {
+    read_regions(engines, frame, boxes, Options::line("eng+rus"), 1)
         .into_iter()
         .map(|reading| reading.and_then(|r| r.text))
         .collect()
@@ -158,12 +161,13 @@ impl Recognizer {
     /// list is by slot, the list of cards is not.
     pub(crate) fn draft_names(&self, frame: &Image) -> (Vec<Option<String>>, Layout) {
         let (width, height) = (frame.width(), frame.height());
-        let cards = read_name_boxes(frame, &card_boxes(&self.settings, width, height));
+        let cards =
+            read_name_boxes(&self.engines, frame, &card_boxes(&self.settings, width, height));
         let card_score = score(&cards);
         if card_score >= 8 {
             return (cards, Layout::Cards);
         }
-        let top = read_name_boxes(frame, &name_boxes(&self.settings, width, height));
+        let top = read_name_boxes(&self.engines, frame, &name_boxes(&self.settings, width, height));
         if score(&top) > card_score {
             (top, Layout::TopBar)
         } else {
@@ -214,10 +218,8 @@ impl Recognizer {
 
     /// `_read_top_bar_ranks`
     fn top_bar_ranks(&self, frame: &Image) -> Vec<Option<u32>> {
-        const OPTIONS: Options = Options {
-            variables: &[("tessedit_char_whitelist", "RankРрАаНнГг0123456789 ")],
-            ..Options::line("eng+rus")
-        };
+        const OPTIONS: Options =
+            Options { whitelist: "RankРрАаНнГг0123456789 ", ..Options::line("eng+rus") };
         let boxes = rank_boxes(&self.settings, frame.width(), frame.height());
         let mut ranks: Vec<Option<u32>> = boxes
             .iter()
@@ -229,7 +231,9 @@ impl Recognizer {
         let missing: Vec<usize> = (0..boxes.len()).filter(|&i| ranks[i].is_none()).collect();
         let areas: Vec<Area> = missing.iter().map(|&i| boxes[i]).collect();
         // The text is small, so it is enlarged for Tesseract.
-        for (i, reading) in missing.into_iter().zip(read_regions(frame, &areas, OPTIONS, 4)) {
+        for (i, reading) in
+            missing.into_iter().zip(read_regions(&self.engines, frame, &areas, OPTIONS, 4))
+        {
             ranks[i] = reading.and_then(|reading| {
                 let text = reading.text?;
                 let minimum = self.settings.rank_min_confidence;
@@ -269,7 +273,7 @@ impl Recognizer {
 }
 
 /// `is_preparing_screen`
-pub fn is_preparing(frame: &Image) -> bool {
+pub fn is_preparing(engines: &Engines, frame: &Image) -> bool {
     let gray = color::gray(frame);
     let count = gray.data().len() as f64;
     let mean = gray.data().iter().map(|&v| f64::from(v)).sum::<f64>() / count;
@@ -278,9 +282,8 @@ pub fn is_preparing(frame: &Image) -> bool {
         return true;
     }
     let bright = color::threshold(&color::gray(&color::brighten(frame)), 150, false);
-    let options =
-        Options { language: "eng", mode: tesseract::PageSegMode::PsmAuto, variables: &[] };
-    let text = ocr::text(&bright, options).unwrap_or_default().to_lowercase();
+    let options = Options { mode: PageSegMode::PsmAuto, ..Options::line("eng") };
+    let text = engines.text(&bright, options).unwrap_or_default().to_lowercase();
     let phrases = [
         "preparing",
         "stream will begin",

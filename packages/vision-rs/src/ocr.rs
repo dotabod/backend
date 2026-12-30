@@ -1,10 +1,13 @@
-//! Tesseract as `pytesseract` runs it. Python starts one process for a list of images, so one
-//! engine reads one list, with the settings in the order the command line applies them. An
-//! engine is not kept between lists: the service is idle most of the time, and the engine
-//! learns words from the pages it has read, which would change later results.
+//! Tesseract as `pytesseract` runs it.
+//!
+//! Python starts a process for each list of images. Here one engine per language is opened
+//! when first needed and kept: opening one costs more CPU than most reads, a kept engine
+//! reads what a new one does, and its memory would stay with the process anyway.
 //!
 //! An image carries no resolution here, as in the files that Python writes, so Tesseract
 //! assumes 70 dpi and then estimates one from the text.
+
+use std::sync::{Mutex, PoisonError};
 
 use tesseract::{PageSegMode, Tesseract};
 
@@ -15,78 +18,97 @@ use crate::Image;
 pub struct Options {
     pub language: &'static str,
     pub mode: PageSegMode,
-    pub variables: &'static [(&'static str, &'static str)],
+    /// Empty allows every character.
+    pub whitelist: &'static str,
+    pub blacklist: &'static str,
 }
 
 impl Options {
     /// `--oem 3 --psm 7`
     pub const fn line(language: &'static str) -> Self {
-        Self { language, mode: PageSegMode::PsmSingleLine, variables: &[] }
+        Self { language, mode: PageSegMode::PsmSingleLine, whitelist: "", blacklist: "" }
     }
 }
 
 /// A word of a page and its confidence, which `pytesseract` cuts to a whole number.
 pub type Word = (String, i32);
 
-struct Engine {
-    options: Options,
-    tesseract: Option<Tesseract>,
+/// The engines that are not in use.
+#[derive(Default)]
+pub struct Engines {
+    idle: Mutex<Vec<(&'static str, Tesseract)>>,
 }
 
-impl Engine {
-    fn new(options: Options) -> Self {
-        Self { options, tesseract: None }
+impl Engines {
+    /// `image_to_data` for a list of gray images: the words of each, or `None` where one
+    /// could not be read.
+    pub fn words<'a>(
+        &self,
+        images: impl IntoIterator<Item = &'a Image>,
+        options: Options,
+    ) -> Vec<Option<Vec<Word>>> {
+        images
+            .into_iter()
+            .map(|image| {
+                let table = self.read(image, options, |engine| engine.get_tsv_text(0).ok())?;
+                Some(table.lines().filter_map(word).collect())
+            })
+            .collect()
     }
 
-    fn open(&self) -> Option<Tesseract> {
-        let mut tesseract = Tesseract::new(None, Some(self.options.language)).ok()?;
-        // Tesseract's warnings, which `pytesseract` swallows.
-        for &(name, value) in [("debug_file", "/dev/null")].iter().chain(self.options.variables) {
-            tesseract = tesseract.set_variable(name, value).ok()?;
-        }
-        tesseract.set_page_seg_mode(self.options.mode);
-        Some(tesseract)
+    /// `image_to_string` for one gray image.
+    pub fn text(&self, image: &Image, options: Options) -> Option<String> {
+        self.read(image, options, |engine| engine.get_text().ok())
     }
 
     /// Recognizes a gray image and takes `output` from the engine.
     fn read<T>(
-        &mut self,
+        &self,
         image: &Image,
+        options: Options,
         output: impl FnOnce(&mut Tesseract) -> Option<T>,
     ) -> Option<T> {
-        let tesseract = match self.tesseract.take() {
-            Some(tesseract) => tesseract,
-            None => self.open()?,
-        };
         let width = i32::try_from(image.width()).ok()?;
         let height = i32::try_from(image.height()).ok()?;
-        let mut tesseract =
-            tesseract.set_frame(image.data(), width, height, 1, width).ok()?.recognize().ok()?;
-        let result = output(&mut tesseract);
-        self.tesseract = Some(tesseract);
+        let mut engine = self.take(options)?;
+        engine = engine.set_frame(image.data(), width, height, 1, width).ok()?.recognize().ok()?;
+        let result = output(&mut engine);
+        self.put(options.language, engine);
         result
     }
-}
 
-/// `image_to_data` for a list of gray images: the words of each, or `None` where one could
-/// not be read.
-pub fn words<'a>(
-    images: impl IntoIterator<Item = &'a Image>,
-    options: Options,
-) -> Vec<Option<Vec<Word>>> {
-    let mut engine = Engine::new(options);
-    images
-        .into_iter()
-        .map(|image| {
-            let table = engine.read(image, |tesseract| tesseract.get_tsv_text(0).ok())?;
-            Some(table.lines().filter_map(word).collect())
-        })
-        .collect()
-}
+    /// An engine for the language, set up for `options`. A failed one is not put back.
+    fn take(&self, options: Options) -> Option<Tesseract> {
+        let kept = {
+            let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+            let found = idle.iter().position(|(language, _)| *language == options.language);
+            found.map(|index| idle.swap_remove(index).1)
+        };
+        let engine = match kept {
+            Some(engine) => engine,
+            // Tesseract's warnings are dropped, as `pytesseract` drops them.
+            None => Tesseract::new(None, Some(options.language))
+                .ok()?
+                .set_variable("debug_file", "/dev/null")
+                .ok()?,
+        };
+        let mut engine = engine
+            .set_variable("tessedit_char_whitelist", options.whitelist)
+            .ok()?
+            .set_variable("tessedit_char_blacklist", options.blacklist)
+            .ok()?;
+        engine.set_page_seg_mode(options.mode);
+        Some(engine)
+    }
 
-/// `image_to_string` for one gray image.
-pub fn text(image: &Image, options: Options) -> Option<String> {
-    Engine::new(options).read(image, |tesseract| tesseract.get_text().ok())
+    /// Keeps one engine per language. A second one, opened while the first was in use, is
+    /// closed.
+    fn put(&self, language: &'static str, engine: Tesseract) {
+        let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+        if idle.iter().all(|(held, _)| *held != language) {
+            idle.push((language, engine));
+        }
+    }
 }
 
 /// The word of a TSV row, if the row is one with text.

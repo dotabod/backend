@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use crate::glyphs::RankReader;
+use crate::ocr::Engines;
 use crate::ops::color;
 use crate::ops::correlate::Correlator;
 use crate::strategy::{self, Bar};
@@ -18,12 +19,14 @@ pub struct Recognizer {
     pub(crate) correlator: Correlator,
     /// `None` if FreeType cannot use the bundled font. Tesseract then reads the ranks.
     pub(crate) ranks: Option<RankReader>,
+    pub(crate) engines: Engines,
 }
 
 impl Recognizer {
     pub fn new(settings: Settings, templates: Templates) -> Self {
         let ranks = RankReader::new(settings.rank_font_size).ok();
-        Self { settings, templates, correlator: Correlator::new(), ranks }
+        let engines = Engines::default();
+        Self { settings, templates, correlator: Correlator::new(), ranks, engines }
     }
 
     pub fn settings(&self) -> &Settings {
@@ -143,6 +146,6 @@ impl Recognizer {
 
     /// `is_preparing_screen` of `stream_utils.py`: an advert or a loading screen.
     pub fn is_preparing_screen(&self, frame: &Image) -> bool {
-        screens::is_preparing(frame)
+        screens::is_preparing(&self.engines, frame)
     }
 }
