@@ -1,0 +1,40 @@
+/// Log lines in the format of the Node services, so saved searches and alerts keep working.
+namespace common.log
+
+@derive(Copy, Eq)
+pub enum Level { Info, Warn, Error }
+
+priv fn Level.label(level: Level) -> str {
+    match level {
+        .Info => "info",
+        .Warn => "warn",
+        .Error => "error",
+    }
+}
+
+pub fn info(message: str, fields: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+    write(.Info, message, fields)
+}
+
+pub fn warn(message: str, fields: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+    write(.Warn, message, fields)
+}
+
+/// Also reports it. Use a fixed message, because errors are grouped by it.
+pub fn error(message: str, fields: std.json.Value) needs { std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
+    write(.Error, message, fields)
+    common.report.Reporter.report(message, fields)
+}
+
+priv fn write(level: Level, message: str, fields: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+    // Nothing useful is left to do when the log itself cannot be written.
+    std.sys.Stdio.write_out(line(std.sys.Clock.wall(), level, message, fields)) ?? ()
+}
+
+/// `fields` is an object, or `null` for none.
+pub fn line(at: std.time.Timestamp, level: Level, message: str, fields: std.json.Value) -> str {
+    let out = "[${common.time.iso(at)}] ${level.label()}: $message"
+    if fields.is_object() && fields.len() > 0 { out.push(" ${fields.encode()}") }
+    out.push("\n")
+    out
+}

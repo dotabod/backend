@@ -1,0 +1,8 @@
+/// The Blood port of the Dotabod services.
+Workspace {
+    members: ["common", "examples", "twitch-events", "twitch-chat"]
+    toolchain: "0.0.28"
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+    ]
+}

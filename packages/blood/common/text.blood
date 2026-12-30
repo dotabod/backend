@@ -1,0 +1,24 @@
+/// Text rules of JavaScript, which counts in UTF-16 units.
+namespace common.text
+
+pub fn is_space(unit: u16) -> bool {
+    let code = unit.to_u32()
+    code == 32 || (code >= 9 && code <= 13) || code == 0xa0 || code == 0x1680 || (code >= 0x2000 && code <= 0x200a)
+        || code == 0x2028 || code == 0x2029 || code == 0x202f || code == 0x205f || code == 0x3000 || code == 0xfeff
+}
+
+pub fn units(text: str) -> Vec<u16> { std.utf16.utf8_to_utf16(text) }
+pub fn from_units(units: [u16]) -> str { std.utf16.utf16_to_utf8_lossy(units) }
+
+/// `text.length`
+pub fn len(text: str) -> u64 { units(text).len() }
+
+/// `text.trim()`
+pub fn trim(text: str) -> str {
+    let all = units(text)
+    let from: u64 = 0
+    let to = all.len()
+    while from < to && is_space(all[from]) { from += 1 }
+    while to > from && is_space(all[to - 1]) { to -= 1 }
+    from_units(all.view_of()[from..to])
+}

@@ -1,0 +1,63 @@
+namespace twitch_chat
+
+/// Many messages wait for the same host at once.
+priv const HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 32 }
+
+pub fn main() {
+    provide { std.sys.Host, std.tasks.PoolTasks, tls.Unaudited, http.DnsLookup, http.Client.Reactor(HTTP) } {
+        // The environment belongs to the first thread, so everything is read here.
+        let url = common.report.env("EVENTSUB_URL")
+        let settings = Settings {
+            twitch: common.twitch.Config.from_env(),
+            has_name: common.report.env("TWITCH_BOT_USERNAME").len() > 0,
+            database_url: common.report.env("DB_URL"),
+            database_secret: common.report.env("DB_SECRET"),
+            events_host: common.report.env("HOST_TWITCH_EVENTS"),
+            eventsub_url: if url.len() > 0 { url } else { "wss://eventsub.wss.twitch.tv/ws" },
+            heartbeats: [common.report.env("KUMA_PUSH_URL"), common.report.env("KUMA_PUSH_URL_EVENTSUB"), common.report.env("KUMA_PUSH_URL_SUPABASE")],
+            commit: common.report.env("COMMIT_HASH"),
+        }
+        provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
+            common.service.run("twitch-chat") { => start(settings) }
+        }
+    }
+}
+
+priv struct Settings {
+    twitch: common.twitch.Config,
+    has_name: bool,
+    database_url: str,
+    database_secret: str,
+    events_host: str,
+    eventsub_url: str,
+    heartbeats: [str; 3],
+    commit: str,
+}
+
+priv fn start(settings: Settings)
+    needs { common.Work, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Process, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls }
+{
+    if settings.twitch.bot_id.len() == 0 { return common.service.crash("TWITCH_BOT_PROVIDERID not set") }
+    if !settings.has_name { common.log.warn("TWITCH_BOT_USERNAME not set, using \"dotabod\" as default", .Null) }
+    let db = common.database.Database.new(settings.database_url, settings.database_secret)
+    let app = App.new(db, common.twitch.Twitch.new(settings.twitch.clone(), db.clone()), settings.events_host, settings.eventsub_url)
+    defer app.release()
+    let _ = all {
+        app.pool.run { move job => run_job(app, move job) },
+        serve(app, settings.commit) catch { error => common.service.crash("$error") },
+        follow_events(app),
+        watch(app),
+        watch_silence(app),
+        check_bot(app),
+        common.heartbeat.run("uptime heartbeat", settings.heartbeats[0], 0, { => common.heartbeat.Status { up: true, message: "OK" } }),
+        common.heartbeat.run("eventsub heartbeat", settings.heartbeats[1], 90_000, { =>
+            let up = app.listening.load(.Acquire)
+            common.heartbeat.Status { up, message: if up { "connected" } else { "eventsub disconnected" } }
+        }),
+        common.heartbeat.run("twitch-chat supabase heartbeat", settings.heartbeats[2], 90_000, { => common.heartbeat.database_status(app.db) }),
+    }
+}
+
+priv fn check_bot(app: App) needs { common.Work } {
+    if app.twitch.bot_is_banned() { common.log.error("Bot is banned!", .Null) }
+}

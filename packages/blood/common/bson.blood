@@ -1,0 +1,186 @@
+/// BSON for `common.mongo`, as JSON values. MongoDB types without a JSON form are written as
+/// `{"$date": ms}` and `{"$oid": "hex"}`, and read back the same way. `{"$long": n}` and
+/// `{"$double": x}` force a number type.
+namespace common.bson
+
+@derive(Copy)
+pub struct Malformed { pub at: u64 }
+
+pub fn date(ms: i64) -> std.json.Value { common.json.object([("$$date", std.json.Value.from_i64(ms))]) }
+
+/// A number that is stored as a double even if it is whole.
+pub fn double(value: f64) -> std.json.Value { common.json.object([("$$double", std.json.Value.from_f64(value))]) }
+
+pub fn binary(bytes: [u8]) -> std.json.Value { common.json.object([("$$binary", common.json.string(std.enc.base64_str(bytes, .Standard)))]) }
+
+/// `value` must be an object. Whole numbers become integers, as the Node driver stores them.
+pub fn encode(value: std.json.Value, mut out: std.bytes.Bytes) {
+    let start = out.len()
+    out.push_u32_le(0)
+    if value is .Object { keys, values } {
+        for at in 0..keys.len() { push_field(mut out, keys.get(at), values.get(at)) }
+    } else if value is .List { items } {
+        for at in 0..items.len() { push_field(mut out, "$at", items.get(at)) }
+    }
+    out.push_byte(0)
+    out.put_u32_le(start, (out.len() - start).to_u32())
+}
+
+priv fn push_name(mut out: std.bytes.Bytes, kind: u8, name: str) {
+    out.push_byte(kind)
+    out.push_str(name)
+    out.push_byte(0)
+}
+
+priv fn push_field(mut out: std.bytes.Bytes, name: str, value: std.json.Value) {
+    match value {
+        .Null => push_name(mut out, 0x0a, name),
+        .Bool { value: flag } => {
+            push_name(mut out, 0x08, name)
+            out.push_byte(if flag { 1 } else { 0 })
+        },
+        .Str { value: text } => {
+            push_name(mut out, 0x02, name)
+            out.push_u32_le((text.len() + 1).to_u32())
+            out.push_str(text)
+            out.push_byte(0)
+        },
+        .Number { .. } => {
+            let number = value.as_f64() ?? 0.0
+            let whole = number.to_i64()
+            if whole.to_f64() == number && whole >= std.i32.MIN.to_i64() && whole <= std.i32.MAX.to_i64() {
+                push_name(mut out, 0x10, name)
+                out.push_u32_le(whole.to_u32())
+            } else {
+                push_name(mut out, 0x01, name)
+                out.push_u64_le(number.to_bits())
+            }
+        },
+        .List { .. } => {
+            push_name(mut out, 0x04, name)
+            encode(value, mut out)
+        },
+        .Object { keys, .. } => {
+            if keys.len() == 1 && keys.get(0).starts_with("$$") && push_special(mut out, name, value, keys.get(0)) { return }
+            push_name(mut out, 0x03, name)
+            encode(value, mut out)
+        },
+    }
+}
+
+/// Returns false for operators such as `$set`, which are ordinary objects.
+priv fn push_special(mut out: std.bytes.Bytes, name: str, value: std.json.Value, key: str) -> bool {
+    let .Some(inner) = value.get_view(key) else { return false }
+    match key {
+        "$$date" => {
+            push_name(mut out, 0x09, name)
+            out.push_u64_le((inner.as_i64() ?? 0).to_u64())
+        },
+        "$$double" => {
+            push_name(mut out, 0x01, name)
+            out.push_u64_le((inner.as_f64() ?? 0.0).to_bits())
+        },
+        "$$long" => {
+            push_name(mut out, 0x12, name)
+            out.push_u64_le((inner.as_i64() ?? 0).to_u64())
+        },
+        "$$oid" => {
+            push_name(mut out, 0x07, name)
+            out.push_bytes(std.enc.hex_decode_vec(inner.as_str() ?? "") ?? Vec.filled(12, 0))
+        },
+        "$$binary" => {
+            let bytes = std.enc.base64_decode_vec(inner.as_str() ?? "", .Standard) ?? []
+            push_name(mut out, 0x05, name)
+            out.push_u32_le(bytes.len().to_u32())
+            out.push_byte(0)
+            out.push_bytes(bytes)
+        },
+        _ => return false,
+    }
+    true
+}
+
+pub fn decode(bytes: [u8]) -> std.json.Value fails { Malformed } {
+    let at: u64 = 0
+    read_document(bytes, mut at, false, 0)?
+}
+
+priv fn need(bytes: [u8], at: u64, count: u64) fails { Malformed } {
+    if at > bytes.len() || count > bytes.len() - at { fail Malformed { at } }
+}
+
+priv fn read_u32(bytes: [u8], mut at: u64) -> u32 fails { Malformed } {
+    need(bytes, at, 4)?
+    at += 4
+    std.bytes.load_u32_le(bytes, at - 4)
+}
+
+priv fn read_u64(bytes: [u8], mut at: u64) -> u64 fails { Malformed } {
+    need(bytes, at, 8)?
+    at += 8
+    std.bytes.load_u64_le(bytes, at - 8)
+}
+
+priv fn read_text(bytes: [u8], from: u64, to: u64) -> str fails { Malformed } {
+    std.bytes.to_str(bytes[from..to]) catch { std.Malformed { .. } => fail Malformed { at: from } }
+}
+
+priv fn read_document(bytes: [u8], mut at: u64, is_list: bool, depth: u64) -> std.json.Value fails { Malformed } {
+    let start = at
+    let size = read_u32(bytes, mut at)?.to_u64()
+    if size < 5 || depth > 100 { fail Malformed { at: start } }
+    need(bytes, start, size)?
+    let end = start + size - 1
+    let fields = std.json.object()
+    let items: Vec<std.json.Value> = []
+    while at < end {
+        let kind = bytes[at]
+        let from = at + 1
+        let stop = std.bytes.find_byte(bytes, from, end, 0)
+        if stop == end { fail Malformed { at } }
+        let name = read_text(bytes, from, stop)?
+        at = stop + 1
+        let value = read_value(bytes, mut at, kind, depth)?
+        if is_list { items.push(value) } else { fields.push(name, value) }
+    }
+    if at != end || bytes[end] != 0 { fail Malformed { at } }
+    at = end + 1
+    if is_list { common.json.list(items) } else { fields.finish() }
+}
+
+priv fn read_value(bytes: [u8], mut at: u64, kind: u8, depth: u64) -> std.json.Value fails { Malformed } {
+    match kind {
+        0x01 => std.json.Value.from_f64(std.f64.from_bits(read_u64(bytes, mut at)?)),
+        0x02 => {
+            let size = read_u32(bytes, mut at)?.to_u64()
+            if size == 0 { fail Malformed { at } }
+            need(bytes, at, size)?
+            at += size
+            common.json.string(read_text(bytes, at - size, at - 1)?)
+        },
+        0x03 => read_document(bytes, mut at, false, depth + 1)?,
+        0x04 => read_document(bytes, mut at, true, depth + 1)?,
+        0x05 => {
+            let size = read_u32(bytes, mut at)?.to_u64()
+            need(bytes, at, size + 1)?
+            at += size + 1
+            binary(bytes[at - size..at])
+        },
+        0x07 => {
+            need(bytes, at, 12)?
+            at += 12
+            common.json.object([("$$oid", common.json.string(std.enc.hex_str(bytes[at - 12..at])))])
+        },
+        0x08 => {
+            need(bytes, at, 1)?
+            at += 1
+            common.json.boolean(bytes[at - 1] != 0)
+        },
+        0x09 => date(read_u64(bytes, mut at)?.to_i64()),
+        0x06 | 0x0a => .Null,
+        0x10 => std.json.Value.from_i64(read_u32(bytes, mut at)?.to_i32().to_i64()),
+        // A timestamp and a 64-bit integer. Both read as a number.
+        0x11 | 0x12 => std.json.Value.from_i64(read_u64(bytes, mut at)?.to_i64()),
+        _ => fail Malformed { at },
+    }
+}

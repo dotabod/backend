@@ -1,0 +1,473 @@
+/// Everything the services ask of Twitch.
+///
+/// Tokens of streamers come from the `accounts` table on first use, stay in memory and are
+/// refreshed when needed, so callers only name the user. A request is repeated only where the
+/// Node services repeat it.
+namespace common.twitch
+
+pub struct Config {
+    pub client_id: str,
+    pub client_secret: str,
+    /// The Twitch ID of the bot.
+    pub bot_id: str,
+    /// Used instead of looking up the conduit, unless it is empty.
+    pub conduit_id: str = "",
+    pub extension_client_id: str = "",
+    /// Base64, as the Twitch developer console shows it.
+    pub extension_secret: str = "",
+    pub api_url: str = "https://api.twitch.tv/helix",
+    pub auth_url: str = "https://id.twitch.tv/oauth2",
+    /// The API of the Twitch website, which is the only one that can delete clips.
+    pub gql_url: str = "https://gql.twitch.tv/gql",
+}
+
+/// Reads the same variables as the Node services. A missing one is left empty, and requests that
+/// need it then fail.
+pub fn Config.from_env() -> Config needs { std.sys.Env } {
+    let read = Config {
+        client_id: common.report.env("TWITCH_CLIENT_ID"),
+        client_secret: common.report.env("TWITCH_CLIENT_SECRET"),
+        bot_id: common.report.env("TWITCH_BOT_PROVIDERID"),
+        conduit_id: common.report.env("TWITCH_CONDUIT_ID"),
+        extension_client_id: common.report.env("TWITCH_EXT_CLIENT_ID"),
+        extension_secret: common.report.env("TWITCH_EXT_SECRET"),
+    }
+    read.api_url = address("TWITCH_API_URL", read.api_url)
+    read.auth_url = address("TWITCH_AUTH_URL", read.auth_url)
+    read.gql_url = address("TWITCH_GQL_URL", read.gql_url)
+    read
+}
+
+priv fn address(name: str, fallback: str) -> str needs { std.sys.Env } {
+    let value = common.report.env(name)
+    if value.len() == 0 { return fallback.clone() }
+    if value.ends_with("/") { value[0..value.len() - 1].clone() } else { value }
+}
+
+/// Safe to log and to report: it holds no tokens, addresses or IDs.
+@derive(Eq)
+pub enum Error {
+    /// Twitch refused the request. The message is empty if Twitch gave none.
+    Refused { status: u16, message: str },
+    /// The channel is offline. Only for stream markers and clips.
+    StreamNotLive,
+    /// The channel already runs a prediction. Only for creating one.
+    PredictionActive,
+    /// Twitch just rejected the user's refresh token. The account is already marked with
+    /// `requires_refresh`.
+    RefreshRejected { status: u16, message: str },
+    /// The refresh token was rejected earlier and no new tokens have been loaded since.
+    SignInRequired,
+    /// The database has no tokens for the user, or did not answer.
+    NoTokens,
+    /// The user never granted this scope, so nothing was sent.
+    MissingScope { scope: str },
+    /// Twitch could not be reached, or the connection broke or timed out.
+    Network { reason: str },
+    /// Twitch accepted the request to this endpoint, but its answer makes no sense.
+    Unreadable { path: str },
+}
+
+/// What Twitch wrote about the refusal, or an empty text.
+pub fn Error.message(error: Error) -> str {
+    match error {
+        .Refused { message, .. } | .RefreshRejected { message, .. } => message.clone(),
+        _ => "",
+    }
+}
+
+/// The HTTP status of the refusal, or 0.
+pub fn Error.status(error: Error) -> u16 {
+    match error {
+        .Refused { status, .. } | .RefreshRejected { status, .. } => status,
+        _ => 0,
+    }
+}
+
+impl std.Show for Error {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Refused { status, message } => s.push("Twitch answered with status $status: $message"),
+            .StreamNotLive => s.push("the stream is not live"),
+            .PredictionActive => s.push("a prediction is already active"),
+            .RefreshRejected { status, message } => s.push("Twitch rejected the refresh token with status $status: $message"),
+            .SignInRequired => s.push("the user has to sign in again"),
+            .NoTokens => s.push("no tokens found for the user"),
+            .MissingScope { scope } => s.push("the user did not grant $scope"),
+            .Network { reason } => s.push("could not reach Twitch: $reason"),
+            .Unreadable { path } => s.push("unexpected answer from Twitch to $path"),
+        }
+    }
+}
+
+priv const APP_TOKEN_NS: u64 = 3_600_000_000_000
+priv const BOT_CHECK_NS: u64 = 60_000_000_000
+priv const CONDUIT_NS: u64 = 86_400_000_000_000
+/// Tokens are replaced a little before they expire.
+priv const EARLY_MS: i64 = 60_000
+/// How long a request may take when the caller has no limit of its own.
+pub const REQUEST_MS: u64 = 30_000
+
+priv struct Remembered { value: str = "", at: u64 = 0 }
+
+@derive(Copy)
+priv struct BotStatus { banned: bool = false, checked: Option<u64> = .None }
+
+priv struct UserTokens {
+    access: str,
+    refresh: str,
+    /// `None` if Twitch did not say.
+    expires_ms: Option<i64>,
+    /// Separated by spaces.
+    scopes: str,
+    /// Twitch rejected the refresh token.
+    rejected: bool = false,
+}
+
+pub struct Twitch {
+    priv config: Config,
+    priv db: common.database.Database,
+    priv app: std.sync.Mutex<Remembered>,
+    priv conduit: std.sync.Mutex<Remembered>,
+    priv bot: std.sync.Mutex<BotStatus>,
+    priv users: std.sync.Mutex<Map<str, UserTokens>>,
+    /// Loads and refreshes in progress, so each happens once at a time for a user.
+    priv flights: std.sync.SingleFlight<str, (), Error>,
+}
+
+pub fn Twitch.new(move config: Config, move db: common.database.Database) -> Twitch {
+    Twitch {
+        config,
+        db,
+        app: std.sync.Mutex.new<Remembered>(Remembered {}),
+        conduit: std.sync.Mutex.new<Remembered>(Remembered {}),
+        bot: std.sync.Mutex.new<BotStatus>(BotStatus {}),
+        users: std.sync.Mutex.new<Map<str, UserTokens>>(Map.new()),
+        flights: std.sync.SingleFlight.new<str, (), Error>(),
+    }
+}
+
+pub fn Twitch.release(move twitch: Twitch) {
+    let Twitch { app, conduit, bot, users, flights, .. } = move twitch
+    let _ = std.sync.Mutex.into_inner(move app)
+    let _ = std.sync.Mutex.into_inner(move conduit)
+    let _ = std.sync.Mutex.into_inner(move bot)
+    let _ = std.sync.Mutex.into_inner(move users)
+    flights.release()
+}
+
+pub fn Twitch.bot_id(twitch: Twitch) -> str { twitch.config.bot_id.clone() }
+pub fn Twitch.client_id(twitch: Twitch) -> str { twitch.config.client_id.clone() }
+
+// Requests
+
+/// The state of a rate limit bucket. A part Twitch did not send is `None`.
+@derive(Copy, Eq)
+pub struct Limits {
+    pub limit: Option<i64> = .None,
+    pub remaining: Option<i64> = .None,
+    /// When the bucket is full again, in Unix seconds.
+    pub reset: Option<i64> = .None,
+}
+
+/// What Twitch answered, whatever the status, for callers that handle each status themselves.
+pub struct Answer { pub status: u16, pub limits: Limits, pub body: str }
+
+pub fn Answer.is_success(answer: Answer) -> bool { answer.status >= 200 && answer.status < 300 }
+
+/// Twitch's own error message, or an empty text.
+pub fn Answer.message(answer: Answer) -> str { common.json.text(std.json.Value.parse(answer.body) ?? .Null, "message") }
+
+priv fn refusal(answer: Answer) -> Error { .Refused { status: answer.status, message: answer.message() } }
+
+/// Seconds until an empty bucket is full again. Twitch also uses status 429 for limits of single
+/// endpoints, which waiting does not help with.
+priv fn Answer.retry_seconds(answer: Answer, now_s: i64) -> Option<i64> {
+    if answer.status != 429 || (answer.limits.remaining ?? 0) > 0 { return .None }
+    let .Some(reset) = answer.limits.reset else { return .None }
+    .Some(std.num.clamp(reset - now_s, 1, 120))
+}
+
+/// Whose token a request needs.
+priv enum As { App, User { id: str, scope: str } }
+
+priv struct Request {
+    method: http.Method = .Get,
+    path: str,
+    query: Vec<(str, str)> = [],
+    body: std.json.Value = .Null,
+}
+
+priv fn read_limit(reply: http.ClientResponse, name: str) -> Option<i64> {
+    (try std.num.parse_i64(reply.headers.get(name) ?? "")).ok()
+}
+
+/// Sends a request once and reads the whole answer.
+priv fn receive(move request: http.ClientRequest, within_ms: u64) -> Answer needs { http.Client } fails { Error } {
+    let timeout = http.ClientTimeout { connect_ms: within_ms, headers_ms: within_ms, idle_ms: within_ms, total_ms: within_ms }
+    let reply = http.Client.execute(request.with_timeout(timeout)) catch {
+        // The address can hold IDs and secrets.
+        http.ClientError.Request { kind: .Timeout { .. }, .. } => fail .Network { reason: "timed out" },
+        http.ClientError.Request { kind, .. } => fail .Network { reason: "$kind" },
+        http.ClientError.Response { kind, .. } => fail .Network { reason: "$kind" },
+    }
+    let limits = Limits {
+        limit: read_limit(reply, "Ratelimit-Limit"),
+        remaining: read_limit(reply, "Ratelimit-Remaining"),
+        reset: read_limit(reply, "Ratelimit-Reset"),
+    }
+    Answer { status: reply.status, limits, body: std.text.from_utf8_lossy(reply.bytes()) }
+}
+
+priv fn Twitch.send(twitch: Twitch, request: Request, token: str, within_ms: u64) -> Answer needs { http.Client } fails { Error } {
+    let url = "${twitch.config.api_url}/${request.path}"
+    if request.query.len() > 0 { url.push("?${common.database.query_text(request.query)}") }
+    let full = try {
+        http.ClientRequest.new(request.method, url).with_header("Accept", "application/json")?.with_header("Client-Id", twitch.config.client_id)?.with_header("Authorization", "Bearer $token")?
+    } catch { _ => fail .Network { reason: "invalid Twitch credentials" } }
+    if !request.body.is_null() { full = full.with_json_body(request.body.encode()) }
+    receive(move full, within_ms)?
+}
+
+/// Sends a request once with the app token.
+priv fn once(twitch: Twitch, request: Request, within_ms: u64) -> Answer needs { http.Client, std.sys.Clock } fails { Error } {
+    twitch.send(request, twitch.app_token()?, within_ms)?
+}
+
+/// Handles everything twurple's client does: a fresh token after a 401, waiting for the rate
+/// limit, and repeating after a lost connection or a server error.
+priv fn call(twitch: Twitch, who: As, request: Request) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let token = token_for(twitch, who, "")?
+    let answer = twitch.send_patiently(request, token)?
+    if answer.status == 401 { answer = twitch.send_patiently(request, token_for(twitch, who, token)?)? }
+    if !answer.is_success() { fail refusal(answer) }
+    answer.body
+}
+
+priv fn Twitch.send_patiently(twitch: Twitch, request: Request, token: str) -> Answer
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    let repeats: u64 = 0
+    while true {
+        let result = try twitch.send(request, token, REQUEST_MS)
+        let done = repeats == 3
+        if result is .Ok(answer) {
+            if answer.retry_seconds(common.time.now_ms() / 1000) is .Some(seconds) {
+                std.tasks.sleep(std.time.seconds(seconds)) ?? fail .Network { reason: "stopped" }
+                continue
+            }
+            done = done || answer.status < 500
+        }
+        if done { return result? }
+        std.tasks.sleep(std.time.millis(500 << repeats.to_i64())) ?? fail .Network { reason: "stopped" }
+        repeats += 1
+    }
+    fail .Network { reason: "stopped" }
+}
+
+/// The items of a Helix answer. Every answer with content is a list.
+pub fn list(path: str, body: str) -> Vec<std.json.Value> fails { Error } {
+    let parsed = std.json.Value.parse(body) ?? .Null
+    let data = parsed.get("data") ?? fail .Unreadable { path: path.clone() }
+    if !data.is_array() { fail .Unreadable { path: path.clone() } }
+    common.json.items(data)
+}
+
+priv fn first(path: str, body: str) -> std.json.Value fails { Error } {
+    list(path, body)?.get_cloned(0) ?? fail .Unreadable { path: path.clone() }
+}
+
+// Tokens
+
+priv fn token_for(twitch: Twitch, who: As, rejected: str) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    match who {
+        .App => if rejected.len() > 0 { twitch.renew_app_token(rejected)? } else { twitch.app_token()? },
+        .User { id, scope } => twitch.user_token(id, scope, rejected)?,
+    }
+}
+
+/// The token for requests that no user has to allow. Fetched once an hour.
+pub fn Twitch.app_token(twitch: Twitch, within_ms: u64 = REQUEST_MS) -> str needs { http.Client, std.sys.Clock } fails { Error } {
+    // Locked during the request, so that callers at the same time share it.
+    twitch.app.with { mut app =>
+        if app.value.len() == 0 || std.sys.Clock.now() - app.at >= APP_TOKEN_NS { twitch.fetch_app_token(mut app, within_ms)? }
+        app.value.clone()
+    }
+}
+
+/// Replaces the app token, unless another caller already replaced `rejected`. An empty `rejected`
+/// always replaces it.
+pub fn Twitch.renew_app_token(twitch: Twitch, rejected: str) -> str needs { http.Client, std.sys.Clock } fails { Error } {
+    twitch.app.with { mut app =>
+        if rejected.len() == 0 || app.value == rejected { twitch.fetch_app_token(mut app, REQUEST_MS)? }
+        app.value.clone()
+    }
+}
+
+priv fn Twitch.fetch_app_token(twitch: Twitch, mut app: Remembered, within_ms: u64) needs { http.Client, std.sys.Clock } fails { Error } {
+    let granted = twitch.grant([("grant_type", "client_credentials")], within_ms)?
+    app.value = common.json.text(granted, "access_token")
+    app.at = std.sys.Clock.now()
+}
+
+priv fn Twitch.grant(twitch: Twitch, query: [(str, str)], within_ms: u64) -> std.json.Value needs { http.Client } fails { Error } {
+    let all: Vec<(str, str)> = [("client_id", twitch.config.client_id.clone()), ("client_secret", twitch.config.client_secret.clone())]
+    for at in 0..query.len() { all.push(query[at].clone()) }
+    let answer = receive(http.ClientRequest.post("${twitch.config.auth_url}/token?${common.database.query_text(all)}"), within_ms)?
+    if !answer.is_success() { fail refusal(answer) }
+    let granted = std.json.Value.parse(answer.body) ?? .Null
+    if common.json.text(granted, "access_token").len() == 0 { fail .Unreadable { path: "token" } }
+    granted
+}
+
+/// Loads the user's tokens from the database again, such as after a new sign-in. Keeps the ones in
+/// memory if that fails. Also ends `Error.SignInRequired`.
+pub fn Twitch.reload(twitch: Twitch, user_id: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let tokens = twitch.load(user_id)?
+    twitch.users.with { mut users => users.insert(user_id.clone(), move tokens) }
+}
+
+priv fn Twitch.user_token(twitch: Twitch, id: str, scope: str, rejected: str) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    if twitch.known(id) is .None {
+        let loaded = try { twitch.flights.run_cloned("load $id", { => try twitch.reload(id) })? } catch {
+            std.tasks.Cancelled { .. } => fail .Network { reason: "stopped" },
+        }
+        loaded?
+    }
+    let tokens = twitch.known(id) ?? fail .NoTokens
+    if tokens.rejected { fail .SignInRequired }
+    tokens.check(scope)?
+    let expired = if tokens.expires_ms is .Some(at) { common.time.now_ms() > at } else { false }
+    if !expired && tokens.access != rejected { return tokens.access }
+    let stale = tokens.access.clone()
+    let refreshed = try { twitch.flights.run_cloned("refresh $id", { => try twitch.refresh(id, stale) })? } catch {
+        std.tasks.Cancelled { .. } => fail .Network { reason: "stopped" },
+    }
+    refreshed?
+    let fresh = twitch.known(id) ?? fail .NoTokens
+    fresh.check(scope)?
+    fresh.access
+}
+
+priv fn Twitch.known(twitch: Twitch, id: str) -> Option<UserTokens> { twitch.users.with { mut users => users.lookup(id) } }
+
+priv fn UserTokens.check(tokens: UserTokens, scope: str) fails { Error } {
+    if scope.len() == 0 { return }
+    for granted in tokens.scopes.split(" ") {
+        // The old name of the same scope.
+        if granted == scope || (granted == "user:edit:broadcast" && scope == "channel:manage:broadcast") { return }
+    }
+    fail .MissingScope { scope: scope.clone() }
+}
+
+priv fn Twitch.load(twitch: Twitch, user_id: str) -> UserTokens
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let columns = "access_token, refresh_token, expires_in, scope, obtainment_timestamp, requires_refresh"
+    let row = twitch.account(user_id, columns) ?? fail .NoTokens
+    let access = common.json.text(row, "access_token")
+    let refresh = common.json.text(row, "refresh_token")
+    if access.len() == 0 || refresh.len() == 0 {
+        common.log.info("[TWITCH] Missing tokens", common.json.object([("lookupTwitchId", common.json.string(user_id))]))
+        fail .NoTokens
+    }
+    // Rows written by the dashboard sign-in have no obtainment_timestamp.
+    let obtained = if common.time.parse(common.json.text(row, "obtainment_timestamp")) is .Some(at) { at.ns / 1_000_000 } else { common.time.now_ms() }
+    let seconds = if row.get_view("expires_in") is .Some(value) { value.as_i64() ?? 0 } else { 0 }
+    UserTokens { access, refresh, expires_ms: .Some(obtained + seconds * 1000 - EARLY_MS), scopes: common.json.text(row, "scope") }
+}
+
+priv fn Twitch.account(twitch: Twitch, user_id: str, columns: str) -> Option<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+{
+    let query = [("select", columns.replace(" ", "")), ("providerAccountId", "eq.$user_id"), ("provider", "eq.twitch")]
+    let problem = try {
+        if twitch.db.first("accounts", query)? is .Some(row) { return .Some(row) }
+        common.json.string("no account")
+    } catch { error => error.json() }
+    common.log.error("[TWITCH] Error fetching tokens", common.json.object([("error", problem), ("twitchId", common.json.string(user_id))]))
+    .None
+}
+
+/// Does nothing if another caller already replaced `stale`.
+priv fn Twitch.refresh(twitch: Twitch, user_id: str, stale: str)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
+{
+    let current = twitch.known(user_id) ?? fail .NoTokens
+    if current.rejected { fail .SignInRequired }
+    if current.access != stale { return }
+    let who = common.json.object([("twitchId", common.json.string(user_id))])
+    let granted = twitch.grant([("grant_type", "refresh_token"), ("refresh_token", current.refresh.clone())], REQUEST_MS) catch {
+        error => {
+            // Only these say something about this user. After an outage the token still works.
+            if error.status() != 400 && error.status() != 401 { fail error }
+            common.log.error("[TWITCH] Failed to refresh tokens", who)
+            current.rejected = true
+            twitch.users.with { mut users => users.insert(user_id.clone(), current.clone()) }
+            twitch.save(user_id, [("requires_refresh", common.json.boolean(true))])
+            fail .RefreshRejected { status: error.status(), message: error.message() }
+        },
+    }
+    common.log.info("[TWITCH] Refreshing tokens", who)
+    let now = common.time.now_ms()
+    let replaced = common.json.text(granted, "refresh_token")
+    let seconds: Option<i64> = if granted.get_view("expires_in") is .Some(value) { value.as_i64() } else { .None }
+    let scopes: Vec<str> = []
+    for scope in common.json.items(granted.get("scope") ?? .Null) { scopes.push(scope.as_str() ?? "") }
+    let fresh = UserTokens {
+        access: common.json.text(granted, "access_token"),
+        refresh: if replaced.len() > 0 { replaced } else { current.refresh.clone() },
+        expires_ms: if seconds is .Some(count) { .Some(now + count * 1000 - EARLY_MS) } else { .None },
+        scopes: std.text.join(scopes, " "),
+    }
+    twitch.users.with { mut users => users.insert(user_id.clone(), fresh.clone()) }
+    twitch.save(user_id, [
+        ("access_token", common.json.string(fresh.access)),
+        ("expires_at", std.json.Value.from_i64(now / 1000 + (seconds ?? 0))),
+        ("expires_in", std.json.Value.from_i64(seconds ?? 0)),
+        ("obtainment_timestamp", common.json.string(common.time.iso(std.time.Timestamp { ns: now * 1_000_000 }))),
+        ("refresh_token", common.json.string(fresh.refresh)),
+        ("requires_refresh", common.json.boolean(false)),
+        ("scope", common.json.string(fresh.scopes)),
+    ])
+}
+
+priv fn Twitch.save(twitch: Twitch, user_id: str, fields: [(str, std.json.Value)])
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+{
+    let changes: Vec<(str, std.json.Value)> = [("updated_at", common.json.string(common.time.now_iso()))]
+    for at in 0..fields.len() { changes.push(fields[at].clone()) }
+    let query = [("providerAccountId", "eq.$user_id"), ("provider", "eq.twitch")]
+    let saved = try twitch.db.update("accounts", query, common.json.object(changes))
+    if saved is .Err(error) {
+        common.log.error("[TWITCH] Could not save the result of a token refresh", common.json.object([("error", common.json.string("$error"))]))
+    }
+}
+
+/// Whether the bot's own account can be used. Asks the database at most once a minute and counts no
+/// answer as banned.
+pub fn Twitch.bot_is_banned(twitch: Twitch) -> bool needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } {
+    let now = std.sys.Clock.now()
+    let known: Option<bool> = twitch.bot.with { mut bot =>
+        if bot.checked is .Some(at) { if now - at < BOT_CHECK_NS { return .Some(bot.banned) } }
+        bot.checked = .Some(now)
+        .None
+    }
+    if known is .Some(banned) { return banned }
+    let row = twitch.account(twitch.config.bot_id, "requires_refresh")
+    let banned = if row is .Some(found) { common.json.is_true(found, "requires_refresh") } else { true }
+    if banned { common.log.info("[TWITCH] Bot is banned, tokens are invalid", .Null) }
+    twitch.set_bot_banned(banned)
+    banned
+}
+
+/// Overrides the answer of `bot_is_banned` until the next look at the database.
+pub fn Twitch.set_bot_banned(twitch: Twitch, banned: bool) { twitch.bot.with { mut bot => bot.banned = banned } }
