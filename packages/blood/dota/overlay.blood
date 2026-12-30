@@ -1,0 +1,72 @@
+/// Decides what the stream overlay hides. Port of the rules in `setupOBSBlockers`.
+namespace dota
+
+/// The kinds of units on the minimap overlay.
+pub const MINIMAP_LISTS: [str; 7] = ["buildings", "couriers", "creeps", "hero_units", "heroes", "scan", "tp"]
+
+/// Whether the overlay hides the minimap. Port of the status in `minimap/parser.ts`.
+pub fn minimap_status(reading: Reading) -> std.json.Value {
+    let runs = reading.text_is(["map", "game_state"], "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS") || reading.text_is(["map", "game_state"], "DOTA_GAMERULES_STATE_PRE_GAME")
+    if !runs || !reading.has(["player"]) || !reading.has(["hero"]) || !reading.has(["minimap"]) {
+        return common.json.object([("active", false.json())])
+    }
+    let playing = reading.has(["player", "steamid"])
+    let hero = if playing { reading.value(["hero", "name"]) } else { reading.value(["hero", "team2", "player0", "name"]) }
+    let team: Option<std.json.Value> = if playing { reading.value(["player", "team_name"]) } else { .Some("radiant".json()) }
+    let out = std.json.object()
+    out.push("active", true.json())
+    if hero is .Some(name) { out.push("hero", name) }
+    out.push("paused", reading.value(["map", "paused"]) ?? .Null)
+    out.push("playing", playing.json())
+    if team is .Some(name) { out.push("team", name) }
+    out.finish()
+}
+
+/// What the overlay hides, as it is called there.
+@derive(Copy, Eq, Show)
+pub enum Block { Arcade, Draft, Empty, Picks, Playing, Spectator, Strategy, Strategy2 }
+
+pub fn Block.name(block: Block) -> str {
+    match block {
+        .Arcade => "arcade",
+        .Draft => "draft",
+        .Empty => "empty",
+        .Picks => "picks",
+        .Playing => "playing",
+        .Spectator => "spectator",
+        .Strategy => "strategy",
+        .Strategy2 => "strategy-2",
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Scene {
+    Hides { block: Block },
+    /// The main menu or the end of a match, where nothing is hidden.
+    Open,
+    /// Not a state seen during a match, so the streamer has left it.
+    LeftMatch,
+}
+
+pub fn Reading.scene(reading: Reading) -> Scene {
+    if reading.is_spectator() { return .Hides(.Spectator) }
+    if reading.is_arcade() { return .Hides(.Arcade) }
+    let state = reading.text(["map", "game_state"]) ?? ""
+    match state {
+        "DOTA_GAMERULES_STATE_PLAYER_DRAFT" => .Hides(.Draft),
+        "DOTA_GAMERULES_STATE_HERO_SELECTION" => .Hides(reading.hero_selection()),
+        "DOTA_GAMERULES_STATE_PRE_GAME" | "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" => .Hides(.Playing),
+        // By strategy time every hero is locked in and visible to all players.
+        "DOTA_GAMERULES_STATE_WAIT_FOR_PLAYERS_TO_LOAD" | "DOTA_GAMERULES_STATE_TEAM_SHOWCASE" | "DOTA_GAMERULES_STATE_CUSTOM_GAME_SETUP"
+            | "DOTA_GAMERULES_STATE_WAIT_FOR_MAP_TO_LOAD" | "DOTA_GAMERULES_STATE_STRATEGY_TIME" => .Hides(.Empty),
+        "DOTA_GAMERULES_STATE_INIT" | "DOTA_GAMERULES_STATE_POST_GAME" => .Open,
+        _ => .LeftMatch,
+    }
+}
+
+priv fn Reading.hero_selection(reading: Reading) -> Block {
+    if (reading.number(["hero", "id"]) ?? 0.0) <= 0.0 { return .Picks }
+    let name = reading.text(["hero", "name"]) ?? return .Picks
+    // The enemy cannot see the pick yet.
+    if name.len() == 0 { .Strategy } else if name.starts_with("npc_") { .Strategy2 } else { .Picks }
+}

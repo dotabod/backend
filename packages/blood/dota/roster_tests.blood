@@ -1,0 +1,68 @@
+namespace dota
+
+priv fn known_as(packet: Packet, game: str, vision: str) -> Roster {
+    let stored: Option<std.json.Value> = (try std.json.Value.parse(game)).ok()
+    let answer: Option<std.json.Value> = (try std.json.Value.parse(vision)).ok()
+    resolve_roster(packet.read(), { _ => stored.clone() }, { _ => answer.clone() })
+}
+
+priv fn own_packet(hero_id: i64) -> Packet { packet_of("{\"hero\":{\"id\":$hero_id},\"map\":{\"matchid\":\"7\"},\"player\":{\"accountid\":\"42\",\"name\":\"Me\"}}") }
+
+/// Vision's answer for heroes with a score and a name each.
+priv fn clip(heroes: [(u64, str, str)]) -> str {
+    let list: Vec<str> = []
+    for at in 0..heroes.len() { list.push("{\"hero_id\":${heroes[at].0},\"match_score\":${heroes[at].1},\"player_id\":$at,\"player_name\":\"${heroes[at].2}\"}") }
+    "{\"heroes\":[${std.text.join(list, ",")}],\"match_id\":\"7\"}"
+}
+
+test "prefers a spectator packet and adds names from Vision" {
+    let packet = packet_of(r#"{"hero":{"team2":{"player0":{"id":1,"selected_unit":true}},"team3":{"player5":{"id":2}}},"map":{"matchid":"7"},"player":{"team2":{"player0":{"accountid":"11"}},"team3":{}}}"#)
+    let roster = known_as(packet, "", clip([(1, "0.9", "A"), (3, "0.9", "C")]))
+    assert roster.source == .Spectator
+    assert roster.players == [
+        Player { account_id: .Some(11), hero_id: .Some(1), name: .Some("A"), slot: .Some(0), selected: true },
+        Player { hero_id: .Some(2), slot: .Some(5) },
+    ]
+}
+
+test "reads both kinds of stored game" {
+    let teams = r#"{"players":[{"accountid":"12","heroid":9}],"teams":[{"players":[{"accountid":11,"heroid":1,"playerid":0}]},{"players":[{"accountid":12,"heroid":0,"playerid":5}]}]}"#
+    let found = known_as(own_packet(1), teams, "")
+    assert found.source == .SourceTv
+    assert found.players[1] == Player { account_id: .Some(12), hero_id: .Some(9), slot: .Some(5) }
+
+    let flat = known_as(own_packet(1), r#"{"players":[{"accountid":11,"heroid":1},{"accountid":0}]}"#, "")
+    assert flat.players == [Player { account_id: .Some(11), hero_id: .Some(1) }]
+}
+
+test "corrects the least certain hero with the streamer's own" {
+    let found = known_as(own_packet(5), "", clip([(1, "0.9", "A"), (2, "0.4", "B")]))
+    assert found.source == .VisionHeroes
+    assert found.players[0].name == .Some("A")
+    assert found.players[1] == Player { account_id: .Some(42), hero_id: .Some(5), name: .Some("Me") }
+
+    let unsure = known_as(own_packet(5), "", clip([(0, "0.1", "A"), (0, "0.2", "B")]))
+    assert unsure.players[0].hero_id == .None && unsure.players[1].hero_id == .None
+}
+
+test "uses draft names until heroes are known" {
+    let found = known_as(own_packet(-1), "", r#"{"draft_player_order":["A",null," "],"match_id":"7"}"#)
+    assert found.source == .VisionDraft && found.heroes_status == .Some(.Waiting)
+    assert found.players == [Player { name: .Some("A") }]
+}
+
+test "falls back to the streamer and then to nobody" {
+    let found = known_as(own_packet(5), "", "")
+    assert found.source == .OwnPacket
+    assert found.players == [Player { account_id: .Some(42), hero_id: .Some(5) }]
+    assert known_as(packet_of("{}"), "", "") == Roster {}
+}
+
+test "names event heroes only when certain at high MMR" {
+    let roster = Roster { players: [Player { slot: .Some(3), hero_id: .Some(1) }, Player { slot: .Some(4) }] }
+    assert roster.event_hero(3, true) == .Some("Anti-Mage")
+    assert roster.event_hero(4, true) == .None
+    assert roster.event_hero(4, false) == .Some("Teal")
+    assert roster.event_hero(9, true) == .None
+    assert roster.event_hero(9, false) == .Some("Brown")
+}

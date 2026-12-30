@@ -1,0 +1,29 @@
+namespace dota
+
+priv fn messages(mut seen: Set<str>, text: str) -> Vec<str> {
+    let packet = packet_of(text)
+    let found: Vec<str> = []
+    packet.read().at(["events"]) { events =>
+        for at in select_new(mut seen, events) {
+            if events.at(at) is .Some(event) { found.push(if event.get("message") is .Some(message) { message.as_str() ?? "" } else { "tip" }) }
+        }
+    }
+    found
+}
+
+test "returns unseen events, oldest first" {
+    let packet = r#"{"events":[
+        {"event_type":"chat_message","game_time":9,"message":"c","player_id":1},
+        {"event_type":"chat_message","game_time":5,"message":"b","player_id":1},
+        {"event_type":"chat_message","game_time":5,"message":"a","player_id":1}]}"#
+    let seen: Set<str> = Set.new()
+    assert messages(mut seen, packet) == ["a", "b", "c"]
+    assert messages(mut seen, packet).len() == 0
+}
+
+test "keeps two identical events from one packet" {
+    let packet = r#"{"events":[{"event_type":"tip","game_time":3},{"event_type":"tip","game_time":3}]}"#
+    let seen: Set<str> = Set.new()
+    assert messages(mut seen, packet) == ["tip", "tip"]
+    assert messages(mut seen, packet).len() == 0
+}

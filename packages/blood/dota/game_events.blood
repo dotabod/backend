@@ -1,0 +1,46 @@
+/// Picks the in-game events not seen before. Port of `select-new-events.ts`.
+namespace dota
+
+/// Dota repeats recent events in every packet, but may list a one-off event in only one. Each live
+/// packet has to pass through here. Returns the places of unseen events, oldest first.
+pub fn select_new(mut seen: Set<str>, events: std.json.DocNode) -> Vec<u64> {
+    let fresh: Vec<(f64, u64)> = []
+    let key = std.bytes.Bytes.new()
+    let every = events.elems()
+    let at: u64 = 0
+    while every.next(events) is .Some(event) {
+        write_key(event, mut key)
+        if !seen.contains_bytes(key) { fresh.push(((if event.get("game_time") is .Some(time) { time.as_f64() ?? 0.0 } else { 0.0 }), at)) }
+        at += 1
+    }
+    if fresh.len() == 0 { return [] }
+    // Recorded after the choice, so two events with one key in a single packet both count.
+    for (_, place) in fresh {
+        if events.at(place) is .Some(event) {
+            write_key(event, mut key)
+            let _ = seen.insert(std.text.from_utf8_lossy(key))
+        }
+    }
+    // Dota lists the newest first, including within the same second.
+    fresh.reverse()
+    fresh.sort_by { one, other => if one.0 < other.0 { .Less } else if one.0 > other.0 { .Greater } else { .Equal } }
+    [place for (_, place) in fresh]
+}
+
+/// The clock stops during a pause, so chat also needs its speaker and text.
+priv fn write_key(event: std.json.DocNode, mut key: std.bytes.Bytes) {
+    key.clear()
+    push_part_of_key(event, "game_time", mut key)
+    push_part_of_key(event, "event_type", mut key)
+    if event.get("event_type") is .Some(kind) {
+        if node_is(kind, "chat_message") {
+            push_part_of_key(event, "player_id", mut key)
+            push_part_of_key(event, "message", mut key)
+        }
+    }
+}
+
+priv fn push_part_of_key(event: std.json.DocNode, name: str, mut key: std.bytes.Bytes) {
+    if event.get(name) is .Some(value) { key.push_bytes(value.raw_bytes()) }
+    key.push_byte('-')
+}
