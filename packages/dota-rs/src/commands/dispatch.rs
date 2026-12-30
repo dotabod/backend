@@ -313,7 +313,10 @@ impl<M: Moderator + Send + 'static> Commands<M> {
                 Step::Overlay { event, argument: Some(argument) } => {
                     app.overlays.send(token, event, argument);
                 }
-                Step::Overlay { event, argument: None } => app.overlays.send(token, event, &()),
+                // An empty list of arguments. `()` would arrive as one that is null.
+                Step::Overlay { event, argument: None } => {
+                    app.overlays.send(token, event, &[(); 0]);
+                }
                 Step::Enable => disable::enable(&app.database, token, None, false).await,
                 Step::Disable { details } => {
                     let reason = Reason::ManualDisable;
