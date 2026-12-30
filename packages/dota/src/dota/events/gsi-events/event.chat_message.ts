@@ -172,7 +172,8 @@ const translateBatch = async function translateBatch(
         }
         return `${getSpeakerLabel(dotaClient, players, playerId)}: ${translation}`
       } catch (error) {
-        logger.error('[Translate] Error:', { error, message })
+        // Winston adds a field named `message` to the title, which is sent to Sentry.
+        logger.error('[Translate] Error:', { error, text: message })
         return null
       }
     })
