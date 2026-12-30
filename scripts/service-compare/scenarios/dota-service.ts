@@ -204,6 +204,7 @@ const sockets: Scenario[] = [
       const page = await stage.connect('setup page', PORT, {
         auth: { client: 'setup-diagnostic', token: userId },
       })
+      await stage.settle()
       page.disconnect()
     })
     await stage.step('settings page', async () => {

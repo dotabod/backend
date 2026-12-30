@@ -206,7 +206,9 @@ const compareStreams = (left: Entry[], right: Entry[], ordered: boolean): string
   return swap === null ? details : [...details, swap]
 }
 
-// The service writes these for all streamers together, whenever a shared timer fires.
+/** The step of writes that a shared timer makes for all streamers together. */
+const ANY_TIME = 'any time'
+
 const isBackground = ({ channel, data }: Entry): boolean => {
   const { row } = rowSchema.safeParse(data).data ?? {}
   const key = rowSchema.safeParse(row).data?.key ?? ''
@@ -215,7 +217,7 @@ const isBackground = ({ channel, data }: Entry): boolean => {
 
 const groupEntries = (entries: Entry[]): Map<string, Entry[]> => {
   const moved = entries.map((entry) =>
-    isBackground(entry) ? { ...entry, step: 'any time', time: null } : entry
+    isBackground(entry) ? { ...entry, step: ANY_TIME, time: null } : entry
   )
   // Writes to different tables, and entries without a scenario, have no order between them.
   return Map.groupBy(moved, ({ channel, name, owner, step }) =>
@@ -246,7 +248,7 @@ export const compareRecordings = (left: Entry[], right: Entry[]): Difference[] =
     const details = compareStreams(
       leftGroups.get(place) ?? [],
       rightGroups.get(place) ?? [],
-      !place.startsWith('shared')
+      !place.startsWith('shared') && !place.includes(ANY_TIME)
     )
     return details.length === 0 ? [] : [{ details, place }]
   })

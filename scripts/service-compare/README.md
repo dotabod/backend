@@ -52,6 +52,8 @@ Each scenario acts in steps: a game packet, a chat message, a database change, a
 - times, which must be the same distance from the step to within 1.7 seconds
 - the order of requests that were sent within 0.1 seconds, and of dota's delayed chat messages, which it sends once a second
 
+A group of scenarios with differences runs a second time. Differences that come back are real and make the command fail. The others are printed with "only once", because on a busy machine two things that happen together can change places. Look at them too: they can also be a race in one of the versions.
+
 Compare Node with itself to check a new scenario. It must report no differences.
 
 ## Benchmark

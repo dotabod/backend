@@ -43,6 +43,9 @@ export const dota: Suite = {
       return { ...CARD, ...card, rank_tier: rank }
     }
     fakes.steam.answers.set('getCard', ([account]) => [null, cardOf(Number(account))])
+    // Unanswered calls run into a timeout, and their late replies would disturb later steps.
+    fakes.steam.answers.set('getRealTimeStats', () => ['Match not found', null])
+    fakes.steam.answers.set('getMatchMinimalDetails', () => [null, { matches: [] }])
     fakes.steam.answers.set('getCards', ([accounts]) => [
       null,
       Array.isArray(accounts) ? accounts.map((account) => cardOf(Number(account))) : [],
