@@ -11,6 +11,7 @@ pub fn main() {
         http.Client.Redirects(http.RedirectConfig {}), vision.media.Media, vision.recognition.Native,
     } {
         // The environment belongs to the first thread, so everything is read here.
+        if std.sys.Env.arg(0) is .Some(command) && command == "health" { check_health() }
         let release = common.report.env("COMMIT_HASH")
         if release.len() == 0 { release = common.report.env("SOURCE_COMMIT") }
         let report = common.report.Source {
@@ -30,6 +31,17 @@ pub fn main() {
             }
         }
     }
+}
+
+/// The health check of the image, which has no shell or curl.
+fn check_health() needs { http.Client, std.sys.Env, std.sys.Process } {
+    let url = "http://127.0.0.1:${setting("PORT", "5000")}/health"
+    let timeout = http.ClientTimeout { connect_ms: 5_000, headers_ms: 5_000, total_ms: 8_000, idle_ms: 5_000 }
+    let answered = match try http.Client.execute(http.ClientRequest.get(url).with_timeout(timeout)) {
+        .Ok(response) => response.status == 200,
+        .Err(_) => false,
+    }
+    std.sys.Process.exit(if answered { 0 } else { 1 })
 }
 
 fn setting(name: str, fallback: str) -> str needs { std.sys.Env } {
