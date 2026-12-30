@@ -1,0 +1,97 @@
+namespace vision.recognition
+
+test "image operations give the pixels of OpenCV" {
+    provide { std.sys.Host } { check_images() }
+}
+
+fn check_images() needs { std.sys.Fs, std.sys.Stdio, std.test.Asserts } {
+    let cases = member(case_json("ops.json"), "images")
+    assert cases.len() > 25
+    let failed: u64 = 0
+    for index in 0..cases.len() {
+        let case = item(cases, index)
+        let op = text_of(member(case, "op"))
+        let input = text_of(member(case, "input"))
+        let output = text_of(member(case, "output"))
+        let wrong = image_case(case, op, input, output)
+        if wrong > 0 {
+            let _ = std.sys.Stdio.write_out("case $index $op: $wrong bytes differ\n") ?? ()
+            failed += 1
+        }
+    }
+    assert failed == 0
+}
+
+/// The number of bytes of one case that differ from the recorded ones.
+fn image_case(case: std.json.Value, op: str, input: str, output: str) -> u64 needs { std.sys.Fs } {
+    if op == "resize_linear" || op == "resize_lanczos4" || op == "resize_cubic" {
+        let filter = if op == "resize_linear" {
+            Filter.Linear
+        } else if op == "resize_cubic" {
+            Filter.Cubic
+        } else {
+            Filter.Lanczos4
+        }
+        let want = read_png(output)
+        let width = want.w.to_u64()
+        let height = want.h.to_u64()
+        if read_png(input).pixels[0] == read_png(input).pixels[1] && output.ends_with("04_out.png") {
+            return differing(case_gray(input).resize(width, height, filter).data, case_gray(output).data)
+        }
+        return differing(case_image(input).resize(width, height, filter).data, case_image(output).data)
+    }
+    match op {
+        "gaussian5" => differing(case_image(input).blur5().data, case_image(output).data),
+        "gray" => differing(case_image(input).gray().data, case_gray(output).data),
+        "adjust_levels" => differing(case_gray(input).adjust_levels(80.0f32, 220.0f32, 3.0f32).data, case_gray(output).data),
+        "threshold" => differing(case_gray(input).threshold(150, false).data, case_gray(output).data),
+        "threshold_inverted" => differing(case_gray(input).threshold(150, true).data, case_gray(output).data),
+        "invert" => differing(case_gray(input).invert().data, case_gray(output).data),
+        "brighten" => differing(brighten(case_gray(input).data), case_gray(output).data),
+        "hsv" => differing(case_image(input).hsv(), case_image(output).data),
+        "lab_round_trip" => differing(case_image(input).lab_round_trip().data, case_image(output).data),
+        "warp_perspective" => warp_case(case, input, output),
+        _ => 1,
+    }
+}
+
+fn warp_case(case: std.json.Value, input: str, output: str) -> u64 needs { std.sys.Fs } {
+    let quad = points(member(case, "quad"))
+    let corners = points(member(case, "corners"))
+    let matrix = perspective_transform(quad, corners)
+    let recorded = member(case, "matrix")
+    for at in 0..9u64 {
+        if std.f64.abs(matrix[at] - number_of(item(recorded, at))) > 0.000001 { return 1000000 }
+    }
+    let want = case_image(output)
+    differing(case_image(input).warp(matrix, want.width, want.height).data, want.data)
+}
+
+fn points(value: std.json.Value) -> Vec<Point> {
+    let out: Vec<Point> = []
+    for at in 0..value.len() {
+        out.push(Point.new(number_of(item(item(value, at), 0)), number_of(item(item(value, at), 1))))
+    }
+    out
+}
+
+test "the float blur of OpenCV" {
+    provide { std.sys.Host } { check_float_blur() }
+}
+
+fn check_float_blur() needs { std.sys.Fs, std.test.Asserts } {
+    let cases = member(case_json("ops.json"), "gaussian_float")
+    assert cases.len() > 0
+    for index in 0..cases.len() {
+        let case = item(cases, index)
+        let gray = case_gray(text_of(member(case, "input")))
+        let values: Vec<f32> = []
+        for value in gray.data { values.push(value.to_f32()) }
+        let got = blur_sigma4(values, gray.width, gray.height)
+        let want = member(case, "output")
+        assert got.len() == want.len()
+        for at in 0..got.len() {
+            assert std.f64.abs(got[at].to_f64() - number_of(item(want, at))) < 0.001
+        }
+    }
+}

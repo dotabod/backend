@@ -2,18 +2,30 @@
 namespace vision.recognition
 
 pub struct Templates {
-    priv color_correction: bool,
-    priv heroes: Vec<HeroName>,
+    color_correction: bool,
+    heroes: Vec<HeroName>,
+    /// The portraits of the hero list, for the strategy panel.
+    variants: Vec<Template>,
+    /// The portrait files, for the live bar.
+    portraits: Vec<Template>,
 }
 
-priv struct HeroName {
+struct HeroName {
     id: u64,
     name: str,
     localized_name: str,
 }
 
+struct Template {
+    /// Index in `heroes`.
+    hero: u64,
+    /// Empty for the live bar.
+    variant: str,
+    portrait: Portrait,
+}
+
 pub fn Templates.new(settings: Settings) -> Templates {
-    Templates { color_correction: settings.color_correction, heroes: [] }
+    Templates { color_correction: settings.color_correction, heroes: [], variants: [], portraits: [] }
 }
 
 /// Heroes are added in the order of the hero list. Ties between scores are decided by it.
@@ -27,6 +39,13 @@ pub fn Templates.add_hero(mut templates: Templates, id: u64, name: str, localize
 pub fn Templates.add_variant(mut templates: Templates, variant: str, portrait: Image)
     requires templates.hero_count() > 0
 {
+    let face = if templates.color_correction {
+        portrait.lab_round_trip().face()
+    } else {
+        portrait.face()
+    }
+    let prepared = Portrait.new(face.resize(ICON_WIDTH, ICON_HEIGHT, .Linear).blur5(), false)
+    templates.variants.push(Template { hero: templates.heroes.len() - 1, variant: variant.clone(), portrait: prepared })
 }
 
 /// A portrait file of the hero for the live bar. Python takes every `<id>_*.png` of the asset
@@ -34,6 +53,26 @@ pub fn Templates.add_variant(mut templates: Templates, variant: str, portrait: I
 pub fn Templates.add_portrait(mut templates: Templates, portrait: Image)
     requires templates.hero_count() > 0
 {
+    let whole = if templates.color_correction {
+        portrait.lab_round_trip().resize(ICON_WIDTH, ICON_HEIGHT, .Linear)
+    } else {
+        portrait.resize(ICON_WIDTH, ICON_HEIGHT, .Linear)
+    }
+    let prepared = Portrait.new(whole, true)
+    templates.portraits.push(Template { hero: templates.heroes.len() - 1, variant: "", portrait: prepared })
 }
 
 pub fn Templates.hero_count(templates: Templates) -> u64 { templates.heroes.len() }
+
+/// `crop_hero_portrait`: the part of a portrait that shows the face.
+fn Image.face(img: Image) -> Image {
+    let scale_x = img.width.to_f64() / 108.0
+    let scale_y = img.height.to_f64() / 66.0
+    let x = (26.0 * scale_x).to_u64()
+    let width = (46.0 * scale_x).to_u64()
+    let height = (40.0 * scale_y).to_u64()
+    if width == 0 || height == 0 || x >= img.width {
+        return img.crop(0, 0, img.width, img.height)
+    }
+    img.crop(x, 0, width, height)
+}

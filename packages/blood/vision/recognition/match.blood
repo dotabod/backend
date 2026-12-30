@@ -1,0 +1,228 @@
+/// `cv2.matchTemplate` as the detector uses it: a 128 by 72 icon at every place in a portrait with
+/// a black border of 20 pixels, which is 41 by 41 places. What belongs to the portrait is worked
+/// out once.
+namespace vision.recognition
+
+pub const ICON_WIDTH: u64 = 128
+pub const ICON_HEIGHT: u64 = 72
+
+priv const BORDER: u64 = 20
+priv const OFFSETS: u64 = 41
+priv const PLACES: u64 = 1681
+/// Bytes in a row of the icon.
+priv const ROW: u64 = 384
+/// Values in a row of the padded icon: the icon, the border on both sides, and room to spare for
+/// the widest load.
+priv const STRIDE: u64 = 528
+
+/// A portrait to search in.
+pub struct Portrait {
+    /// 128 by 72, without the border.
+    pixels: Vec<u8>,
+    /// For each place, the sum of the squares of the pixels that the icon covers there.
+    energy: Vec<u32>,
+    /// For each place and colour, the sum of those pixels. Only the coefficient needs them.
+    sums: Vec<u32>,
+}
+
+/// An icon to search for.
+pub struct Icon {
+    /// The icon in the middle of a black picture, as 16-bit values.
+    padded: Vec<i16>,
+    sums: [u32; 3],
+    squares: [u32; 3],
+}
+
+pub fn Portrait.new(picture: Image, with_sums: bool) -> Portrait
+    requires picture.width == ICON_WIDTH && picture.height == ICON_HEIGHT
+{
+    let energy = covered_sums(picture, 0, 3, true)
+    let sums: Vec<u32> = []
+    if with_sums {
+        for colour in 0..3u64 {
+            for value in covered_sums(picture, colour, 1, false) { sums.push(value) }
+        }
+    }
+    Portrait { pixels: picture.data.clone(), energy, sums }
+}
+
+/// For each place, the sum over the covered pixels of `count` colours from `first` on, or of their
+/// squares.
+priv fn covered_sums(picture: Image, first: u64, count: u64, squared: bool) -> Vec<u32> {
+    let wide = ICON_WIDTH + 1
+    let integral = Vec.filled(wide * (ICON_HEIGHT + 1), 0u32)
+    for y in 0..ICON_HEIGHT {
+        let row: u32 = 0
+        for x in 0..ICON_WIDTH {
+            for colour in first..first + count {
+                let value = picture.data[(y * ICON_WIDTH + x) * 3 + colour].to_u32()
+                row += if squared { value * value } else { value }
+            }
+            integral[(y + 1) * wide + x + 1] = integral[y * wide + x + 1] + row
+        }
+    }
+    let out: Vec<u32> = Vec.with_capacity<u32>(PLACES)
+    for dy in 0..OFFSETS {
+        let (top, bottom) = covered(dy, ICON_HEIGHT)
+        for dx in 0..OFFSETS {
+            let (left, right) = covered(dx, ICON_WIDTH)
+            out.push((integral[bottom * wide + right] + integral[top * wide + left])
+                - (integral[top * wide + right] + integral[bottom * wide + left]))
+        }
+    }
+    out
+}
+
+/// The part of the portrait, along one direction, that lies under the icon at an offset.
+fn covered(offset: u64, size: u64) -> (u64, u64) {
+    let first = if offset < BORDER { BORDER - offset } else { 0 }
+    let last = if offset > BORDER { size - (offset - BORDER) } else { size }
+    (first, last)
+}
+
+pub fn Icon.new(picture: Image) -> Icon
+    requires picture.width == ICON_WIDTH && picture.height == ICON_HEIGHT
+{
+    let padded = Vec.filled((ICON_HEIGHT + 2 * BORDER) * STRIDE, 0i16)
+    let sums = [0u32, 0u32, 0u32]
+    let squares = [0u32, 0u32, 0u32]
+    for y in 0..ICON_HEIGHT {
+        for x in 0..ROW {
+            let value = picture.data[y * ROW + x]
+            padded[(y + BORDER) * STRIDE + BORDER * 3 + x] = value.to_i16()
+            sums[x % 3] = sums[x % 3] + value.to_u32()
+            squares[x % 3] = squares[x % 3] + value.to_u32() * value.to_u32()
+        }
+    }
+    Icon { padded, sums, squares }
+}
+
+/// For each place, the sum of the products of the portrait and the icon over each other.
+fn products(icon: Icon, portrait: Portrait) -> Vec<i32> {
+    let out = Vec.filled(PLACES, 0i32)
+    for dy in 0..OFFSETS {
+        let (top, bottom) = covered(dy, ICON_HEIGHT)
+        let dx: u64 = 0
+        while dx + 8 <= OFFSETS {
+            dot8(portrait.pixels, icon.padded, top, bottom, dy * STRIDE + dx * 3,
+                mut out.slice_mut(dy * OFFSETS + dx, dy * OFFSETS + dx + 8))
+            dx += 8
+        }
+        while dx < OFFSETS {
+            out[dy * OFFSETS + dx] = dot1(portrait.pixels, icon.padded, top, bottom, dy * STRIDE + dx * 3)
+            dx += 1
+        }
+    }
+    out
+}
+
+// The sums stay below 255 * 255 * 27648, which fits 32 bits, so the lanes need no checks.
+@overflow(wrap)
+priv fn dot1(pixels: [u8], icon: [i16], top: u64, bottom: u64, at: u64) -> i32 {
+    let sum = std.simd.i32x8.splat(0)
+    for y in top..bottom {
+        let row = pixels[y * ROW..(y + 1) * ROW]
+        let line = icon[at + y * STRIDE..at + y * STRIDE + ROW]
+        let c: u64 = 0
+        while c < ROW {
+            let values = std.simd.i16x16.widen_u8(std.simd.u8x16.load(row, c))
+            sum = sum + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c))
+            c += 16
+        }
+    }
+    std.simd.i32x8.reduce_add(sum)
+}
+
+/// `dot1` at eight places next to each other, which loads each value of the portrait once.
+@overflow(wrap)
+priv fn dot8(pixels: [u8], icon: [i16], top: u64, bottom: u64, at: u64, mut out: [i32]) {
+    let s0 = std.simd.i32x8.splat(0)
+    let s1 = std.simd.i32x8.splat(0)
+    let s2 = std.simd.i32x8.splat(0)
+    let s3 = std.simd.i32x8.splat(0)
+    let s4 = std.simd.i32x8.splat(0)
+    let s5 = std.simd.i32x8.splat(0)
+    let s6 = std.simd.i32x8.splat(0)
+    let s7 = std.simd.i32x8.splat(0)
+    for y in top..bottom {
+        let row = pixels[y * ROW..(y + 1) * ROW]
+        let line = icon[at + y * STRIDE..at + y * STRIDE + ROW + 21]
+        let c: u64 = 0
+        while c < ROW {
+            let values = std.simd.i16x16.widen_u8(std.simd.u8x16.load(row, c))
+            s0 = s0 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c))
+            s1 = s1 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 3))
+            s2 = s2 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 6))
+            s3 = s3 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 9))
+            s4 = s4 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 12))
+            s5 = s5 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 15))
+            s6 = s6 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 18))
+            s7 = s7 + std.simd.i16x16.madd(values, std.simd.i16x16.load_slice(line, c + 21))
+            c += 16
+        }
+    }
+    out[0] = std.simd.i32x8.reduce_add(s0)
+    out[1] = std.simd.i32x8.reduce_add(s1)
+    out[2] = std.simd.i32x8.reduce_add(s2)
+    out[3] = std.simd.i32x8.reduce_add(s3)
+    out[4] = std.simd.i32x8.reduce_add(s4)
+    out[5] = std.simd.i32x8.reduce_add(s5)
+    out[6] = std.simd.i32x8.reduce_add(s6)
+    out[7] = std.simd.i32x8.reduce_add(s7)
+}
+
+/// What OpenCV makes of a numerator and a denominator that rounding may have pushed past it.
+fn normalised(numerator: f64, denominator: f64) -> f64 {
+    let size = std.f64.abs(numerator)
+    if size < denominator {
+        numerator / denominator
+    } else if size < denominator * 1.125 {
+        if numerator > 0.0 { 1.0 } else { -1.0 }
+    } else {
+        0.0
+    }
+}
+
+/// The best `TM_CCORR_NORMED` over all places.
+pub fn correlation(icon: Icon, portrait: Portrait) -> f64 {
+    let cross = products(icon, portrait)
+    let norm = std.f64.sqrt((icon.squares[0].to_u64() + icon.squares[1].to_u64() + icon.squares[2].to_u64()).to_f64())
+    let best = -1.0
+    for at in 0..PLACES {
+        let score = normalised(cross[at].to_f64(), std.f64.sqrt(portrait.energy[at].to_f64()) * norm)
+        if score > best { best = score }
+    }
+    best.to_f32().to_f64()
+}
+
+/// The best `TM_CCOEFF_NORMED` over all places.
+pub fn coefficient(icon: Icon, portrait: Portrait) -> f64
+    requires portrait.sums.len() == 3 * PLACES
+{
+    let area = (ICON_WIDTH * ICON_HEIGHT).to_i64()
+    let spread: i64 = 0
+    for c in 0..3u64 {
+        spread += area * icon.squares[c].to_i64() - icon.sums[c].to_i64() * icon.sums[c].to_i64()
+    }
+    // An icon of one colour matches everywhere.
+    if spread == 0 { return 1.0 }
+    let norm = std.f64.sqrt(spread.to_f64() / area.to_f64())
+    let cross = products(icon, portrait)
+    let best = -1.0
+    for at in 0..PLACES {
+        let numerator = cross[at].to_f64()
+        let mean2 = 0.0
+        for c in 0..3u64 {
+            let sum = portrait.sums[c * PLACES + at].to_f64()
+            numerator -= sum * (icon.sums[c].to_f64() / area.to_f64())
+            mean2 += sum * sum
+        }
+        let energy = portrait.energy[at].to_f64()
+        let variance = std.f64.max(energy - mean2 / area.to_f64(), 0.0)
+        // 10 times `FLT_EPSILON`.
+        let flat = variance <= std.f64.min(0.5, 0.0000011920928955078125 * energy)
+        let score = normalised(numerator, if flat { 0.0 } else { std.f64.sqrt(variance) * norm })
+        if score > best { best = score }
+    }
+    best.to_f32().to_f64()
+}
