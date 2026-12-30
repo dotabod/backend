@@ -10,14 +10,17 @@ This repository contains the Dotabod backend monorepo, including shared packages
 - Manually dispatch CI for a pushed branch: `gh workflow run ci.yml --ref <branch>`
 - Watch the dispatched run: `gh run watch --exit-status`
 - Production deployment: master CI runs checks, publishes changed service images, then calls `.github/workflows/deploy.yml`. That release also covers Vision (`packages/clip-processor-py`), which Coolify builds from the tested commit. Read [the Coolify deployment skill](.agents/skills/dotabod-coolify-deploy/SKILL.md) for inspection, release verification, retries, and rollback. A successful image build alone is not a deployment.
+- Before changing, comparing or benchmarking a Rust or Blood port, read [the service ports skill](.agents/skills/dotabod-service-ports/SKILL.md). Passing tests and replays alone do not show that a port is finished.
 
 ## On the Windows PC
 
 - `python` and `python3` are Microsoft Store placeholders that only print an error. Run Python with uv, in UTF-8 mode so names with accents print: `PYTHONUTF8=1 uv run --no-project python script.py`. Add `--with <package>` for a library.
+- CI jobs and benchmarks run on this PC, in Docker containers, with [the local CI skill](.agents/skills/dotabod-local-ci/SKILL.md). The production-host policy below does not apply here.
+- Do not start GitHub runs by hand (`gh workflow run`) from this PC without asking. Remote CI must still pass before a merge to `master`; a pull request starts it by itself.
 
 ## Production-host resource policy
 
-This checkout shares a host with production services. Builds and repository-wide checks must run only on GitHub-hosted runners.
+This policy applies everywhere except the Windows PC above (`uname -s` in Git Bash begins with `MINGW` there). On any other machine without production services, such as a Mac for ARM measurements, ask the user first. The production host, the Linux machine that runs the `coolify` container, shares this checkout with the live services, so builds and repository-wide checks must run only on GitHub-hosted runners.
 
 - Never run `pnpm install`, `pnpm run build:all`, package builds, `pnpm test`, `pnpm run quality`, `pnpm run check`, full-project lint/typecheck, coverage, generators, development servers, Docker builds, or service runners on this host.
 - Do not substitute a similar local build, test, runtime, coverage, or static-analysis command. If GitHub Actions is unavailable, report verification as blocked.
@@ -36,6 +39,7 @@ This checkout shares a host with production services. Builds and repository-wide
 ## Project Structure
 
 - Monorepo with packages in `packages/` and microservices in `services/`
+- `packages/*-rs` and `packages/blood` are Rust and Blood ports of the services. `builder.yml` and `deploy.yml` release only the Node services and the Python Vision service. A behavior change in one of those can fail the `rust-*.test.ts` files, which compare it with the case files that the ports are tested against.
 - Avoid circular dependencies (see CIRCULAR-DEPS.md)
 - Docker Compose is used for development and production environments
 
@@ -112,7 +116,7 @@ Check duration, active sample count and self time. Attribute inclusive samples o
 
 **Monitoring — why no in-container New Relic APM agent:** The Node APM agent (loaded via `-r newrelic`) burned excessive CPU for little benefit — dota alone sat at ~40% container CPU emitting ~540k APM datapoints/30min — so it was removed in 2026-05. Observability now comes entirely from the Oracle host `newrelic-infra` agent: `nri-docker` emits `ContainerSample` (CPU/mem/restart, faceted by `label.coolify.resourceName`) and host fluent-bit forwards container logs to NR with a `container_name` attribute. Tradeoff: we lost APM-only HTTP signals (response time, apdex, throughput, transaction error rate) with no host equivalent — backend alerts/dashboards were migrated to `ContainerSample`/`Log` queries accordingly. Do NOT re-add the `newrelic` package or `-r newrelic` to the services.
 
-**Error reporting:** `logger.error` in the Node services and `logging` errors in the Vision service go to Sentry when `SENTRY_DSN` is set on the Coolify app. Log a caught error as `logger.error('What failed', { error })` with a fixed message, because issues group by it. `console.error` and `logger.warn` stay in the container logs. User IDs double as overlay and GSI tokens, so only the fields in `SAFE_FIELDS` (`packages/shared-utils/src/error-reporter.ts`) leave the host, and message text is scrubbed. Each message is sent at most once a minute per process. Use `exitAfterReporting(code)` in place of `process.exit` after logging a fatal error. The reporter uses `@sentry/core`, since `@sentry/node` adds about 45 MB of memory and patches HTTP.
+**Error reporting:** `logger.error` in the Node services and `logging` errors in the Vision service go to Sentry when `SENTRY_DSN` is set on the Coolify app. Log a caught error as `logger.error('What failed', { error })` with a fixed message, because issues group by it. Never name another field `message`: Winston appends it to the log message, so its text, such as a player's chat line, ends up in the Sentry title. `console.error` and `logger.warn` stay in the container logs. User IDs double as overlay and GSI tokens, so only the fields in `SAFE_FIELDS` (`packages/shared-utils/src/error-reporter.ts`) leave the host, and message text is scrubbed. Each message is sent at most once a minute per process. Use `exitAfterReporting(code)` in place of `process.exit` after logging a fatal error. The reporter uses `@sentry/core`, since `@sentry/node` adds about 45 MB of memory and patches HTTP.
 
 For rollback use the [verified master release procedure](.agents/skills/dotabod-coolify-deploy/SKILL.md#retry-or-roll-back). The mutable `master` tag cannot identify an earlier release.
 
@@ -141,6 +145,6 @@ Debugging tools live in `scripts/clip-debug/` (`query_match.sh` for a match's fu
 
 ## Quality tooling
 
-Use standalone tools: Oxfmt, Oxlint with Ultracite anti-slop presets, TypeScript 7, Knip, Vitest 5, and tsdown. Put focused regression coverage in the change, but execute it through GitHub Actions rather than on this host. Before PR readiness, require the GitHub `CI` workflow to pass its quality, test, and full-build steps. The quality gate intentionally treats warnings as errors. Keep rules enabled and fix the source instead of adding broad ignores or suppressions.
+Use standalone tools: Oxfmt, Oxlint with Ultracite anti-slop presets, TypeScript 7, Knip, Vitest 5, and tsdown. Put focused regression coverage in the change, and execute it with local CI on the Windows PC or through GitHub Actions, never on the production host. Before PR readiness, require the GitHub `CI` workflow to pass its quality, test, and full-build steps. The quality gate intentionally treats warnings as errors. Keep rules enabled and fix the source instead of adding broad ignores or suppressions.
 
 When hosted CI reports Oxlint `NEW` and `STALE` fingerprints, fix the new diagnostics in source first. The report shows at most 20 of each. Rerun on the hosted runner, match each remaining stale diagnostic by file, rule, labels and context, then remove only the obsolete entries from `scripts/quality/oxlint-baseline.json`. Verify the diff has no new allowances or policy changes and rerun CI. Editing or removing a test mock can retire several fingerprints. Never bootstrap a new baseline to pass a feature branch.
