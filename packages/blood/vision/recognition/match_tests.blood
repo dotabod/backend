@@ -9,9 +9,14 @@ fn check_matches() needs { std.sys.Fs, std.test.Asserts } {
     assert cases.len() > 40
     for index in 0..cases.len() {
         let case = item(cases, index)
-        let icon = Icon.new(case_image(text_of(member(case, "icon"))))
-        let portrait = Portrait.new(case_image(text_of(member(case, "portrait"))), true)
-        assert std.f64.abs(correlation(icon, portrait) - number_of(member(case, "correlation"))) < 0.00005
-        assert std.f64.abs(coefficient(icon, portrait) - number_of(member(case, "coefficient"))) < 0.00005
+        for (key, coefficient) in [("correlation", false), ("coefficient", true)] {
+            assert std.f64.abs(score_of(case, coefficient) - number_of(member(case, key))) < 0.00005
+        }
     }
+}
+
+fn score_of(case: std.json.Value, coefficient: bool) -> f64 needs { std.sys.Fs } {
+    let portrait = Portrait.new(case_image(text_of(member(case, "portrait"))), coefficient)
+    let icon = Icon.new(case_image(text_of(member(case, "icon"))), coefficient)
+    scores_of([Template { hero: 0, variant: "", portrait }], 0, 1, [icon])[0]
 }

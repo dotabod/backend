@@ -12,21 +12,41 @@ struct Candidate {
 /// The team of a slot: 0 to 4 are Radiant and 5 to 9 are Dire, left to right.
 pub fn team_of(slot: u64) -> Team { if slot < 5 { .Radiant } else { .Dire } }
 
-/// The best `limit` portraits for an icon that reach `minimum`, best first. Of equal scores the
-/// earlier portrait comes first. `coefficient` picks the measure of the live bar.
-pub fn best_portraits(templates: [Template], icon: Icon, coefficient: bool, minimum: f64, limit: u64) -> Vec<Candidate>
+/// Portraits that one task scores, so that its buffers serve several of them.
+priv const BATCH: u64 = 16
+
+/// For each icon, the best `limit` portraits that reach `minimum`, best first. Of equal scores the
+/// earlier portrait comes first.
+pub fn best_portraits(templates: [Template], icons: [Icon], minimum: f64, limit: u64) -> Vec<Vec<Candidate>>
     needs { std.tasks.Tasks }
 {
-    let indices: Vec<u64> = []
-    for at in 0..templates.len() { indices.push(at) }
-    let scores = std.tasks.par_map(indices, |at| {
-        if coefficient {
-            vision.recognition.coefficient(icon, templates[at].portrait)
-        } else {
-            correlation(icon, templates[at].portrait)
-        }
+    let starts: Vec<u64> = []
+    let start: u64 = 0
+    while start < templates.len() {
+        starts.push(start)
+        start += BATCH
+    }
+    let batches = std.tasks.par_map(starts, |first| {
+        let left = templates.len() - first
+        scores_of(templates, first, if left < BATCH { left } else { BATCH }, icons)
     })
-    let taken = Vec.filled(templates.len(), false)
+    let out: Vec<Vec<Candidate>> = []
+    for icon in 0..icons.len() {
+        let scores: Vec<f64> = []
+        for batch in 0..batches.len() {
+            let at = icon
+            while at < batches[batch].len() {
+                scores.push(batches[batch][at])
+                at += icons.len()
+            }
+        }
+        out.push(highest(scores, minimum, limit))
+    }
+    out
+}
+
+priv fn highest(scores: [f64], minimum: f64, limit: u64) -> Vec<Candidate> {
+    let taken = Vec.filled(scores.len(), false)
     let out: Vec<Candidate> = []
     while out.len() < limit {
         let best: Option<u64> = .None
