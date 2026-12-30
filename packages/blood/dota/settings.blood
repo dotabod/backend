@@ -1,0 +1,159 @@
+/// Streamer settings and which of them a subscription unlocks. Port of `settings.ts` and
+/// `utils/subscription.ts`. A test compares the lists with `dota-rs/data/settings.json`, which
+/// Vitest compares with Node.
+namespace dota
+
+/// The settings that are on unless a streamer turned them off.
+priv const ON: [str; 68] = [
+    "aegis", "bets", "chatter", "autoOptInNewFeatures", "minimap-blocker", "mmr-tracker", "obs-scene-switcher",
+    "only-block-ranked", "picks-blocker", "rosh", "livePolls", "showRankMmr", "showRankImage", "showRankLeader",
+    "notablePlayersOverlay", "notablePlayersOverlayFlags", "notablePlayersOverlayFlagsCmd", "tellChatNewMMR",
+    "tellChatBets", "showGiftAlerts", "commandAPM", "commandAghs", "commandAvg", "commandBeta", "commandBuilds",
+    "commandCommands", "commandDelay", "commandDotabod", "commandDotabuff", "commandFixparty", "commandGM",
+    "commandGPM", "commandGeo", "commandHero", "commandInnate", "commandItems", "commandLG", "commandLGS",
+    "commandLocale", "commandLost", "commandMmr", "commandModsonly", "commandMute", "commandNP", "commandOnline",
+    "commandOnly", "commandOpendota", "commandPing", "commandPleb", "commandProfile", "commandRanked",
+    "commandRefresh", "commandResetwl", "commandRosh", "commandSet", "commandSetmmr", "commandShard", "commandSmurfs",
+    "commandSpectators", "commandSteam", "commandStreamers", "commandSuggestions", "commandToday", "commandVersion",
+    "commandWL", "commandWinProbability", "commandWon", "commandXPM",
+]
+priv const OFF: [str; 18] = [
+    "battlepass", "minimapRight", "minimap-simple", "minimap-xl", "onlyParty", "streamersNpSuffix",
+    "streamersAnnounce", "winProbabilityOverlay", "advancedBets", "discardZeroBets", "queueBlocker",
+    "queueBlockerFindMatch", "lastFmOverlay", "disableAutoClipping", "autoTranslate", "translateOnOverlay",
+    "commandDisable", "commandLastFm",
+]
+/// The kinds of automatic chat messages.
+priv const CHATTERS_ON: [str; 16] = [
+    "bounties", "commandsReady", "dotapatch", "firstBloodDeath", "killstreak", "matchOutcome", "midas", "noTp",
+    "passiveDeath", "pause", "powerTreads", "roshDeny", "roshPickup", "roshanKilled", "smoke", "tip",
+]
+priv const CHATTERS_OFF: [str; 2] = ["chattingSpamEmote", "neutralItems"]
+/// What works without a subscription. Everything else needs Pro.
+priv const FREE: [str; 65] = [
+    "autoOptInNewFeatures", "chatter", "chatters", "chatters.bounties", "chatters.chattingSpamEmote",
+    "chatters.commandsReady", "chatters.dotapatch", "chatters.killstreak", "chatters.matchOutcome", "chatters.noTp",
+    "chatters.pause", "chatters.smoke", "chatters.tip", "commandAPM", "commandAghs", "commandAvg", "commandBeta",
+    "commandBuilds", "commandCommands", "commandDisable", "commandDotabod", "commandDotabuff", "commandFixparty",
+    "commandGPM", "commandInnate", "commandLGS", "commandLocale", "commandLost", "commandMmr", "commandModsonly",
+    "commandMute", "commandOnline", "commandOpendota", "commandPing", "commandPleb", "commandRanked",
+    "commandRefresh", "commandResetwl", "commandSet", "commandSetmmr", "commandShard", "commandSpectators",
+    "commandSteam", "commandStreamers", "commandSuggestions", "commandToday", "commandVersion", "commandWL",
+    "commandWon", "commandXPM", "cosmeticsAnnounce", "crypto_payment_interest", "disableAutoClipping",
+    "minimap-blocker", "minimap-xl", "mmr", "mmr-tracker", "showGiftAlerts", "showRankImage", "showRankLeader",
+    "showRankMmr", "smokeActivated", "tellChatNewMMR", "wlStatsDays", "wlStatsStartDate",
+]
+
+priv fn has(list: [str], key: str) -> bool {
+    for one in list { if one == key { return true } }
+    false
+}
+
+/// `null` for settings without a default, and for unknown ones.
+pub fn default_setting(key: str) -> std.json.Value {
+    if has(ON, key) { return common.json.boolean(true) }
+    if has(OFF, key) { return common.json.boolean(false) }
+    match key {
+        "obsServerPassword" => common.json.string(""),
+        "obsServerPort" => common.json.number(4455),
+        "betsInfo" => std.json.Value.parse(r#"{"duration":240,"no":"No","title":"Will we win with [heroname]?","yes":"Yes"}"#) ?? .Null,
+        "chatters" => default_chatters(),
+        "customMmr" => common.json.string("[currentmmr] | [currentrank] | Next rank at [nextmmr] [wins]"),
+        "obs-dc" => common.json.string("[dotabod] game disconnected"),
+        "obs-minimap" => common.json.string("[dotabod] blocking minimap"),
+        "obs-picks" => common.json.string("[dotabod] blocking picks"),
+        "minimap-opacity" => std.json.Value.from_f64(0.7),
+        "streamDelay" => common.json.number(0),
+        "winProbabilityOverlayIntervalMinutes" => common.json.number(5),
+        "queueBlockerFindMatchText" => common.json.string("Ranked match / All pick / Europe East, Russia"),
+        "lastFmUsername" => common.json.string(""),
+        "lastFmRefreshRate" => common.json.number(30),
+        "translationLanguage" => common.json.string("en"),
+        "crypto_payment_interest" => std.json.Value.parse(r#"{"interested":false,"tier":"PRO","transactionType":"RECURRING"}"#) ?? .Null,
+        "rankOnly" => std.json.Value.parse(r#"{"enabled":false,"minimumRank":"Herald","minimumRankTier":0}"#) ?? .Null,
+        "autoCommandsOnMatchStart" => std.json.Value.parse(r#"[]"#) ?? .Null,
+        _ => .Null,
+    }
+}
+
+priv fn default_chatters() -> std.json.Value {
+    let out = std.json.object()
+    for name in CHATTERS_ON { out.push(name, common.json.object([("enabled", common.json.boolean(true))])) }
+    for name in CHATTERS_OFF { out.push(name, common.json.object([("enabled", common.json.boolean(false))])) }
+    out.finish()
+}
+
+pub struct Subscription { pub id: str, pub is_gift: bool, pub status: str, pub tier: str }
+
+/// A gift only counts once its credits have activated a regular subscription.
+pub fn Subscription.is_active(one: Subscription) -> bool {
+    !one.is_gift && (one.status == "ACTIVE" || one.status == "TRIALING")
+}
+
+pub fn can_access(feature: str, subscription: Option<Subscription>) -> bool {
+    if has(FREE, feature) { return true }
+    if subscription is .Some(one) { one.is_active() && one.tier == "PRO" } else { false }
+}
+
+/// The rows stored for one streamer.
+pub struct Settings { priv rows: Map<str, std.json.Value> = Map.new() }
+
+pub fn Settings.set(mut settings: Settings, key: str, value: std.json.Value) { settings.rows.insert(key.clone(), value.clone()) }
+
+/// The stored value as it is, for keys that are not settings of the dashboard. `null` if missing.
+pub fn Settings.stored(settings: Settings, key: str) -> std.json.Value { settings.rows.lookup_str(key) ?? .Null }
+
+/// The stored value, or the default when it is missing or has the wrong type.
+pub fn Settings.raw(settings: Settings, key: str) -> std.json.Value {
+    let fallback = default_setting(key)
+    let .Some(stored) = settings.rows.get_view_str(key) else { return fallback }
+    // Older rows hold JSON inside a string.
+    if stored.as_str() is .Some(text) {
+        if (try std.json.Value.parse(text)) is .Ok(parsed) { return normalized(key, parsed, fallback) }
+    }
+    normalized(key, stored, fallback)
+}
+
+/// Like `raw`, but switched off when the subscription does not include the feature.
+pub fn Settings.get(settings: Settings, key: str, subscription: Option<Subscription>) -> std.json.Value {
+    if can_access(key, subscription) { return settings.raw(key) }
+    let fallback = default_setting(key)
+    if fallback.is_bool() { return common.json.boolean(false) }
+    if fallback.is_object() { return merged(fallback, common.json.object([("enabled", common.json.boolean(false))])) }
+    fallback
+}
+
+pub fn Settings.is_on(settings: Settings, key: str, subscription: Option<Subscription>) -> bool {
+    can_access(key, subscription) && settings.raw(key).as_bool() == .Some(true)
+}
+
+/// Whether one kind of automatic chat message, such as `midas`, is on.
+pub fn Settings.chatter_is_on(settings: Settings, chatter: str, subscription: Option<Subscription>) -> bool {
+    if !can_access("chatters.$chatter", subscription) { return false }
+    if settings.raw("chatters").get_view(chatter) is .Some(one) { common.json.is_true(one, "enabled") } else { false }
+}
+
+priv fn normalized(key: str, value: std.json.Value, fallback: std.json.Value) -> std.json.Value {
+    if fallback.is_object() { return if value.is_object() { merged(fallback, value) } else { fallback.clone() } }
+    let fits = if fallback.is_null() {
+        match key {
+            "cosmeticsAnnounce" | "smokeActivated" => value.is_bool(),
+            "mmr" | "wlStatsDays" => value.is_number(),
+            "wlStatsStartDate" => value.is_str(),
+            _ => false,
+        }
+    } else { value.kind() == fallback.kind() }
+    if fits { value.clone() } else { fallback.clone() }
+}
+
+/// `{ ...base, ...changes }`
+priv fn merged(base: std.json.Value, changes: std.json.Value) -> std.json.Value {
+    let out = std.json.object()
+    if base is .Object { keys, values } {
+        for at in 0..keys.len() { out.push(keys.get(at), if changes.get_view(keys.get(at)) is .Some(newer) { newer.to_owned() } else { values.get(at).clone() }) }
+    }
+    if changes is .Object { keys, values } {
+        for at in 0..keys.len() { if base.get_view(keys.get(at)) is .None { out.push(keys.get(at), values.get(at)) } }
+    }
+    out.finish()
+}
