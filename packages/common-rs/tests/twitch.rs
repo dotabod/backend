@@ -319,13 +319,13 @@ async fn remembers_a_rejected_refresh_token_until_the_user_signs_in_again() {
 }
 
 #[tokio::test]
-async fn an_outage_of_the_token_service_does_not_sign_a_streamer_out() {
+async fn an_outage_of_the_token_service_counts_as_a_failed_refresh() {
     let (twitch, fake) = start().await;
     fake.lock().unwrap().auth.push_back(refused(503, "try later"));
     queue(&fake, [refused(401, "Invalid OAuth token")]);
     assert_eq!(twitch.predictions(STREAMER, 1).await.unwrap_err().status(), Some(503));
-    twitch.predictions(STREAMER, 1).await.unwrap();
-    assert!(fake.lock().unwrap().updates.is_empty());
+    assert_eq!(twitch.predictions(STREAMER, 1).await, Err(Error::SignInRequired));
+    assert_eq!(update(&fake).await["requires_refresh"], true);
 }
 
 #[tokio::test]

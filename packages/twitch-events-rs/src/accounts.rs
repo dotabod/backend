@@ -1,11 +1,8 @@
 //! What the database knows about Twitch accounts.
 
-use std::sync::Arc;
-
 use dotabod_common::database::Error;
-use dotabod_common::disable::Reason;
 use dotabod_common::log;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::Events;
 
@@ -63,8 +60,8 @@ impl Events {
         Ok(value.filter(|value| !value.is_empty()).map(str::to_owned))
     }
 
-    /// Whether the bot is turned off for a user, and if so, the saved reason.
-    pub(crate) async fn disabled(&self, user_id: &str) -> Result<Option<Value>, Error> {
+    /// The saved reason if the bot is turned off for a user. It is empty if none was saved.
+    pub(crate) async fn disabled(&self, user_id: &str) -> Result<Option<String>, Error> {
         let user = format!("eq.{user_id}");
         let query = [
             ("select", "value,disable_reason"),
@@ -72,16 +69,7 @@ impl Events {
             ("key", "eq.commandDisable"),
         ];
         let rows = self.database.select("settings", &query).await?;
-        let mut disabled = rows.into_iter().filter(|row| row["value"] == true);
-        Ok(disabled.next().map(|mut row| row["disable_reason"].take()))
+        let disabled = rows.iter().find(|row| row["value"] == true);
+        Ok(disabled.map(|row| row["disable_reason"].as_str().unwrap_or_default().to_owned()))
     }
-
-    pub(crate) fn database(&self) -> &Arc<dotabod_common::database::Database> {
-        &self.database
-    }
-}
-
-/// Whether the saved reason is this one.
-pub(crate) fn is(saved: Option<&Value>, reason: Reason) -> bool {
-    saved.is_some_and(|saved| saved == reason.as_str())
 }
