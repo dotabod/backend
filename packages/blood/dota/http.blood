@@ -32,8 +32,8 @@ pub fn Asker.of(request: common.web.Request) -> Asker {
 /// What a request asks for.
 pub enum Route {
     Ready { reply: common.web.Reply },
-    /// The JSON text of a packet from Dota, which is valid.
-    Packet { json: str },
+    /// The JSON text of a packet from Dota, which is valid, and whose it is.
+    Packet { json: str, sender: Sender },
     Payload,
     Resubscribe { token: str },
     Tooltips { twitch_id: str },
@@ -47,7 +47,13 @@ pub fn route_of(request: common.web.Request) -> Route {
     let is_post = method is .Post
     let body = read_body(request) catch { failure => return .Ready { reply: failure.reply() } }
     if path == "/" {
-        if is_post { return .Packet { json: body.json() } }
+        if is_post {
+            return match move body {
+                .Json { text, sender } => .Packet { json: text, sender },
+                .Form { fields } => .Packet { sender: sender_of(std.json.Doc.parse(fields.encode()) ?? std.json.Doc.new()), json: fields.encode() },
+                .Empty => .Packet { json: "{}", sender: .Nobody },
+            }
+        }
         if is_read { return .Ready { reply: json_reply(200, OK_BODY) } }
     }
     // Express ignores case and one slash at the end.
@@ -182,20 +188,17 @@ priv fn Failure.reply(failure: Failure) -> common.web.Reply {
 }
 
 /// Anything that is not JSON or a form is empty.
-priv enum Body { Empty, Json { text: str }, Form { fields: std.json.Value } }
-
-priv fn Body.json(body: Body) -> str {
-    match body {
-        .Empty => "{}",
-        .Json { text } => text.clone(),
-        .Form { fields } => fields.encode(),
-    }
+priv enum Body {
+    Empty,
+    /// The sender is read together with the check of the JSON, because nearly every body is a packet.
+    Json { text: str, sender: Sender },
+    Form { fields: std.json.Value },
 }
 
 priv fn Body.value(body: Body) -> std.json.Value {
     match body {
         .Empty => .Null,
-        .Json { text } => std.json.Value.parse(text) ?? .Null,
+        .Json { text, .. } => std.json.Value.parse(text) ?? .Null,
         .Form { fields } => fields.clone(),
     }
 }
@@ -229,9 +232,14 @@ priv fn read_body(request: common.web.Request) -> Body fails { Failure } {
     if !is_json { return .Form { fields: parse_form(text)? } }
     if text.starts_with("\u{feff}") { text = text[3..].clone() }
     // Dota can cut a player name in the middle of a character, which was replaced above.
-    let valid = if (try std.json.Doc.parse(text)) is .Ok(doc) { doc.root().is_object() || doc.root().is_array() } else { false }
-    if !valid { fail .InvalidJson }
-    .Json { text }
+    let sender = checked_sender(text)?
+    .Json { text, sender }
+}
+
+priv fn checked_sender(text: str) -> Sender fails { Failure } {
+    let doc = std.json.Doc.parse(text) ?? fail .InvalidJson
+    if !doc.root().is_object() && !doc.root().is_array() { fail .InvalidJson }
+    sender_of(doc)
 }
 
 priv fn unpacked(packed: [u8], is_gzip: bool) -> Vec<u8> fails { Failure } {

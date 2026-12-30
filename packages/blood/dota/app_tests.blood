@@ -164,7 +164,7 @@ test "words the thanks for a gift" {
 }
 
 priv fn answer(app: App, packet: str) -> str needs { std.sys.Clock } {
-        if receive(app, common.web.Conn.none(), packet.clone()) is .Some(reply) { "$reply" } else { "waits" }
+        if receive(app, common.web.Conn.none(), sender_of(std.json.Doc.parse(packet) ?? std.json.Doc.new()), packet.clone()) is .Some(reply) { "$reply" } else { "waits" }
 }
 
 test "checks the token of a packet" {
