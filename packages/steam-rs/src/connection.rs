@@ -9,7 +9,7 @@ use futures_util::{SinkExt, StreamExt};
 use prost::bytes::{Buf, Bytes};
 use prost::Message;
 use tokio::net::TcpStream;
-use tokio::time::{timeout_at, Instant};
+use tokio::time::{timeout, timeout_at, Instant};
 use tokio_tungstenite::tungstenite::Message as Frame;
 use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
@@ -19,6 +19,7 @@ use crate::proto::{emsg, Header, Multi, NO_JOB};
 pub const PROTOBUF: u32 = 0x8000_0000;
 
 const DIRECTORY_TIMEOUT: Duration = Duration::from_secs(5);
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const PING_AFTER: Duration = Duration::from_secs(30);
 const UNANSWERED_PINGS: u32 = 3;
 const LARGEST_BATCH: u64 = 64 * 1024 * 1024;
@@ -125,7 +126,12 @@ impl Connection {
             ..header
         };
         let packet = encode(kind, &header, &body.encode_to_vec());
-        self.socket.send(Frame::binary(packet)).await.map_err(|_| Lost)
+        self.send_frame(Frame::binary(packet)).await
+    }
+
+    /// Gives up on a connection that is stuck, because nothing is read in the meantime.
+    async fn send_frame(&mut self, frame: Frame) -> Result<(), Lost> {
+        timeout(SEND_TIMEOUT, self.socket.send(frame)).await.map_err(|_| Lost)?.map_err(|_| Lost)
     }
 
     /// Calls a method such as `Authentication.PollAuthSessionStatus#1`. The answer is a
@@ -169,7 +175,7 @@ impl Connection {
                 }
                 self.unanswered_pings += 1;
                 self.quiet_until = Instant::now() + PING_AFTER;
-                self.socket.send(Frame::Ping(Bytes::new())).await.map_err(|_| Lost)?;
+                self.send_frame(Frame::Ping(Bytes::new())).await?;
                 continue;
             };
             self.unanswered_pings = 0;

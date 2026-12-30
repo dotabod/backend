@@ -75,13 +75,13 @@ impl Cards {
             let saved = id.and_then(|id| saved.get(&id).cloned());
             async move {
                 match (saved, id) {
-                    (Some(card), _) => Ok(card),
-                    (None, Some(id)) => self.fetch_and_save(id).await,
-                    (None, None) => Ok(unknown(js::from_json(account.clone()))),
+                    (Some(card), _) => Ok(js::from_database(Bson::Document(card))),
+                    (None, Some(id)) => self.fetch_and_save(id).await.map(Bson::Document),
+                    (None, None) => Ok(unknown(js::from_json(account.clone())).into()),
                 }
             }
         });
-        Ok(try_join_all(cards).await?.into_iter().map(Bson::Document).collect())
+        try_join_all(cards).await
     }
 
     async fn fetch_and_save(&self, account: u32) -> Result<Document, String> {

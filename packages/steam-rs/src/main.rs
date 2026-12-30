@@ -21,14 +21,16 @@ fn variable(name: &str) -> Option<String> {
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     report::start();
-    if let Err(error) = run().await {
-        log::error("[STEAM] The service has to restart", json!({ "error": error }));
-        report::exit_after_reporting(1);
+    match run().await {
+        Ok(Stop::LoggedOff) => process::exit(0),
+        // The session already logged why.
+        Ok(Stop::GaveUp) => {}
+        Err(error) => log::error("Error during startup", json!({ "error": error })),
     }
-    process::exit(0);
+    report::exit_after_reporting(1);
 }
 
-async fn run() -> Result<(), String> {
+async fn run() -> Result<Stop, String> {
     let (server, session, steam) = build(Config {
         account: Account {
             name: variable("STEAM_USER"),
@@ -68,17 +70,13 @@ async fn run() -> Result<(), String> {
 
     let mut session = tokio::spawn(session.run());
     tokio::select! {
-        stop = &mut session => match stop {
-            Ok(Stop::LoggedOff) => Ok(()),
-            Ok(Stop::GaveUp) => Err("The Game Coordinator does not answer".to_owned()),
-            Err(error) => Err(error.to_string()),
-        },
+        stop = &mut session => stop.map_err(|error| error.to_string()),
         stopped = signal::stopped() => {
             steam.log_off();
             // Steam would otherwise keep the session for a while, next to the one that follows.
             let _ = timeout(LOG_OFF_WITHIN, session).await;
             log::info("[STEAM] Manually closed steam", json!({}));
-            stopped.map_err(|error| error.to_string())
+            stopped.map(|()| Stop::LoggedOff).map_err(|error| error.to_string())
         }
     }
 }

@@ -14,7 +14,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::time::{interval, sleep, MissedTickBehavior};
 
 use crate::proto::{SourceTvGame, SourceTvGames};
-use crate::session::Steam;
+use crate::session::{Link, Steam};
 use crate::store::Store;
 
 const POLL_EVERY: Duration = Duration::from_secs(30);
@@ -75,11 +75,22 @@ fn decimal(id: u64) -> String {
 }
 
 pub async fn run(steam: Steam, store: Arc<Store>) {
+    let mut link = steam.watch();
+    if link.wait_for(|link| *link == Link::Ready).await.is_err() {
+        return;
+    }
     let mut polls = interval(POLL_EVERY);
-    polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    polls.set_missed_tick_behavior(MissedTickBehavior::Skip);
     loop {
-        polls.tick().await;
-        steam.ready().await;
+        // Every new session with the Game Coordinator starts with a poll.
+        tokio::select! {
+            _ = polls.tick() => {}
+            changed = link.changed() => if changed.is_err() { return },
+        }
+        if *link.borrow() != Link::Ready {
+            link.mark_unchanged();
+            continue;
+        }
         let started = DateTime::now();
         match poll(&steam).await {
             Ok(games) if games.is_empty() => {}
@@ -90,6 +101,7 @@ pub async fn run(steam: Steam, store: Arc<Store>) {
             }
             Err(error) => log::error("Error fetching games:", json!({ "error": error })),
         }
+        link.mark_unchanged();
     }
 }
 

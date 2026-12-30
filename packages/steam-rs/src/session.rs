@@ -28,7 +28,9 @@ use crate::watchdog::{retry_delay, Action, Event, Watchdog};
 const DOTA: u32 = 570;
 const TICK: Duration = Duration::from_secs(15);
 const RECONNECT_AFTER: Duration = Duration::from_secs(1);
+/// The first two hellos after a launch, and then one every six seconds.
 const FIRST_HELLO_AFTER: Duration = Duration::from_secs(1);
+const SECOND_HELLO_AFTER: Duration = Duration::from_secs(5);
 const HELLO_EVERY: Duration = Duration::from_secs(6);
 const HELLOS_BEFORE_TIMEOUT: u32 = 10;
 /// Everything the Node library asks for about a person.
@@ -73,9 +75,8 @@ impl Steam {
         *self.link.borrow()
     }
 
-    pub async fn ready(&self) {
-        // Only fails once the session has ended for good.
-        let _ = self.link.clone().wait_for(|link| *link == Link::Ready).await;
+    pub fn watch(&self) -> watch::Receiver<Link> {
+        self.link.clone()
     }
 
     /// Asks the Game Coordinator. `None` if it is not ready or goes away before it answers.
@@ -435,8 +436,9 @@ impl Coordinator {
     }
 
     async fn say_hello(&mut self, connection: &mut Connection) -> Result<(), Lost> {
+        let wait = if self.hellos == 0 { SECOND_HELLO_AFTER } else { HELLO_EVERY };
         self.hellos += 1;
-        self.next_hello = Some(Instant::now() + HELLO_EVERY);
+        self.next_hello = Some(Instant::now() + wait);
         send_to_gc(connection, gcmsg::HELLO, NO_JOB, &[]).await
     }
 

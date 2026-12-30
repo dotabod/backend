@@ -198,7 +198,9 @@ where
         let (service, handle) = (Arc::clone(&service), handle.clone());
         async move {
             let answer = if service.steam.link() == Link::Down {
-                log::error("[STEAM] Not connected to steam", json!({ "eventName": name }));
+                if matches!(name, "getCards" | "getUserSteamServer") {
+                    log::error("[STEAM] Not connected to steam", json!({ "eventName": name }));
+                }
                 Err("Steam not connected".to_owned())
             } else {
                 timeout(ANSWER_WITHIN, handle(service, data.unwrap_or_default()))

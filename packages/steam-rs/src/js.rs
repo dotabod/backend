@@ -76,6 +76,18 @@ fn with_js_numbers(value: Bson) -> Bson {
     }
 }
 
+/// Bytes from the database become text, unlike those that just arrived from Steam.
+pub fn from_database(value: Bson) -> Bson {
+    match value {
+        Bson::Binary(binary) => Bson::String(STANDARD.encode(binary.bytes)),
+        Bson::Array(values) => Bson::Array(values.into_iter().map(from_database).collect()),
+        Bson::Document(fields) => Bson::Document(
+            fields.into_iter().map(|(key, value)| (key, from_database(value))).collect(),
+        ),
+        other => other,
+    }
+}
+
 /// Writes documents as `JSON.stringify` does.
 pub struct Reply<'a>(pub &'a Bson);
 
@@ -111,7 +123,8 @@ impl Serialize for Reply<'_> {
             Bson::Double(value) => serializer.serialize_f64(*value),
             Bson::DateTime(at) => serializer.serialize_str(&iso(*at)),
             Bson::ObjectId(id) => serializer.serialize_str(&id.to_hex()),
-            Bson::Binary(binary) => serializer.serialize_str(&STANDARD.encode(&binary.bytes)),
+            // Socket.IO sends these next to the text.
+            Bson::Binary(binary) => serializer.serialize_bytes(&binary.bytes),
             _ => serializer.serialize_none(),
         }
     }
@@ -124,7 +137,8 @@ fn iso(at: DateTime) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mongodb::bson::doc;
+    use mongodb::bson::spec::BinarySubtype;
+    use mongodb::bson::{doc, Binary};
     use serde_json::json;
 
     /// Checked with the Node driver.
@@ -158,6 +172,15 @@ mod tests {
                 r#""none":null,"list":[true,{"a":"b"}]}"#
             )
         );
+    }
+
+    #[test]
+    fn turns_saved_bytes_into_text() {
+        let bytes =
+            Bson::Binary(Binary { subtype: BinarySubtype::Generic, bytes: vec![0, 255, 7] });
+        let saved = Bson::Document(doc! { "items": [{ "buffer": bytes, "limit": 3 }] });
+        let expected = doc! { "items": [{ "buffer": "AP8H", "limit": 3 }] };
+        assert_eq!(from_database(saved), Bson::Document(expected));
     }
 
     #[test]
