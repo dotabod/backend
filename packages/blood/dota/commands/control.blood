@@ -1,0 +1,172 @@
+/// Commands with which moderators change how the bot works, and correct the streamer's MMR. Port of
+/// `fixdbl.ts`, `fixparty.ts` and `mmr=.ts` too.
+namespace dota.commands
+
+pub const VERIFY_URL: str = "dotabod.com/verify"
+priv const LONGEST_DELAY: f64 = 3000.0
+priv const HIGHEST_MMR: f64 = 20_000.0
+priv const RANKS: [str; 8] = ["Herald", "Guardian", "Crusader", "Archon", "Legend", "Ancient", "Divine", "Immortal"]
+
+/// A new MMR for the streamer.
+@derive(Copy)
+pub struct Rating {
+    pub current: f64,
+    pub new: f64,
+    pub steam_id: Option<u32>,
+    pub tell_chat: bool,
+    /// Whether it also applies without a current MMR or a Steam account.
+    pub force: bool,
+}
+
+/// What to do, in this order.
+pub enum Step {
+    Say { text: str, reply: bool },
+    /// Stores a setting. It applies once the database reports the change.
+    Save { key: str, value: std.json.Value },
+    /// Stores when the record starts, applies it at once and sends the record to the overlay.
+    ResetRecord { at: str },
+    /// Changes columns of the streamer's row in `users`.
+    UpdateUser { columns: std.json.Value },
+    /// Changes columns of a row in `matches`.
+    UpdateMatch { id: str, columns: std.json.Value },
+    Rate { rating: Rating },
+    /// Sends an event to the streamer's overlays.
+    Overlay { event: str, args: Vec<str> },
+    Enable,
+    Disable { details: std.json.Value },
+}
+
+/// What these commands need to know besides the question.
+pub struct State {
+    /// Who sent the command.
+    pub user: str,
+    /// With a leading `#`.
+    pub channel: str,
+    pub live: bool,
+    /// Unix milliseconds.
+    pub now: i64,
+}
+
+priv fn Ask.reply(ask: Ask, key: str, options: [(str, str)]) -> Step { .Say { text: ask.t(key, options), reply: true } }
+
+/// `None` for other commands.
+pub fn Ask.steps(ask: Ask, action: Action, state: State, database: common.database.Database) -> Option<Vec<Step>> needs { common.Work } {
+    let refresh = Step.Overlay { event: "refresh", args: [] }
+    .Some(match action {
+        .Beta => {
+            let tester = ask.streamer.beta_tester
+            [.UpdateUser { columns: common.json.object([("beta_tester", common.json.boolean(!tester))]) },
+             ask.reply("betaTester", [("channel", state.channel.clone()), ("context", if tester { "off" } else { "on" })])]
+        },
+        .Mute => {
+            let chatting = ask.streamer.is_on("chatter")
+            // Node announces the opposite of what it does.
+            [.Save { key: "chatter", value: common.json.boolean(!chatting) }, ask.reply(if chatting { "unmuted" } else { "muted" }, [])]
+        },
+        .Online => ask.online(state),
+        .Only => ask.only(),
+        .Refresh => [ask.reply("refresh", []), refresh],
+        .Resetwl => [.ResetRecord { at: dota.date_text(state.now) }, ask.reply("refresh", []), refresh, ask.reply("resetwl", [("channel", state.channel.clone())])],
+        .Setdelay => ask.set_delay(),
+        .Toggle => if ask.streamer.is_on("commandDisable") { [.Enable] } else {
+            [.Disable { details: common.json.object([
+                ("additional_info", common.json.string("Manually disabled by ${state.user} via chat command")),
+                ("command", common.json.string("!toggle")), ("disabled_by", common.json.string(state.user)),
+            ]) }]
+        },
+        .Fixdbl | .Fixparty => ask.fix(action, state, database),
+        .Setmmr => ask.set_mmr(),
+        _ => return .None,
+    })
+}
+
+priv fn Ask.online(ask: Ask, state: State) -> Vec<Step> {
+    let online = ask.used == "online"
+    let changes = state.live != online
+    let context = if !changes { "none" } else if online { "on" } else { "off" }
+    let options: [(str, str); 4] = [
+        ("channel", state.channel.clone()), ("command", if online { "offline" } else { "online" }), ("context", context),
+        ("state", ask.t(if online { "online" } else { "offline" }, [])),
+    ]
+    let steps: Vec<Step> = [.Say { text: ask.t("stream", options), reply: false }]
+    if changes { steps.push(.UpdateUser { columns: common.json.object([("stream_online", common.json.boolean(online)), ("stream_start_date", .Null)]) }) }
+    steps.push(.Overlay { event: "refresh-settings", args: ["mutate"] })
+    steps
+}
+
+priv fn Ask.only(ask: Ask) -> Vec<Step> {
+    let current = ask.streamer.settings.get("rankOnly", ask.streamer.subscription)
+    let rank = common.json.text(current, "minimumRank")
+    if ask.args.len() == 0 {
+        if !common.json.is_true(current, "enabled") { return [ask.reply("rankOnlyStatus", [("context", "disabled"), ("rank", "")])] }
+        return [ask.reply("rankOnlyStatus", [("context", "enabled"), ("rank", if rank.len() > 0 { rank } else { RANKS[0].clone() }), ("url", VERIFY_URL.clone())])]
+    }
+    let typed = dota.js_lower(ask.args[0])
+    let word = common.text.trim(typed)
+    if word == "off" || word == "disable" || word == "stop" {
+        let off = std.json.object()
+        if current is .Object { keys, values } { for at in 0..keys.len() { off.push(keys.get(at), if keys.get(at) == "enabled" { common.json.boolean(false) } else { values.get(at).clone() }) } }
+        return [save_text("rankOnly", off.finish()), ask.reply("rankOnlyDisabled", [])]
+    }
+    for at in 0..RANKS.len() {
+        if !typed.contains(std.text.ascii_lower_str(RANKS[at])) { continue }
+        let value = common.json.object([("enabled", common.json.boolean(true)), ("minimumRank", common.json.string(RANKS[at])), ("minimumRankTier", common.json.number((at + 1) * 10))])
+        return [save_text("rankOnly", value), ask.reply("rankOnlyEnabled", [("rank", RANKS[at].clone()), ("url", VERIFY_URL.clone())])]
+    }
+    [ask.reply("rankOnlyInvalid", [("validRanks", std.text.join(RANKS.to_vec(), ", "))])]
+}
+
+/// The dashboard expects some settings as JSON inside a string.
+priv fn save_text(key: str, value: std.json.Value) -> Step { .Save { key: key.clone(), value: common.json.string(value.encode()) } }
+
+priv fn Ask.set_delay(ask: Ask) -> Vec<Step> {
+    let typed: Option<f64> = if ask.args.len() > 0 { parse_number(ask.args[0]) } else { .None }
+    let .Some(number) = typed else { return [ask.reply("setStreamDelayNoArgs", [])] }
+    let seconds = std.f64.min(std.f64.max(number, 0.0), LONGEST_DELAY)
+    let answer = if seconds == 0.0 { ask.reply("setStreamDelayRemoved", []) } else { ask.reply("setStreamDelay", [("seconds", common.i18n.number_text(seconds))]) }
+    [.Save { key: "streamDelay", value: dota.to_number(seconds * 1000.0) }, answer]
+}
+
+priv fn Ask.fix(ask: Ask, action: Action, state: State, database: common.database.Database) -> Vec<Step> needs { common.Work } {
+    let query: Vec<(str, str)> = [
+        ("select", "won,is_party,id,is_doubledown"), ("userId", "eq.${ask.streamer.token}"), ("won", "not.is.null"), ("order", "created_at.desc"), ("limit", "1"),
+    ]
+    let matches = database.select("matches", query) ?? []
+    if matches.len() == 0 { return [ask.reply("noLastMatch", [("emote", "PauseChamp")])] }
+    let won = common.json.is_true(matches[0], "won")
+    let party = common.json.is_true(matches[0], "is_party")
+    let double = common.json.is_true(matches[0], "is_doubledown")
+    let (context, change, column) = if action is .Fixdbl {
+        let points = if party { dota.PARTY_MMR } else { dota.SOLO_MMR }
+        (if double { "single" } else { "double" }, if won == double { -points } else { points }, ("is_doubledown", !double))
+    } else {
+        let points = if double { dota.PARTY_MMR } else { dota.PARTY_MMR / 2.0 }
+        (if party { "solo" } else { "party" }, if won == party { points } else { -points }, ("is_party", !party))
+    }
+    let current = ask.streamer.mmr
+    [
+        ask.reply("toggleMatch", [("context", context), ("url", matches_url(ask.streamer.name))]),
+        .Rate { rating: Rating { current, new: current + change, steam_id: ask.steam_id(), tell_chat: !state.live, force: false } },
+        .UpdateMatch { id: common.json.text(matches[0], "id"), columns: common.json.object([(column.0, common.json.boolean(column.1))]) },
+    ]
+}
+
+priv fn Ask.set_mmr(ask: Ask) -> Vec<Step> {
+    let typed: Option<f64> = if ask.args.len() > 0 && ask.args[0].len() > 0 { parse_number(ask.args[0]) } else { .None }
+    let new = typed ?? -1.0
+    if !(new >= 0.0 && new <= HIGHEST_MMR) { return [ask.reply("invalidMmr", [])] }
+    let accounts = ask.streamer.accounts.clone()
+    let missing: Step = .Say { text: ask.no_steam_account(), reply: true }
+    if ask.args.len() > 1 && ask.args[1].len() > 0 {
+        let wanted = parse_number(ask.args[1])
+        for own in accounts { if wanted == .Some(own.steam_id.to_f64()) { return [rate(own.mmr, new, .Some(own.steam_id.to_u32()))] } }
+        return [missing]
+    }
+    let current = ask.streamer.mmr
+    if accounts.len() == 0 { return [rate(current, new, ask.steam_id())] }
+    if accounts.len() == 1 { return [rate(current, new, .Some(accounts[0].steam_id.to_u32()))] }
+    let steam_id = ask.steam_id() ?? return [missing]
+    [ask.reply("updateMmrMulti", [("steamId", "$steam_id"), ("url", FEATURES_URL.clone())]), rate(current, new, .Some(steam_id))]
+}
+
+priv fn rate(current: f64, new: f64, steam_id: Option<u32>) -> Step { .Rate { rating: Rating { current, new, steam_id, tell_chat: true, force: true } } }

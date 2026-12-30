@@ -1,0 +1,123 @@
+/// Answers about the running match, from the stored game and from Steam. Port of `realtime-stats.ts`
+/// and the commands that use it.
+namespace dota.commands
+
+/// `None` for other commands. `game` looks up a stored game, and `stats` asks Steam for the players'
+/// stats, which are two minutes late.
+pub fn Ask.answer_about_match(
+    ask: Ask, action: Action, game: (str) -> Stored, stats: (std.json.Value) -> Result<std.json.Value, common.socket_client.RequestError>,
+) -> Option<str> needs { common.Work } fails { Broken } {
+    match action {
+        .Items | .Stats => try { .Some(if action is .Items { ask.items(game, stats)? } else { ask.stats(game, stats)? }) } catch { Answer { text } => .Some(text) },
+        .Ranked | .Spectators => .Some(ask.about_lobby(action, game)?),
+        _ => .None,
+    }
+}
+
+priv fn Ask.about_lobby(ask: Ask, action: Action, game: (str) -> Stored) -> str fails { Broken } {
+    let match_id = ask.match_id() ?? ""
+    if action is .Ranked {
+        if ask.steam_id() is .None { return ask.no_steam_account() }
+        if ask.reading.is_arcade() || match_id == "0" { return ask.t("ranked_no", []) }
+    }
+    if !is_public(match_id) || ask.reading.is_spectator() { return ask.not_playing() }
+    let document = match game(match_id) {
+        .Game { document } => document,
+        .Missing => return ask.missing_match_data(),
+        .Failed { reason } => fail Broken { reason },
+    }
+    if action is .Ranked {
+        let ranked = dota.integer_at(document.get("match") ?? .Null, "lobby_type") == .Some(dota.RANKED)
+        return ask.t("ranked", [("context", if ranked { "yes" } else { "no" })])
+    }
+    ask.t_with("spectators.count", [("count", dota.to_number(dota.number_at(document, "spectators") ?? 0.0))])
+}
+
+priv fn Ask.items(ask: Ask, game: (str) -> Stored, stats: (std.json.Value) -> Result<std.json.Value, common.socket_client.RequestError>) -> str needs { common.Work } fails { Answer } {
+    let found = ask.find_in_match()?
+    let names: Vec<str> = []
+    if ask.reading.is_spectator() {
+        if (ask.sent(found, "items", "") ?? .Null) is .Object { values, .. } {
+            for at in 0..values.len() {
+                let key = common.json.text(values.get(at), "name")
+                let mark = key.find("item_") ?? key.len()
+                let name = dota.item_name_by_key(if mark < key.len() { "${key[0..mark]}${key[mark + 5..]}" } else { key })
+                if name.len() > 0 && name != "empty" { names.push(name) }
+            }
+        }
+    } else if live_player(ask.live_stats(.Items, game, stats)?, found) is .Some(player) {
+        for id in common.json.items(player.get("items") ?? .Null) {
+            if id.as_u64() is .Some(number) { if dota.item_name_by_id(number) is .Some(name) { names.push(name) } }
+        }
+    }
+    let hero = found.hero_name()
+    if names.len() == 0 { return ask.t("heroItems.empty", [("heroName", hero)]) }
+    let list: Vec<str> = []
+    for at in 0..names.len() {
+        let before = false
+        let count: u64 = 0
+        for of in 0..names.len() { if names[of] == names[at] { count += 1; if of < at { before = true } } }
+        if !before { list.push(if count == 1 { names[at].clone() } else { "${names[at]} x$count" }) }
+    }
+    ask.t("heroItems.list", [("heroName", hero), ("itemNames", std.text.join(list, " · "))])
+}
+
+priv fn Ask.stats(ask: Ask, game: (str) -> Stored, stats: (std.json.Value) -> Result<std.json.Value, common.socket_client.RequestError>) -> str needs { common.Work } fails { Answer } {
+    let found = ask.find_in_match()?
+    if ask.reading.is_spectator() {
+        let player = ask.sent(found, "player", "") ?? .Null
+        let .Some(level) = ask.sent(found, "hero", "level") else { return ask.t("matchData8500", [("emote", "PoroSad")]) }
+        if player.get_view("last_hits") is .None { return ask.t("matchData8500", [("emote", "PoroSad")]) }
+        return ask.stats_line(found, player, level, ["kills", "deaths", "assists", "last_hits", "denies"])
+    }
+    let .Some(player) = live_player(ask.live_stats(.Stats, game, stats)?, found) else { return ask.missing_match_data() }
+    let line = ask.stats_line(found, player, player.get("level") ?? .Null, ["kill_count", "death_count", "assists_count", "lh_count", "denies_count"])
+    "${ask.t("2mdelay", [])} $line"
+}
+
+/// `keys` name the kills, deaths, assists, last hits and denies.
+priv fn Ask.stats_line(ask: Ask, found: Found, player: std.json.Value, level: std.json.Value, keys: [str; 5]) -> str {
+    let kda = "${common.i18n.number_text(dota.number_at(player, keys[0]) ?? 0.0)}/${common.i18n.number_text(dota.number_at(player, keys[1]) ?? 0.0)}/${common.i18n.number_text(dota.number_at(player, keys[2]) ?? 0.0)}"
+    ask.t_with("heroStats", [
+        ("denies", player.get(keys[4]) ?? .Null), ("gold", player.get("gold") ?? .Null), ("heroName", common.json.string(found.hero_name())),
+        ("kda", common.json.string(kda)), ("lasthits", player.get(keys[3]) ?? .Null), ("level", level.clone()), ("net_worth", player.get("net_worth") ?? .Null),
+    ])
+}
+
+priv fn Ask.live_stats(
+    ask: Ask, action: Action, game: (str) -> Stored, stats: (std.json.Value) -> Result<std.json.Value, common.socket_client.RequestError>,
+) -> std.json.Value needs { common.Work } fails { Answer } {
+    let match_id = ask.match_id() ?? fail Answer { text: ask.not_playing() }
+    // Valve only publishes the server of matches that can be watched.
+    if !(ask.roster.source is .SourceTv) { fail Answer { text: ask.t("matchDataValveDisabled", [("emote", "PoroSad")]) } }
+    let document: std.json.Value = match game(match_id) {
+        .Game { document } => document,
+        .Missing => .Null,
+        .Failed { .. } => fail Answer { text: ask.game_not_found() },
+    }
+    let server = common.json.text(document.get("match") ?? .Null, "server_steam_id")
+    if server == "" || server == "0" { fail Answer { text: ask.missing_match_data() } }
+    let request = common.json.object([
+        ("forceRefetchAll", common.json.boolean(true)), ("match_id", common.json.string(match_id)), ("refetchCards", common.json.boolean(false)),
+        ("steam_server_id", common.json.string(server)), ("token", common.json.string(ask.streamer.token)),
+    ])
+    match stats(request) {
+        .Ok(answer) => answer,
+        .Err(.TimedOut) => fail Answer { text: ask.t("matchData8500", [("emote", "PoroSad")]) },
+        .Err(.Refused { reason }) => {
+            if action is .Stats { common.log.error("Error getting stats", common.json.object([("error", common.json.string(reason)), ("match_id", common.json.string(match_id))])) }
+            fail Answer { text: ask.game_not_found() }
+        },
+    }
+}
+
+/// Finds a player by account, or else by their place: Radiant first, then Dire.
+priv fn live_player(game: std.json.Value, found: Found) -> Option<std.json.Value> {
+    let teams = common.json.items(game.get("teams") ?? .Null)
+    if found.account_id is .Some(account) {
+        for team in teams { for player in common.json.items(team.get("players") ?? .Null) { if dota.index_at(player, "accountid") == .Some(account.to_u64()) { return .Some(player.clone()) } } }
+    }
+    let index = found.index ?? return .None
+    if index / 5 >= teams.len() { return .None }
+    common.json.items(teams[index / 5].get("players") ?? .Null).get_cloned(index % 5)
+}

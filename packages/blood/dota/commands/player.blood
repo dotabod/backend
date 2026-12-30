@@ -26,8 +26,10 @@ pub fn Ask.sent(ask: Ask, found: Found, part: str, key: str) -> Option<std.json.
 }
 
 /// The roster is only used when there are arguments.
-pub fn Ask.find_player(ask: Ask) -> Found fails { Answer } {
-    let asked: Option<Asked> = if ask.args.len() == 0 { .None } else { .Some(ask.requested() ?? fail Answer { text: ask.explain() }) }
+pub fn Ask.find_player(ask: Ask) -> Found fails { Answer } { ask.find_by(ask.args)? }
+
+pub fn Ask.find_by(ask: Ask, args: [str]) -> Found fails { Answer } {
+    let asked: Option<Asked> = if args.len() == 0 { .None } else { .Some(ask.requested(args) ?? fail Answer { text: ask.explain() }) }
     if ask.reading.is_spectator() { return ask.find_spectated(if asked is .Some(one) { .Some(one.index) } else { .None }) }
     let own_account = id_of(ask.reading.value(["player", "accountid"]))
     let .Some(one) = asked else {
@@ -97,14 +99,14 @@ priv fn Ask.watched_account(ask: Ask) -> Option<f64> {
 priv struct Asked { index: u64, hero_id: Option<u32> }
 
 /// The place in the roster and the hero that the viewer typed: a slot, a color or a hero.
-priv fn Ask.requested(ask: Ask) -> Option<Asked> {
+priv fn Ask.requested(ask: Ask, args: [str]) -> Option<Asked> {
     let heroes: Vec<u32> = [player.hero_id ?? 0 for player in ask.roster.players]
-    let hero_id: Option<u32> = if dota.hero_by_name(std.text.join(ask.args, ""), heroes) is .Some(hero) { .Some(hero.id) } else { .None }
-    if parse_number(ask.args[0]) is .Some(slot) {
+    let hero_id: Option<u32> = if dota.hero_by_name(joined(args), heroes) is .Some(hero) { .Some(hero.id) } else { .None }
+    if parse_number(args[0]) is .Some(slot) {
         // Nobody sits between two slots.
         if slot >= 1.0 && slot <= 10.0 { return .Some(Asked { index: if slot.trunc() == slot { slot.to_u64() - 1 } else { dota.COLORS.len() }, hero_id }) }
     }
-    let typed = common.text.trim(ask.args[0])
+    let typed = common.text.trim(args[0])
     for index in 0..dota.COLORS.len() { if typed.eq_ignore_ascii_case(dota.COLORS[index]) { return .Some(Asked { index, hero_id }) } }
     let wanted = hero_id ?? return .None
     for index in 0..heroes.len() { if heroes[index] == wanted { return .Some(Asked { index, hero_id }) } }
@@ -117,6 +119,13 @@ priv fn Ask.explain(ask: Ask) -> str {
     let heroes = std.text.join(names, " · ")
     if heroes.len() > 0 { return ask.t("invalidHero", [("command", ask.used.clone()), ("heroList", heroes)]) }
     ask.t("invalidColorNew", [("colorList", std.text.join(dota.COLORS.to_vec(), " · ")), ("command", ask.used.clone())])
+}
+
+/// What the viewer typed, without spaces.
+pub fn joined(args: [str]) -> str {
+    let out = ""
+    for arg in args { out.push(arg) }
+    out
 }
 
 priv fn try_field(value: std.json.Value, key: str) -> Option<std.json.Value> { (try value.get(key)).ok() }

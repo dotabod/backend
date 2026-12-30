@@ -6,7 +6,7 @@ pub const REDACTED: str = "***"
 priv const TIMEOUT_MS: u64 = 10_000
 
 @derive(Copy, Eq)
-pub enum Verdict {
+pub enum Screening {
     /// Blank, very short or known to be harmless, so nobody else is asked.
     Safe,
     Flagged,
@@ -113,7 +113,7 @@ priv fn Moderator.ask(moderator: Moderator, text: str) -> bool needs { http.Clie
 }
 
 /// What the word lists say about a text.
-pub fn Moderator.check(moderator: Moderator, text: str) -> Verdict {
+pub fn Moderator.check(moderator: Moderator, text: str) -> Screening {
     let lower = js_lower(text)
     if common.text.len(text) <= 2 || common.text.trim(text).len() == 0 || is_known_safe(lower) { return .Safe }
     let forms = Forms.new(text, lower, moderator.letters)
