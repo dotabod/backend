@@ -1,0 +1,39 @@
+namespace dota
+
+priv fn parsed(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+
+test "recognises an ordinary match" {
+    let packet = parsed(r#"{"map":{"customgamename":""},"player":{"activity":"playing","team_name":"radiant"}}"#)
+    assert is_playing_match(packet, true, false)
+}
+
+test "rejects menus only when playing is required" {
+    let packet = parsed(r#"{"player":{"activity":"menu"}}"#)
+    assert !is_playing_match(packet, true, false)
+    assert is_playing_match(packet, false, false)
+}
+
+test "rejects spectators" {
+    assert !is_playing_match(parsed(r#"{"player":{"activity":"playing","team_name":"spectator"}}"#), true, false)
+    assert !is_playing_match(parsed(r#"{"player":{"activity":"playing","team2":{}}}"#), true, false)
+}
+
+test "accepts custom games only in development" {
+    let packet = parsed(r#"{"map":{"customgamename":"hero_demo"},"player":{"activity":"playing"}}"#)
+    assert !is_playing_match(packet, true, false)
+    assert is_playing_match(packet, true, true)
+}
+
+test "follows a path only through objects" {
+    let packet = parsed(r#"{"map":{"matchid":"7","clock_time":-12},"events":[]}"#)
+    assert (get_text(packet, ["map", "matchid"]) ?? "") == "7"
+    assert get_number(packet, ["map", "clock_time"]) == .Some(-12.0)
+    assert get(packet, ["map", "matchid", "x"]) is .None
+    assert get(packet, ["events", "x"]) is .None
+}
+
+test "writes whole numbers without a fraction" {
+    assert to_number(25.0).encode() == "25"
+    assert to_number(-0.5).encode() == "-0.5"
+    assert number_or_null(.None).is_null()
+}
