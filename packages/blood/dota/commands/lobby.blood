@@ -1,0 +1,115 @@
+/// Answers about everyone in the match, and about Roshan. Port of `lastgame.ts`, `smurfs.ts`,
+/// `player-summaries.ts` and the commands that use them.
+namespace dota.commands
+
+/// Without an answer from Steam, nothing is known.
+pub fn Ask.countries(ask: Ask, summaries: ([u32]) -> Vec<std.json.Value>) -> str {
+    if ask.match_id() is .None { return ask.not_playing() }
+    if !ask.reading.is_spectator() && !(ask.roster.source is .SourceTv) { return ask.t("matchDataValveDisabled", [("emote", "PoroSad")]) }
+    if ask.roster.players.len() == 0 { return ask.t("matchData8500", [("emote", "PoroSad")]) }
+    let accounts = ask.accounts()
+    let known: Vec<std.json.Value> = if accounts.len() > 0 { summaries(accounts) } else { [] }
+    let flags: Vec<str> = []
+    for player in ask.roster.players {
+        let flag = "?"
+        if player.account_id is .Some(account) {
+            for one in known {
+                if dota.index_at(one, "account_id") != .Some(account.to_u64()) { continue }
+                let code = common.json.text(one, "country_code")
+                if code.len() > 0 { flag = dota.country_flag(code) }
+                break
+            }
+        }
+        flags.push(flag)
+    }
+    ask.t("countryPlayerList", [("countries", std.text.join(flags, " · "))])
+}
+
+/// Everyone's account in the match, once each.
+pub fn Ask.accounts(ask: Ask) -> Vec<u32> {
+    let accounts: Vec<u32> = []
+    for player in ask.roster.players { if player.account_id is .Some(id) { if !accounts.contains(id) { accounts.push(id) } } }
+    accounts
+}
+
+/// `cards` returns ranks and lifetime games in the order of the accounts.
+pub fn Ask.lifetime_games(ask: Ask, game: (str) -> Stored, cards: ([u32]) -> Vec<std.json.Value>) -> str fails { Answer } {
+    if ask.steam_id() is .None { return ask.no_steam_account() }
+    let match_id = ask.known_match()?
+    let players = ask.roster.players.clone()
+    if players.len() == 0 {
+        match game(match_id) { .Game { .. } => (), .Missing => return ask.missing_match_data(), .Failed { .. } => return ask.game_not_found() }
+    }
+    // Ranks read from the stream come without the number of games.
+    let ranked = false
+    for player in players { if (player.rank ?? 0.0) != 0.0 { ranked = true } }
+    let found: Vec<std.json.Value> = if ranked { [] } else { cards([player.account_id ?? 0 for player in players]) }
+    let played: Vec<(u64, u64)> = []
+    for at in 0..std.num.min(players.len(), found.len()) {
+        let games = dota.index_at(found[at], "lifetime_games") ?? 0
+        if games > 0 { played.push((games, at)) }
+    }
+    played.sort_by { (a, b) -> Ordering => if a.0 == b.0 { a.1.cmp(b.1) } else { a.0.cmp(b.0) } }
+    let list: Vec<str> = []
+    for (games, at) in played { if dota.name_or_color(players[at].hero_id ?? 0, .Some(at)) is .Some(hero) { list.push("$hero: ${thousands(games)}") } }
+    "${ask.t("lifetime", [])}: ${if list.len() > 0 { std.text.join(list, " · ") } else { ask.t("unknown", []) }}"
+}
+
+/// `history` returns the two latest stored games of a player, newest first, or `None` if they could not
+/// be read.
+pub fn Ask.last_game(ask: Ask, history: (u32) -> Option<Vec<std.json.Value>>, database: common.database.Database) -> str needs { common.Work } fails { Answer } {
+    let account = ask.steam_id() ?? fail Answer { text: ask.no_steam_account() }
+    let games = history(account) ?? fail Answer { text: ask.game_not_found() }
+    let url = matches_url(ask.streamer.name)
+    let link = if url.len() > 0 { ask.t("lastgame.link", [("url", url)]) } else { "" }
+    let current = ask.known_match() catch {
+        Answer { text } => {
+            // Valve lists no games of the best players, so our own record comes first.
+            let known = has_finished_match(database, account) || (games.len() > 0 && match_of(games[0]).len() > 0)
+            return if known && link.len() > 0 { "$text · $link" } else { text }
+        },
+    }
+    if games.len() < 2 {
+        if has_finished_match(database, account) { return ask.t("matchData8500Alt", [("command", "!lgs")]) }
+        return ask.t("noLastMatch", [("emote", "PauseChamp")])
+    }
+    let last = games[if match_of(games[0]) == current { 1 } else { 0 }].clone()
+    if ask.roster.players.len() == 0 { return ask.missing_match_data() }
+    if !is_public(match_of(last)) || match_of(last) == current { return ask.t("lastgame.none", []) }
+    let before = dota.Roster.of_game(last)
+    let list: Vec<str> = []
+    for index in 0..ask.roster.players.len() {
+        let player = ask.roster.players[index].clone()
+        if player.account_id == .Some(account) { continue }
+        for old in before.players {
+            if old.account_id != player.account_id { continue }
+            list.push(ask.t_with("lastgame.player", [
+                ("currentMatchHero", dota.text_or_null(dota.name_or_color(player.hero_id ?? 0, .Some(index)))),
+                ("lastMatchHero", dota.text_or_null(dota.name_or_color(old.hero_id ?? 0, .Some(list.len())))),
+            ]))
+            break
+        }
+    }
+    let total = if list.len() < 2 { "" } else { ask.t_with("lastgame.total", [("count", common.json.number(list.len()))]) }
+    let text = "$total ${if list.len() > 0 { std.text.join(list, " · ") } else { ask.t("lastgame.none", []) }}."
+    if link.len() > 0 { text.push(" $link") }
+    text.trim()
+}
+
+priv fn match_of(game: std.json.Value) -> str { common.json.text(game.get("match") ?? .Null, "match_id") }
+
+/// `roshan` and `aegis` are the stored timers, and `now` is in Unix milliseconds.
+pub fn Ask.objectives(ask: Ask, roshan: Option<std.json.Value>, aegis: Option<std.json.Value>, now: i64) -> str {
+    if !ask.is_playing() { return ask.not_playing() }
+    if ask.reading.filled(["hero", "name"]) is .None { return ask.t("noHero", []) }
+    let alive = ask.t("roshanAlive", [("emote", "Happi")])
+    let .Some(stored) = roshan else { return alive }
+    let .Some(timer) = dota.Roshan.from_json(stored) else { return alive }
+    if timer.min_seconds == 0.0 && timer.max_seconds == 0.0 { return alive }
+    timer.refresh(now)
+    let text = timer.message(ask.i18n, ask.streamer.locale)
+    let .Some(held) = aegis else { return text }
+    let .Some(holder) = dota.Aegis.from_json(held) else { return text }
+    holder.refresh(now)
+    "$text · ${holder.message(ask.i18n, ask.streamer.locale)}"
+}

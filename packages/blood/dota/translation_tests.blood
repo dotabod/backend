@@ -1,0 +1,134 @@
+namespace dota
+
+test "has the language data of the shared file" {
+    let lists = provide { std.sys.Host } { shared_lists("translation.txt") }
+    let own: Vec<(str, Vec<str>)> = [
+        ("targets", CHAT_TARGETS.to_vec()), ("dota", CHAT_DOTA.to_vec()), ("english", CHAT_ENGLISH.to_vec()), ("shared", CHAT_SHARED.to_vec()),
+        ("latin-russian", CHAT_LATIN_RUSSIAN.to_vec()), ("latin-to-cyrillic", CHAT_LATIN_TO_CYRILLIC.to_vec()), ("russian-slang", CHAT_RUSSIAN_SLANG.to_vec()),
+        ("chinese-slang", CHAT_CHINESE_SLANG.to_vec()), ("spanish-slang", CHAT_SPANISH_SLANG.to_vec()), ("portuguese-slang", CHAT_PORTUGUESE_SLANG.to_vec()),
+        ("scripts", CHAT_SCRIPTS.to_vec()), ("languages", CHAT_LANGUAGES.to_vec()), ("trigrams", CHAT_TRIGRAMS.to_vec()),
+    ]
+    assert lists.len() == own.len() + 1
+    for (name, lines) in own { assert (lists.get(name)?) == lines }
+}
+
+/// Vitest checks the same cases against Node.
+test "asks DeepL the same as Node" {
+    let cases = provide { std.sys.Host } { common.json.items(game_data("translation_cases")) }
+    assert cases.len() == 140
+    let lingo = Lingo.new()
+    let wrong: Vec<str> = []
+    for one in cases {
+        let message = common.json.text(one, "message")
+        let got = lingo.request(message, common.json.text(one, "target"))
+        let sent: Option<str> = if got is .Some(request) { .Some(request.text.clone()) } else { .None }
+        let source = if got is .Some(request) { request.source.clone() } else { "" }
+        if sent != text_at(one, "sent") || source != common.json.text(one, "source") { wrong.push("${one.encode()}: got ${sent ?? "nothing"} from $source") }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+/// Vitest checks the same cases against Node.
+test "flags the same texts as Node" {
+    let cases = provide { std.sys.Host } { common.json.items(game_data("profanity_cases")) }
+    assert cases.len() == 147
+    let moderator = Moderator.new(ModeratorConfig { key: "", url: "" })?
+    let wrong: Vec<str> = []
+    for one in cases {
+        let got = match moderator.check(common.json.text(one, "text")) { .Safe => "safe", .Flagged => "flagged", .Unknown => "unknown" }
+        if got != common.json.text(one, "verdict") { wrong.push("${one.encode()}: got $got") }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+fn wrote(text: str) -> ChatMessage { ChatMessage { player_id: 1, text: text.clone(), recent: [] } }
+
+fn translated(message: ChatMessage, heroes: [str]) -> Vec<str> needs { common.Work, std.sys.Random } fails { regex.Refused } {
+    let translator = Translator.new(TranslatorConfig { key: "key:fx", url: "http://deepl" })
+    let target = Target { language: "en-US", in_chat: true, on_overlay: false }
+    [one.text.clone() for one in translator.translate([message.clone()], heroes, target, Moderator.new(ModeratorConfig { key: "", url: "" })?)]
+}
+
+priv bundle Offline = { std.sys.Clock.Live, std.sys.Stdio.Null, std.sys.Random.Live, std.tasks.PoolTasks, common.report.Reporter.Off }
+
+fn deepl_says(text: str) needs { http.ClientStubCtrl } { http.ClientStubCtrl.on_post("/v2/translate", 200, "{\"translations\":[{\"text\":\"$text\"}]}") }
+
+test "sends the request of the Node library" {
+    provide { Offline, http.Client.Stub(.empty()) } {
+        deepl_says("The courier died")
+        assert translated(ChatMessage { player_id: 1, text: "кура сдохла", recent: ["где кура?", "gg & wp"] }, ["Pudge", "Lina"])? == ["The courier died"]
+        let sent = http.ClientStubCtrl.requests()
+        assert sent.len() == 1
+        let body = if sent[0].body is .Text { data } { data.clone() } else { "" }
+        let decoded = ""
+        std.enc.push_percent_decode_form_lossy(mut decoded, body)
+        assert decoded == "target_lang=en-US&source_lang=ru&show_billed_characters=1&text=курьер сдохла&context=$CONTEXT\nHeroes in this match: Pudge, Lina.\nгде кура?\ngg & wp"
+    }
+}
+
+test "leaves out failures and translations that say nothing new" {
+    provide { Offline, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v2/translate", 456, r#"{"message":"Quota exceeded"}"#)
+        assert translated(wrote("го мид"), [])?.len() == 0
+        assert http.ClientStubCtrl.requests().len() == 1
+    }
+    provide { Offline, http.Client.Stub(.empty()) } {
+        deepl_says("Bitte, Wards kaufen!")
+        assert translated(wrote("bitte wards kaufen"), [])?.len() == 0 && translated(wrote("gg wp"), [])?.len() == 0
+        assert http.ClientStubCtrl.requests().len() == 1
+    }
+    provide { Offline, http.Client.Stub(.empty()) } {
+        deepl_says("he is a minor")
+        assert translated(wrote("го мид"), [])? == [REDACTED.clone()]
+    }
+}
+
+fn refusal_text(status: u16, body: str) -> str { try { read_answer(status, body)? } catch { DeepLError { why } => why } }
+
+test "explains refusals of DeepL" {
+    assert refusal_text(456, r#"{"message":"Quota exceeded"}"#) == "Quota for this billing period has been exceeded, message: Quota exceeded"
+    assert refusal_text(200, "<html>") == "Error parsing response JSON"
+}
+
+fn translating(settings: [(str, std.json.Value)]) -> Streamer {
+    let streamer = Streamer { subscription: .Some(Subscription { id: "s1", is_gift: false, status: "ACTIVE", tier: "PRO" }) }
+    for (key, value) in settings { streamer.settings.set(key, value) }
+    streamer
+}
+
+test "moderates only messages that are translated" {
+    provide { Offline, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/moderations", 200, r#"{"results":[{"flagged":false}]}"#)
+        let moderator = Moderator.new(ModeratorConfig { key: "key", url: "http://openai/v1" })?
+        let translator = Translator.new(TranslatorConfig { key: "key", url: "" })
+        let on: (str, std.json.Value) = ("translateOnOverlay", common.json.boolean(true))
+        assert translator.prepare(translating([]), "идём мид", moderator) is .None
+        assert translator.prepare(translating([on.clone(), ("translationLanguage", common.json.string("th-TH"))]), "идём мид", moderator) is .None
+        assert http.ClientStubCtrl.requests().len() == 0
+        let ready = translator.prepare(translating([on.clone(), ("translationLanguage", common.json.string("pt-BR"))]), "  идём мид ", moderator)
+        assert ready == .Some(("идём мид", Target { language: "pt-BR", in_chat: false, on_overlay: true }))
+        assert http.ClientStubCtrl.requests().len() == 1
+        assert translator.prepare(translating([on.clone()]), "i am 12", moderator) is .None && translator.prepare(translating([on.clone()]), " ", moderator) is .None
+        let no_key = Translator.new(TranslatorConfig { key: "", url: "" })
+        assert no_key.prepare(translating([on]), "идём мид", moderator) is .None
+    }
+}
+
+test "joins the lines of each player" {
+    let merged = merge_lines([(1, "приду"), (2, "где"), (1, "в бот")], ["a", "b", "c", "d", "e", "f"])
+    assert merged == [
+        ChatMessage { player_id: 1, text: "приду в бот", recent: ["b", "c", "d", "e", "f"] },
+        ChatMessage { player_id: 2, text: "где", recent: ["c", "d", "e", "f", "приду в бот"] },
+    ]
+}
+
+test "names speakers without showing their number" {
+    let i18n = common.i18n.I18n.new(std.json.Value.parse(r#"{"en":{"chatTranslation":{"unknownPlayer":"Player","message":"{{- message}} (translated)"}}}"#)?)
+    let players = [Player { slot: .Some(3), hero_id: .Some(1) }]
+    let normal = Streamer { locale: "en", mmr: 4000.0 }
+    let high = Streamer { locale: "en", mmr: 9000.0 }
+    assert speaker_label(i18n, normal, players, 3) == "Anti-Mage" && speaker_label(i18n, high, players, 3) == "Anti-Mage"
+    assert speaker_label(i18n, normal, players, 9) == "Brown" && speaker_label(i18n, high, players, 9) == "Player"
+    assert speaker_label(i18n, normal, players, 10) == "Player" && speaker_label(i18n, normal, players, -1) == "Player"
+    assert translation_lines(i18n, "en", "Axe: a | Lina: b") == ["Axe: a | Lina: b (translated)"]
+}

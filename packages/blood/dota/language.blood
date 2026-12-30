@@ -1,0 +1,122 @@
+/// Which language a chat message is in. Port of the `franc` package, as far as it is needed for text
+/// without letters from other scripts than Latin.
+namespace dota
+
+priv const LONGEST_SAMPLE: u64 = 2048
+/// How many trigrams are known for each language, from the most to the least common.
+priv const TRIGRAMS: u64 = 300
+
+@derive(Copy, Eq, Show)
+pub enum Language {
+    Unknown,
+    /// Also Scots, which short English messages are often taken for.
+    English,
+    Other,
+}
+
+/// Characters from one number to another, sorted.
+pub struct Ranges { priv bounds: Vec<(u64, u64)> }
+
+/// The rows end before `hi`.
+pub fn Ranges.of(rows: buf<regex.Chars>) -> Ranges { Ranges { bounds: [(row.lo, row.hi - 1) for row in rows.view_of()] } }
+
+/// Of a script such as `greek`.
+pub fn Ranges.script(name: str) -> Ranges { if regex.ucd.script_chars(name) is .Some(rows) { Ranges.of(rows) } else { Ranges { bounds: [] } } }
+
+/// Of a line such as `41-5a 61-7a`.
+pub fn Ranges.read(text: str) -> Ranges {
+    let bounds: Vec<(u64, u64)> = []
+    for part in text.split(" ") {
+        let dash = part.find("-") ?? continue
+        bounds.push((from_hex(part[0..dash]), from_hex(part[dash + 1..])))
+    }
+    Ranges { bounds }
+}
+
+priv fn from_hex(text: [u8]) -> u64 {
+    let number: u64 = 0
+    for byte in text { number = number * 16 + (if byte >= 'a' { byte - 'a' + 10 } else { byte - '0' }).to_u64() }
+    number
+}
+
+pub fn Ranges.has(ranges: Ranges, code: u32) -> bool {
+    let wanted = code.to_u64()
+    let low: u64 = 0
+    let high = ranges.bounds.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if wanted < ranges.bounds[middle].0 { high = middle } else if wanted > ranges.bounds[middle].1 { low = middle + 1 } else { return true }
+    }
+    false
+}
+
+/// The scripts that `franc` knows, in its order.
+pub struct ScriptList { priv names: Vec<str>, priv ranges: Vec<Ranges> }
+
+pub fn ScriptList.new() -> ScriptList {
+    let out = ScriptList { names: [], ranges: [] }
+    for line in CHAT_SCRIPTS {
+        let space = line.find(" ") ?? line.len()
+        out.names.push(line[0..space].clone())
+        out.ranges.push(Ranges.read(line[space..].clone()))
+    }
+    out
+}
+
+pub fn ScriptList.detect(scripts: ScriptList, text: str) -> Language {
+    let units = common.text.units(text)
+    if units.len() < 3 { return .Unknown }
+    let sample = common.text.from_units(units.view_of()[0..std.num.min(units.len(), LONGEST_SAMPLE)])
+    match scripts.most_used(sample) { "" => .Unknown, "Latin" => closest(sample), _ => .Other }
+}
+
+/// The script of most characters. The first one in the list wins a tie. Empty if there is none.
+priv fn ScriptList.most_used(scripts: ScriptList, text: str) -> str {
+    let top = ""
+    let most: u64 = 0
+    for at in 0..scripts.names.len() {
+        let count: u64 = 0
+        for c in text.chars() { if scripts.ranges[at].has(c) { count += 1 } }
+        if count > most { most = count; top = scripts.names[at].clone() }
+    }
+    top
+}
+
+priv fn closest(text: str) -> Language {
+    // A trigram that a language does not know adds the same distance to all of them, so only count how
+    // much nearer the known ones are.
+    let nearer: Vec<i64> = Vec.filled(CHAT_LANGUAGES.len(), 0)
+    let counts = count_trigrams(text)
+    counts.for_each { trigram, count =>
+        if word_after(CHAT_TRIGRAMS, "$trigram\t") is .Some(known) {
+            let digits: [u8] = known
+            for at in 0..digits.len() / 3 {
+                let code = from_base_36(digits[at * 3..at * 3 + 3])
+                let rank = (code % TRIGRAMS + 1).to_i64()
+                nearer[code / TRIGRAMS] += TRIGRAMS.to_i64() - (rank - count).abs()
+            }
+        }
+    }
+    let best: u64 = 0
+    for at in 0..nearer.len() { if nearer[at] > nearer[best] { best = at } }
+    if CHAT_LANGUAGES[best] == "eng" || CHAT_LANGUAGES[best] == "sco" { .English } else { .Other }
+}
+
+priv fn from_base_36(text: [u8]) -> u64 {
+    let number: u64 = 0
+    for byte in text { number = number * 36 + (if byte >= 'a' { byte - 'a' + 10 } else { byte - '0' }).to_u64() }
+    number
+}
+
+priv fn count_trigrams(text: str) -> Map<str, i64> {
+    let words = [word.clone() for word in split_at(text) { code => is_js_space(code) || (code >= '!' && code <= '@') } if word.len() > 0]
+    let padded = " ${js_lower(std.text.join(words, " "))} "
+    // Where each character starts.
+    let starts: Vec<u64> = [at for at in 0..=padded.len() if padded.is_char_boundary(at)]
+    let counts: Map<str, i64> = Map.new()
+    for at in 3..starts.len() {
+        let trigram = padded[starts[at - 3]..starts[at]].clone()
+        counts.insert(trigram.clone(), (counts.lookup_str(trigram) ?? 0) + 1)
+    }
+    counts
+}
