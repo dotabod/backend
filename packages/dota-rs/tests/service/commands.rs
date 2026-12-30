@@ -346,3 +346,68 @@ async fn ignores_channels_it_does_not_know() {
     bench.commands.message(vec![json!("nobody")]).await;
     bench.said(0).await;
 }
+
+fn text(said: &Value) -> &str {
+    said[1][1].as_str().unwrap()
+}
+
+#[tokio::test]
+async fn describes_ranks() {
+    let bench = Bench::new(json!([])).await;
+    bench.write("theadmin", "", "!mmr").await;
+    let said = bench.said(1).await;
+    assert!(text(&said[0]).starts_with("5000 · Divine☆2 · "), "{said:?}");
+    assert_eq!(said[0][1][2], "m1");
+
+    bench.write("theadmin", "", "!mmr @Slurry").await;
+    let said = bench.said(1).await;
+    assert!(text(&said[0]).contains("***ry") && !text(&said[0]).contains("slur"), "{said:?}");
+    assert_eq!(said[0][1][2], Value::Null, "an unknown viewer gets no reply");
+
+    let account = json!({ "leaderboard_rank": 42, "mmr": 9000, "steam32Id": 777, "userId": "a" });
+    bench.tables.lock().unwrap().insert("steam_accounts", [account]);
+    bench.write("theadmin", "", "!rank anna").await;
+    assert_eq!(bench.said(1).await, [reply("@anna's rank is Immortal #42")]);
+}
+
+#[tokio::test]
+async fn sets_the_mmr_and_tells_chat() {
+    let bench = Bench::new(json!([])).await;
+    let account = json!({ "id": "s", "mmr": 5000, "steam32Id": 777, "userId": "a" });
+    bench.tables.lock().unwrap().insert("steam_accounts", [account]);
+    bench.write("m", "mod", "!setmmr 4200").await;
+    let said = bench.said(1).await;
+    assert_eq!(said, [json!(["say", [STREAMER, "Updated MMR to 4200", null]])]);
+    assert_eq!(bench.tables.lock().unwrap().row("steam_accounts", "s")["mmr"], 4200);
+    assert_eq!(bench.channel().await.view().streamer.mmr, 4200.0);
+}
+
+#[tokio::test]
+async fn reports_the_record_and_the_connections() {
+    let bench = Bench::new(json!([])).await;
+    bench.write("viewer", "", "!wl").await;
+    assert_eq!(bench.said(1).await, [reply("0 W - 0 L · This stream")]);
+    bench.write("viewer", "", "!count").await;
+    let expected =
+        "1 streamer connected to Dotabod GSI · No one connected to the overlay right now";
+    assert_eq!(bench.said(1).await, [reply(expected)]);
+}
+
+#[tokio::test]
+async fn limits_chat_to_moderators_and_back() {
+    let bench = Bench::new(json!([])).await;
+    for modes in [true, false] {
+        bench.write("m", "mod", "!modsonly").await;
+        let settings = json!({ "emote_mode": modes, "subscriber_mode": modes });
+        assert_eq!(bench.twitch_calls(), [json!(["PATCH /chat/settings", settings])]);
+        assert_eq!(bench.said(1).await[0][1][2], "m1");
+    }
+}
+
+#[tokio::test]
+async fn rejects_a_match_id_that_is_no_number() {
+    let bench = Bench::new(json!([])).await;
+    bench.write("m", "mod", "!won notamatch").await;
+    let said = bench.said(1).await;
+    assert_eq!(text(&said[0]), "Match notamatch not found in current stream PauseChamp");
+}

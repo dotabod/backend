@@ -13,10 +13,10 @@ use super::current::is_public;
 use super::table::Action;
 use crate::game_data::Items;
 use crate::packet::{is_arcade, is_spectator};
+use crate::record::RANKED;
 use crate::roster::{Lookup, Source};
 
 const STATS_TIMEOUT: Duration = Duration::from_secs(10);
-const RANKED: u64 = 7;
 
 pub trait Steam: Sync {
     /// The players' stats in a match, two minutes late.
@@ -58,7 +58,7 @@ async fn ranked<L: Lookup>(ask: &Ask<'_>, lookup: &L) -> Result<String, L::Error
     }
     let Some(match_id) = played(ask) else { return Ok(ask.not_playing()) };
     let Some(game) = lookup.game(match_id).await? else { return Ok(ask.missing_match_data()) };
-    let ranked = game["match"]["lobby_type"].as_u64() == Some(RANKED);
+    let ranked = game["match"]["lobby_type"].as_i64() == Some(RANKED);
     Ok(ask.t("ranked", json!({ "context": if ranked { "yes" } else { "no" } })))
 }
 

@@ -117,7 +117,7 @@ async fn countries(ask: &Ask<'_>, profiles: &impl Profiles) -> Result<String, St
 }
 
 /// The flag emoji for a code such as `SE`, which is spelled with special letters.
-pub fn flag(code: &str) -> String {
+fn flag(code: &str) -> String {
     let letter = |c: char| {
         let offset = u32::from(c.to_ascii_uppercase()) - u32::from('A');
         char::from_u32(u32::from('🇦') + offset)
@@ -130,7 +130,7 @@ pub fn flag(code: &str) -> String {
 }
 
 /// The ID of the match, if there is anything to look up about its players.
-pub fn known_match<'a>(ask: &Ask<'a>) -> Result<&'a str, String> {
+fn known_match<'a>(ask: &Ask<'a>) -> Result<&'a str, String> {
     let match_id = ask.current.match_id().ok_or_else(|| ask.not_playing())?;
     if is_public(match_id) {
         Ok(match_id)
