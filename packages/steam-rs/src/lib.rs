@@ -17,6 +17,7 @@ mod ttl_cache;
 mod watchdog;
 
 pub use account::Account;
+pub use connection::{decode, encode};
 pub use realtime::Environment;
 pub use server::{build, Config};
 pub use session::{Link, Steam, Stop};
