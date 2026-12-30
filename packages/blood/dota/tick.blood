@@ -22,13 +22,14 @@ pub fn App.act_on_packet(app: App, move view: View, events: Vec<Event>) needs { 
     // Before the events, or a match that ends in this packet would be missed.
     if multi_account && !app.link_account(mut tick.streamer, reading) { return }
     if disabled || !online { return }
-    for event in events { app.dispatch(tick, event) }
+    for event in events { app.dispatch(tick, [event.clone()]) }
     if !multi_account { let _ = app.link_account(mut tick.streamer, reading) }
     app.check(tick.streamer.token, "setupOBSBlockers", try app.update_blocker(tick.streamer, reading))
     app.check(tick.streamer.token, "newdata", try app.play(tick, reading))
 }
 
-pub fn App.dispatch(app: App, tick: Tick, event: Event) { app.start(.Core { job: .Handle { tick: tick.clone(), event: event.clone() } }) }
+/// Handles the events one after another, side by side with everything else.
+pub fn App.dispatch(app: App, tick: Tick, events: Vec<Event>) { app.start(.Core { job: .Handle { tick: tick.clone(), events: events.clone() } }) }
 
 /// Logs an error, unless every packet fails with it because Redis is away or just started.
 priv fn App.check(app: App, token: str, name: str, result: Result<(), common.store.Error>) needs { dota.Work } {
@@ -49,7 +50,7 @@ priv fn App.play(app: App, tick: Tick, reading: Reading) needs { dota.Work } fai
         let now = std.sys.Clock.now()
         let is_new = app.core.memory.with { mut memory => memory.draft_starts.insert(match_id, now) }
         if match_id.len() > 0 && is_new {
-            app.dispatch(tick, Event { name: "map:game_state", data: DRAFT_STATE.json() })
+            app.dispatch(tick, [Event { name: "map:game_state", data: DRAFT_STATE.json() }])
         }
     }
     let winner = reading.text(["map", "win_team"]) ?? ""
@@ -289,22 +290,24 @@ priv fn App.update_blocker(app: App, streamer: Streamer, reading: Reading) needs
     let token = streamer.token
     let scene = reading.scene()
     let next: Option<Block> = if scene is .Hides { block } { .Some(block) } else { .None }
+    let shows_rank = next is .Some(.Playing) | .Some(.Spectator) | .Some(.Arcade)
     let match_id = reading.match_id() ?? "0"
     let last: Option<Option<Block>> = .None
     let is_news = false
+    let needs_medal = false
     let _ = app.edit(token) { mut channel =>
         last = channel.game.block
         // Leaving is no news for an overlay that hides nothing.
         is_news = if scene is .LeftMatch { (last ?? .None) is .Some(_) } else { last != .Some(next) }
         if is_news { channel.game.block = .Some(next) }
         if next == .Some(.Playing) && match_id != "0" { channel.game.snapshot.record(match_id, reading) }
+        needs_medal = channel.game.medal_wanted || (is_news && shows_rank)
+        channel.game.medal_wanted = false
     }
+    if needs_medal { app.send_medal(token) }
     if !is_news { return }
     if next == .Some(.Playing) { app.send_minimap(streamer, reading) }
-    if next is .Some(.Playing) | .Some(.Spectator) | .Some(.Arcade) {
-        app.send_medal(token)
-        app.send_record(token, false)
-    }
+    if shows_rank { app.send_record(token, false) }
     app.send_block(token, reading, next)
     if next == .Some(.Spectator) { app.send_notable_players(streamer, reading) }
     if next == .Some(.Playing) { app.send_timers(streamer)? }
@@ -373,10 +376,12 @@ pub fn App.overlay_connected(app: App, token: str) needs { dota.Work } {
     if view.disabled || !view.online { return }
     let reading = view.read()
     if view.received is .Some(_) { app.send_minimap(view.streamer, reading) }
-    app.send_medal(token)
     app.send_record(token, false)
-    let _ = app.edit(token) { mut channel => channel.game.block = .Some(.None) }
-    if app.is_fresh(view) { app.check(token, "setupOBSBlockers", try app.update_blocker(view.streamer, reading)) } else { app.hide_nothing(token) }
+    let is_fresh = app.is_fresh(view)
+    let _ = app.edit(token) { mut channel => channel.game.block = .Some(.None); channel.game.medal_wanted = is_fresh }
+    if is_fresh { return app.check(token, "setupOBSBlockers", try app.update_blocker(view.streamer, reading)) }
+    app.send_medal(token)
+    app.hide_nothing(token)
 }
 
 priv fn App.hide_nothing(app: App, token: str) {
