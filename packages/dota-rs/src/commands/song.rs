@@ -39,16 +39,15 @@ enum Error {
 }
 
 impl LastFm {
-    pub fn new(url: &str, key: &str) -> Result<Self, reqwest::Error> {
-        let http = Client::builder().timeout(TIMEOUT).build()?;
-        Ok(Self { http, url: url.to_owned(), key: key.to_owned() })
+    pub fn new(http: Client, url: &str, key: &str) -> Self {
+        Self { http, url: url.to_owned(), key: key.to_owned() }
     }
 
     /// Without `LASTFM_API_KEY` every answer is that something went wrong.
-    pub fn from_env() -> Result<Self, reqwest::Error> {
+    pub fn from_env(http: Client) -> Self {
         let url = env::var("LASTFM_URL").ok().filter(|url| !url.is_empty());
         let url = url.as_deref().unwrap_or("https://ws.audioscrobbler.com/2.0/");
-        Self::new(url, &env::var("LASTFM_API_KEY").unwrap_or_default())
+        Self::new(http, url, &env::var("LASTFM_API_KEY").unwrap_or_default())
     }
 
     async fn playing(&self, user: &str) -> Result<Option<Track>, Error> {
@@ -61,7 +60,8 @@ impl LastFm {
         ];
         // The address holds the key.
         let failed = |error: reqwest::Error| Error::Failed(error.without_url().to_string());
-        let response = self.http.get(&self.url).query(&query).send().await.map_err(failed)?;
+        let response =
+            self.http.get(&self.url).query(&query).timeout(TIMEOUT).send().await.map_err(failed)?;
         let answer: Value = response.json().await.map_err(failed)?;
         if let (Some(code), Some(reason)) = (answer["error"].as_f64(), answer["message"].as_str()) {
             return Err(Error::Refused { code, reason: reason.to_owned() });
@@ -177,7 +177,7 @@ mod tests {
             multi_account: false,
         };
         let (url, sent) = serve(answer_with).await;
-        let text = answer(&ask, &LastFm::new(&url, key).unwrap(), &Stars).await;
+        let text = answer(&ask, &LastFm::new(Client::new(), &url, key), &Stars).await;
         let sent = sent.lock().unwrap().clone();
         (text, sent)
     }

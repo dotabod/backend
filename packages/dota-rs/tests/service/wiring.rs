@@ -146,7 +146,7 @@ impl Bench {
         } });
         let (app, inputs) =
             App::start(config, I18n::new(english.as_object().unwrap())).await.unwrap();
-        let commands = Commands::start(Arc::clone(&app), Unfiltered).await.unwrap();
+        let commands = Commands::start(Arc::clone(&app), Unfiltered).await;
         let Inputs { steam, chat: messages, events, .. } = inputs;
         inputs::listen(&app, commands, steam, messages, events);
         tables.lock().unwrap().insert("users", [user("a", false)]);

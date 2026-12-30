@@ -184,6 +184,7 @@ impl Replay {
             settings.iter().map(|(key, value)| (&**key, value.clone())).collect();
         let mut streamer = pro(&settings);
         streamer.name = "streamer".to_owned();
+        streamer.mmr = self.0["mmr"].as_f64().unwrap_or(5000.0);
         streamer.steam_id = match &self.0["steamId"] {
             Value::Bool(false) => None,
             _ => Some(99_999),

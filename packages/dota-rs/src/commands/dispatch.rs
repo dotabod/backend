@@ -57,8 +57,18 @@ impl<M: Moderator + Send + 'static> Commands<M> {
                 return Ok(text.into_iter().collect());
             }
         }
-        let roster =
-            if needs_roster(action, &ask) { app.roster(view).await? } else { Roster::default() };
+        let roster = if needs_roster(action, &ask) {
+            match app.roster(view).await {
+                Ok(roster) => roster,
+                // Node repeats the error in chat, which can hold the addresses of servers.
+                Err(_) if answers_failed_lookup(action) => {
+                    return Ok(vec![ask.t("gameNotFound", json!({}))]);
+                }
+                Err(error) => return Err(error.into()),
+            }
+        } else {
+            Roster::default()
+        };
         let ask = Ask { roster: &roster, ..ask };
 
         if let Some(text) = answers::answer(action, &ask) {
@@ -294,7 +304,11 @@ impl<M: Moderator + Send + 'static> Commands<M> {
                         force: rating.force,
                         tell_chat: rating.tell_chat,
                     };
-                    app.update_mmr(change).await?;
+                    // The match is still corrected, like in Node.
+                    if let Err(error) = app.update_mmr(change).await {
+                        let fields = json!({ "error": error.to_string() });
+                        log::error("[COMMAND] Failed to update MMR", fields);
+                    }
                 }
                 Step::Overlay { event, argument: Some(argument) } => {
                     app.overlays.send(token, event, argument);
@@ -342,6 +356,15 @@ fn not_live(ask: &Ask<'_>) -> String {
 fn is_playing(ask: &Ask<'_>) -> bool {
     let is_dev = ask.current.is_dev;
     ask.current.packet.is_some_and(|packet| is_playing_match(packet, true, is_dev))
+}
+
+/// Whether the viewer hears that the players could not be looked up. The other commands say
+/// nothing then.
+fn answers_failed_lookup(action: Action) -> bool {
+    !matches!(
+        action,
+        Action::Avg | Action::Gm | Action::Lg | Action::Np | Action::Smurfs | Action::Streamers
+    )
 }
 
 /// Looking players up asks MongoDB and Vision, so it is only done if the answer needs it.

@@ -131,7 +131,7 @@ impl Bench {
         let english: Value = serde_json::from_str(english).unwrap();
         let translations = I18n::new(json!({ "en": english }).as_object().unwrap());
         let (app, _inputs) = App::start(config, translations).await.unwrap();
-        let commands = Commands::start(Arc::clone(&app), Stars).await.unwrap();
+        let commands = Commands::start(Arc::clone(&app), Stars).await;
         Self { app, commands, tables, redis, chat, twitch }
     }
 

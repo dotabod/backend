@@ -12091,5 +12091,2792 @@
         ]
       ]
     }
+  },
+  {
+    "text": "!gm",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none",
+        "customgamename": "hero_demo"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ar-SA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ca-ES": [["Hero Demo and custom games do not have public roster data.", true]],
+      "cs-CZ": [["Hero Demo and custom games do not have public roster data.", true]],
+      "da-DK": [["Hero Demo and custom games do not have public roster data.", true]],
+      "de-DE": [["Hero Demo and custom games do not have public roster data.", true]],
+      "el-GR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "en": [["Hero Demo and custom games do not have public roster data.", true]],
+      "es-ES": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fa-IR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fi-FI": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fr-FR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "he-IL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "hu-HU": [["Hero Demo and custom games do not have public roster data.", true]],
+      "it-IT": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ja-JP": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ko-KR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "nl-NL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "no-NO": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pl-PL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pt-BR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pt-PT": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ro-RO": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ru-RU": [["Hero Demo and custom games do not have public roster data.", true]],
+      "sr-SP": [["Hero Demo and custom games do not have public roster data.", true]],
+      "sv-SE": [["Hero Demo and custom games do not have public roster data.", true]],
+      "th-TH": [["Hero Demo and custom games do not have public roster data.", true]],
+      "tl-PH": [["Hero Demo and custom games do not have public roster data.", true]],
+      "tr-TR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "uk-UA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "vi-VN": [["Hero Demo and custom games do not have public roster data.", true]],
+      "zh-CN": [["Hero Demo and custom games do not have public roster data.", true]],
+      "zh-TW": [["Hero Demo and custom games do not have public roster data.", true]]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "radiant"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "mmr": 9000,
+    "settings": { "disableAutoClipping": true },
+    "replies": {
+      "af-ZA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!avg",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!avg",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none",
+        "customgamename": "hero_demo"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ar-SA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ca-ES": [["Hero Demo and custom games do not have public roster data.", true]],
+      "cs-CZ": [["Hero Demo and custom games do not have public roster data.", true]],
+      "da-DK": [["Hero Demo and custom games do not have public roster data.", true]],
+      "de-DE": [["Hero Demo and custom games do not have public roster data.", true]],
+      "el-GR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "en": [["Hero Demo and custom games do not have public roster data.", true]],
+      "es-ES": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fa-IR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fi-FI": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fr-FR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "he-IL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "hu-HU": [["Hero Demo and custom games do not have public roster data.", true]],
+      "it-IT": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ja-JP": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ko-KR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "nl-NL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "no-NO": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pl-PL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pt-BR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pt-PT": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ro-RO": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ru-RU": [["Hero Demo and custom games do not have public roster data.", true]],
+      "sr-SP": [["Hero Demo and custom games do not have public roster data.", true]],
+      "sv-SE": [["Hero Demo and custom games do not have public roster data.", true]],
+      "th-TH": [["Hero Demo and custom games do not have public roster data.", true]],
+      "tl-PH": [["Hero Demo and custom games do not have public roster data.", true]],
+      "tr-TR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "uk-UA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "vi-VN": [["Hero Demo and custom games do not have public roster data.", true]],
+      "zh-CN": [["Hero Demo and custom games do not have public roster data.", true]],
+      "zh-TW": [["Hero Demo and custom games do not have public roster data.", true]]
+    }
+  },
+  {
+    "text": "!avg",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "radiant"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!avg",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "mmr": 9000,
+    "settings": { "disableAutoClipping": true },
+    "replies": {
+      "af-ZA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!np",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!np",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "0",
+        "win_team": "none",
+        "customgamename": "hero_demo"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ar-SA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ca-ES": [["Hero Demo and custom games do not have public roster data.", true]],
+      "cs-CZ": [["Hero Demo and custom games do not have public roster data.", true]],
+      "da-DK": [["Hero Demo and custom games do not have public roster data.", true]],
+      "de-DE": [["Hero Demo and custom games do not have public roster data.", true]],
+      "el-GR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "en": [["Hero Demo and custom games do not have public roster data.", true]],
+      "es-ES": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fa-IR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fi-FI": [["Hero Demo and custom games do not have public roster data.", true]],
+      "fr-FR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "he-IL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "hu-HU": [["Hero Demo and custom games do not have public roster data.", true]],
+      "it-IT": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ja-JP": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ko-KR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "nl-NL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "no-NO": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pl-PL": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pt-BR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "pt-PT": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ro-RO": [["Hero Demo and custom games do not have public roster data.", true]],
+      "ru-RU": [["Hero Demo and custom games do not have public roster data.", true]],
+      "sr-SP": [["Hero Demo and custom games do not have public roster data.", true]],
+      "sv-SE": [["Hero Demo and custom games do not have public roster data.", true]],
+      "th-TH": [["Hero Demo and custom games do not have public roster data.", true]],
+      "tl-PH": [["Hero Demo and custom games do not have public roster data.", true]],
+      "tr-TR": [["Hero Demo and custom games do not have public roster data.", true]],
+      "uk-UA": [["Hero Demo and custom games do not have public roster data.", true]],
+      "vi-VN": [["Hero Demo and custom games do not have public roster data.", true]],
+      "zh-CN": [["Hero Demo and custom games do not have public roster data.", true]],
+      "zh-TW": [["Hero Demo and custom games do not have public roster data.", true]]
+    }
+  },
+  {
+    "text": "!np",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "radiant"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!np",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "mmr": 9000,
+    "settings": { "disableAutoClipping": true },
+    "replies": {
+      "af-ZA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "the streamer turned off auto-clipping, which Dotabod needs to read live game data in 8500+ MMR games",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 7, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 5, "leaderboard_rank": 400, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 53 },
+      { "account_id": 10, "leaderboard_rank": 12, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "af-ZA": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Neznámé · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unbekannt · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Desconocido · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: نامعلوم · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Tuntematon · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Ismeretlen · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Sconosciuto · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Nieznany · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Desconhecido · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Desconhecido · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Неизвестно · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Okänd · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Bilinmiyor · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Невідомо👻 · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "[#140 avg] Drow Ranger: Uncalibrated · Crystal Maiden, Juggernaut: Herald☆1 · Shadow Fiend: Legend☆3 · Bane: Immortal · Earthshaker: #400 · Axe: #7 · Mirana: Unknown · Morphling: Divine☆7 · Phantom Lancer: #12",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 53 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 52 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 51 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 45 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[3157 · Legend☆1 avg] Earthshaker: Archon☆4 · Drow Ranger: Archon☆5 · Crystal Maiden: Legend☆1 · Bane: Legend☆2 · Axe: Legend☆3",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 12 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 13 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[2442 · Archon☆1 avg] Axe: Herald☆1 · Bane: Herald☆2 · Crystal Maiden: Herald☆3 · Drow Ranger: Divine☆5 · Earthshaker: Immortal",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 1, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 2, "leaderboard_rank": 2, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 3, "leaderboard_rank": 3, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": { "en": [["[#2 avg] Crystal Maiden: #3 · Bane: #2 · Axe: #1", true]] }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 60 },
+      { "account_id": 3, "leaderboard_rank": 9, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 5, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 70 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#7 avg] Juggernaut: Uncalibrated · Axe, Bane, Earthshaker: Unknown · Crystal Maiden: #9 · Drow Ranger: #5",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 5, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 3, "leaderboard_rank": 9, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 71 }
+    ],
+    "replies": {
+      "en": [
+        ["[#7 avg] Drow Ranger: Divine☆1 · Axe: #5 · Bane: Unknown · Crystal Maiden: #9", true]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 76 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 5, "leaderboard_rank": 3, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#3 avg] Drow Ranger: Herald☆5 · Crystal Maiden: Immortal · Axe: Herald☆6 · Bane: Divine☆6 · Earthshaker: #3",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [["[Immortal avg] Axe, Bane: Uncalibrated · Crystal Maiden: Immortal", true]]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": { "match": { "match_id": "7777777777" }, "players": [{ "accountid": 1, "heroid": 2 }] },
+    "realtime": [{ "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 }],
+    "replies": { "en": [["[Immortal avg] Axe: Unknown", true]] }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 100, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 20, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 66 },
+      { "account_id": 6, "leaderboard_rank": 3000, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#1040 avg] Crystal Maiden: Immortal · Axe: #100 · Bane: Divine☆7 · Drow Ranger: #20 · Earthshaker: Ancient☆6 · Juggernaut: #3000",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 76 },
+      { "account_id": 3, "leaderboard_rank": 2135, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 55 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 8, "leaderboard_rank": 2642, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#2389 avg] Earthshaker: Herald☆1 · Mirana: Herald☆5 · Drow Ranger: Crusader☆3 · Shadow Fiend: Archon☆4 · Juggernaut: Legend☆5 · Axe: Immortal · Bane: Divine☆6 · Morphling: #2642 · Crystal Maiden: #2135 · Phantom Lancer: Herald☆6",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 74 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 55 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 7, "leaderboard_rank": 1078, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 76 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#1078 avg] Bane, Juggernaut: Herald☆1 · Earthshaker: Legend☆5 · Axe: Divine☆4 · Crystal Maiden, Phantom Lancer: Immortal · Drow Ranger, Shadow Fiend: Herald☆6 · Mirana: #1078 · Morphling: Divine☆6",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 55 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 5, "leaderboard_rank": 3335, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 17 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#3335 avg] Morphling: Herald☆1 · Mirana, Phantom Lancer: Crusader☆3 · Crystal Maiden: Legend☆5 · Axe, Drow Ranger, Shadow Fiend: Divine☆7 · Bane: Unknown · Earthshaker: #3335 · Juggernaut: Herald☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 17 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[2545 · Archon☆2 avg] Mirana: Uncalibrated · Bane: Herald☆1 · Morphling, Phantom Lancer: Guardian☆2 · Earthshaker: Crusader☆3 · Axe: Divine☆5 · Juggernaut: Immortal · Crystal Maiden: Herald☆7 · Drow Ranger: Herald☆6 · Shadow Fiend: Unknown",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 8, "leaderboard_rank": 1177, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 9, "leaderboard_rank": 3056, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#2117 avg] Bane: Guardian☆2 · Drow Ranger: Ancient☆1 · Crystal Maiden: Divine☆5 · Axe, Earthshaker, Juggernaut, Phantom Lancer: Crusader☆7 · Mirana: Divine☆7 · Shadow Fiend: #3056 · Morphling: #1177",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 74 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[2687 · Archon☆3 avg] Morphling: Herald☆1 · Mirana: Herald☆5 · Axe, Bane, Crystal Maiden: Crusader☆3 · Phantom Lancer: Archon☆4 · Earthshaker: Ancient☆1 · Drow Ranger: Divine☆4 · Juggernaut: Crusader☆7 · Shadow Fiend: Unknown",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 2, "leaderboard_rank": 724, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 55 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 17 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#724 avg] Crystal Maiden: Herald☆1 · Axe: Herald☆5 · Juggernaut, Mirana: Archon☆4 · Drow Ranger: Legend☆5 · Phantom Lancer: Divine☆5 · Bane: #724 · Earthshaker: Unknown · Morphling: Herald☆7 · Shadow Fiend: Herald☆6",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 3, "leaderboard_rank": 3383, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#3383 avg] Juggernaut: Uncalibrated · Phantom Lancer: Herald☆1 · Morphling: Crusader☆3 · Shadow Fiend: Archon☆4 · Axe: Herald☆6 · Bane: Crusader☆7 · Crystal Maiden: #3383 · Drow Ranger, Mirana: Unknown · Earthshaker: Divine☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 76 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 8, "leaderboard_rank": 3915, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#3915 avg] Juggernaut: Uncalibrated · Earthshaker: Herald☆5 · Phantom Lancer: Archon☆4 · Axe, Crystal Maiden: Divine☆5 · Bane: Divine☆6 · Drow Ranger: Unknown · Mirana, Shadow Fiend: Divine☆7 · Morphling: #3915",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 8, "leaderboard_rank": 2583, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 55 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#2583 avg] Axe: Uncalibrated · Bane: Herald☆1 · Earthshaker: Herald☆5 · Crystal Maiden: Guardian☆2 · Phantom Lancer: Crusader☆3 · Drow Ranger: Archon☆4 · Shadow Fiend: Legend☆5 · Mirana: Immortal · Juggernaut: Herald☆6 · Morphling: #2583",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 2, "leaderboard_rank": 961, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 },
+      { "account_id": 5, "leaderboard_rank": 2900, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 76 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#1931 avg] Juggernaut, Morphling: Uncalibrated · Drow Ranger: Guardian☆2 · Crystal Maiden: Crusader☆3 · Axe: Divine☆5 · Earthshaker: #2900 · Bane: #961 · Mirana: Crusader☆7 · Shadow Fiend: Divine☆6 · Phantom Lancer: Unknown",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 2, "leaderboard_rank": 327, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 17 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 17 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#327 avg] Mirana: Herald☆1 · Juggernaut: Herald☆5 · Earthshaker: Archon☆4 · Crystal Maiden: Divine☆5 · Axe: Divine☆7 · Bane: #327 · Drow Ranger, Shadow Fiend: Unknown · Morphling, Phantom Lancer: Herald☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 4, "leaderboard_rank": 1347, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#1347 avg] Shadow Fiend: Guardian☆2 · Axe, Earthshaker: Archon☆4 · Bane, Phantom Lancer: Ancient☆1 · Crystal Maiden, Mirana: Divine☆7 · Drow Ranger: #1347 · Juggernaut: Herald☆6 · Morphling: Crusader☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 74 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 74 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[3189 · Legend☆1 avg] Mirana, Shadow Fiend: Herald☆1 · Drow Ranger: Herald☆5 · Bane, Juggernaut: Archon☆4 · Morphling, Phantom Lancer: Divine☆4 · Axe: Divine☆7 · Crystal Maiden, Earthshaker: Unknown",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 3451, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 76 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 74 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#3451 avg] Crystal Maiden, Juggernaut, Morphling: Herald☆1 · Phantom Lancer: Ancient☆1 · Drow Ranger: Divine☆4 · Earthshaker: Divine☆5 · Mirana: Immortal · Axe: #3451 · Bane: Divine☆6 · Shadow Fiend: Divine☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 11 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 74 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 33 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[3658 · Legend☆4 avg] Crystal Maiden: Herald☆1 · Bane, Mirana: Crusader☆3 · Phantom Lancer: Ancient☆1 · Earthshaker: Divine☆4 · Drow Ranger: Immortal · Axe: Divine☆7 · Juggernaut, Morphling: Unknown · Shadow Fiend: Crusader☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 50 },
+      { "account_id": 4, "leaderboard_rank": 936, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 61 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#936 avg] Mirana: Uncalibrated · Juggernaut: Archon☆4 · Axe, Shadow Fiend, Phantom Lancer: Ancient☆1 · Bane: Herald☆6 · Crystal Maiden, Morphling: Unknown · Drow Ranger: #936 · Earthshaker: Crusader☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 22 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 6, "leaderboard_rank": 2009, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 0 },
+      { "account_id": 8, "leaderboard_rank": 80, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 10, "leaderboard_rank": 2083, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#1391 avg] Mirana: Uncalibrated · Bane: Guardian☆2 · Earthshaker: Archon☆4 · Axe, Crystal Maiden: Divine☆5 · Drow Ranger: Unknown · Phantom Lancer: #2083 · Juggernaut: #2009 · Morphling: #80 · Shadow Fiend: Crusader☆7",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 17 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 37 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 7, "leaderboard_rank": 3808, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 8, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 16 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 85 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#3808 avg] Morphling: Herald☆5 · Juggernaut: Archon☆4 · Axe: Divine☆5 · Bane: Herald☆7 · Crystal Maiden, Phantom Lancer: Unknown · Drow Ranger, Shadow Fiend: Herald☆6 · Earthshaker: Crusader☆7 · Mirana: #3808",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!gm",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 },
+        { "accountid": 5, "heroid": 7 },
+        { "accountid": 6, "heroid": 8 },
+        { "accountid": 7, "heroid": 9 },
+        { "accountid": 8, "heroid": 10 },
+        { "accountid": 9, "heroid": 11 },
+        { "accountid": 10, "heroid": 12 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 2, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 75 },
+      { "account_id": 3, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 4, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 },
+      { "account_id": 5, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 6, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 15 },
+      { "account_id": 7, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 44 },
+      { "account_id": 8, "leaderboard_rank": 2189, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 9, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 80 },
+      { "account_id": 10, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 77 }
+    ],
+    "replies": {
+      "en": [
+        [
+          "[#2189 avg] Crystal Maiden, Juggernaut: Herald☆5 · Axe, Earthshaker, Mirana: Archon☆4 · Bane: Divine☆5 · Shadow Fiend: Immortal · Drow Ranger, Phantom Lancer: Divine☆7 · Morphling: #2189",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!medals",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 1, "heroid": 2 },
+        { "accountid": 2, "heroid": 3 },
+        { "accountid": 3, "heroid": 5 },
+        { "accountid": 4, "heroid": 6 }
+      ]
+    },
+    "realtime": [
+      { "account_id": 1, "leaderboard_rank": 0, "lifetime_games": 0, "rank_tier": 53 },
+      { "account_id": 2, "leaderboard_rank": 2, "lifetime_games": 0, "rank_tier": 80 }
+    ],
+    "replies": {
+      "en": [["[#2 avg] Axe: Legend☆3 · Bane: #2 · Crystal Maiden, Drow Ranger: undefined", true]]
+    }
   }
 ]
