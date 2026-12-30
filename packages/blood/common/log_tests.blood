@@ -1,0 +1,12 @@
+namespace common.log
+
+test "a line matches the Node format" {
+    let at = std.time.Timestamp { ns: 1_798_623_566_705_000_000 }
+    let fields = std.json.Value.parse(r#"{"count":2}"#)?
+    assert line(at, .Info, "[GSI] Ready", fields) == "[2026-12-30T09:39:26.705Z] info: [GSI] Ready {\"count\":2}\n"
+    assert line(at, .Warn, "Hi", .Null) == "[2026-12-30T09:39:26.705Z] warn: Hi\n"
+}
+
+test "a time keeps its leading zeros" {
+    assert iso(std.time.Timestamp { ns: 1_798_623_566_005_000_000 }) == "2026-12-30T09:39:26.005Z"
+}

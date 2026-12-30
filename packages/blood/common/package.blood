@@ -1,0 +1,8 @@
+/// What the Blood services share: sockets, HTTP, the database, translations and logging.
+Package {
+    name: "common"
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "redis", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+    ]
+}
