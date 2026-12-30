@@ -49,7 +49,7 @@ async fn runs_from_the_first_login_to_the_stop() {
 
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../steam/healthcheck.sh");
     let is_healthy = async || {
-        let mut check = Command::new("bash");
+        let mut check = Command::new("sh");
         let check = check.arg(&script).current_dir(&folder.0).stderr(Stdio::null());
         check.status().await.unwrap().success()
     };

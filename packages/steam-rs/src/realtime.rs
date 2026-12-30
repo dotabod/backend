@@ -89,7 +89,7 @@ impl Realtime {
         }
         if self.environment == Environment::Production && !request.refresh_all {
             if let Some(saved) = self.store.game(&request.match_id).await? {
-                if self.known(&saved) == (Known { accounts: true, heroes: true }) {
+                if known(&saved, self.environment) == (Known { accounts: true, heroes: true }) {
                     return Ok(Arc::new(saved));
                 }
             }
@@ -97,7 +97,7 @@ impl Realtime {
         let mut attempt = 1;
         let game = self.fetch(&request, request.refresh_all, &mut attempt).await?;
         let game = Arc::new(game);
-        if self.known(&game).heroes {
+        if known(&game, self.environment).heroes {
             self.save_with_heroes(&request, &game).await?;
         } else if !request.refresh_all {
             self.store.save_game(&request.match_id, &game).await?;
@@ -115,7 +115,7 @@ impl Realtime {
             return;
         }
         let Ok(game) = self.fetch(&request, true, &mut attempt).await else { return };
-        if self.known(&game).heroes {
+        if known(&game, self.environment).heroes {
             if let Err(error) = self.save_with_heroes(&request, &game).await {
                 log::error(
                     "[STEAM] Failed to save the heroes of a match",
@@ -149,7 +149,7 @@ impl Realtime {
             let answer = self.fetch_once(request).await;
             match answer {
                 Ok(mut game) => {
-                    let known = self.known(&game);
+                    let known = known(&game, self.environment);
                     let is_complete = known.accounts && (known.heroes || !with_heroes);
                     if is_complete || !next_attempt(attempt).await {
                         complete(&mut game, request);
@@ -198,17 +198,16 @@ impl Realtime {
             },
         }
     }
+}
 
-    fn known(&self, game: &Document) -> Known {
-        let teams = players(game);
-        let complete = teams.len() == 2 && teams.iter().all(|team| team.len() == 5);
-        let all = |key: &str| {
-            complete
-                && teams.iter().copied().flatten().all(|player| js::is_truthy(field(player, key)))
-        };
-        let is_test_lobby = complete && self.environment == Environment::Development;
-        Known { accounts: is_test_lobby || all("accountid"), heroes: all("heroid") }
-    }
+fn known(game: &Document, environment: Environment) -> Known {
+    let teams = players(game);
+    let complete = teams.len() == 2 && teams.iter().all(|team| team.len() == 5);
+    let all = |key: &str| {
+        complete && teams.iter().copied().flatten().all(|player| js::is_truthy(field(player, key)))
+    };
+    let is_test_lobby = complete && environment == Environment::Development;
+    Known { accounts: is_test_lobby || all("accountid"), heroes: all("heroid") }
 }
 
 fn field<'a>(value: &'a Bson, key: &str) -> Option<&'a Bson> {
@@ -283,6 +282,28 @@ mod tests {
     fn waits_as_long_as_the_node_service() {
         assert_eq!(seconds(retry_delay, [1, 2, 3, 8, 35]), [5.0, 5.5, 6.05, 9.744, 10.0]);
         assert_eq!(seconds(limited_delay, [1, 2, 3, 4, 35]), [5.0, 10.0, 20.0, 30.0, 30.0]);
+    }
+
+    #[test]
+    fn needs_two_full_teams_with_accounts_and_heroes() {
+        let team = |players: usize, account: &str, hero: i32| {
+            doc! { "players": vec![doc! { "accountid": account, "heroid": hero }; players] }
+        };
+        let check = |second: Document, environment| {
+            let known = known(&doc! { "teams": [team(5, "123", 1), second] }, environment);
+            (known.accounts, known.heroes)
+        };
+        let (production, development) = (Environment::Production, Environment::Development);
+        assert_eq!(check(team(5, "123", 1), production), (true, true));
+        assert_eq!(check(team(5, "123", 0), production), (true, false));
+        assert_eq!(check(team(5, "", 1), production), (false, true));
+        assert_eq!(check(team(5, "", 1), development), (true, true));
+        for environment in [production, development] {
+            assert_eq!(check(team(3, "123", 1), environment), (false, false));
+            assert_eq!(check(doc! {}, environment), (false, false));
+        }
+        let nothing = Known { accounts: false, heroes: false };
+        assert_eq!(known(&Document::new(), production), nothing);
     }
 
     #[test]

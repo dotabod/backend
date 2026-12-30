@@ -54,25 +54,28 @@ describe.skipIf(binary === '')('rust steam server', () => {
     server.kill()
   })
 
-  it.each(['websocket', 'polling'])('sends the bytes and IDs of a card over %s', async (transport) => {
-    const answer = await ask(connect(transport), 'getCard', 5)
+  it.each(['websocket', 'polling'])(
+    'sends the bytes and IDs of a card over %s',
+    async (transport) => {
+      const answer = await ask(connect(transport), 'getCard', 5)
 
-    expect(answer).toMatchObject([
-      null,
-      {
-        rank_tier: 80,
-        slots: [
-          {
-            item: {
-              item_id: { high: -1, low: -1, unsigned: true },
-              serialized_item: { buffer: Buffer.from([0, 255, 7]), limit: 3 },
+      expect(answer).toMatchObject([
+        null,
+        {
+          rank_tier: 80,
+          slots: [
+            {
+              item: {
+                item_id: { high: -1, low: -1, unsigned: true },
+                serialized_item: { buffer: Buffer.from([0, 255, 7]), limit: 3 },
+              },
+              slot_id: 1,
             },
-            slot_id: 1,
-          },
-        ],
-      },
-    ])
-  })
+          ],
+        },
+      ])
+    }
+  )
 
   it('puts an error in the first argument', async () => {
     const answer = await ask(connect('websocket'), 'getRealTimeStats', { match_id: '1' })

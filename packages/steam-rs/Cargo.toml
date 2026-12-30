@@ -14,7 +14,12 @@ fastrand = "2"
 flate2 = "1"
 futures-util.workspace = true
 jiff.workspace = true
-mongodb = { version = "3", default-features = false, features = ["bson-3", "compat-3-3-0", "dns-resolver", "rustls-tls"] }
+mongodb = { version = "3", default-features = false, features = [
+  "bson-3",
+  "compat-3-3-0",
+  "dns-resolver",
+  "rustls-tls",
+] }
 prost = "0.14"
 reqwest.workspace = true
 serde.workspace = true

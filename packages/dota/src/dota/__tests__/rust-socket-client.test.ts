@@ -53,7 +53,10 @@ describe.skipIf(binary === '')('rust socket client', () => {
     const socket = await connection()
     socket.on(
       'question',
-      (kind: string, reply: (error: string | null, data?: object) => void) => {
+      (
+        kind: string,
+        reply: (error: string | null, data?: { item?: Buffer; rank: number }) => void
+      ) => {
         if (kind === 'good') {
           reply(null, { rank: 5 })
         } else if (kind === 'bytes') {
