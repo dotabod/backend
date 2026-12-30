@@ -4438,5 +4438,1901 @@
         ]
       ]
     }
+  },
+  {
+    "text": "!today",
+    "replies": {
+      "af-ZA": [["No games played yet today", true]],
+      "ar-SA": [["No games played yet today", true]],
+      "ca-ES": [["No games played yet today", true]],
+      "cs-CZ": [["No games played yet today", true]],
+      "da-DK": [["No games played yet today", true]],
+      "de-DE": [["No games played yet today", true]],
+      "el-GR": [["No games played yet today", true]],
+      "en": [["No games played yet today", true]],
+      "es-ES": [["No games played yet today", true]],
+      "fa-IR": [["No games played yet today", true]],
+      "fi-FI": [["No games played yet today", true]],
+      "fr-FR": [["No games played yet today", true]],
+      "he-IL": [["No games played yet today", true]],
+      "hu-HU": [["No games played yet today", true]],
+      "it-IT": [["No games played yet today", true]],
+      "ja-JP": [["No games played yet today", true]],
+      "ko-KR": [["No games played yet today", true]],
+      "nl-NL": [["No games played yet today", true]],
+      "no-NO": [["No games played yet today", true]],
+      "pl-PL": [["Nie rozegrano dzisiaj żadnych meczy jeszcze", true]],
+      "pt-BR": [["No games played yet today", true]],
+      "pt-PT": [["No games played yet today", true]],
+      "ro-RO": [["No games played yet today", true]],
+      "ru-RU": [["No games played yet today", true]],
+      "sr-SP": [["No games played yet today", true]],
+      "sv-SE": [["No games played yet today", true]],
+      "th-TH": [["No games played yet today", true]],
+      "tl-PH": [["No games played yet today", true]],
+      "tr-TR": [["Bugün henüz oyun oynanmadı", true]],
+      "uk-UA": [["Сьогодні ще не було зіграно ігор", true]],
+      "vi-VN": [["No games played yet today", true]],
+      "zh-CN": [["No games played yet today", true]],
+      "zh-TW": [["No games played yet today", true]]
+    }
+  },
+  {
+    "text": "!today",
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true },
+      { "hero_name": "npc_dota_hero_furion", "matchId": "72", "won": false },
+      { "hero_name": "npc_dota_hero_lina", "matchId": "73", "won": true }
+    ],
+    "replies": {
+      "af-ZA": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "ar-SA": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "ca-ES": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "cs-CZ": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "da-DK": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "de-DE": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "el-GR": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "en": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "es-ES": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "fa-IR": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "fi-FI": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "fr-FR": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "he-IL": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "hu-HU": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "it-IT": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "ja-JP": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "ko-KR": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "nl-NL": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "no-NO": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "pl-PL": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 gry)", true]],
+      "pt-BR": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "pt-PT": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "ro-RO": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "ru-RU": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "sr-SP": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "sv-SE": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "th-TH": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "tl-PH": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "tr-TR": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "uk-UA": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "vi-VN": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "zh-CN": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]],
+      "zh-TW": [["Lina 2W | Nature's Prophet 1L · 2W 1L (3 games)", true]]
+    }
+  },
+  {
+    "text": "!td",
+    "rows": [{ "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true }],
+    "replies": {
+      "af-ZA": [["Lina 1-0 today", true]],
+      "ar-SA": [["Lina 1-0 today", true]],
+      "ca-ES": [["Lina 1-0 today", true]],
+      "cs-CZ": [["Lina 1-0 today", true]],
+      "da-DK": [["Lina 1-0 today", true]],
+      "de-DE": [["Lina 1-0 today", true]],
+      "el-GR": [["Lina 1-0 today", true]],
+      "en": [["Lina 1-0 today", true]],
+      "es-ES": [["Lina 1-0 today", true]],
+      "fa-IR": [["Lina 1-0 today", true]],
+      "fi-FI": [["Lina 1-0 today", true]],
+      "fr-FR": [["Lina 1-0 today", true]],
+      "he-IL": [["Lina 1-0 today", true]],
+      "hu-HU": [["Lina 1-0 today", true]],
+      "it-IT": [["Lina 1-0 today", true]],
+      "ja-JP": [["Lina 1-0 today", true]],
+      "ko-KR": [["Lina 1-0 today", true]],
+      "nl-NL": [["Lina 1-0 today", true]],
+      "no-NO": [["Lina 1-0 today", true]],
+      "pl-PL": [["Lina 1-0 today", true]],
+      "pt-BR": [["Lina 1-0 today", true]],
+      "pt-PT": [["Lina 1-0 today", true]],
+      "ro-RO": [["Lina 1-0 today", true]],
+      "ru-RU": [["Lina 1-0 today", true]],
+      "sr-SP": [["Lina 1-0 today", true]],
+      "sv-SE": [["Lina 1-0 today", true]],
+      "th-TH": [["Lina 1-0 today", true]],
+      "tl-PH": [["Lina 1-0 today", true]],
+      "tr-TR": [["Bugün Lina ile 1-0", true]],
+      "uk-UA": [["Lina 1-0 today", true]],
+      "vi-VN": [["Lina 1-0 today", true]],
+      "zh-CN": [["Lina 1-0 today", true]],
+      "zh-TW": [["Lina 1-0 today", true]]
+    }
+  },
+  {
+    "text": "!today",
+    "steamId": false,
+    "replies": {
+      "en": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Не удалось найти учетную запись Steam. Попробуйте сначала сыграть тренировочный матч с ботом, чтобы сохранить свой аккаунт в Dotabod!",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Conta da steam não encontrada. Siga o passo 2 do setup, tente jogar uma partida contra bots e tente novamente.",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Steam hesabı bulunamadı. Kurulumun 2. adımını uygulayın, bir bot maçı yapın ve tekrar deneyin.",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!today",
+    "rows": [
+      { "hero_name": "npc_dota_hero_test_hero_1", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_2", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_3", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_4", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_5", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_6", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_7", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_8", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_9", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_10", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_11", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_12", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_13", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_14", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_15", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_16", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_17", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_18", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_19", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_20", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_21", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_22", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_23", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_24", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_25", "matchId": "1", "won": true },
+      { "hero_name": "npc_dota_hero_test_hero_26", "matchId": "1", "won": false },
+      { "hero_name": "npc_dota_hero_test_hero_27", "matchId": "1", "won": true }
+    ],
+    "replies": {
+      "en": [
+        [
+          "Test Hero 1 1W | Test Hero 2 1L | Test Hero 3 1W | Test Hero 4 1L | Test Hero 5 1W | Test Hero 6 1L | Test Hero 7 1W | Test Hero 8 1L | Test Hero 9 1W | Test Hero 10 1L | Test Hero 11 1W | Test Hero 12 1L | Test Hero 13 1W | Test Hero 14 1L | Test Hero 15 1W | Test Hero 16 1L | Test Hero 17 1W | Test Hero 18 1L | Test Hero 19 1W | Test Hero 20 1L | Test Hero 21 1W | Test Hero 22 1L | Test Hero 23 1W | Test Hero 24 1L | Test Hero 25 1W | Test Hero 26 1L | Test Hero 27 1W · 14W 13L (27 games)",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Test Hero 1 1W | Test Hero 2 1L | Test Hero 3 1W | Test Hero 4 1L | Test Hero 5 1W | Test Hero 6 1L | Test Hero 7 1W | Test Hero 8 1L | Test Hero 9 1W | Test Hero 10 1L | Test Hero 11 1W | Test Hero 12 1L | Test Hero 13 1W | Test Hero 14 1L | Test Hero 15 1W | Test Hero 16 1L | Test Hero 17 1W | Test Hero 18 1L | Test Hero 19 1W | Test Hero 20 1L | Test Hero 21 1W | Test Hero 22 1L | Test Hero 23 1W | Test Hero 24 1L | Test Hero 25 1W | Test Hero 26 1L | Test Hero 27 1W · 14W 13L (27 games)",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Test Hero 1 1W | Test Hero 2 1L | Test Hero 3 1W | Test Hero 4 1L | Test Hero 5 1W | Test Hero 6 1L | Test Hero 7 1W | Test Hero 8 1L | Test Hero 9 1W | Test Hero 10 1L | Test Hero 11 1W | Test Hero 12 1L | Test Hero 13 1W | Test Hero 14 1L | Test Hero 15 1W | Test Hero 16 1L | Test Hero 17 1W | Test Hero 18 1L | Test Hero 19 1W | Test Hero 20 1L | Test Hero 21 1W | Test Hero 22 1L | Test Hero 23 1W | Test Hero 24 1L | Test Hero 25 1W | Test Hero 26 1L | Test Hero 27 1W · 14W 13L (27 games)",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Test Hero 1 1W | Test Hero 2 1L | Test Hero 3 1W | Test Hero 4 1L | Test Hero 5 1W | Test Hero 6 1L | Test Hero 7 1W | Test Hero 8 1L | Test Hero 9 1W | Test Hero 10 1L | Test Hero 11 1W | Test Hero 12 1L | Test Hero 13 1W | Test Hero 14 1L | Test Hero 15 1W | Test Hero 16 1L | Test Hero 17 1W | Test Hero 18 1L | Test Hero 19 1W | Test Hero 20 1L | Test Hero 21 1W | Test Hero 22 1L | Test Hero 23 1W | Test Hero 24 1L | Test Hero 25 1W | Test Hero 26 1L | Test Hero 27 1W · 14W 13L (27 games)",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!today",
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "1", "won": true },
+      {
+        "hero_name": "npc_dota_hero_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "matchId": "1",
+        "won": false
+      }
+    ],
+    "replies": {
+      "en": [
+        ["Lina 1W", true],
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1L · 1W 1L (2 games)",
+          false
+        ]
+      ],
+      "ru-RU": [
+        ["Lina 1W", true],
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1L · 1W 1L (2 games)",
+          false
+        ]
+      ],
+      "pt-BR": [
+        ["Lina 1W", true],
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1L · 1W 1L (2 games)",
+          false
+        ]
+      ],
+      "tr-TR": [
+        ["Lina 1W", true],
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1L · 1W 1L (2 games)",
+          false
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!today",
+    "rows": [
+      {
+        "hero_name": "npc_dota_hero_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "matchId": "1",
+        "won": true
+      }
+    ],
+    "replies": {
+      "en": [
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1-0 today",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1-0 today",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… 1-0 today",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Bugün Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… ile 1-0",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!recent",
+    "replies": {
+      "af-ZA": [["No resolved matches in this stream yet Okayeg", true]],
+      "ar-SA": [["No resolved matches in this stream yet Okayeg", true]],
+      "ca-ES": [["No resolved matches in this stream yet Okayeg", true]],
+      "cs-CZ": [["No resolved matches in this stream yet Okayeg", true]],
+      "da-DK": [["No resolved matches in this stream yet Okayeg", true]],
+      "de-DE": [
+        ["In diesem Stream gibt es bisher noch keine abgeschlossenen Matches. Okayeg", true]
+      ],
+      "el-GR": [["No resolved matches in this stream yet Okayeg", true]],
+      "en": [["No resolved matches in this stream yet Okayeg", true]],
+      "es-ES": [["No resolved matches in this stream yet Okayeg", true]],
+      "fa-IR": [["No resolved matches in this stream yet Okayeg", true]],
+      "fi-FI": [["No resolved matches in this stream yet Okayeg", true]],
+      "fr-FR": [["No resolved matches in this stream yet Okayeg", true]],
+      "he-IL": [["No resolved matches in this stream yet Okayeg", true]],
+      "hu-HU": [["No resolved matches in this stream yet Okayeg", true]],
+      "it-IT": [["No resolved matches in this stream yet Okayeg", true]],
+      "ja-JP": [["No resolved matches in this stream yet Okayeg", true]],
+      "ko-KR": [["No resolved matches in this stream yet Okayeg", true]],
+      "nl-NL": [["No resolved matches in this stream yet Okayeg", true]],
+      "no-NO": [["No resolved matches in this stream yet Okayeg", true]],
+      "pl-PL": [["No resolved matches in this stream yet Okayeg", true]],
+      "pt-BR": [["No resolved matches in this stream yet Okayeg", true]],
+      "pt-PT": [["No resolved matches in this stream yet Okayeg", true]],
+      "ro-RO": [["No resolved matches in this stream yet Okayeg", true]],
+      "ru-RU": [["No resolved matches in this stream yet Okayeg", true]],
+      "sr-SP": [["No resolved matches in this stream yet Okayeg", true]],
+      "sv-SE": [["No resolved matches in this stream yet Okayeg", true]],
+      "th-TH": [["No resolved matches in this stream yet Okayeg", true]],
+      "tl-PH": [["No resolved matches in this stream yet Okayeg", true]],
+      "tr-TR": [["No resolved matches in this stream yet Okayeg", true]],
+      "uk-UA": [["No resolved matches in this stream yet Okayeg", true]],
+      "vi-VN": [["No resolved matches in this stream yet Okayeg", true]],
+      "zh-CN": [["No resolved matches in this stream yet Okayeg", true]],
+      "zh-TW": [["No resolved matches in this stream yet Okayeg", true]]
+    }
+  },
+  {
+    "text": "!recent",
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true },
+      { "hero_name": "npc_dota_hero_furion", "matchId": "72", "won": false },
+      { "hero_name": "npc_dota_hero_lina", "matchId": "73", "won": true },
+      { "hero_name": null, "matchId": "74", "won": true }
+    ],
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "ar-SA": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "ca-ES": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "cs-CZ": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "da-DK": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "de-DE": [
+        [
+          "Letzte Spiele: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "el-GR": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "en": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "es-ES": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "fa-IR": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "fi-FI": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "fr-FR": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "he-IL": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "hu-HU": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "it-IT": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "ja-JP": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "ko-KR": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "nl-NL": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "no-NO": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "pl-PL": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "pt-BR": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "pt-PT": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "ro-RO": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "sr-SP": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "sv-SE": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "th-TH": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "tl-PH": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "tr-TR": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "uk-UA": [
+        [
+          "Нещодавні матчі: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "vi-VN": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "zh-CN": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ],
+      "zh-TW": [
+        [
+          "Recent matches: 71 W (Lina), 72 L (Nature's Prophet), 73 W (Lina), 74 W (Unknown) PauseChamp",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!hero",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!hero",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "af-ZA": [["No matches played as Anti-Mage in 30d", true]],
+      "ar-SA": [["No matches played as Anti-Mage in 30d", true]],
+      "ca-ES": [["No matches played as Anti-Mage in 30d", true]],
+      "cs-CZ": [["No matches played as Anti-Mage in 30d", true]],
+      "da-DK": [["No matches played as Anti-Mage in 30d", true]],
+      "de-DE": [["Keine Spiele als Anti-Mage gespielt in 30 Tagen", true]],
+      "el-GR": [["No matches played as Anti-Mage in 30d", true]],
+      "en": [["No matches played as Anti-Mage in 30d", true]],
+      "es-ES": [["No hay partidas jugadas como: Anti-Mage en 30d", true]],
+      "fa-IR": [["No matches played as Anti-Mage in 30d", true]],
+      "fi-FI": [["Ei pelattuja otteluita sankarina Anti-Mage 30pv", true]],
+      "fr-FR": [["Aucun match joué en tant que Anti-Mage dans 30j", true]],
+      "he-IL": [["No matches played as Anti-Mage in 30d", true]],
+      "hu-HU": [["No matches played as Anti-Mage 30 napon belül", true]],
+      "it-IT": [["Nessuna partita giocata come Anti-Mage in in 30 giorni", true]],
+      "ja-JP": [["No matches played as Anti-Mage in 30d", true]],
+      "ko-KR": [["No matches played as Anti-Mage in 30d", true]],
+      "nl-NL": [["No matches played as Anti-Mage in 30d", true]],
+      "no-NO": [["No matches played as Anti-Mage in 30d", true]],
+      "pl-PL": [["Brak rozegranych meczów jako Anti-Mage w 30 dniach", true]],
+      "pt-BR": [["Nenhuma partida jogada de Anti-Mage em 30 dias", true]],
+      "pt-PT": [["No matches played as Anti-Mage in 30d", true]],
+      "ro-RO": [["No matches played as Anti-Mage in 30d", true]],
+      "ru-RU": [["Нет сыгранных игр на Anti-Mage за 30 дней", true]],
+      "sr-SP": [["No matches played as Anti-Mage in 30d", true]],
+      "sv-SE": [["Inga matcher spelade som Anti-Mage på 30 dagar", true]],
+      "th-TH": [["No matches played as Anti-Mage in 30d", true]],
+      "tl-PH": [["No matches played as Anti-Mage in 30d", true]],
+      "tr-TR": [["Anti-Mage 30 olarak oynanan bir maç yok", true]],
+      "uk-UA": [["Немає зіграних матчів на Anti-Mage за за 30 днів", true]],
+      "vi-VN": [["No matches played as Anti-Mage in 30d", true]],
+      "zh-CN": [["No matches played as Anti-Mage in 30d", true]],
+      "zh-TW": [["No matches played as Anti-Mage in 30d", true]]
+    }
+  },
+  {
+    "text": "!hero",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true },
+      { "hero_name": "npc_dota_hero_furion", "matchId": "72", "won": false },
+      { "hero_name": "npc_dota_hero_lina", "matchId": "73", "won": true }
+    ],
+    "replies": {
+      "af-ZA": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "ar-SA": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "ca-ES": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "cs-CZ": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "da-DK": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "de-DE": [["Siegquote ist 67% mit Anti-Mage in 30 Tagen von 3 spielen.", true]],
+      "el-GR": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "en": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "es-ES": [
+        ["Su porcentaje de victorias es: 67% como Anti-Mage en en 30d de 3 partidas jugadas.", true]
+      ],
+      "fa-IR": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "fi-FI": [["Winrate is 67% on Anti-Mage 30pv from 3 matches.", true]],
+      "fr-FR": [["Le winrate est de 67% avec Anti-Mage dans 30j en 3 matchs.", true]],
+      "he-IL": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "hu-HU": [["Winrate is 67% on Anti-Mage 30 napon belül from 3 matches.", true]],
+      "it-IT": [["Il winrate è 67 con Anti-Mage in in 30 giorni e 3 partite.", true]],
+      "ja-JP": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "ko-KR": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "nl-NL": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "no-NO": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "pl-PL": [
+        ["Wskaźnik zwycięstw: 67% jako Anti-Mage w ciągu w 30 dniach spośród 3 meczów.", true]
+      ],
+      "pt-BR": [["Taxa de vitória é de 67% com Anti-Mage em 30 dias em 3 partidas.", true]],
+      "pt-PT": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "ro-RO": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "ru-RU": [["Винрейт: 67% на Anti-Mage за 30 дней, сыграно 3 игры.", true]],
+      "sr-SP": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "sv-SE": [["Winrate är 67% med Anti-Mage på 30 dagar från 3 matcher.", true]],
+      "th-TH": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "tl-PH": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "tr-TR": [["Anti-Mage 30 ile 3 maçta kazanma oranı %67.", true]],
+      "uk-UA": [["Відсоток перемог: 67% 3 матчі на Anti-Mage за 30 днів .", true]],
+      "vi-VN": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "zh-CN": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "zh-TW": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]]
+    }
+  },
+  {
+    "text": "!hero",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true },
+      { "hero_name": "npc_dota_hero_furion", "matchId": "72", "won": false },
+      { "hero_name": "npc_dota_hero_lina", "matchId": "73", "won": true }
+    ],
+    "replies": {
+      "en": [["No matches played as Nature's Prophet in 30d", true]],
+      "ru-RU": [["Нет сыгранных игр на Nature's Prophet за 30 дней", true]],
+      "pt-BR": [["Nenhuma partida jogada de Nature's Prophet em 30 dias", true]],
+      "tr-TR": [["Nature's Prophet 30 olarak oynanan bir maç yok", true]]
+    }
+  },
+  {
+    "text": "!hero",
+    "packet": {
+      "hero": { "id": -1 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["No matches played as Unknown in 30d", true]],
+      "ru-RU": [["Нет сыгранных игр на Unknown за 30 дней", true]],
+      "pt-BR": [["Nenhuma partida jogada de Unknown em 30 dias", true]],
+      "tr-TR": [["Unknown 30 olarak oynanan bir maç yok", true]]
+    }
+  },
+  {
+    "text": "!hero",
+    "packet": {
+      "hero": { "id": 0 },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Unknown has no matches played as Unknown in 30d", true]],
+      "ru-RU": [["У Unknown нет сыгранных игр на Unknown за 30 дней", true]],
+      "pt-BR": [["Unknown não tem nenhuma partida jogada de Unknown em 30 dias", true]],
+      "tr-TR": [["Unknown'ın Unknown 30 olarak oynadığı bir maç yok", true]]
+    }
+  },
+  {
+    "text": "!hero lion",
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true },
+      { "hero_name": "npc_dota_hero_furion", "matchId": "72", "won": false },
+      { "hero_name": "npc_dota_hero_lina", "matchId": "73", "won": true }
+    ],
+    "replies": {
+      "en": [["Winrate is 67% on Lion in 30d from 3 matches.", true]],
+      "ru-RU": [["Винрейт: 67% на Lion за 30 дней, сыграно 3 игры.", true]],
+      "pt-BR": [["Taxa de vitória é de 67% com Lion em 30 dias em 3 partidas.", true]],
+      "tr-TR": [["Lion 30 ile 3 maçta kazanma oranı %67.", true]]
+    }
+  },
+  {
+    "text": "!hero storm spirit ͏",
+    "rows": [{ "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true }],
+    "replies": {
+      "af-ZA": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "ar-SA": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "ca-ES": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "cs-CZ": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "da-DK": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "de-DE": [["Winrate is 100% on Storm Spirit in 30 Tagen from 1 match.", true]],
+      "el-GR": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "en": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "es-ES": [
+        [
+          "Su porcentaje de victorias es: 100% como Storm Spirit en en 30d de 1 partidas jugadas.",
+          true
+        ]
+      ],
+      "fa-IR": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "fi-FI": [["Winrate is 100% on Storm Spirit 30pv from 1 match.", true]],
+      "fr-FR": [["Le winrate est de 100% avec Storm Spirit dans 30j en 1 match.", true]],
+      "he-IL": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "hu-HU": [["Winrate is 100% on Storm Spirit 30 napon belül from 1 match.", true]],
+      "it-IT": [["Il winrate è 100 con Storm Spirit in in 30 giorni e 1 partita.", true]],
+      "ja-JP": [["Winrate is 100% on Storm Spirit in 30d from 1 matches.", true]],
+      "ko-KR": [["Winrate is 100% on Storm Spirit in 30d from 1 matches.", true]],
+      "nl-NL": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "no-NO": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "pl-PL": [
+        ["Wskaźnik zwycięstw: 100% jako Storm Spirit w ciągu w 30 dniach spośród 1 meczu.", true]
+      ],
+      "pt-BR": [["Taxa de vitória é de 100% com Storm Spirit em 30 dias em 1 partida.", true]],
+      "pt-PT": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "ro-RO": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "ru-RU": [["Винрейт: 100% на Storm Spirit за 30 дней, сыграна 1 игра.", true]],
+      "sr-SP": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "sv-SE": [["Winrate är 100% med Storm Spirit på 30 dagar från 1 match.", true]],
+      "th-TH": [["Winrate is 100% on Storm Spirit in 30d from 1 matches.", true]],
+      "tl-PH": [["Winrate is 100% on Storm Spirit in 30d from 1 match.", true]],
+      "tr-TR": [["Storm Spirit 30 ile 1 maçta kazanma oranı %100.", true]],
+      "uk-UA": [["Відсоток перемог: 100% 1 матч на Storm Spirit за 30 днів .", true]],
+      "vi-VN": [["Winrate is 100% on Storm Spirit in 30d from 1 matches.", true]],
+      "zh-CN": [["Winrate is 100% on Storm Spirit in 30d from 1 matches.", true]],
+      "zh-TW": [["Winrate is 100% on Storm Spirit in 30d from 1 matches.", true]]
+    }
+  },
+  {
+    "text": "!hero nobody",
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!hero 11",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Game was not found", true]],
+      "ru-RU": [["Игра не найдена", true]],
+      "pt-BR": [["Jogo não encontrado", true]],
+      "tr-TR": [["Oyun bulunamadı", true]]
+    }
+  },
+  {
+    "text": "!hero teal",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!hero 1",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Blue has no matches played as Axe in 30d", true]],
+      "ru-RU": [["У Blue нет сыгранных игр на Axe за 30 дней", true]],
+      "pt-BR": [["Blue não tem nenhuma partida jogada de Axe em 30 dias", true]],
+      "tr-TR": [["Blue'ın Axe 30 olarak oynadığı bir maç yok", true]]
+    }
+  },
+  {
+    "text": "!hero Teal",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["No matches played as Anti-Mage in 30d", true]],
+      "ru-RU": [["Нет сыгранных игр на Anti-Mage за 30 дней", true]],
+      "pt-BR": [["Nenhuma partida jogada de Anti-Mage em 30 dias", true]],
+      "tr-TR": [["Anti-Mage 30 olarak oynanan bir maç yok", true]]
+    }
+  },
+  {
+    "text": "!hero 3 x",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Purple has no matches played as Nature's Prophet in 30d", true]],
+      "ru-RU": [["У Purple нет сыгранных игр на Nature's Prophet за 30 дней", true]],
+      "pt-BR": [["Purple não tem nenhuma partida jogada de Nature's Prophet em 30 dias", true]],
+      "tr-TR": [["Purple'ın Nature's Prophet 30 olarak oynadığı bir maç yok", true]]
+    }
+  },
+  {
+    "text": "!hero 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!hero 5",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Waiting for current match data PauseChamp", true]],
+      "ru-RU": [["Ожидание данных о текущем матче PauseChamp", true]],
+      "pt-BR": [["Esperando os dados da partida PauseChamp", true]],
+      "tr-TR": [["Mevcut maç verileri bekleniyor PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!hero 2",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "rows": [
+      { "hero_name": "npc_dota_hero_lina", "matchId": "71", "won": true },
+      { "hero_name": "npc_dota_hero_furion", "matchId": "72", "won": false },
+      { "hero_name": "npc_dota_hero_lina", "matchId": "73", "won": true }
+    ],
+    "replies": {
+      "en": [["Winrate is 67% on Anti-Mage in 30d from 3 matches.", true]],
+      "ru-RU": [["Винрейт: 67% на Anti-Mage за 30 дней, сыграно 3 игры.", true]],
+      "pt-BR": [["Taxa de vitória é de 67% com Anti-Mage em 30 dias em 3 partidas.", true]],
+      "tr-TR": [["Anti-Mage 30 ile 3 maçta kazanma oranı %67.", true]]
+    }
+  },
+  {
+    "text": "!profile",
+    "replies": {
+      "af-ZA": [["Here's streamer: dotabod.com/streamer", true]],
+      "ar-SA": [["Here's streamer: dotabod.com/streamer", true]],
+      "ca-ES": [["Here's streamer: dotabod.com/streamer", true]],
+      "cs-CZ": [["Zde je streamer: dotabod.com/streamer", true]],
+      "da-DK": [["Here's streamer: dotabod.com/streamer", true]],
+      "de-DE": [["Hier ist streamer: dotabod.com/streamer", true]],
+      "el-GR": [["Here's streamer: dotabod.com/streamer", true]],
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "es-ES": [["Aquí está streamer: dotabod.com/streamer", true]],
+      "fa-IR": [["اینجا کانال streamer: dotabod.com/streamer است", true]],
+      "fi-FI": [["Tässä on streamer: dotabod.com/streamer", true]],
+      "fr-FR": [["Voici streamer : dotabod.com/streamer", true]],
+      "he-IL": [["Here's streamer: dotabod.com/streamer", true]],
+      "hu-HU": [["Itt streamer : dotabod.com/streamer", true]],
+      "it-IT": [["Ecco streamer: dotabod.com/streamer", true]],
+      "ja-JP": [["Here's streamer: dotabod.com/streamer", true]],
+      "ko-KR": [["Here's streamer: dotabod.com/streamer", true]],
+      "nl-NL": [["Here's streamer: dotabod.com/streamer", true]],
+      "no-NO": [["Here's streamer: dotabod.com/streamer", true]],
+      "pl-PL": [["Tutaj streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "pt-PT": [["Este streamer: dotabod.com/streamer", true]],
+      "ro-RO": [["Aici este streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "sr-SP": [["Here's streamer: dotabod.com/streamer", true]],
+      "sv-SE": [["Här är streamer: dotabod.com/streamer", true]],
+      "th-TH": [["Here's streamer: dotabod.com/streamer", true]],
+      "tl-PH": [["Here's streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]],
+      "uk-UA": [["Ось streamer: dotabod.com/streamer", true]],
+      "vi-VN": [["Here's streamer: dotabod.com/streamer", true]],
+      "zh-CN": [["Here's streamer: dotabod.com/streamer", true]],
+      "zh-TW": [["Here's streamer: dotabod.com/streamer", true]]
+    }
+  },
+  {
+    "text": "!profile antimage",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!profile axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "af-ZA": [["No tracked Dotabod profile found for Axe.", true]],
+      "ar-SA": [["No tracked Dotabod profile found for Axe.", true]],
+      "ca-ES": [["No tracked Dotabod profile found for Axe.", true]],
+      "cs-CZ": [["No tracked Dotabod profile found for Axe.", true]],
+      "da-DK": [["No tracked Dotabod profile found for Axe.", true]],
+      "de-DE": [["No tracked Dotabod profile found for Axe.", true]],
+      "el-GR": [["No tracked Dotabod profile found for Axe.", true]],
+      "en": [["No tracked Dotabod profile found for Axe.", true]],
+      "es-ES": [["No tracked Dotabod profile found for Axe.", true]],
+      "fa-IR": [["No tracked Dotabod profile found for Axe.", true]],
+      "fi-FI": [["No tracked Dotabod profile found for Axe.", true]],
+      "fr-FR": [["No tracked Dotabod profile found for Axe.", true]],
+      "he-IL": [["No tracked Dotabod profile found for Axe.", true]],
+      "hu-HU": [["No tracked Dotabod profile found for Axe.", true]],
+      "it-IT": [["No tracked Dotabod profile found for Axe.", true]],
+      "ja-JP": [["No tracked Dotabod profile found for Axe.", true]],
+      "ko-KR": [["No tracked Dotabod profile found for Axe.", true]],
+      "nl-NL": [["No tracked Dotabod profile found for Axe.", true]],
+      "no-NO": [["No tracked Dotabod profile found for Axe.", true]],
+      "pl-PL": [["No tracked Dotabod profile found for Axe.", true]],
+      "pt-BR": [["No tracked Dotabod profile found for Axe.", true]],
+      "pt-PT": [["No tracked Dotabod profile found for Axe.", true]],
+      "ro-RO": [["No tracked Dotabod profile found for Axe.", true]],
+      "ru-RU": [["No tracked Dotabod profile found for Axe.", true]],
+      "sr-SP": [["No tracked Dotabod profile found for Axe.", true]],
+      "sv-SE": [["No tracked Dotabod profile found for Axe.", true]],
+      "th-TH": [["No tracked Dotabod profile found for Axe.", true]],
+      "tl-PH": [["No tracked Dotabod profile found for Axe.", true]],
+      "tr-TR": [["No tracked Dotabod profile found for Axe.", true]],
+      "uk-UA": [["No tracked Dotabod profile found for Axe.", true]],
+      "vi-VN": [["No tracked Dotabod profile found for Axe.", true]],
+      "zh-CN": [["No tracked Dotabod profile found for Axe.", true]],
+      "zh-TW": [["No tracked Dotabod profile found for Axe.", true]]
+    }
+  },
+  {
+    "text": "!profile 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!profile 5",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!profile np",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "ru-RU": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "pt-BR": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "tr-TR": [["No tracked Dotabod profile found for Nature's Prophet.", true]]
+    }
+  },
+  {
+    "text": "!profile axe",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!profile pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        [
+          "Invalid hero specified. Try `!profile x` from Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Такого героя нет. Попробуйте \"!profile x\" из Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["Herói inválido. Tente `!profile x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!profile x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!dotabuff",
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!dotabuff antimage",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!dotabuff axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["No tracked Dotabod profile found for Axe.", true]],
+      "ru-RU": [["No tracked Dotabod profile found for Axe.", true]],
+      "pt-BR": [["No tracked Dotabod profile found for Axe.", true]],
+      "tr-TR": [["No tracked Dotabod profile found for Axe.", true]]
+    }
+  },
+  {
+    "text": "!dotabuff 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!dotabuff 5",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!dotabuff np",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "ru-RU": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "pt-BR": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "tr-TR": [["No tracked Dotabod profile found for Nature's Prophet.", true]]
+    }
+  },
+  {
+    "text": "!dotabuff axe",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!dotabuff pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        [
+          "Invalid hero specified. Try `!dotabuff x` from Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Такого героя нет. Попробуйте \"!dotabuff x\" из Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["Herói inválido. Tente `!dotabuff x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!dotabuff x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "text": "!opendota",
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!opendota antimage",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!opendota axe",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["No tracked Dotabod profile found for Axe.", true]],
+      "ru-RU": [["No tracked Dotabod profile found for Axe.", true]],
+      "pt-BR": [["No tracked Dotabod profile found for Axe.", true]],
+      "tr-TR": [["No tracked Dotabod profile found for Axe.", true]]
+    }
+  },
+  {
+    "text": "!opendota 4",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!opendota 5",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [["Here's streamer: dotabod.com/streamer", true]],
+      "ru-RU": [["Вот streamer: dotabod.com/streamer", true]],
+      "pt-BR": [["Aqui streamer: dotabod.com/streamer", true]],
+      "tr-TR": [["Buradan streamer: dotabod.com/streamer ulaşabilirsin", true]]
+    }
+  },
+  {
+    "text": "!opendota np",
+    "packet": {
+      "hero": {
+        "team2": { "player0": { "id": 1 }, "player1": { "id": 53, "selected_unit": true } },
+        "team3": { "player5": { "id": 76 } }
+      },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "activity": "watching",
+        "team_name": "spectator",
+        "team2": {
+          "player0": { "accountid": 100, "xpm": 300 },
+          "player1": {
+            "accountid": 200,
+            "gpm": 400,
+            "gold_from_hero_kills": 7,
+            "commands_issued": 1234,
+            "xpm": 500
+          }
+        },
+        "team3": { "player5": { "accountid": 300, "xpm": 250 } }
+      }
+    },
+    "replies": {
+      "en": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "ru-RU": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "pt-BR": [["No tracked Dotabod profile found for Nature's Prophet.", true]],
+      "tr-TR": [["No tracked Dotabod profile found for Nature's Prophet.", true]]
+    }
+  },
+  {
+    "text": "!opendota axe",
+    "replies": {
+      "en": [["Not playing PauseChamp", true]],
+      "ru-RU": [["Не играет PauseChamp", true]],
+      "pt-BR": [["Não está jogando PauseChamp", true]],
+      "tr-TR": [["Oynamıyoruz PauseChamp", true]]
+    }
+  },
+  {
+    "text": "!opendota pudge",
+    "packet": {
+      "hero": { "id": 1, "name": "npc_dota_hero_antimage" },
+      "map": {
+        "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+        "game_time": 600,
+        "matchid": "7777777777",
+        "win_team": "none"
+      },
+      "player": {
+        "accountid": "99999",
+        "activity": "playing",
+        "commands_issued": 3000,
+        "gold_from_creep_kills": 500,
+        "gold_from_hero_kills": 100,
+        "gpm": 650,
+        "xpm": 742
+      }
+    },
+    "game": {
+      "match": { "match_id": "7777777777" },
+      "players": [
+        { "accountid": 111, "heroid": 2 },
+        { "accountid": 99999, "heroid": 1 },
+        { "accountid": 222, "heroid": 53 },
+        { "accountid": 0, "heroid": 0 }
+      ]
+    },
+    "replies": {
+      "en": [
+        [
+          "Invalid hero specified. Try `!opendota x` from Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "ru-RU": [
+        [
+          "Такого героя нет. Попробуйте \"!opendota x\" из Axe · Anti-Mage · Nature&#39;s Prophet",
+          true
+        ]
+      ],
+      "pt-BR": [
+        ["Herói inválido. Tente `!opendota x` de Axe · Anti-Mage · Nature&#39;s Prophet", true]
+      ],
+      "tr-TR": [
+        [
+          "Geçersiz kahraman belirtildi. Axe · Anti-Mage · Nature&#39;s Prophet'tan `!opendota x` komutunu deneyin",
+          true
+        ]
+      ]
+    }
   }
 ]

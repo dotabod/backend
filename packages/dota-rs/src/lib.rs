@@ -3,6 +3,7 @@
 
 pub mod accounts;
 pub mod changes;
+pub mod chat_text;
 pub mod commands;
 pub mod game_data;
 pub mod game_events;

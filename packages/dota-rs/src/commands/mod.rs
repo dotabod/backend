@@ -4,6 +4,7 @@ pub mod answers;
 pub mod cooldowns;
 pub mod current;
 pub mod gate;
+pub mod history;
 pub mod number;
 pub mod parse;
 pub mod player;

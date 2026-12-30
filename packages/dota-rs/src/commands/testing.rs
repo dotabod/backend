@@ -1,7 +1,11 @@
 //! What the command tests share.
 
 use std::convert::Infallible;
+use std::sync::{Arc, Mutex};
 
+use axum::http::Uri;
+use axum::Router;
+use dotabod_common::database::Database;
 use dotabod_common::i18n::I18n;
 use serde_json::{json, Value};
 
@@ -47,6 +51,20 @@ pub fn all_languages() -> I18n {
     I18n::new(&resources)
 }
 
+/// A database that gives every query the same rows and records what it was asked.
+pub async fn database(rows: Value) -> (Database, Arc<Mutex<Vec<String>>>) {
+    let sent = Arc::<Mutex<Vec<String>>>::default();
+    let record = Arc::clone(&sent);
+    let app = Router::new().fallback(move |uri: Uri| async move {
+        record.lock().expect("the log").push(uri.to_string());
+        rows.to_string()
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a free port");
+    let url = format!("http://{}", listener.local_addr().expect("an address"));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    (Database::new(&url, "secret").expect("a client"), sent)
+}
+
 /// One chat message and what Node answers in each language.
 pub struct Replay(Value);
 
@@ -56,6 +74,8 @@ pub struct Case {
     pub roster: Roster,
     pub parsed: Parsed,
     pub multi_account: bool,
+    /// What the database answers to everything.
+    pub rows: Value,
 }
 
 pub fn replay() -> Vec<Replay> {
@@ -113,6 +133,7 @@ impl Replay {
             roster,
             parsed: parse(self.text()).expect("a command"),
             multi_account: self.0["multiAccount"] == true,
+            rows: self.0.get("rows").cloned().unwrap_or_else(|| json!([])),
         }
     }
 }
