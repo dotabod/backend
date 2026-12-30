@@ -1,0 +1,46 @@
+/// Tells the Uptime Kuma push monitors whether something works. Port of `heartbeat.ts`.
+namespace common.heartbeat
+
+priv const EVERY_MS: i64 = 30_000
+priv const TIMEOUT_MS: u64 = 10_000
+priv const HEALTH_MS: u64 = 8_000
+
+pub struct Status { pub up: bool, pub message: str }
+
+/// Pings `url` every 30 seconds until the task is cancelled, or does nothing without one. Reports
+/// down only after `check` has failed for as long as `patience_ms`.
+pub fn run(name: str, url: str, patience_ms: u64, check: () -> Status)
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter, std.tasks.Tasks }
+{
+    if url.len() == 0 {
+        common.log.warn("$name: push URL not set, heartbeat disabled", .Null)
+        return
+    }
+    let down_since: Option<u64> = .None
+    while true {
+        let status = check()
+        let now = std.sys.Clock.now()
+        if status.up { down_since = .None } else if down_since is .None { down_since = .Some(now) }
+        let up = now - (down_since ?? now) < patience_ms * 1_000_000 || status.up
+        let query = common.database.query_text([("status", if up { "up" } else { "down" }), ("msg", status.message)])
+        let request = http.ClientRequest.get("$url?$query").with_timeout(http.ClientTimeout { total_ms: TIMEOUT_MS })
+        let failure = try { let _ = http.Client.execute(request)?; "" } catch {
+            // The address is a secret of the monitor.
+            http.ClientError.Request { kind, .. } => "$kind",
+            http.ClientError.Response { kind, .. } => "$kind",
+        }
+        if failure.len() > 0 {
+            common.log.error("$name: failed to send heartbeat", common.json.object([("error", common.json.string(failure))]))
+        }
+        std.tasks.sleep(std.time.millis(EVERY_MS)) ?? return
+    }
+}
+
+/// Reads one row, because a process can be alive without a route to the database.
+pub fn database_status(db: common.database.Database) -> Status needs { http.Client } {
+    let reason = try {
+        let _ = db.select_within("users", [("select", "id"), ("limit", "1")], HEALTH_MS)?
+        return Status { up: true, message: "supabase reachable" }
+    } catch { error => if error.code is .Some(_) { "supabase error: ${error.message}" } else { "supabase unreachable: ${error.message}" } }
+    Status { up: false, message: reason }
+}

@@ -28,7 +28,13 @@ pub fn Database.new(url: str, secret: str) -> Database {
 pub fn Database.select(db: Database, table: str, query: [(str, str)]) -> Vec<std.json.Value>
     needs { http.Client } fails { Error }
 {
-    rows(db.send(.Get, table, query, "", .None)?)?
+    db.select_within(table, query, TIMEOUT_MS)?
+}
+
+pub fn Database.select_within(db: Database, table: str, query: [(str, str)], within_ms: u64) -> Vec<std.json.Value>
+    needs { http.Client } fails { Error }
+{
+    rows(db.send(.Get, table, query, "", .None, within_ms)?)?
 }
 
 /// The first row that matches, or `None`.
@@ -83,7 +89,7 @@ pub fn query_text(query: [(str, str)]) -> str {
     out
 }
 
-priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str, str)], prefer: str, body: Option<str>) -> str
+priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str, str)], prefer: str, body: Option<str>, within_ms: u64 = TIMEOUT_MS) -> str
     needs { http.Client } fails { Error }
 {
     let url = "${db.rest}/$path"
@@ -92,7 +98,7 @@ priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str
         let request = http.ClientRequest.new(method, url).with_bearer(db.secret)?.with_header("apikey", db.secret)?
         if prefer.len() > 0 { request = request.with_header("Prefer", prefer)? }
         if body is .Some(text) { request = request.with_json_body(text) }
-        http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: TIMEOUT_MS }))?
+        http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: within_ms }))?
     } catch {
         http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => fail failure("invalid database secret"),
         // The address holds user IDs, which are also overlay and GSI tokens.

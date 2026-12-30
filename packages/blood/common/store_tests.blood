@@ -1,0 +1,181 @@
+namespace common.store
+
+priv const TIMING: Timing = Timing { ping_every_ms: 50, reply_within_ms: 200, retry_after_ms: 20, connections: 2 }
+
+/// A small Redis that can drop connections or stop answering.
+priv struct Fake {
+    data: std.sync.Mutex<Map<str, str>>,
+    /// Answers nothing while set.
+    hanging: std.sync.Atomic<bool>,
+    /// Drops every connection while set.
+    refusing: std.sync.Atomic<bool>,
+    stopped: std.sync.Atomic<bool>,
+}
+
+priv fn Fake.release(move fake: Fake) {
+    let Fake { data, .. } = move fake
+    let _ = std.sync.Mutex.into_inner(move data)
+}
+
+priv fn Fake.answer(fake: Fake, args: [str]) -> str {
+    fake.data.with { mut data =>
+        match args[0] {
+            "GET" | "JSON.GET" => if data.lookup(args[1]) is .Some(value) { "$$${value.len()}\r\n$value\r\n" } else { "$$-1\r\n" },
+            "SET" | "SETEX" | "JSON.SET" => {
+                data.insert(args[1].clone(), args[args.len() - 1].clone())
+                "+OK\r\n"
+            },
+            "DEL" => {
+                for at in 1..args.len() { let _ = data.remove(args[at]) }
+                ":1\r\n"
+            },
+            _ => "+PONG\r\n",
+        }
+    }
+}
+
+/// Takes one whole command off the front of `rx`.
+priv fn take_command(mut rx: std.bytes.Bytes) -> Option<Vec<str>> {
+    let text = std.text.from_utf8_lossy(rx)
+    let lines = text.split("\r\n")
+    if !text.starts_with("*") { return .None }
+    let count = std.num.parse_u64(lines[0][1..]) ?? return .None
+    if lines.len() < 2 + count * 2 { return .None }
+    let used = lines[0].len() + 2
+    let args: Vec<str> = []
+    for at in 0..count {
+        used += lines[1 + at * 2].len() + lines[2 + at * 2].len() + 4
+        args.push(lines[2 + at * 2].clone())
+    }
+    rx.consume(used)
+    .Some(args)
+}
+
+priv fn Fake.serve(fake: Fake, listener: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    defer std.sys.Poll.close(mut poller) ?? ()
+    let fds = Vec.new_linear<Option<std.os.Fd>>()
+    defer Vec.drain_with<Option<std.os.Fd>>(move fds) { move held => if move held is .Some(fd) { std.sys.Net.close_quiet(move fd) } }
+    let buffers: Vec<std.bytes.Bytes> = []
+    let events: Vec<std.sys.PollEvent> = []
+    std.sys.Net.set_nonblocking(listener, true)?
+    std.sys.Poll.register_fd(mut poller, listener.borrow(), std.sys.Token { raw: 9999 }, std.sys.Interest.of(.Readable))?
+    while !fake.stopped.load(.Acquire) {
+        let refusing = fake.refusing.load(.Acquire)
+        for at in 0..fds.len_linear() {
+            if refusing {
+                let held = std.mem.replace<Option<std.os.Fd>>(mut fds[at], .None)
+                if move held is .Some(fd) { std.sys.Net.close_quiet(move fd) }
+            }
+        }
+        let _ = std.sys.Poll.wait(mut poller, mut events, .Some(5_000_000))?
+        for event in events {
+            if event.token.raw == 9999 {
+                match move (try std.sys.Net.accept_nonblocking(listener)) {
+                    .Ok(fd) => {
+                        std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: fds.len_linear() }, std.sys.Interest.of(.Readable)) ?? ()
+                        fds.push_linear(.Some(move fd))
+                        buffers.push(std.bytes.Bytes.new())
+                    },
+                    .Err(_) => (),
+                }
+                continue
+            }
+            let at = event.token.raw
+            let gone = false
+            if fds[at] is .Some(fd) {
+                gone = (std.sys.Net.recv_upto(fd, mut buffers[at], 4096) ?? 0) == 0
+                while !gone && take_command(mut buffers[at]) is .Some(args) {
+                    if !fake.hanging.load(.Acquire) { std.sys.Net.send(fd, fake.answer(args)) ?? () }
+                }
+            }
+            if gone {
+                let held = std.mem.replace<Option<std.os.Fd>>(mut fds[at], .None)
+                if move held is .Some(fd) { std.sys.Net.close_quiet(move fd) }
+            }
+        }
+    }
+}
+
+priv fn wait_until(store: Store, ready: bool) -> bool needs { std.tasks.Tasks } {
+    for _ in 0..400 {
+        if store.is_ready() == ready { return true }
+        std.tasks.sleep(std.time.millis(5)) ?? ()
+    }
+    false
+}
+
+/// What the three parts of the test saw, in order.
+priv fn exercise() -> Vec<str>
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, tls.Tls, std.tasks.Tasks, common.report.Reporter }
+    fails { std.sys.IoError }
+{
+    let listener = common.web.listen(0)?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    let fake = Fake {
+        data: std.sync.Mutex.new<Map<str, str>>(Map.new()),
+        hanging: std.sync.Atomic.new<bool>(false),
+        refusing: std.sync.Atomic.new<bool>(false),
+        stopped: std.sync.Atomic.new<bool>(false),
+    }
+    defer fake.release()
+    let seen: Vec<str> = []
+    scope {
+        let server = fork { fake.serve(listener)? }
+        let connected = try Store.connect("redis://127.0.0.1:$port", TIMING)
+        match move connected {
+            .Err(error) => seen.push("no connection: $error"),
+            .Ok(store) => {
+                let supervisor = fork { store.supervise() }
+                let used = try use_store(store, fake, mut seen)
+                if used is .Err(error) { seen.push("failed: $error") }
+                store.stop()
+                supervisor.join_ok()
+                store.release()
+            },
+        }
+        fake.stopped.store(true, .Release)
+        server.join()?
+    }
+    seen
+}
+
+priv fn use_store(store: Store, fake: Fake, mut seen: Vec<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } fails { Error }
+{
+    store.set("a:matchId", "7")?
+    store.set_for("a:reminded", 60, "1")?
+    store.set_json("a:roshan", common.json.object([("count", common.json.number(2))]))?
+    seen.push("${store.get_number("a:matchId")? ?? 0.0} ${(store.get_json("a:roshan")? ?? .Null).encode()}")
+    store.delete(["a:matchId", "a:roshan"])?
+    seen.push("${store.get("a:matchId")? ?? "gone"} ${store.get("a:reminded")? ?? "gone"}")
+
+    fake.refusing.store(true, .Release)
+    let down = wait_until(store, false)
+    let began = std.sys.Clock.now()
+    let failures: u64 = 0
+    for _ in 0..1000 { if (try store.get("a:reminded")) is .Err(_) { failures += 1 } }
+    let quick = std.sys.Clock.now() - began < TIMING.reply_within_ms * 1_000_000
+    seen.push("down $down failures $failures quick $quick")
+    fake.refusing.store(false, .Release)
+    seen.push("back ${wait_until(store, true)} ${store.get("a:reminded")? ?? "gone"}")
+
+    fake.hanging.store(true, .Release)
+    let failed = (try store.get("a:reminded")) is .Err(_)
+    seen.push("hang $failed ${wait_until(store, false)}")
+    fake.hanging.store(false, .Release)
+    seen.push("back ${wait_until(store, true)} ${store.get("a:reminded")? ?? "gone"}")
+}
+
+test "keeps values, fails at once during an outage and recovers" {
+    let seen = provide { std.sys.Host, std.tasks.PoolTasks, tls.Disabled, common.report.Reporter.Off } { exercise()? }
+    assert seen == [
+        "7.0 {\"count\":2}",
+        "gone 1",
+        "down true failures 1000 quick true",
+        "back true 1",
+        "hang true true",
+        "back true 1",
+    ]
+}
