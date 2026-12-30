@@ -24,6 +24,9 @@ use crate::{Recognizer, Settings, Templates};
 pub const LOG: Logger = Logger("src.api_server");
 const ASSETS: &str = "assets/dota_heroes";
 const TEMP: &str = "temp";
+/// How long a server may keep us waiting for a connection or for more data. Without it, a download
+/// that stalls would hold its worker for good.
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(30);
 const MONITOR_INTERVAL: Duration = Duration::from_secs(300);
 const STUCK_AFTER: SignedDuration = SignedDuration::from_mins(2);
 
@@ -122,7 +125,11 @@ pub struct App {
 
 impl App {
     pub fn new(config: Config) -> Result<Arc<Self>, String> {
-        let client = Client::builder().user_agent("dotabod-vision").build();
+        let client = Client::builder()
+            .user_agent("dotabod-vision")
+            .connect_timeout(NETWORK_TIMEOUT)
+            .read_timeout(NETWORK_TIMEOUT)
+            .build();
         let cpus = std::thread::available_parallelism().map_or(1, usize::from);
         let workshop =
             Workshop { folder: PathBuf::from(TEMP), cpu: Arc::new(Semaphore::new(cpus)) };
