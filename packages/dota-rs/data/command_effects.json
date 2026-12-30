@@ -4,8 +4,14 @@
     "live": true,
     "settings": {},
     "text": "!beta",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -15,7 +21,7 @@
       ],
       "settings": [],
       "switched": [],
-      "user": [{ "beta_tester": true }]
+      "updates": [["token-abc", { "beta_tester": true }]]
     }
   },
   {
@@ -23,13 +29,19 @@
     "live": true,
     "settings": {},
     "text": "!leavebeta",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["#streamer is no longer a beta tester. Type !beta to join again", true]],
       "settings": [],
       "switched": [],
-      "user": [{ "beta_tester": false }]
+      "updates": [["token-abc", { "beta_tester": false }]]
     }
   },
   {
@@ -37,13 +49,19 @@
     "live": true,
     "settings": {},
     "text": "!mute",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Will now auto chat on game events. Type !mute to undo", true]],
       "settings": [["chatter", false]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -51,8 +69,14 @@
     "live": true,
     "settings": { "chatter": false },
     "text": "!unmute",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -62,7 +86,7 @@
       ],
       "settings": [["chatter", true]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -70,13 +94,19 @@
     "live": true,
     "settings": {},
     "text": "!online",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [["refresh-settings", "mutate"]],
+      "rated": [],
       "records": 0,
       "said": [["No changes made, user already online. Try !offline to toggle.", false]],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -84,13 +114,19 @@
     "live": true,
     "settings": {},
     "text": "!offline",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [["refresh-settings", "mutate"]],
+      "rated": [],
       "records": 0,
       "said": [["Dotabod will treat #streamer as offline. Type !online to undo", false]],
       "settings": [],
       "switched": [],
-      "user": [{ "stream_online": false, "stream_start_date": null }]
+      "updates": [["token-abc", { "stream_online": false, "stream_start_date": null }]]
     }
   },
   {
@@ -98,13 +134,19 @@
     "live": false,
     "settings": {},
     "text": "!online",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [["refresh-settings", "mutate"]],
+      "rated": [],
       "records": 0,
       "said": [["Dotabod will treat #streamer as online. Type !offline to undo", false]],
       "settings": [],
       "switched": [],
-      "user": [{ "stream_online": true, "stream_start_date": null }]
+      "updates": [["token-abc", { "stream_online": true, "stream_start_date": null }]]
     }
   },
   {
@@ -112,13 +154,19 @@
     "live": false,
     "settings": {},
     "text": "!offline",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [["refresh-settings", "mutate"]],
+      "rated": [],
       "records": 0,
       "said": [["No changes made, user already offline. Try !online to toggle.", false]],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -126,13 +174,19 @@
     "live": true,
     "settings": {},
     "text": "!only",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Verified mode is currently disabled.", true]],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -140,8 +194,14 @@
     "live": true,
     "settings": { "rankOnly": { "enabled": true, "minimumRank": "Legend", "minimumRankTier": 50 } },
     "text": "!only",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -151,7 +211,7 @@
       ],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -159,8 +219,14 @@
     "live": true,
     "settings": { "rankOnly": { "enabled": true, "minimumRank": "", "minimumRankTier": 0 } },
     "text": "!only",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -170,7 +236,7 @@
       ],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -178,15 +244,21 @@
     "live": true,
     "settings": { "rankOnly": { "enabled": true, "minimumRank": "Legend", "minimumRankTier": 50 } },
     "text": "!only OFF",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Verified mode is now disabled. Everyone can chat.", true]],
       "settings": [
         ["rankOnly", "{\"enabled\":false,\"minimumRank\":\"Legend\",\"minimumRankTier\":50}"]
       ],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -194,15 +266,21 @@
     "live": true,
     "settings": {},
     "text": "!only stop",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Verified mode is now disabled. Everyone can chat.", true]],
       "settings": [
         ["rankOnly", "{\"enabled\":false,\"minimumRank\":\"Herald\",\"minimumRankTier\":0}"]
       ],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -210,8 +288,14 @@
     "live": true,
     "settings": {},
     "text": "!only herald",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -223,7 +307,7 @@
         ["rankOnly", "{\"enabled\":true,\"minimumRank\":\"Herald\",\"minimumRankTier\":10}"]
       ],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -231,8 +315,14 @@
     "live": true,
     "settings": {},
     "text": "!only Divine5",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -244,7 +334,7 @@
         ["rankOnly", "{\"enabled\":true,\"minimumRank\":\"Divine\",\"minimumRankTier\":70}"]
       ],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -252,8 +342,14 @@
     "live": true,
     "settings": {},
     "text": "!only immortal",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -265,7 +361,7 @@
         ["rankOnly", "{\"enabled\":true,\"minimumRank\":\"Immortal\",\"minimumRankTier\":80}"]
       ],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -273,8 +369,14 @@
     "live": true,
     "settings": {},
     "text": "!only notarank",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [
         [
@@ -284,7 +386,7 @@
       ],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -292,13 +394,19 @@
     "live": true,
     "settings": {},
     "text": "!refresh",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [["refresh"]],
+      "rated": [],
       "records": 0,
       "said": [["Refreshing overlay...", true]],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -306,8 +414,14 @@
     "live": true,
     "settings": {},
     "text": "!resetwl",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [["refresh"]],
+      "rated": [],
       "records": 1,
       "said": [
         ["Refreshing overlay...", true],
@@ -315,7 +429,7 @@
       ],
       "settings": [["wlResetAt", "1970-01-01T00:00:00.000Z"]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -323,8 +437,14 @@
     "live": true,
     "settings": {},
     "text": "!toggle",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [],
       "settings": [],
@@ -339,7 +459,7 @@
           }
         ]
       ],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -347,13 +467,19 @@
     "live": true,
     "settings": { "commandDisable": true },
     "text": "!enable",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [],
       "settings": [],
       "switched": [["enable"]],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -361,13 +487,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Invalid stream delay, use !setdelay <seconds>", true]],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -375,13 +507,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay abc",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Invalid stream delay, use !setdelay <seconds>", true]],
       "settings": [],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -389,13 +527,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay 5",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 5 seconds", true]],
       "settings": [["streamDelay", 5000]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -403,13 +547,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay 1",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 1 second", true]],
       "settings": [["streamDelay", 1000]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -417,13 +567,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay 1.5",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 1.5 seconds", true]],
       "settings": [["streamDelay", 1500]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -431,13 +587,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay 0",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Removing stream delay", true]],
       "settings": [["streamDelay", 0]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -445,13 +607,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay -3",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Removing stream delay", true]],
       "settings": [["streamDelay", 0]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -459,13 +627,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay 9999",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 3000 seconds", true]],
       "settings": [["streamDelay", 3000000]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -473,13 +647,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay 0x10",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 16 seconds", true]],
       "settings": [["streamDelay", 16000]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -487,13 +667,19 @@
     "live": true,
     "settings": {},
     "text": "!setdelay Infinity",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 3000 seconds", true]],
       "settings": [["streamDelay", 3000000]],
       "switched": [],
-      "user": []
+      "updates": []
     }
   },
   {
@@ -501,13 +687,1080 @@
     "live": true,
     "settings": {},
     "text": "!delay= 7",
+    "accounts": [],
+    "multiAccount": false,
+    "rows": [],
+    "steamId": 99999,
     "effects": {
+      "notables": [],
       "overlay": [],
+      "rated": [],
       "records": 0,
       "said": [["Setting stream delay to: 7 seconds", true]],
       "settings": [["streamDelay", 7000]],
       "switched": [],
-      "user": []
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Did not find a last match PauseChamp", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": true, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4980, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to single down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": true, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5020, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to double down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": false, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4975, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to single down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": false, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5025, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to double down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": true, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5020, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to single down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": true, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4980, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to double down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": false, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5025, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to single down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": false, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixdbl",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4975, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to double down mmr: dotabod.com/streamer/matches Type !fixdd to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_doubledown": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Did not find a last match PauseChamp", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": true, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5020, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to solo mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": true, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5010, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to solo mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": false, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4980, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to party mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": false, "won": true }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4990, 99999, false, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to party mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": true, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4980, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to solo mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": true, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4990, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to solo mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": false }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": true, "is_party": false, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5020, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to party mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": false,
+    "multiAccount": false,
+    "rows": [{ "id": "row-1", "is_doubledown": false, "is_party": false, "won": false }],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!fixparty",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 5010, 99999, true, false]],
+      "records": 0,
+      "said": [
+        [
+          "Changing this match to party mmr: dotabod.com/streamer/matches Type !fixparty to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": [["row-1", { "is_party": true }]]
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Invalid command. Try !setmmr 1234", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr abc",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Invalid command. Try !setmmr 1234", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr -1",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Invalid command. Try !setmmr 1234", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 20001",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Invalid command. Try !setmmr 1234", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 0",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 0, 99999, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4200, 99999, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 20000",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 20000, 99999, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 1e3",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 1000, 99999, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr \"\"",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Invalid command. Try !setmmr 1234", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": null,
+    "text": "!mmr=4200",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4200, null, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [[5, 3000]],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!mmrset 4200",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4200, 5, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[5000, 4200, 99999, true, true]],
+      "records": 0,
+      "said": [
+        ["Multiple steam accounts, updating the one you are currently logged in with (99999)", true]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": null,
+    "text": "!setmmr 4200",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": true,
+    "rows": [],
+    "settings": {},
+    "steamId": null,
+    "text": "!setmmr 4200",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200 5",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [[3000, 4200, 5, true, true]],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200 6",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200 0",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200 x",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [
+        [
+          "Could not find steam account. Follow Step 2 of setup, play a bot match, and try again.",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [
+      [99999, 4000],
+      [5, 3000]
+    ],
+    "beta": false,
+    "live": true,
+    "multiAccount": true,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!setmmr 4200 6",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [
+        [
+          "This steam account is already connected to another Dotabod user. Check dashboard for more info dotabod.com/dashboard/features",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np add",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Try !np add <steam32id> <playername>", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np add 5",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Try !np add <steam32id> <playername>", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np add x Name",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Try !np add <steam32id> <playername>", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np add 5 Some <b> Name",
+    "effects": {
+      "notables": [
+        [
+          "save",
+          { "account_id": 5, "addedBy": "modUser", "channel": "channel-1", "name": "Some <b> Name" }
+        ]
+      ],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Added Some &lt;b&gt; Name to !np for this channel", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np add 0 Name",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Try !np add <steam32id> <playername>", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np remove",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Try !np remove <steam32id>", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np remove x",
+    "effects": {
+      "notables": [],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Try !np remove <steam32id>", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np remove 7",
+    "effects": {
+      "notables": [["remove", { "account_id": 7, "channel": "channel-1" }]],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Removed 7 from !np for this channel", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
+    }
+  },
+  {
+    "accounts": [],
+    "beta": false,
+    "live": true,
+    "multiAccount": false,
+    "rows": [],
+    "settings": {},
+    "steamId": 99999,
+    "text": "!np remove 0x8",
+    "effects": {
+      "notables": [["remove", { "account_id": 8, "channel": "channel-1" }]],
+      "overlay": [],
+      "rated": [],
+      "records": 0,
+      "said": [["Could not find 0x8 for this channel", true]],
+      "settings": [],
+      "switched": [],
+      "updates": []
     }
   }
 ]

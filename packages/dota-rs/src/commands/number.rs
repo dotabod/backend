@@ -1,5 +1,7 @@
 //! Numbers as JavaScript reads and prints them.
 
+use serde_json::{json, Value};
+
 use super::parse::is_space;
 
 /// Reads text like `Number(text)`. `None` stands for `NaN`.
@@ -23,6 +25,15 @@ pub fn parse_number(text: &str) -> Option<f64> {
     }
 }
 
+/// A number for JSON, where JavaScript writes 5000 and not 5000.0.
+pub fn whole(number: f64) -> Value {
+    if number.fract() == 0.0 {
+        json!(number as i64)
+    } else {
+        json!(number)
+    }
+}
+
 /// Adds thousands separators, as `toLocaleString()` does in English.
 pub fn thousands(number: u64) -> String {
     let digits = number.to_string();
@@ -39,7 +50,6 @@ pub fn thousands(number: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
 
     /// A Vitest test checks the same cases against JavaScript.
     #[test]
