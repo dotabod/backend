@@ -13,6 +13,8 @@ pub fn I18n.new(resources: std.json.Value) -> I18n {
     let languages: Map<str, Map<str, str>> = Map.new()
     if resources is .Object { keys, values } {
         for at in 0..keys.len() {
+            // i18next looks for Tagalog under its newer name, "fil", so Node answers in English.
+            if keys.get(at).starts_with("tl") { continue }
             let messages: Map<str, str> = Map.new()
             flatten("", values.get(at), mut messages)
             languages.insert(keys.get(at).clone(), messages)

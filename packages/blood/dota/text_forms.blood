@@ -1,0 +1,131 @@
+/// Other ways to read a text, which undo common tricks. Port of `text-normalization.ts`.
+namespace dota
+
+/// What some characters stand for, sorted by character.
+pub struct CharMap { priv from: Vec<u32>, priv to: Vec<u32> }
+
+/// Each line is a character, followed by those that stand for it.
+pub fn CharMap.new(lines: [str]) -> CharMap {
+    let pairs: Vec<(u32, u32)> = []
+    for line in lines {
+        let codes = codes_of(line)
+        for at in 1..codes.len() { pairs.push((codes[at], codes[0])) }
+    }
+    pairs.sort_by { (a, b) -> Ordering => a.0.cmp(b.0) }
+    CharMap { from: [pair.0 for pair in pairs], to: [pair.1 for pair in pairs] }
+}
+
+pub fn CharMap.get(map: CharMap, code: u32) -> Option<u32> {
+    let low: u64 = 0
+    let high = map.from.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if map.from[middle] == code { return .Some(map.to[middle]) }
+        if map.from[middle] < code { low = middle + 1 } else { high = middle }
+    }
+    .None
+}
+
+pub fn CharMap.or_same(map: CharMap, code: u32) -> u32 { map.get(code) ?? code }
+
+priv fn codes_of(text: str) -> Vec<u32> {
+    let codes: Vec<u32> = []
+    for c in text.chars() { let code: u32 = c; codes.push(code) }
+    codes
+}
+
+pub struct Forms {
+    text: str,
+    lower: str,
+    normalized: str,
+    /// Normalized, without separators and repeated characters.
+    prepared: str,
+    /// ASCII letters, digits and spaces only.
+    stripped: str,
+    joined: str,
+    unrepeated: str,
+    /// The forms in which most lists are searched, without duplicates.
+    common: Vec<str>,
+}
+
+pub fn Forms.new(text: str, lower: str, letters: CharMap) -> Forms {
+    let suspicious = is_suspicious(text)
+    let normalized = normalize(lower, letters)
+    let prepared = if suspicious { without_repeats(without_separators(normalized), 3) } else { normalized.clone() }
+    let stripped = without_chars(text) { code => !(is_word_char(code) && code != '_') && !is_js_space(code) }
+    let compressed = without_repeats(text, 2)
+    let common: Vec<str> = [text.clone()]
+    add_new(mut common, lower)
+    if suspicious || compressed != text { for form in [normalized.clone(), prepared.clone(), stripped.clone(), compressed.clone()] { add_new(mut common, form) } }
+    Forms {
+        text: text.clone(), lower: lower.clone(), normalized, prepared, stripped,
+        joined: without_separators(lower), unrepeated: without_repeats(lower, 3), common,
+    }
+}
+
+priv fn add_new(mut texts: Vec<str>, text: str) { if !texts.contains(text) { texts.push(text.clone()) } }
+
+/// Whether there are symbols, digits, a character three times in a row, or spaced out letters.
+priv fn is_suspicious(text: str) -> bool {
+    // The latest characters, newest first. 0 stands for none.
+    let last = [0u32; 5]
+    for c in text.chars() {
+        let code: u32 = c
+        if (!is_word_char(code) && !is_js_space(code)) || (code >= '0' && code <= '9') { return true }
+        for step in 0..4 { last[4 - step] = last[3 - step] }
+        last[0] = code
+        if last[1] == code && last[2] == code && !ends_js_line(code) { return true }
+        if is_word_char(code) && is_js_space(last[1]) && is_word_char(last[2]) && is_js_space(last[3]) && is_word_char(last[4]) { return true }
+    }
+    false
+}
+
+priv fn normalize(lower: str, letters: CharMap) -> str {
+    if !is_suspicious(lower) { return lower.clone() }
+    map_chars(lower) { c => letters.or_same(c) }.replace("vv", "w")
+}
+
+priv fn without_separators(text: str) -> str {
+    without_chars(text) { code => is_js_space(code) || code == '.' || code == '*' || code == '_' || code == '-' }
+}
+
+/// Shortens a character that is there at least `from` times in a row to a single one.
+priv fn without_repeats(text: str, from: u64) -> str {
+    let out = ""
+    let all = codes_of(text)
+    let at: u64 = 0
+    while at < all.len() {
+        let end = at + 1
+        while end < all.len() && all[end] == all[at] { end += 1 }
+        let times = if end - at >= from && !ends_js_line(all[at]) { 1 } else { end - at }
+        for _ in 0..times { std.text.push_scalar(mut out, all[at]) }
+        at = end
+    }
+    out
+}
+
+/// Compares like the flags `iu`. White space becomes a space or a line feed, so that `\s` and `.`
+/// match what they match in JavaScript.
+priv fn fold(text: str) -> str { map_chars(text) { c => fold_char(c) } }
+
+priv fn fold_char(c: std.text.Char) -> u32 {
+    let code: u32 = c
+    if ends_js_line(code) { return '\n' }
+    if is_js_space(code) { return ' ' }
+    // The upper case of this one is an ordinary I, but the two are not equal.
+    if code == 0x131 { return code }
+    if code < 0x80 { return std.text.lower_char(c) }
+    let upper = js_upper_char(c)
+    // Its lower case is two characters.
+    if upper == 0x130 { code } else { std.text.lower_char(std.text.Char(upper)) }
+}
+
+/// Compares like the flag `i` without `u`, which never makes a character equal to one in ASCII, or
+/// treats two UTF-16 units as one.
+priv fn ignore_case(text: str) -> str {
+    map_chars(text) { c =>
+        let code: u32 = c
+        let upper = js_upper_char(c)
+        if code > 0xffff || (code >= 0x80 && upper < 0x80) { code } else { upper }
+    }
+}

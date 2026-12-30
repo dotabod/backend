@@ -1,0 +1,55 @@
+namespace dota.commands
+
+/// Every language the service ships with.
+fn all_languages() -> common.i18n.I18n needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let resources = std.json.object()
+    for entry in std.sys.Fs.list("../dota/locales")? {
+        resources.push(entry.name, std.json.Value.parse(std.sys.Fs.read_text("../dota/locales/${entry.name}/translation.json")?)?)
+    }
+    common.i18n.I18n.new(resources.finish())
+}
+
+fn pro() -> dota.Subscription { dota.Subscription { id: "s1", is_gift: false, status: "ACTIVE", tier: "PRO" } }
+
+/// The streamer of a shared case.
+fn streamer_of(one: std.json.Value) -> dota.Streamer {
+    let hidden = if one.get_view("steamId") is .Some(id) { id.as_bool() == .Some(false) } else { false }
+    let mmr: f64 = if one.get_view("mmr") is .Some(mmr) { mmr.as_f64() ?? 0.0 } else { 5000.0 }
+    let streamer = dota.Streamer { name: "streamer", mmr, steam_id: if hidden { .None } else { .Some(99_999) }, subscription: .Some(pro()) }
+    if (one.get("settings") ?? .Null) is .Object { keys, values } { for at in 0..keys.len() { streamer.settings.set(keys.get(at), values.get(at)) } }
+    streamer
+}
+
+/// Vitest checks the same cases against Node.
+test "answers from the packet like Node" {
+    let (i18n, cases) = provide { std.sys.Host } { (all_languages()?, common.json.items(shared("command_replies"))) }
+    assert cases.len() == 268
+    let checked: u64 = 0
+    let wrong: Vec<str> = []
+    for one in cases {
+        let text = common.json.text(one, "text")
+        let parsed = parse(text) ?? fail std.NotFound {}
+        let action = known(parsed.command)?.action
+        let sent = one.get("packet") ?? .Null
+        let packet = dota.Packet.new(if sent.is_null() { "" } else { sent.encode() })
+        let reading = packet.read()
+        let game: Option<std.json.Value> = (try one.get("game")).ok()
+        let roster = dota.resolve_roster(reading, { _ => game.clone() }, { _ => .None })
+        if one.get("replies")? is .Object { keys, values } {
+            for at in 0..keys.len() {
+                let streamer = streamer_of(one)
+                streamer.locale = keys.get(at).clone()
+                let ask = Ask {
+                    i18n, streamer, reading, has_packet: !sent.is_null(), fresh: true, is_dev: false, roster: roster.clone(),
+                    used: parsed.command.clone(), args: parsed.args.clone(), multi_account: common.json.is_true(one, "multiAccount"),
+                }
+                let .Some(answer) = ask.answer_from_packet(action) else { continue }
+                let got = common.json.list([common.json.list([common.json.string(answer), common.json.boolean(true)])]).encode()
+                if got != values.get(at).encode() { wrong.push("$text ${keys.get(at)}\n  want ${values.get(at).encode()}\n  got  $got") }
+                checked += 1
+            }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+    assert checked == 795
+}
