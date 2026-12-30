@@ -48,11 +48,7 @@ impl Mongo {
         self.database.get_or_try_init(connect).await
     }
 
-    pub async fn find_one(
-        &self,
-        collection: &str,
-        filter: Value,
-    ) -> Result<Option<Value>, Error> {
+    pub async fn find_one(&self, collection: &str, filter: Value) -> Result<Option<Value>, Error> {
         let database = self.database().await?;
         Ok(database.collection::<Value>(collection).find_one(document(&filter)?).await?)
     }

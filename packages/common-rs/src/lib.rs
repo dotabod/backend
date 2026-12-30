@@ -7,6 +7,7 @@ pub mod health;
 pub mod heartbeat;
 pub mod i18n;
 pub mod log;
+pub mod mongo;
 pub mod realtime;
 pub mod report;
 mod scrub;

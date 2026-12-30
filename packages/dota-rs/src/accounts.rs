@@ -1,15 +1,17 @@
 //! Loads a streamer from the database. Port of `get-db-user.ts`.
 
 use dotabod_common::database::{Database, Error};
+use dotabod_common::time;
 use serde_json::Value;
 
 use crate::settings::{Settings, Subscription};
 use crate::streamer::{SteamAccount, Streamer};
 
-const COLUMNS: &str = "id,name,mmr,steam32Id,stream_online,locale,banned_at,\
+const COLUMNS: &str = "id,name,mmr,steam32Id,stream_online,stream_start_date,beta_tester,locale,\
+    banned_at,\
     subscriptions(id,tier,status,isGift),\
-    Account:accounts(providerAccountId,requires_refresh),\
-    SteamAccount:steam_accounts(mmr,steam32Id,leaderboard_rank),\
+    Account:accounts(providerAccountId,requires_refresh,scope),\
+    SteamAccount:steam_accounts(mmr,steam32Id,leaderboard_rank,name),\
     settings(key,value)";
 
 #[derive(Clone, Copy)]
@@ -63,6 +65,7 @@ fn read_user(user: &Value) -> Option<Loaded> {
                 leaderboard_rank: account["leaderboard_rank"]
                     .as_u64()
                     .and_then(|rank| rank.try_into().ok()),
+                has_name: account["name"].as_str().is_some_and(|name| !name.is_empty()),
             })
         })
         .collect();
@@ -85,6 +88,9 @@ fn read_user(user: &Value) -> Option<Loaded> {
             twitch_id: text(&account["providerAccountId"]),
             name: text(&user["name"]),
             locale: text(&user["locale"]),
+            can_chat: may_chat(&account["scope"]),
+            beta_tester: user["beta_tester"] == true,
+            stream_started: user["stream_start_date"].as_str().and_then(time::parse),
             // Set on the user only until their first Steam account is linked.
             mmr: mmr.or_else(|| Some(accounts.first()?.mmr)).unwrap_or_default(),
             steam_id: steam_id(&user["steam32Id"]).or_else(|| Some(accounts.first()?.steam_id)),
@@ -93,6 +99,11 @@ fn read_user(user: &Value) -> Option<Loaded> {
             accounts,
         },
     })
+}
+
+/// Whether the scopes a streamer granted let the bot write in their channel.
+pub fn may_chat(scope: &Value) -> bool {
+    scope.as_str().is_some_and(|scope| scope.contains("channel:bot"))
 }
 
 fn list(value: &Value) -> impl Iterator<Item = &Value> {
@@ -110,7 +121,7 @@ mod tests {
 
     fn user() -> Value {
         json!({
-            "Account": { "providerAccountId": "77", "requires_refresh": false },
+            "Account": { "providerAccountId": "77", "requires_refresh": false, "scope": "a channel:bot" },
             "SteamAccount": [
                 { "leaderboard_rank": null, "mmr": 4000, "steam32Id": 11 },
                 { "leaderboard_rank": 90, "mmr": 9000, "steam32Id": 12 }
@@ -139,7 +150,7 @@ mod tests {
         let ranks: Vec<_> = streamer.accounts.iter().map(|a| a.leaderboard_rank).collect();
         assert_eq!(ranks, [None, Some(90)]);
         assert_eq!(streamer.subscription.as_ref().unwrap().id, "new");
-        assert!(!streamer.is_on("chatter"));
+        assert!(streamer.can_chat && !streamer.is_on("chatter"));
     }
 
     #[test]

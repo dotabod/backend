@@ -30,15 +30,10 @@ struct Waiting {
 pub struct Queue(Mutex<Waiting>);
 
 impl Queue {
-    pub fn add(
-        &self,
-        delay: Duration,
-        work: impl Future<Output = ()> + Send + 'static,
-    ) -> TaskId {
+    pub fn add(&self, delay: Duration, work: impl Future<Output = ()> + Send + 'static) -> TaskId {
         let mut waiting = self.waiting();
         waiting.added += 1;
-        let id =
-            TaskId { due: Instant::now() + delay.min(LONGEST_DELAY), number: waiting.added };
+        let id = TaskId { due: Instant::now() + delay.min(LONGEST_DELAY), number: waiting.added };
         waiting.work.insert(id, Box::pin(work));
         id
     }

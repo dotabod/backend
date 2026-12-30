@@ -7,11 +7,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::routing::get;
+use dotabod_dota::blocked_tokens::BlockedTokens;
 use dotabod_dota::changes::{Event, EventIndex};
-use dotabod_dota::ingress::{router, Gateway, Handler, Lookup};
+use dotabod_dota::http::{router, Reply, Site};
+use dotabod_dota::ingress::{Gateway, Handler, Lookup};
+use dotabod_dota::ingress_health::IngressHealth;
 use dotabod_dota::packet::Object;
 use dotabod_dota::session::Session;
-use serde_json::json;
+use dotabod_dota::store::{Store, Timing};
+use serde_json::{json, Value};
 
 const PACKETS: u64 = 6000;
 
@@ -26,6 +30,8 @@ impl Handler for Counter {
         panic!("unexpected lookup of {token}")
     }
 
+    fn seen(&self, _token: &str) {}
+
     fn change(&self, _token: &str, _event: &Event<'_>) {
         self.changes.fetch_add(1, Ordering::Relaxed);
     }
@@ -39,6 +45,24 @@ impl Handler for Counter {
 impl Counter {
     fn reset(&self) -> (u64, u64) {
         (self.packets.swap(0, Ordering::Relaxed), self.changes.swap(0, Ordering::Relaxed))
+    }
+}
+
+struct Bench(Arc<Gateway<Counter>>);
+
+impl Site for Bench {
+    async fn packet(&self, packet: Object) -> Reply {
+        self.0.accept(packet).await
+    }
+
+    async fn twitch_id(&self, _token: &str) -> Option<String> {
+        None
+    }
+
+    fn resubscribe(&self, _twitch_id: &str) {}
+
+    async fn tooltips(&self, _twitch_id: &str) -> Option<Value> {
+        None
     }
 }
 
@@ -65,17 +89,22 @@ fn resident_bytes() -> u64 {
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     let index = EventIndex::new(["hero:alive"]);
-    let gateway = Arc::new(Gateway::new(Counter::default(), index, false));
+    // Nothing listens there, so blocks are only kept in memory.
+    let store =
+        Store::connect("redis://127.0.0.1:1", Timing::default()).await.expect("a valid URL");
+    let blocked = Arc::new(BlockedTokens::new(store));
+    let health = Arc::new(IngressHealth::new(Instant::now()));
+    let gateway = Arc::new(Gateway::new(Counter::default(), blocked, health, index, false));
     for i in 0..500 {
         let token = i.to_string();
         if i >= 400 {
-            gateway.block(&token, Duration::from_secs(600));
+            gateway.blocked.block(&token);
         } else {
             gateway.sessions().insert(token, Session::new(i < 145));
         }
     }
 
-    let app = router(Arc::clone(&gateway));
+    let app = router(Arc::new(Bench(Arc::clone(&gateway))));
     let started = Arc::new(AtomicU64::new(0));
     let result = Arc::new(Mutex::new(json!(null)));
     let start = {

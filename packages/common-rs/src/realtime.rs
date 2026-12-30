@@ -9,7 +9,7 @@ use tokio::time::{interval, sleep, timeout};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
 
-use crate::Object;
+use crate::{log, Object};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const HEARTBEAT: Duration = Duration::from_secs(25);
@@ -81,11 +81,17 @@ impl Realtime {
                 let result = self.session(&changes, &mut joined).await;
                 failures = if joined { 1 } else { failures + 1 };
                 // The address holds the secret, and socket errors do not include it.
-                eprintln!("Realtime connection lost: {}", result.unwrap_err());
+                let error = result.err().map(|lost| lost.to_string());
+                self.log_status(json!({ "err": error, "status": "CHANNEL_ERROR" }));
                 sleep((Duration::from_secs(1) * failures).min(RETRY_AT_MOST)).await;
             }
         });
         receiver
+    }
+
+    fn log_status(&self, fields: Value) {
+        let name = self.topic.trim_start_matches("realtime:").trim_start_matches("dev-");
+        log::info(&format!("[SUPABASE] Subscription status on {name}:"), fields);
     }
 
     async fn session(
@@ -122,7 +128,7 @@ impl Realtime {
                     match message["event"].as_str() {
                         Some("phx_reply") if message["payload"]["status"] == "ok" => {
                             *joined = true;
-                            println!("Realtime connection ready");
+                            self.log_status(json!({ "status": "SUBSCRIBED" }));
                         }
                         Some("phx_reply" | "phx_error" | "phx_close") => {
                             return Err(Lost::Refused);
