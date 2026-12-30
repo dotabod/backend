@@ -117,8 +117,20 @@ fn open(language: &str) -> Option<Tesseract> {
             log::warn("Tesseract could not be started", fields);
         })
         .ok()?;
-    // Its own warnings are dropped, as `pytesseract` drops them.
-    engine.set_variable("debug_file", "/dev/null").ok()
+    silence(engine)
+}
+
+/// Drops Tesseract's own warnings, as `pytesseract` does. The setting belongs to the whole
+/// process, so two threads must not write it at once.
+fn silence(engine: Tesseract) -> Option<Tesseract> {
+    static DONE: Mutex<bool> = Mutex::new(false);
+    let mut done = DONE.lock().unwrap_or_else(PoisonError::into_inner);
+    if *done {
+        return Some(engine);
+    }
+    let engine = engine.set_variable("debug_file", "/dev/null").ok()?;
+    *done = true;
+    Some(engine)
 }
 
 /// The word of a TSV row, if the row is one with text.
