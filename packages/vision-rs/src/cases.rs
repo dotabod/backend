@@ -141,6 +141,15 @@ fn image_operations_give_the_pixels_of_opencv() {
             .collect();
         if actual.data().len() != expected.data().len() || !wrong.is_empty() {
             let most = wrong.iter().map(|d| d.abs()).max().unwrap_or(0);
+            // The data was recorded on x86. On ARM, OpenCV fuses the multiplications of
+            // the cubic resize, which rounds a few values the other way.
+            if cfg!(target_arch = "aarch64")
+                && op == "resize_cubic"
+                && most == 1
+                && wrong.len() <= 4
+            {
+                continue;
+            }
             found.push(format!(
                 "{op} {}: {} of {} values differ by up to {most}",
                 str(&case["input"]),
@@ -335,7 +344,7 @@ fn screens_are_read_as_python_reads_them() {
         let (names, layout) = recognizer.draft_names(&frame);
         let names = json!({ "names": names, "layout": layout });
         check(&case["draft_names"], &names, &format!("{name} draft_names"), &mut found);
-        let draft = recognizer.draft(&frame);
+        let draft = recognizer.draft(&frame, false);
         check(&case["draft"], &draft, &format!("{name} draft"), &mut found);
         let pick = recognizer.pick_screen(&frame);
         check(&case["pick_screen"], &pick, &format!("{name} pick_screen"), &mut found);

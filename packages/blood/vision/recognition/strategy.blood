@@ -56,13 +56,19 @@ priv fn squared(a: u64, b: u64) -> u64 {
 }
 
 /// The best portraits for the face in a slot.
-priv fn slot_matches(r: Recognizer, frame: Image, center: u64, slot: u64) -> Vec<Candidate>
+/// The best portraits for each of `slots`, put into `candidates`.
+priv fn match_slots(r: Recognizer, frame: Image, center: u64, slots: [u64], mut candidates: Vec<Vec<Candidate>>)
     needs { std.tasks.Tasks }
 {
-    // Python masks the slanted portrait, which changes nothing inside the face.
-    let left = slot_left(center, slot) + if slot < 5 { 28 } else { 18 }
-    let face = frame.crop(left, 6, 50, 40).resize(ICON_WIDTH, ICON_HEIGHT, .Linear).blur5()
-    best_portraits(r.templates.variants, Icon.new(face), false, MIN_SCORE, 5)
+    if slots.is_empty() { return }
+    let icons: Vec<Icon> = []
+    for slot in slots {
+        let left = slot_left(center, slot) + if slot < 5 { 28 } else { 18 }
+        let face = frame.crop(left, 6, 50, 40).resize(ICON_WIDTH, ICON_HEIGHT, .Linear).blur5()
+        icons.push(Icon.new(face, false))
+    }
+    let found = best_portraits(r.templates.variants, icons, MIN_SCORE, 5)
+    for at in 0..slots.len() { candidates[slots[at]] = found[at].clone() }
 }
 
 /// The score to beat in a slot, if it is one to improve.
@@ -81,20 +87,26 @@ pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], de
     let .Some(center) = bar_center(frame) else { return [] }
     let candidates: Vec<Vec<Candidate>> = []
     for _ in 0..10u64 { candidates.push([]) }
-    let matched = Vec.filled(10, false)
-    if !improve_over.is_empty() && !debug {
+    // The weak slots come first: if none of them improves, the others are not worth matching.
+    let first: Vec<u64> = []
+    let rest: Vec<u64> = []
+    for slot in 0..10u64 {
+        if !improve_over.is_empty() && !debug && wanted_score(improve_over, slot).is_some() {
+            first.push(slot)
+        } else {
+            rest.push(slot)
+        }
+    }
+    if !first.is_empty() {
+        match_slots(r, frame, center, first, mut candidates)
         let any_better = false
-        for slot in 0..10u64 {
-            let .Some(score) = wanted_score(improve_over, slot) else { continue }
-            candidates[slot] = slot_matches(r, frame, center, slot)
-            matched[slot] = true
+        for slot in first {
+            let score = wanted_score(improve_over, slot) ?? 0.0
             if !candidates[slot].is_empty() && candidates[slot][0].score > score { any_better = true }
         }
         if !any_better { return [] }
     }
-    for slot in 0..10u64 {
-        if !matched[slot] { candidates[slot] = slot_matches(r, frame, center, slot) }
-    }
+    match_slots(r, frame, center, rest, mut candidates)
     let chosen = resolve_duplicates(r.templates, r.templates.variants, candidates)
 
     let heroes: Vec<Hero> = []

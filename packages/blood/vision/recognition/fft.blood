@@ -1,0 +1,213 @@
+/// Fast Fourier transforms of eight signals at once. Each value of a signal is a vector with one
+/// lane for each of them, so `re` and `im` hold `size * 8` numbers.
+namespace vision.recognition
+
+/// A transform of one length, as stages of radix 2, 3, 4 and 5.
+pub struct Fft {
+    size: u64,
+    radices: Vec<u64>,
+    /// For each stage, the factors that follow its butterflies: cosine and sine for each of its
+    /// `size / radix` positions and each output after the first.
+    cos: Vec<f32>,
+    sin: Vec<f32>,
+}
+
+/// The number of stages is even, so that a transform ends in the buffers it started in.
+pub fn Fft.new(radices: [u64]) -> Fft
+    requires radices.len() % 2 == 0
+{
+    let size: u64 = 1
+    for radix in radices { size *= radix }
+    let cos: Vec<f32> = []
+    let sin: Vec<f32> = []
+    let length = size
+    for radix in radices {
+        for position in 0..length / radix {
+            for output in 1..radix {
+                let angle = -6.283185307179586 * (position * output).to_f64() / length.to_f64()
+                cos.push(std.f64.cos(angle).to_f32())
+                sin.push(std.f64.sin(angle).to_f32())
+            }
+        }
+        length /= radix
+    }
+    Fft { size, radices: radices.to_vec(), cos, sin }
+}
+
+/// The forward transform. With `re` and `im` passed the other way round it is the inverse,
+/// without the division by the length. The spares are as long as the signals.
+pub fn Fft.run(plan: Fft, mut re: [f32], mut im: [f32], mut spare_re: [f32], mut spare_im: [f32]) {
+    let length = plan.size
+    let stride: u64 = 1
+    let factor: u64 = 0
+    for at in 0..plan.radices.len() {
+        let radix = plan.radices[at]
+        let count = length / radix
+        if at % 2 == 0 {
+            stage(plan, radix, count, stride, factor, re, im, mut spare_re, mut spare_im)
+        } else {
+            stage(plan, radix, count, stride, factor, spare_re, spare_im, mut re, mut im)
+        }
+        factor += count * (radix - 1)
+        length = count
+        stride *= radix
+    }
+}
+
+fn stage(plan: Fft, radix: u64, count: u64, stride: u64, factor: u64, re: [f32], im: [f32], mut out_re: [f32], mut out_im: [f32]) {
+    match radix {
+        2 => stage2(plan, count, stride, factor, re, im, mut out_re, mut out_im),
+        3 => stage3(plan, count, stride, factor, re, im, mut out_re, mut out_im),
+        4 => stage4(plan, count, stride, factor, re, im, mut out_re, mut out_im),
+        _ => stage5(plan, count, stride, factor, re, im, mut out_re, mut out_im),
+    }
+}
+
+@inline
+@overflow(wrap)
+priv fn load(values: [f32], at: u64) -> simd<f32, 8> { std.simd.f32x8.load_slice(values, at * 8) }
+
+@inline
+@overflow(wrap)
+priv fn store(value: simd<f32, 8>, mut values: [f32], at: u64) { std.simd.f32x8.store_slice(value, mut values, at * 8) }
+
+/// Stores `(re, im)` times the factor at `factor` as element `at`.
+@inline
+@overflow(wrap)
+priv fn turned(
+    plan: Fft, factor: u64, re: simd<f32, 8>, im: simd<f32, 8>, mut out_re: [f32], mut out_im: [f32], at: u64,
+) {
+    let c = std.simd.f32x8.splat(plan.cos[factor])
+    let s = std.simd.f32x8.splat(plan.sin[factor])
+    store(re * c - im * s, mut out_re, at)
+    store(re * s + im * c, mut out_im, at)
+}
+
+@overflow(wrap)
+priv fn stage2(plan: Fft, count: u64, stride: u64, factor: u64, re: [f32], im: [f32], mut out_re: [f32], mut out_im: [f32]) {
+    let step = stride * count
+    for p in 0..count {
+        for q in 0..stride {
+            let from = q + stride * p
+            let to = q + stride * 2 * p
+            let ar = load(re, from)
+            let ai = load(im, from)
+            let br = load(re, from + step)
+            let bi = load(im, from + step)
+            store(ar + br, mut out_re, to)
+            store(ai + bi, mut out_im, to)
+            turned(plan, factor + p, ar - br, ai - bi, mut out_re, mut out_im, to + stride)
+        }
+    }
+}
+
+@overflow(wrap)
+priv fn stage3(plan: Fft, count: u64, stride: u64, factor: u64, re: [f32], im: [f32], mut out_re: [f32], mut out_im: [f32]) {
+    let half = std.simd.f32x8.splat(0.5f32)
+    let sine = std.simd.f32x8.splat(0.8660254f32)
+    let step = stride * count
+    for p in 0..count {
+        let turn = factor + 2 * p
+        for q in 0..stride {
+            let from = q + stride * p
+            let to = q + stride * 3 * p
+            let ar = load(re, from)
+            let ai = load(im, from)
+            let br = load(re, from + step)
+            let bi = load(im, from + step)
+            let cr = load(re, from + 2 * step)
+            let ci = load(im, from + 2 * step)
+            let tr = br + cr
+            let ti = bi + ci
+            let mr = ar - tr * half
+            let mi = ai - ti * half
+            let nr = (br - cr) * sine
+            let ni = (bi - ci) * sine
+            store(ar + tr, mut out_re, to)
+            store(ai + ti, mut out_im, to)
+            turned(plan, turn, mr + ni, mi - nr, mut out_re, mut out_im, to + stride)
+            turned(plan, turn + 1, mr - ni, mi + nr, mut out_re, mut out_im, to + 2 * stride)
+        }
+    }
+}
+
+@overflow(wrap)
+priv fn stage4(plan: Fft, count: u64, stride: u64, factor: u64, re: [f32], im: [f32], mut out_re: [f32], mut out_im: [f32]) {
+    let step = stride * count
+    for p in 0..count {
+        let turn = factor + 3 * p
+        for q in 0..stride {
+            let from = q + stride * p
+            let to = q + stride * 4 * p
+            let ar = load(re, from)
+            let ai = load(im, from)
+            let br = load(re, from + step)
+            let bi = load(im, from + step)
+            let cr = load(re, from + 2 * step)
+            let ci = load(im, from + 2 * step)
+            let dr = load(re, from + 3 * step)
+            let di = load(im, from + 3 * step)
+            let apr = ar + cr
+            let api = ai + ci
+            let amr = ar - cr
+            let ami = ai - ci
+            let bpr = br + dr
+            let bpi = bi + di
+            let bmr = br - dr
+            let bmi = bi - di
+            store(apr + bpr, mut out_re, to)
+            store(api + bpi, mut out_im, to)
+            turned(plan, turn, amr + bmi, ami - bmr, mut out_re, mut out_im, to + stride)
+            turned(plan, turn + 1, apr - bpr, api - bpi, mut out_re, mut out_im, to + 2 * stride)
+            turned(plan, turn + 2, amr - bmi, ami + bmr, mut out_re, mut out_im, to + 3 * stride)
+        }
+    }
+}
+
+@overflow(wrap)
+priv fn stage5(plan: Fft, count: u64, stride: u64, factor: u64, re: [f32], im: [f32], mut out_re: [f32], mut out_im: [f32]) {
+    let cos1 = std.simd.f32x8.splat(0.30901699f32)
+    let cos2 = std.simd.f32x8.splat(-0.80901699f32)
+    let sin1 = std.simd.f32x8.splat(0.95105652f32)
+    let sin2 = std.simd.f32x8.splat(0.58778525f32)
+    let step = stride * count
+    for p in 0..count {
+        let turn = factor + 4 * p
+        for q in 0..stride {
+            let from = q + stride * p
+            let to = q + stride * 5 * p
+            let ar = load(re, from)
+            let ai = load(im, from)
+            let br = load(re, from + step)
+            let bi = load(im, from + step)
+            let cr = load(re, from + 2 * step)
+            let ci = load(im, from + 2 * step)
+            let dr = load(re, from + 3 * step)
+            let di = load(im, from + 3 * step)
+            let er = load(re, from + 4 * step)
+            let ei = load(im, from + 4 * step)
+            let t1r = br + er
+            let t1i = bi + ei
+            let t2r = cr + dr
+            let t2i = ci + di
+            let t3r = br - er
+            let t3i = bi - ei
+            let t4r = cr - dr
+            let t4i = ci - di
+            store(ar + t1r + t2r, mut out_re, to)
+            store(ai + t1i + t2i, mut out_im, to)
+            let m1r = ar + t1r * cos1 + t2r * cos2
+            let m1i = ai + t1i * cos1 + t2i * cos2
+            let m2r = ar + t1r * cos2 + t2r * cos1
+            let m2i = ai + t1i * cos2 + t2i * cos1
+            let n1r = t3r * sin1 + t4r * sin2
+            let n1i = t3i * sin1 + t4i * sin2
+            let n2r = t3r * sin2 - t4r * sin1
+            let n2i = t3i * sin2 - t4i * sin1
+            turned(plan, turn, m1r + n1i, m1i - n1r, mut out_re, mut out_im, to + stride)
+            turned(plan, turn + 1, m2r + n2i, m2i - n2r, mut out_re, mut out_im, to + 2 * stride)
+            turned(plan, turn + 2, m2r - n2i, m2i + n2r, mut out_re, mut out_im, to + 3 * stride)
+            turned(plan, turn + 3, m1r - n1i, m1i + n1r, mut out_re, mut out_im, to + 4 * stride)
+        }
+    }
+}

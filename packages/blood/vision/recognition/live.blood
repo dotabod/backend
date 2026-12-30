@@ -33,13 +33,14 @@ priv fn live_icon(frame: Image, slot: u64) -> Image {
 }
 
 /// `process_frame_for_in_game_heroes` on a loaded frame.
-pub fn live_heroes(templates: Templates, frame: Image) -> Vec<Hero> needs { std.tasks.Tasks } {
-    if templates.portraits.is_empty() || frame.width < LIVE_WIDTH || frame.height < LIVE_HEIGHT { return [] }
-    let candidates: Vec<Vec<Candidate>> = []
+pub fn live_heroes(templates: Templates, frame: Image) -> Vec<Hero>
+    needs { std.tasks.Tasks }
+{
+    let icons: Vec<Icon> = []
     for slot in 0..10u64 {
-        let icon = Icon.new(live_icon(frame, slot).resize(ICON_WIDTH, ICON_HEIGHT, .Linear))
-        candidates.push(best_portraits(templates.portraits, icon, true, -2.0, 3))
+        icons.push(Icon.new(live_icon(frame, slot).resize(ICON_WIDTH, ICON_HEIGHT, .Linear), true))
     }
+    let candidates = best_portraits(templates.portraits, icons, -2.0, 3)
     let chosen = resolve_duplicates(templates, templates.portraits, candidates)
     let heroes: Vec<Hero> = []
     for slot in 0..10u64 {
