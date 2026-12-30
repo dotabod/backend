@@ -8,17 +8,24 @@ mod calls;
 mod conduit;
 mod error;
 mod extension;
+mod request;
 mod tokens;
 
 use std::env;
 use std::sync::Arc;
+use std::time::Duration;
+
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT};
+use reqwest::Client;
 
 use crate::database::Database;
 
-pub use calls::{
-    Answer, ChatMessage, ChatSettings, Clip, Limits, Outcome, Prediction, Stream, User,
-};
+pub use calls::{ChatMessage, ChatSettings, Clip, Outcome, Prediction, Stream, User};
 pub use error::Error;
+pub use request::{Answer, Limits};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct Config {
     pub client_id: String,
@@ -62,11 +69,27 @@ impl Config {
 pub struct Twitch {
     config: Config,
     database: Arc<Database>,
+    http: Client,
+    conduit: conduit::Cache,
+    tokens: tokens::Tokens,
 }
 
 impl Twitch {
-    pub fn new(_config: Config, _database: Arc<Database>) -> Result<Self, reqwest::Error> {
-        todo!()
+    pub fn new(config: Config, database: Arc<Database>) -> Result<Self, reqwest::Error> {
+        let mut headers = HeaderMap::new();
+        headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+        let http = Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .default_headers(headers)
+            .timeout(TIMEOUT)
+            .build()?;
+        Ok(Self {
+            config,
+            database,
+            http,
+            conduit: conduit::Cache::default(),
+            tokens: tokens::Tokens::default(),
+        })
     }
 
     pub fn client_id(&self) -> &str {

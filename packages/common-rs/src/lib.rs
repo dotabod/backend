@@ -9,6 +9,7 @@ pub mod i18n;
 pub mod log;
 pub mod realtime;
 pub mod report;
+mod scrub;
 pub mod signal;
 pub mod socket_client;
 pub mod time;

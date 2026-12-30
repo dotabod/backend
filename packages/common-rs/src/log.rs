@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use serde_json::Value;
 
-use crate::time::iso;
+use crate::{report, time};
 
 pub fn info(message: &str, fields: Value) {
     write("info", message, &fields);
@@ -13,9 +13,11 @@ pub fn warn(message: &str, fields: Value) {
     write("warn", message, &fields);
 }
 
-/// Use a fixed message. Errors are grouped by it.
+/// Also reports it. Use a fixed message, because errors are grouped by it, and put what went
+/// wrong into the field `error`.
 pub fn error(message: &str, fields: Value) {
     write("error", message, &fields);
+    report::error(message, &fields);
 }
 
 fn write(level: &str, message: &str, fields: &Value) {
@@ -23,7 +25,7 @@ fn write(level: &str, message: &str, fields: &Value) {
 }
 
 fn line(at: Timestamp, level: &str, message: &str, fields: &Value) -> String {
-    let at = iso(at);
+    let at = time::iso(at);
     match fields.as_object().filter(|fields| !fields.is_empty()) {
         Some(_) => format!("[{at}] {level}: {message} {fields}"),
         None => format!("[{at}] {level}: {message}"),
