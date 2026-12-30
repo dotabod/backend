@@ -179,7 +179,8 @@ mod tests {
         }
 
         fn packet(&self, token: &str, packet: &Arc<Object>) {
-            self.0.lock().unwrap().push(format!("{token} packet {}", packet["hero"]["name"]));
+            let name = get(packet, &["hero", "name"]).unwrap_or(&Value::Null);
+            self.0.lock().unwrap().push(format!("{token} packet {name}"));
         }
     }
 
