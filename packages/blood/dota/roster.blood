@@ -169,7 +169,7 @@ priv fn read_vision(answer: std.json.Value, reading: Reading) -> Roster {
         }
         return Roster { players, source: .VisionDraft, heroes_status: .Some(status ?? .Waiting) }
     }
-    let own_hero = reading.id(["hero", "id"])
+    let own_hero = reading.hero_id()
     let misread = misread_place(heroes, own_hero)
     for at in 0..heroes.len() {
         let hero_id = if misread == .Some(at) { own_hero } else { id_at(heroes[at], "hero_id") }
@@ -202,7 +202,7 @@ priv fn misread_place(heroes: Vec<std.json.Value>, own_hero: Option<u32>) -> Opt
 }
 
 priv fn from_own_packet(reading: Reading) -> Roster {
-    let player = Player { account_id: reading.id(["player", "accountid"]), hero_id: reading.id(["hero", "id"]) }
+    let player = Player { account_id: reading.id(["player", "accountid"]), hero_id: reading.hero_id() }
     if player.is_known() { Roster { players: [player], source: .OwnPacket } } else { Roster {} }
 }
 

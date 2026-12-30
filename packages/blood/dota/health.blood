@@ -1,0 +1,123 @@
+/// Notices when packets stop arriving from everyone at once. Port of `gsi-ingress-health.ts`.
+///
+/// All packets come through one Cloudflare tunnel. When it drops, every streamer seems to close
+/// Dota. Freshness checks skip that time, so an outage cannot clear overlays or chat commands in the
+/// middle of a match.
+namespace dota
+
+/// Below this rate an outage looks the same as a quiet hour.
+priv const MIN_USUAL_RATE: f64 = 20.0
+/// A second with less than this share of the usual traffic is outage time.
+priv const DEGRADED_SHARE: f64 = 0.5
+/// Averages roughly the last minute.
+priv const SAMPLE_WEIGHT: f64 = 1.0 / 60.0
+/// Seconds of normal traffic needed before the usual rate is trusted, such as after a deployment.
+priv const WARMUP_SAMPLES: u64 = 60
+/// Clients that post in step right after a deployment cause dips of a second or two.
+priv const MIN_OUTAGE_NS: u64 = 5_000_000_000
+/// A longer outage becomes the new usual rate, so a broken tunnel cannot keep an old game alive.
+priv const MAX_EXCUSED_NS: u64 = 600_000_000_000
+
+@derive(Copy)
+priv struct Outage { start: u64, end: u64 }
+
+priv struct Traffic {
+    outages: Vec<Outage> = [],
+    /// Whether the newest outage is still going on.
+    is_down: bool = false,
+    low_since: Option<u64> = .None,
+    sampled_at: u64,
+    sampled_posts: u64 = 0,
+    usual_rate: f64 = 0.0,
+    healthy_samples: u64 = 0,
+}
+
+/// All times are those of `std.sys.Clock.now`.
+pub struct Health { priv posts: std.sync.Atomic<u64>, priv traffic: std.sync.Mutex<Traffic> }
+
+pub fn Health.new(now: u64) -> Health {
+    Health { posts: std.sync.Atomic.new<u64>(0), traffic: std.sync.Mutex.new<Traffic>(Traffic { sampled_at: now }) }
+}
+
+pub fn Health.release(move health: Health) {
+    let Health { traffic, .. } = move health
+    let _ = std.sync.Mutex.into_inner(move traffic)
+}
+
+/// Counts a packet. Bad tokens count too, because they came through the tunnel.
+pub fn Health.record(health: Health) { let _ = health.posts.fetch_add(1, .Relaxed) }
+
+pub fn Health.total_posts(health: Health) -> u64 { health.posts.load(.Relaxed) }
+
+/// Whether a packet received at `received` still describes the game.
+pub fn Health.is_fresh(health: Health, received: u64, now: u64) -> bool {
+    let age = now - std.num.min(received, now)
+    age <= STALE_AFTER_NS || age - std.num.min(age, health.downtime(received, now)) <= STALE_AFTER_NS
+}
+
+/// How long packets could not arrive between two times, ten minutes at most.
+pub fn Health.downtime(health: Health, from: u64, to: u64) -> u64 {
+    health.traffic.with { mut traffic =>
+        let total: u64 = 0
+        for outage in traffic.outages {
+            let start = std.num.max(outage.start, from)
+            total += std.num.max(std.num.min(outage.end, to), start) - start
+        }
+        std.num.min(total, MAX_EXCUSED_NS)
+    }
+}
+
+/// Call once a second.
+pub fn Health.sample(health: Health, now: u64) needs { std.sys.Clock, std.sys.Stdio } {
+    let posts = health.total_posts()
+    let change = health.traffic.with { mut traffic => traffic.sample(posts, now) }
+    match change {
+        .None => (),
+        .Recovered { ms } => common.log.info("[GSI] Ingress recovered", common.json.object([("durationMs", ms.json())])),
+        .Degraded { rate, usual } => common.log.info("[GSI] Ingress degraded", common.json.object([("perSecond", rate.json()), ("usualPerSecond", usual.json())])),
+    }
+}
+
+@derive(Copy)
+priv enum TrafficChange { None, Recovered { ms: u64 }, Degraded { rate: u64, usual: u64 } }
+
+priv fn Traffic.sample(mut traffic: Traffic, posts: u64, now: u64) -> TrafficChange {
+    if now <= traffic.sampled_at { return .None }
+    let rate = (posts - traffic.sampled_posts).to_f64() * 1_000_000_000.0 / (now - traffic.sampled_at).to_f64()
+    let knows_usual_rate = traffic.healthy_samples >= WARMUP_SAMPLES && traffic.usual_rate >= MIN_USUAL_RATE
+    let change = if knows_usual_rate && rate < traffic.usual_rate * DEGRADED_SHARE { traffic.degraded(rate, now) } else { traffic.healthy(rate) }
+    traffic.sampled_at = now
+    traffic.sampled_posts = posts
+    // Too old to change any answer.
+    traffic.outages.retain { outage => now - outage.end <= 2 * MAX_EXCUSED_NS }
+    change
+}
+
+priv fn Traffic.healthy(mut traffic: Traffic, rate: f64) -> TrafficChange {
+    traffic.low_since = .None
+    let change: TrafficChange = .None
+    if traffic.is_down {
+        traffic.is_down = false
+        let last = traffic.outages[traffic.outages.len() - 1]
+        change = .Recovered { ms: (last.end - last.start) / 1_000_000 }
+    }
+    if traffic.healthy_samples == 0 { traffic.usual_rate = rate } else { traffic.usual_rate += SAMPLE_WEIGHT * (rate - traffic.usual_rate) }
+    traffic.healthy_samples += 1
+    change
+}
+
+priv fn Traffic.degraded(mut traffic: Traffic, rate: f64, now: u64) -> TrafficChange {
+    let start = traffic.low_since ?? traffic.sampled_at
+    traffic.low_since = .Some(start)
+    if now - start < MIN_OUTAGE_NS { return .None }
+    let change: TrafficChange = .None
+    if traffic.is_down {
+        traffic.outages[traffic.outages.len() - 1].end = now
+    } else {
+        traffic.is_down = true
+        traffic.outages.push(Outage { start, end: now })
+        change = .Degraded { rate: (rate + 0.5).to_u64(), usual: (traffic.usual_rate + 0.5).to_u64() }
+    }
+    if now - start >= MAX_EXCUSED_NS { traffic.healthy_samples = 0 }
+    change
+}

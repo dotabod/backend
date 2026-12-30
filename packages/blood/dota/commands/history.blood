@@ -6,6 +6,7 @@ priv const HERO_DAYS: i64 = 30
 priv const DAY_MS: i64 = 86_400_000
 
 /// Where to look for matches. Times are Unix milliseconds.
+@derive(Copy)
 pub struct Past { pub database: view common.database.Database, pub stream_started: Option<i64>, pub now: i64 }
 
 @derive(Copy)
@@ -43,7 +44,7 @@ pub fn is_slot(args: [str]) -> bool {
 priv fn Ask.owns(ask: Ask, account: Option<u32>) -> bool {
     let id = account ?? return false
     if ask.steam_id() == .Some(id) { return true }
-    for own in ask.streamer.accounts { if own.steam_id.to_u32() == id { return true } }
+    for own in ask.streamer.accounts { if own.steam_id == id { return true } }
     false
 }
 

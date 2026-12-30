@@ -175,10 +175,12 @@ test "moderator commands do the same as in Node" {
         let notables: Vec<std.json.Value> = []
         let steps: Vec<Step> = []
         if action is .Np {
+            let removed: Vec<std.json.Value> = []
             let answer = ask.edit_players("channel-1", "modUser", { name => name.clone() }, { player => notables.push(common.json.list([common.json.string("save"), player.clone()])) }, { player =>
-                notables.push(common.json.list([common.json.string("remove"), player.clone()]))
+                removed.push(common.json.list([common.json.string("remove"), player.clone()]))
                 dota.index_at(player, "account_id") == .Some(7)
             })
+            notables.append_move(removed)
             steps.push(.Say { text: answer ?? "nothing", reply: true })
         } else {
             provide { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off, http.Client.Stub(.empty()) } {

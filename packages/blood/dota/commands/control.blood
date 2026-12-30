@@ -159,12 +159,12 @@ priv fn Ask.set_mmr(ask: Ask) -> Vec<Step> {
     let missing: Step = .Say { text: ask.no_steam_account(), reply: true }
     if ask.args.len() > 1 && ask.args[1].len() > 0 {
         let wanted = parse_number(ask.args[1])
-        for own in accounts { if wanted == .Some(own.steam_id.to_f64()) { return [rate(own.mmr, new, .Some(own.steam_id.to_u32()))] } }
+        for own in accounts { if wanted == .Some(own.steam_id.to_f64()) { return [rate(own.mmr, new, .Some(own.steam_id))] } }
         return [missing]
     }
     let current = ask.streamer.mmr
     if accounts.len() == 0 { return [rate(current, new, ask.steam_id())] }
-    if accounts.len() == 1 { return [rate(current, new, .Some(accounts[0].steam_id.to_u32()))] }
+    if accounts.len() == 1 { return [rate(current, new, .Some(accounts[0].steam_id))] }
     let steam_id = ask.steam_id() ?? return [missing]
     [ask.reply("updateMmrMulti", [("steamId", "$steam_id"), ("url", FEATURES_URL.clone())]), rate(current, new, .Some(steam_id))]
 }

@@ -1,0 +1,119 @@
+/// Writes in chat through the twitch-chat service. Port of `say.ts`, `chat-client.ts` and
+/// `reply-sender.ts`.
+namespace dota
+
+priv const WHISPER_LIMIT: u64 = 10_000
+priv const WHISPER_EVERY_MS: i64 = 333
+priv const WHISPERS_PER_MINUTE: u64 = 100
+priv const MINUTE_NS: u64 = 60_000_000_000
+
+/// The viewer's message that a chat line answers.
+pub struct Asked {
+    /// Shows the first line as a reply to this message. Empty for none.
+    pub message_id: str = "",
+    /// Has twitch-chat drop repeated answers and keep the lines in order. Empty for none.
+    pub command_id: str = "",
+}
+
+/// A chat line that waits for the stream delay.
+priv struct Line { due: u64, token: str, text: str }
+
+priv struct Whisper { twitch_id: str, text: str }
+
+/// Writes a line once viewers have seen what it is about, if the streamer wants it.
+pub fn App.say(app: App, streamer: Streamer, gate: Gate, text: str) needs { std.sys.Clock } {
+    if !streamer.may_say(gate) { return }
+    let delay = std.num.min(streamer.chat_delay_ms(app.config.is_dev), LONGEST_DELAY_MS)
+    let line = Line { due: std.sys.Clock.now() + delay * 1_000_000, token: streamer.token.clone(), text: text.clone() }
+    app.lines.with { mut lines =>
+        // Lines that are due together keep their order.
+        let at = lines.len()
+        while at > 0 && lines[at - 1].due > line.due { at -= 1 }
+        lines.insert(at, line) ?? ()
+    }
+}
+
+/// Like `say`, but without the delay.
+pub fn App.say_now(app: App, streamer: Streamer, gate: Gate, text: str) needs { std.sys.Clock } {
+    if streamer.may_say(gate) { app.send(streamer, text) }
+}
+
+/// Writes a line now, unless the bot is turned off.
+pub fn App.send(app: App, streamer: Streamer, text: str) needs { std.sys.Clock } { app.reply(streamer, Asked {}, [text.clone()]) }
+
+/// Writes a line even while the bot is turned off, to tell that it was.
+pub fn App.send_always(app: App, streamer: Streamer, text: str) { app.emit_line(streamer, text, "", "", 0) }
+
+/// Answers a viewer. Several lines arrive in order, and only the first one is a reply, so that the
+/// viewer is notified once.
+pub fn App.reply(app: App, streamer: Streamer, asked: Asked, lines: [str]) needs { std.sys.Clock } {
+    if streamer.is_on("commandDisable") { return }
+    let command_id = if asked.command_id.len() == 0 && lines.len() > 1 { "batch:${app.unique_id()}" } else { asked.command_id.clone() }
+    for at in 0..lines.len() { app.emit_line(streamer, lines[at], if at == 0 { asked.message_id.clone() } else { "" }, command_id, at) }
+}
+
+/// Writes to one viewer. Long texts are split.
+pub fn App.whisper(app: App, twitch_id: str, text: str) {
+    let _ = app.whispers.try_send(Whisper { twitch_id: twitch_id.clone(), text: if text.len() > 0 { text.clone() } else { "Empty whisper message, monka" } })
+}
+
+/// Differs between calls and between restarts.
+pub fn App.unique_id(app: App) -> str needs { std.sys.Clock } { "${std.sys.Clock.wall().ns}-${app.overlays.next_number()}" }
+
+priv fn App.emit_line(app: App, streamer: Streamer, text: str, message_id: str, command_id: str, at: u64) {
+    if !streamer.can_chat || streamer.twitch_id.len() == 0 { return }
+    let args: Vec<std.json.Value> = [streamer.twitch_id.json(), text.json(), if message_id.len() > 0 { message_id.json() } else { .Null }]
+    if command_id.len() > 0 {
+        args.push(command_id.json())
+        args.push(at.json())
+    }
+    app.chat.emit("say", args)
+}
+
+/// Sends the lines that are due. Called once a second, like the queue in Node.
+pub fn App.send_due_lines(app: App) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let due = app.lines.with { mut lines =>
+        let count: u64 = 0
+        while count < lines.len() && lines[count].due <= now { count += 1 }
+        let ready: Vec<Line> = []
+        for _ in 0..count { if (try lines.remove(0)) is .Ok(line) { ready.push(line) } }
+        ready
+    }
+    // The bot may have been turned off in the meantime.
+    for line in due { if app.view(line.token) is .Some(view) { app.send(view.streamer, line.text) } }
+}
+
+/// Sends whispers one after another, because Twitch limits them. Runs until the service ends.
+pub fn App.send_whispers(app: App) needs { std.sys.Clock, std.tasks.Tasks } {
+    let sent: std.VecDeque<u64> = std.VecDeque.new()
+    while (try app.whispers.recv()) is .Ok(whisper) {
+        if sent.len() == WHISPERS_PER_MINUTE {
+            let until = (sent.pop_front() ?? 0) + MINUTE_NS
+            let now = std.sys.Clock.now()
+            if until > now { std.tasks.sleep(std.time.nanos(until - now)) ?? return }
+        }
+        for part in split_whisper(whisper.text) { app.chat.emit("whisper", [whisper.twitch_id.json(), part.json()]) }
+        sent.push_back(std.sys.Clock.now())
+        std.tasks.sleep(std.time.millis(WHISPER_EVERY_MS)) ?? return
+    }
+}
+
+/// Splits at line breaks and after 10000 characters.
+priv fn split_whisper(text: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    for line in text.replace("\r", "\n").replace("\u{2028}", "\n").replace("\u{2029}", "\n").split("\n") {
+        let start: u64 = 0
+        let count: u64 = 0
+        for at in 1..=line.len() {
+            if !line.is_char_boundary(at) { continue }
+            count += 1
+            if count == WHISPER_LIMIT || at == line.len() {
+                parts.push(line[start..at].clone())
+                start = at
+                count = 0
+            }
+        }
+    }
+    parts
+}

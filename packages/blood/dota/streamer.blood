@@ -7,7 +7,7 @@ priv const HIGH_MMR: f64 = 8500.0
 
 @derive(Copy)
 pub struct SteamAccount {
-    pub steam_id: u64,
+    pub steam_id: u32,
     pub mmr: f64,
     pub leaderboard_rank: Option<u64>,
     /// Whether the account's name is known. `!mmr` has no answer without it.
@@ -27,7 +27,7 @@ pub struct Streamer {
     pub stream_started: Option<std.time.Timestamp> = .None,
     /// 0 if unknown.
     pub mmr: f64 = 0.0,
-    pub steam_id: Option<u64> = .None,
+    pub steam_id: Option<u32> = .None,
     pub accounts: Vec<SteamAccount> = [],
     pub settings: Settings = Settings {},
     pub subscription: Option<Subscription> = .None,

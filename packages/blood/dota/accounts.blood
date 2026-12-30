@@ -55,10 +55,10 @@ pub fn number_of(row: std.json.Value, key: str) -> Option<f64> {
     if row.get_view(key) is .Some(value) { value.as_f64() } else { .None }
 }
 
-priv fn steam_id_of(row: std.json.Value) -> Option<u64> {
+priv fn steam_id_of(row: std.json.Value) -> Option<u32> {
     let .Some(value) = row.get_view("steam32Id") else { return .None }
     let id = value.as_u64() ?? return .None
-    if id > 0 && id <= 0xffff_ffff { .Some(id) } else { .None }
+    if id > 0 && id <= std.u32.MAX.to_u64() { .Some(id.to_u32()) } else { .None }
 }
 
 priv fn read_user(user: std.json.Value) -> Option<Loaded> {
