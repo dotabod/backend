@@ -132,7 +132,7 @@ priv fn read_regions(frame: Image, boxes: [Area], allowed: str, upscale: u64) ->
             out.push(.None)
         }
     }
-    if engine is .Some(open) { Native.ocr_close(open.handle) }
+    if engine is .Some(open) { open.close() }
     out
 }
 
@@ -216,7 +216,7 @@ priv fn name_reads(pictures: [Gray], wanted: [bool], language: str) -> Vec<Optio
         }
         out.push(read)
     }
-    if engine is .Some(open) { Native.ocr_close(open.handle) }
+    if engine is .Some(open) { open.close() }
     out
 }
 
@@ -253,7 +253,7 @@ pub fn player_names(frame: Image, center: u64, slots: [u64]) -> Vec<Option<str>>
         if name == "" {
             if Engine.open("eng+rus", "", "", PAGE_LINE) is .Some(open) {
                 name = open.text(pictures[at]) ?? ""
-                Native.ocr_close(open.handle)
+                open.close()
             }
         }
         let cleaned = clean_name(name)
@@ -300,7 +300,7 @@ pub fn read_draft(r: Recognizer, frame: Image) -> Option<Draft>
     for at in 0..names.len() {
         if order.len() < 10 { order.push(names[at].clone()) }
     }
-    while order.len() < 10 { order.push(.None) }
+    for _ in order.len()..10 { order.push(.None) }
     .Some(Draft { captains, names: .Some(DraftNames { layout, lane_names: names, player_order: order }) })
 }
 
@@ -375,7 +375,7 @@ pub fn preparing_screen(frame: Image) -> bool needs { Native, std.sys.Clock, std
     let brighter = Image { width: frame.width, height: frame.height, data: brighten(frame.data) }
     if Engine.open("eng", "", "", PAGE_AUTO) is .Some(open) {
         let text = std.text.lower(open.text(brighter.gray().threshold(150, false)) ?? "")
-        Native.ocr_close(open.handle)
+        open.close()
         let phrases = ["preparing", "stream will begin", "about to begin", "starting soon", "ad break",
             "advertisement"]
         for at in 0..phrases.len() {

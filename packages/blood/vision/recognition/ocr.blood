@@ -11,6 +11,7 @@ pub const PAGE_AUTO: i32 = 3
 /// `--psm 7`: the picture is one line of text.
 pub const PAGE_LINE: i32 = 7
 
+@derive(Copy)
 pub struct Engine {
     handle: u64,
 }
@@ -61,6 +62,6 @@ priv fn Engine.output(engine: Engine, picture: Gray, table: i32) -> Option<str> 
     .Some(std.text.from_utf8_lossy(bytes))
 }
 
-pub fn Engine.close(move engine: Engine) needs { Native } {
+pub fn Engine.close(engine: Engine) needs { Native } {
     Native.ocr_close(engine.handle)
 }

@@ -35,9 +35,6 @@ fn image_case(case: std.json.Value, op: str, input: str, output: str) -> u64 nee
         let want = read_png(output)
         let width = want.w.to_u64()
         let height = want.h.to_u64()
-        if read_png(input).pixels[0] == read_png(input).pixels[1] && output.ends_with("04_out.png") {
-            return differing(case_gray(input).resize(width, height, filter).data, case_gray(output).data)
-        }
         return differing(case_image(input).resize(width, height, filter).data, case_image(output).data)
     }
     match op {

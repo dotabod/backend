@@ -57,7 +57,7 @@ pub struct WeakSlot {
 /// Empty if the frame is too small. `debug` is the `debug=1` of a request, which changes how a
 /// rank of 0 is reported. With `improve_over` only slots that beat their score are returned.
 pub fn Recognizer.heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], debug: bool) -> Vec<Hero>
-    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+    needs { Native, std.tasks.Tasks }
 {
     if r.settings.color_correction {
         return strategy_heroes(r, frame.lab_round_trip(), improve_over, debug)

@@ -218,6 +218,7 @@ priv fn at_most(value: i64, limit: u64) -> u64 {
 }
 
 /// Digits in a row, as one number.
+@derive(Copy)
 priv struct Run {
     number: u64,
     count: u64,

@@ -76,7 +76,7 @@ priv fn wanted_score(improve_over: [WeakSlot], slot: u64) -> Option<f64> {
 
 /// `process_frame_for_heroes` on a loaded frame.
 pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], debug: bool) -> Vec<Hero>
-    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+    needs { Native, std.tasks.Tasks }
 {
     let .Some(center) = bar_center(frame) else { return [] }
     let candidates: Vec<Vec<Candidate>> = []
@@ -137,7 +137,7 @@ pub fn strategy_heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], de
             }
         }
     }
-    if engine is .Some(open) { Native.ocr_close(open.handle) }
+    if engine is .Some(open) { open.close() }
     heroes
 }
 
