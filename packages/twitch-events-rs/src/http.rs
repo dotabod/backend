@@ -3,6 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::header::{ALLOW, CONTENT_TYPE};
 use axum::http::{Method, StatusCode};
@@ -27,7 +28,7 @@ async fn health(State(events): State<Arc<Events>>, request: Request) -> Response
             let body = json!({ "eventsConnected": connected, "status": "ok" }).to_string();
             ([(CONTENT_TYPE, "application/json; charset=utf-8")], body).into_response()
         }
-        Method::OPTIONS => ([(ALLOW, "GET,HEAD")], "GET,HEAD").into_response(),
+        Method::OPTIONS => ([(ALLOW, "GET,HEAD")], Body::from("GET,HEAD")).into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
