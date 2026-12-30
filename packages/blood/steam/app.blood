@@ -41,8 +41,6 @@ pub struct App {
     pub outbox: std.sync.Channel<Outgoing>,
     pub waker: common.web.Waker,
     pub cards: std.sync.Mutex<Recent<std.json.Value>>,
-    /// Requests for the same card share one lookup.
-    pub card_lookups: std.sync.SingleFlight<u32, std.json.Value, str>,
     pub summaries: std.sync.Mutex<Summaries>,
     pub matches: std.sync.Mutex<Matches>,
 }
@@ -56,20 +54,18 @@ pub fn App.new(settings: Settings) -> App needs { std.sys.Clock } {
         outbox: std.sync.Channel.unbounded<Outgoing>(),
         waker: common.web.Waker.new(),
         cards: std.sync.Mutex.new<Recent<std.json.Value>>(Recent.new<std.json.Value>()),
-        card_lookups: std.sync.SingleFlight.new<u32, std.json.Value, str>(),
         summaries: std.sync.Mutex.new<Summaries>(Summaries.new(std.sys.Clock.now())),
         matches: std.sync.Mutex.new<Matches>(Matches {}),
     }
 }
 
 pub fn App.release(move app: App) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
-    let App { steam, mongo, pool, outbox, waker, cards, card_lookups, summaries, matches, .. } = move app
+    let App { steam, mongo, pool, outbox, waker, cards, summaries, matches, .. } = move app
     steam.release()
     mongo.release()
     pool.release()
     outbox.release()
     waker.release()
-    card_lookups.release()
     let _ = std.sync.Mutex.into_inner(move cards)
     let _ = std.sync.Mutex.into_inner(move summaries)
     let _ = std.sync.Mutex.into_inner(move matches)

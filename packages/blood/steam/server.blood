@@ -153,28 +153,26 @@ priv fn answer(app: App, request: u64, name: str, args: Vec<std.json.Value>, unt
         // the bot.
         "getUserSteamServer" => find_server(app, request, data, 1, until),
         "getRealTimeStats" => realtime_stats(app, request, data),
-        "getMatchMinimalDetails" => app.answer(request, match_details(app, data.get("match_id") ?? .Null, until)),
+        "getMatchMinimalDetails" => {
+            let result = match_details(app, data.get("match_id") ?? .Null, until)
+            // After that time the request has its answer already.
+            if std.sys.Clock.now() < until { app.answer(request, result) }
+        },
         _ => (),
     }
 }
 
-priv fn left_ms(until: u64) -> u64 needs { std.sys.Clock } {
-    let now = std.sys.Clock.now()
-    if until > now { (until - now) / 1_000_000 } else { 0 }
-}
-
 priv fn match_details(app: App, match_id: std.json.Value, until: u64) -> Result<std.json.Value, str> needs { steam.Work } {
     let id: Option<u64> = if match_id.as_str() is .Some(text) { try std.num.parse_u64(text) } else { match_id.as_u64() }
-    let .Some(bytes) = app.steam.ask(GC_MATCHES_MINIMAL, matches_minimal(id), left_ms(until)) else { return .Err("Not connected to Dota 2 GC") }
+    let .Some(bytes) = app.steam.ask(GC_MATCHES_MINIMAL, matches_minimal(id), until) else { return .Err("Not connected to Dota 2 GC") }
     .Ok(steam.schema.decode(.Matches, bytes) catch { proto.Error { .. } => return .Err("Not connected to Dota 2 GC") })
 }
 
 /// Asks until the player is in a match that can be watched, or nobody waits for it anymore.
 priv fn find_server(app: App, request: u64, account: std.json.Value, attempt: u64, until: u64) needs { steam.Work } {
-    let left = left_ms(until)
-    if left == 0 { return }
+    if std.sys.Clock.now() >= until { return }
     let id: u32 = if account.as_str() is .Some(text) { (std.num.parse_u64(text) ?? 0).to_u32() } else { account_id(account) ?? 0 }
-    if app.steam.ask(GC_SPECTATE_FRIEND, spectate_friend(steam_id(id)), left) is .Some(bytes) {
+    if app.steam.ask(GC_SPECTATE_FRIEND, spectate_friend(steam_id(id)), until) is .Some(bytes) {
         if spectated_server(bytes) is .Some(server) {
             common.log.info("[STEAM] Got user steam server", common.json.object([("result", "$server".json()), ("steam32Id", account.clone())]))
             return app.answer(request, .Ok("$server".json()))

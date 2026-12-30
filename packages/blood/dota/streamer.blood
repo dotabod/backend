@@ -1,0 +1,66 @@
+/// A streamer's account, and when the bot may write in their chat.
+namespace dota
+
+/// Keeps chat behind what viewers see. Not used in development.
+priv const GLOBAL_DELAY_MS: u64 = 7_000
+priv const HIGH_MMR: f64 = 8500.0
+
+@derive(Copy)
+pub struct SteamAccount {
+    pub steam_id: u32,
+    pub mmr: f64,
+    pub leaderboard_rank: Option<u64>,
+    /// Whether the account's name is known. `!mmr` has no answer without it.
+    pub has_name: bool,
+}
+
+pub struct Streamer {
+    /// The user ID, which is also the token in the streamer's Dota and overlay setup.
+    pub token: str = "",
+    pub twitch_id: str = "",
+    pub name: str = "",
+    pub locale: str = "",
+    /// Whether the bot may write in the channel. Streamers who signed up long ago have to sign in
+    /// again first.
+    pub can_chat: bool = false,
+    pub beta_tester: bool = false,
+    pub stream_started: Option<std.time.Timestamp> = .None,
+    /// 0 if unknown.
+    pub mmr: f64 = 0.0,
+    pub steam_id: Option<u32> = .None,
+    pub accounts: Vec<SteamAccount> = [],
+    pub settings: Settings = Settings {},
+    pub subscription: Option<Subscription> = .None,
+}
+
+/// What has to be on for a message to be sent, besides chat messages in general.
+pub enum Gate { None, Setting { name: str }, Chatter { name: str } }
+
+/// Whether a setting is on and included in the subscription.
+pub fn Streamer.is_on(streamer: Streamer, setting: str) -> bool { streamer.settings.is_on(setting, streamer.subscription) }
+
+pub fn Streamer.chatter_is_on(streamer: Streamer, chatter: str) -> bool { streamer.settings.chatter_is_on(chatter, streamer.subscription) }
+
+pub fn Streamer.may_say(streamer: Streamer, gate: Gate) -> bool {
+    if streamer.is_on("commandDisable") || !streamer.is_on("chatter") { return false }
+    match gate {
+        .None => true,
+        .Setting { name } => streamer.is_on(name),
+        .Chatter { name } => streamer.chatter_is_on(name),
+    }
+}
+
+pub fn Streamer.chat_delay_ms(streamer: Streamer, is_dev: bool) -> u64 {
+    let setting = streamer.settings.get("streamDelay", streamer.subscription).as_f64() ?? 0.0
+    // A negative number becomes 0.
+    std.num.max(setting, 0.0).to_u64() + (if is_dev { 0 } else { GLOBAL_DELAY_MS })
+}
+
+/// Valve hides live rosters at this level, so other sources are used.
+pub fn Streamer.is_high_mmr(streamer: Streamer) -> bool {
+    if streamer.mmr > HIGH_MMR { return true }
+    for account in streamer.accounts {
+        if streamer.steam_id == .Some(account.steam_id) { return account.mmr >= HIGH_MMR || (account.leaderboard_rank ?? 0) != 0 }
+    }
+    false
+}

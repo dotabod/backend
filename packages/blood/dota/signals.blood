@@ -1,0 +1,79 @@
+/// Tells the setup wizard that packets and overlays of a user arrive. Port of `setup-signals.ts`.
+namespace dota
+
+/// Settings written here or by the overlay page. They change too often to act on.
+pub const SIGNAL_KEYS: [str; 5] = ["gsi_first_seen_at", "gsi_last_seen_at", "overlay_first_seen_at", "overlay_page_last_seen_at", "overlay_socket_last_seen_at"]
+
+/// A user who drops out costs one repeated write, which changes nothing.
+priv const MAX_USERS: u64 = 10_000
+/// Overlays send a heartbeat every minute, so every third one is written. Has to stay below the five
+/// minutes after which the dashboard calls a signal old.
+priv const WRITE_EVERY_NS: u64 = 175_000_000_000
+priv const BATCH: u64 = 50
+priv const BATCH_MS: u64 = 1_000
+
+@derive(Copy, Eq)
+pub enum Source { Gsi, Overlay }
+
+/// When each signal was last written, and the rows for the next write.
+pub struct Signals {
+    priv gsi: std.OrderedMap<str, u64> = std.OrderedMap.new<str, u64>(),
+    priv overlay: std.OrderedMap<str, u64> = std.OrderedMap.new<str, u64>(),
+    priv waiting: Vec<std.json.Value> = [],
+}
+
+@derive(Copy)
+priv enum Seen { Lately, Again, First }
+
+priv fn see(mut written: std.OrderedMap<str, u64>, token: str, now: u64) -> Seen {
+    let before = written.get_cloned(token)
+    if before is .Some(at) { if now - std.num.min(at, now) < WRITE_EVERY_NS { return .Lately } }
+    if before is .None && written.len() >= MAX_USERS {
+        if (try written.key_at(0)) is .Ok(oldest) { let _ = written.remove(oldest) }
+    }
+    written.insert(token.clone(), now)
+    if before is .None { .First } else { .Again }
+}
+
+/// Called for every packet, also while the stream is offline, and for every heartbeat of an overlay.
+pub fn App.seen(app: App, token: str, source: Source) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let (seen, waiting) = app.signals.with { mut signals =>
+        let seen = if source == .Gsi { see(mut signals.gsi, token, now) } else { see(mut signals.overlay, token, now) }
+        if !(seen is .Lately) { signals.waiting.push(signal_row(token, if source == .Gsi { SIGNAL_KEYS[1] } else { SIGNAL_KEYS[4] })) }
+        (seen, signals.waiting.len())
+    }
+    if seen is .Lately { return }
+    if seen is .First { app.start(.Base { job: .WriteFirstSignal { row: signal_row(token, if source == .Gsi { SIGNAL_KEYS[0] } else { SIGNAL_KEYS[2] }) } }) }
+    // The first row of a batch starts its timer. An early write leaves nothing for a late timer.
+    if waiting >= BATCH { app.start(.Base { job: .WriteSignals }) } else if waiting == 1 { let _ = app.later(BATCH_MS, .Base { job: .WriteSignals }) }
+}
+
+priv fn signal_row(token: str, key: str) -> std.json.Value needs { std.sys.Clock } {
+    common.json.object([("key", key.json()), ("updated_at", common.time.now_iso().json()), ("userId", token.json()), ("value", true.json())])
+}
+
+/// The setup wizard waits for this one, so it is not batched.
+pub fn App.write_first_signal(app: App, row: std.json.Value) needs { dota.Work } {
+    if (try app.database.insert_once("settings", "userId,key", row)) is .Err(error) {
+        common.log.info("[setup-signals] upsert failed", common.json.object([("error", error.json()), ("key", common.json.text(row, "key").json()), ("userId", common.json.text(row, "userId").json())]))
+    }
+}
+
+pub fn App.write_signals(app: App) needs { dota.Work } {
+    let rows = app.signals.with { mut signals => std.mem.replace<Vec<std.json.Value>>(mut signals.waiting, []) }
+    if rows.len() == 0 { return }
+    let result = try app.database.upsert("settings", "userId,key", common.json.list(rows))
+    let .Err(error) = result else { return }
+    // One deleted account makes the database refuse the whole batch. During an outage, single rows
+    // would only multiply the requests.
+    let code = error.code ?? ""
+    if rows.len() == 1 || !(code.starts_with("22") || code.starts_with("23")) { return log_lost_signals(rows.len(), error) }
+    for row in rows {
+        if (try app.database.upsert("settings", "userId,key", row)) is .Err(own) { log_lost_signals(1, own) }
+    }
+}
+
+priv fn log_lost_signals(count: u64, error: common.database.Error) needs { std.sys.Clock, std.sys.Stdio } {
+    common.log.info("[setup-signals] last-seen upsert failed", common.json.object([("count", count.json()), ("error", error.json())]))
+}

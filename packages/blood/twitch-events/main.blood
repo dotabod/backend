@@ -15,7 +15,7 @@ pub fn main() {
             production: common.report.env("DOTABOD_ENV") == "production",
         }
         provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
-            common.service.run("twitch-events", { => start(settings) }, { => () })
+            common.service.run("twitch-events") { => start(settings) }
         }
     }
 }

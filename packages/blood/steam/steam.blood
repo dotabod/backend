@@ -78,15 +78,25 @@ pub fn Steam.command(steam: Steam, move command: Command) {
     }
 }
 
-/// Asks the Game Coordinator. `None` if it is not ready, goes away or does not answer in time.
-pub fn Steam.ask(steam: Steam, kind: u32, move body: Vec<u8>, within_ms: u64) -> Option<Vec<u8>> needs { std.sys.Clock } {
-    if steam.link() != .Ready { return .None }
+/// Asks the Game Coordinator without waiting. Pass the result to `answer_of`.
+pub fn Steam.begin(steam: Steam, kind: u32, move body: Vec<u8>, until: u64) -> std.sync.Channel<Vec<u8>> {
     let answers = std.sync.Channel.new<Vec<u8>>(1)
-    let until = std.sys.Clock.now() + within_ms * 1_000_000
-    steam.command(.Send { kind, body, asked: .Some(Asked { until, sink: answers.sink() }) })
-    let answer = answers.recv_timeout(within_ms * 1_000_000).ok()
+    if steam.link() == .Ready {
+        steam.command(.Send { kind, body, asked: .Some(Asked { until, sink: answers.sink() }) })
+    } else { answers.close() }
+    answers
+}
+
+/// `None` if the coordinator is not ready, goes away or does not answer in time.
+pub fn answer_of(move answers: std.sync.Channel<Vec<u8>>, until: u64) -> Option<Vec<u8>> needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let answer = answers.recv_timeout(if until > now { until - now } else { 0 }).ok()
     answers.release()
     answer
+}
+
+pub fn Steam.ask(steam: Steam, kind: u32, move body: Vec<u8>, until: u64) -> Option<Vec<u8>> needs { std.sys.Clock } {
+    answer_of(steam.begin(kind, body, until), until)
 }
 
 /// Looks up the names of accounts. Empty if they do not all arrive in time.

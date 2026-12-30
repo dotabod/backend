@@ -1,0 +1,47 @@
+/// Splits a chat message into a command and its arguments. Port of `parseMessage`.
+namespace dota.commands
+
+/// Chat clients add this invisible character to send the same message twice.
+priv const DUPLICATE_MARK: str = "\u{E0000}"
+
+pub struct Parsed {
+    /// Lowercase, without the `!`. May end in `=`, as in `!mmr=`.
+    pub command: str,
+    pub args: Vec<str>,
+}
+
+pub fn parse(text: str) -> Option<Parsed> {
+    let units = common.text.units(text.replace(DUPLICATE_MARK, ""))
+    if units.len() == 0 || units[0] != '!' { return .None }
+    let at: u64 = 1
+    while at < units.len() && is_word(units[at]) { at += 1 }
+    if at == 1 { return .None }
+    if at < units.len() && units[at] == '=' { at += 1 }
+    let command = std.text.ascii_lower_str(common.text.from_units(units.view_of()[1..at]))
+    while at < units.len() && common.text.is_space(units[at]) { at += 1 }
+    let args: Vec<str> = []
+    let from = at
+    while at <= units.len() {
+        let last = at == units.len() || ends_line(units[at])
+        if last || common.text.is_space(units[at]) {
+            if at > from { args.push(unquote(units.view_of()[from..at])) }
+            from = at + 1
+        }
+        if last { break }
+        at += 1
+    }
+    .Some(Parsed { command, args })
+}
+
+priv fn is_word(unit: u16) -> bool {
+    (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z') || (unit >= '0' && unit <= '9') || unit == '_'
+}
+
+priv fn ends_line(unit: u16) -> bool { unit == '\n' || unit == '\r' || unit == 0x2028 || unit == 0x2029 }
+
+/// Node splits at spaces before it looks at quotes, so an argument that starts with a quote loses
+/// its last character, whatever that is.
+priv fn unquote(units: [u16]) -> str {
+    if units[0] != '"' { return common.text.from_units(units) }
+    if units.len() < 3 { "" } else { common.text.from_units(units[1..units.len() - 1]) }
+}

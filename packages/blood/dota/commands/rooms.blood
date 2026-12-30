@@ -1,0 +1,121 @@
+/// What is going on in each chat room. Port of parts of `twitch/index.ts`, and of
+/// `check-alt-account.ts`.
+namespace dota.commands
+
+priv const MISSING_USER_EVERY_NS: u64 = 10_000_000_000
+priv const RANK_WARNING_EVERY_NS: u64 = 30_000_000_000
+priv const ALT_WARNING_EVERY_NS: u64 = 300_000_000_000
+
+/// A chat message as twitch-chat sends it.
+pub struct Message {
+    /// Without a leading `#`.
+    pub channel: str,
+    /// Empty if twitch-chat did not say.
+    pub channel_id: str,
+    pub user: str,
+    pub user_id: str,
+    pub role: Role,
+    pub text: str,
+    /// What to reply to. In a thread this is not the message itself.
+    pub message_id: str,
+    /// Groups the lines that answer this message.
+    pub command_id: str,
+}
+
+/// Reads the arguments of a `msg` event.
+pub fn Message.read(args: [std.json.Value]) -> Option<Message> {
+    if args.len() < 4 { return .None }
+    let channel = args[0].as_str() ?? return .None
+    let info = args[3].get("userInfo") ?? .Null
+    let role: Role = if common.json.is_true(info, "isBroadcaster") { .Broadcaster } else if common.json.is_true(info, "isMod") { .Moderator } else if common.json.is_true(info, "isSubscriber") { .Subscriber } else { .Viewer }
+    let message_id = common.json.text(args[3], "messageId")
+    .Some(Message {
+        channel: if channel.starts_with("#") { channel[1..].clone() } else { channel },
+        channel_id: common.json.text(args[3], "channelId"),
+        user: args[1].as_str() ?? return .None,
+        user_id: common.json.text(info, "userId"),
+        role,
+        text: args[2].as_str() ?? return .None,
+        command_id: dota.text_at(args[3], "commandMessageId") ?? message_id.clone(),
+        message_id,
+    })
+}
+
+pub fn Message.is_staff(message: Message) -> bool { message.role >= Role.Moderator }
+
+/// Whether the bot is off for this message. It can still be turned on again.
+pub fn is_silenced(streamer: dota.Streamer, text: str) -> bool {
+    let word = text[0..text.find(" ") ?? text.len()].clone()
+    streamer.is_on("commandDisable") && word != "!toggle" && word != "!disable" && word != "!enable"
+}
+
+/// The lowest rank tier that may chat, and its name if one is stored.
+pub struct RequiredRank { pub tier: f64, pub name: str }
+
+pub fn required_rank(streamer: dota.Streamer) -> Option<RequiredRank> {
+    let setting = streamer.settings.get("rankOnly", streamer.subscription)
+    if !common.json.is_true(setting, "enabled") { return .None }
+    .Some(RequiredRank { tier: dota.number_at(setting, "minimumRankTier") ?? return .None, name: common.json.text(setting, "minimumRank") })
+}
+
+pub struct Rooms {
+    /// When chat was last told that the streamer is unknown.
+    priv missing: Map<str, u64> = Map.new(),
+    /// When chat was last told which rank it needs.
+    priv rank_warned: Map<str, u64> = Map.new(),
+    /// Channels that let in the next viewer without a subscription.
+    priv pleb: Set<str> = Set.new(),
+    priv mods_only: Set<str> = Set.new(),
+    /// Viewers whose accounts were checked, and when chat was last told about the suspicious ones.
+    priv alt_accounts: Map<str, Option<u64>> = Map.new(),
+    pub checks_alt_accounts: bool = false,
+}
+
+/// Whether the last time is long enough ago. If so, this is the new last time.
+priv fn is_due(mut last: Map<str, u64>, channel: str, every: u64, now: u64) -> bool {
+    if last.lookup_str(channel) is .Some(at) { if now - at <= every { return false } }
+    last.insert(channel.clone(), now)
+    true
+}
+
+/// Whether to tell chat that the bot does not know this streamer.
+pub fn Rooms.reports_missing(mut rooms: Rooms, message: Message, now: u64) -> bool {
+    message.text.starts_with("!") && is_due(mut rooms.missing, message.channel, MISSING_USER_EVERY_NS, now)
+}
+
+pub fn Rooms.is_known(mut rooms: Rooms, channel: str) { let _ = rooms.missing.remove(channel) }
+
+/// Whether to tell chat which rank it needs, after a viewer was timed out.
+pub fn Rooms.explains_rank(mut rooms: Rooms, channel: str, now: u64) -> bool { is_due(mut rooms.rank_warned, channel, RANK_WARNING_EVERY_NS, now) }
+
+pub fn Rooms.let_next_in(mut rooms: Rooms, channel_id: str) { let _ = rooms.pleb.insert(channel_id.clone()) }
+
+/// Whether this is the one viewer that `!pleb` let in. Close the room again if so.
+pub fn Rooms.was_let_in(mut rooms: Rooms, message: Message) -> bool { message.role is .Viewer && rooms.pleb.remove(message.channel_id) }
+
+/// Turns the mode on or off, and returns whether it is on now.
+pub fn Rooms.toggle_mods_only(mut rooms: Rooms, channel_id: str) -> bool {
+    if rooms.mods_only.remove(channel_id) { return false }
+    let _ = rooms.mods_only.insert(channel_id.clone())
+    true
+}
+
+/// Whether to tell chat about a viewer. `None` if they were not checked yet.
+pub fn Rooms.warns_about(mut rooms: Rooms, name: str, now: u64) -> Option<bool> {
+    let .Some(warned) = rooms.alt_accounts.lookup_str(name) else { return .None }
+    let .Some(at) = warned else { return .Some(false) }
+    if now - at < ALT_WARNING_EVERY_NS { return .Some(false) }
+    rooms.alt_accounts.insert(name.clone(), .Some(now))
+    .Some(true)
+}
+
+/// Remembers whether an account is suspicious, after which chat is told at once.
+pub fn Rooms.remember_account(mut rooms: Rooms, name: str, suspicious: bool, now: u64) {
+    rooms.alt_accounts.insert(name.clone(), if suspicious { .Some(now) } else { .None })
+}
+
+/// Whether someone followed within nine days of creating their account.
+pub fn is_suspicious(created: std.time.Timestamp, followed: std.time.Timestamp) -> bool {
+    let days = ((followed.ns / 1_000_000 - created.ns / 1_000_000).to_f64() / 86_400_000.0).ceil()
+    days >= 0.0 && days < 10.0
+}

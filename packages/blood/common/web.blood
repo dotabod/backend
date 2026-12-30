@@ -20,11 +20,17 @@ pub struct Options {
     pub keep_alive_ms: u64 = 5_000,
     /// How long a request may take to arrive.
     pub request_ms: u64 = 60_000,
+    /// Passes on requests with a larger body, without it and with `Request.is_too_large`, instead of
+    /// answering with status 413.
+    pub reports_large: bool = false,
 }
 
 /// One connection. The name stays unique after the connection closes, so late answers are dropped.
 @derive(Copy, Eq, Show, Hash)
 pub struct Conn { priv slot: u32, priv gen: u32 }
+
+/// Names no connection, so an answer to it is dropped.
+pub fn Conn.none() -> Conn { Conn { slot: std.u32.MAX, gen: 0 } }
 
 pub enum Event {
     /// Answer with `Hub.reply` or `Hub.upgrade`. Nothing more is read from it until then.
@@ -46,6 +52,7 @@ pub struct Request {
     priv bytes: std.bytes.Bytes,
     priv head: http.RequestHead,
     priv body_at: u64,
+    priv too_large: bool = false,
 }
 
 pub fn Request.method(r: Request) -> http.Method { r.head.method }
@@ -53,6 +60,7 @@ pub fn Request.method(r: Request) -> http.Method { r.head.method }
 pub fn Request.path(r: Request) -> str { http.path(r.bytes.view_of(), r.head) }
 /// The raw text after `?`.
 pub fn Request.query(r: Request) -> str { http.query_text(r.bytes.view_of(), r.head) }
+pub fn Request.is_too_large(r: Request) -> bool { r.too_large }
 pub fn Request.body(r: Request) -> [u8] from { r } { r.bytes.view_range(r.body_at, r.bytes.len()) }
 
 pub fn Request.header(r: Request, name: str) -> Option<str> {
@@ -77,10 +85,23 @@ pub fn Request.param(r: Request, name: str) -> Option<str> {
     .None
 }
 
+/// Reads a whole request from memory, for tests.
+pub fn Request.parse(text: [u8]) -> Option<Request> {
+    let link = Link { gen: 0 }
+    link.rx.push_bytes(text)
+    match move link.next_request(Options {}.max_body, true) {
+        .Whole { head, body_at, end } => .Some(Request { bytes: link.take(end), head, body_at }),
+        .Unpacked { request, .. } => .Some(request),
+        _ => .None,
+    }
+}
+
 pub struct Reply {
     pub status: u16 = 200,
     pub headers: Vec<(str, str)> = [],
     pub body: str = "",
+    /// Sent instead of `body`, for content that is not text.
+    pub bytes: Vec<u8> = [],
 }
 
 @derive(Copy, Eq)
@@ -104,6 +125,8 @@ priv struct Link {
     ending: bool = false,
     watches_write: bool = false,
     continued: bool = false,
+    /// How much of a body that is too large has been thrown away.
+    skipped: u64 = 0,
     /// The parts of a websocket message received so far.
     parts: Vec<u8> = [],
     in_parts: bool = false,
@@ -163,12 +186,14 @@ priv fn Link.write_reply(mut link: Link, reply: Reply, date: [u8], keep_alive: b
     } else {
         let _ = writer.header(mut link.tx, "Connection", "close")
     }
-    if head_only {
-        let _ = writer.header(mut link.tx, "Content-Length", "${reply.body.len()}")
+    let content: [u8] = if reply.bytes.len() > 0 { reply.bytes.view_of() } else { reply.body }
+    if head_only || reply.status == 204 {
+        // The writer leaves the length of an empty 204 out, but Node names it. It names none for a 304.
+        if reply.status != 304 { link.tx.push_str("Content-Length: ${content.len()}\r\n") }
         writer.finish_headers(mut link.tx)
     } else {
-        let body = writer.begin_body_sized(mut link.tx, reply.body.len())
-        link.tx.push_str(reply.body)
+        let body = writer.begin_body_sized(mut link.tx, content.len())
+        link.tx.push_bytes(content)
         body.finish(mut link.tx)
     }
 }
@@ -316,9 +341,9 @@ priv fn Hub.receive(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll, 
     }
 }
 
-priv enum Found { More, Continue, Refused { status: u16 }, Whole { head: http.RequestHead, body_at: u64, end: u64 }, Unpacked { request: Request, end: u64 } }
+priv enum Found { More, Continue, Refused { status: u16 }, Whole { head: http.RequestHead, body_at: u64, end: u64 }, Large { head: http.RequestHead, body_at: u64 }, Unpacked { request: Request, end: u64 } }
 
-priv fn Link.next_request(mut link: Link, max_body: u64) -> Found {
+priv fn Link.next_request(mut link: Link, max_body: u64, reports_large: bool) -> Found {
     let limits = http.ConnLimits { max_head: MAX_HEAD, max_headers: MAX_HEADERS, max_body }
     let step = http.next_head(link.rx.view_of(), mut link.scan, limits)
     match step {
@@ -331,7 +356,7 @@ priv fn Link.next_request(mut link: Link, max_body: u64) -> Found {
                 let decoder = http.ChunkedDecoder.new()
                 let used = decoder.feed_bounded(link.rx.view_range(end, link.rx.len()), mut body, max_body) catch {
                     http.BadReply { .. } => return .Refused { status: 400 },
-                    http.BodyTooLarge { .. } => return .Refused { status: 413 },
+                    http.BodyTooLarge { .. } => return if reports_large { .Large { head, body_at: end } } else { .Refused { status: 413 } },
                 }
                 if !decoder.is_done() { return waits }
                 let bytes = std.bytes.Bytes.with_capacity(end + body.len())
@@ -339,7 +364,13 @@ priv fn Link.next_request(mut link: Link, max_body: u64) -> Found {
                 bytes.push_bytes(body)
                 return .Unpacked { request: Request { bytes, head, body_at: end }, end: end + used }
             }
-            if head.content_length > max_body { return .Refused { status: 413 } }
+            if head.content_length > max_body {
+                if !reports_large { return .Refused { status: 413 } }
+                // The client only looks for an answer once it has sent everything.
+                link.skipped += link.rx.len() - end
+                link.rx.truncate(end)
+                return if link.skipped < head.content_length { waits } else { .Large { head, body_at: end } }
+            }
             let last = end + head.content_length
             if link.rx.len() < last { return waits }
             .Whole { head, body_at: end, end: last }
@@ -358,7 +389,7 @@ priv fn Link.take(mut link: Link, end: u64) -> std.bytes.Bytes {
 
 priv fn Hub.read_requests(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     if hub.links[slot].rx.len() == 0 { return }
-    let request = match move hub.links[slot].next_request(hub.options.max_body) {
+    let request = match move hub.links[slot].next_request(hub.options.max_body, hub.options.reports_large) {
         .More => {
             if hub.links[slot].scan == 0 { hub.set_deadline(slot, hub.options.request_ms) }
             return
@@ -375,6 +406,8 @@ priv fn Hub.read_requests(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.
             return
         },
         .Whole { head, body_at, end } => Request { bytes: hub.links[slot].take(end), head, body_at },
+        // Nothing after it can be read, so the connection ends with the answer.
+        .Large { head, body_at } => Request { bytes: hub.links[slot].take(body_at), head: http.RequestHead { keep_alive: false, ..head }, body_at, too_large: true },
         .Unpacked { request, end } => {
             hub.links[slot].rx.consume(end)
             request
@@ -382,6 +415,7 @@ priv fn Hub.read_requests(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.
     }
     hub.links[slot].scan = 0
     hub.links[slot].continued = false
+    hub.links[slot].skipped = 0
     let head_only = request.head.method is .Head
     hub.links[slot].mode = .Answering { keep_alive: request.head.keep_alive, head_only }
     hub.timers.set(slot * 3, .None)

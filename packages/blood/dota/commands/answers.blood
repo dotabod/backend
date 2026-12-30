@@ -1,0 +1,128 @@
+/// Answers that need nothing but the latest packet, the roster and the settings.
+namespace dota.commands
+
+priv const TRANSLATIONS_URL: str = "crowdin.com/project/dotabod"
+
+/// `None` for commands that need more than this.
+pub fn Ask.answer_from_packet(ask: Ask, action: Action) -> Option<str> {
+    let text = try {
+        match action {
+            .Aghs => ask.skill(.Scepter)?,
+            .Apm => ask.actions_per_minute()?,
+            .Commands => ask.t("commandsPage", [("channel", ask.streamer.name.clone()), ("url", "dotabod.com/${ask.streamer.name}")]),
+            .D2pt => ask.build()?,
+            .Delay => ask.delay(),
+            .Dotabod => ask.t("dotabod", [("author", "@techleed "), ("url", "dotabod.com")]),
+            .Friends => ask.friends(),
+            .Gpm => ask.gold_per_minute()?,
+            .Innate => ask.skill(.Innate)?,
+            .Locale => ask.translators(),
+            .Match => ask.describe_match(),
+            .Ping => ask.t("ping", [("emote", "EZ Clap")]),
+            .Shard => ask.skill(.Shard)?,
+            .Steam => if ask.streamer.steam_id is .Some(id) { "steamid.xyz/$id" } else { ask.no_steam_account() },
+            .Winprobability => if ask.match_id() is .Some(_) { ask.t("matchDataValveDisabled", [("emote", "PoroSad")]) } else { ask.game_not_found() },
+            .Xpm => ask.experience_per_minute()?,
+            _ => return .None,
+        }
+    } catch { Answer { text: early } => early }
+    .Some(text)
+}
+
+priv fn Ask.skill(ask: Ask, kind: dota.SkillKind) -> str fails { Answer } {
+    if !ask.has_hero() { return ask.not_playing() }
+    let found = ask.find_player()?
+    let .Some(hero) = dota.hero_by_id(found.hero_id ?? 0) else { return ask.game_not_found() }
+    let .Some(skill) = dota.hero_skill(hero.key, kind) else { return ask.missing_match_data() }
+    let name = found.hero_name()
+    let text = if skill.title.len() > 0 {
+        let key = match kind { .Innate => "innate", .Scepter => "aghs", .Shard => "shard" }
+        ask.t(key, [("description", skill.description.clone()), ("heroName", name), ("title", skill.title.clone())])
+    } else {
+        match kind {
+            .Innate => return ask.missing_match_data(),
+            .Scepter => ask.t("noAghs", [("heroName", name)]),
+            .Shard => ask.t("noShard", [("heroName", name)]),
+        }
+    }
+    dota.with_hero_link(text, hero.id)
+}
+
+priv struct Statistic { value: Option<std.json.Value>, hero: str }
+
+/// The number Dota sent about the player, or else about the streamer, and whose it is.
+priv fn Ask.statistic(ask: Ask, found: Found, key: str) -> Statistic {
+    if ask.sent(found, "player", key) is .Some(value) { return Statistic { value: .Some(value), hero: found.hero_name() } }
+    Statistic { value: ask.reading.value(["player", key.clone()]), hero: dota.name_or_color(ask.reading.hero_id() ?? 0, .None) ?? "" }
+}
+
+priv fn Ask.experience_per_minute(ask: Ask) -> str fails { Answer } {
+    let own = ask.statistic(ask.find_player()?, "xpm")
+    ask.t_with("xpm", [("heroName", common.json.string(own.hero)), ("num", own.value ?? common.json.number(0))])
+}
+
+priv fn Ask.gold_per_minute(ask: Ask) -> str fails { Answer } {
+    let found = ask.find_player()?
+    let own = ask.statistic(found, "gpm")
+    let hero = common.json.string(own.hero)
+    let number = own.value ?? common.json.number(0)
+    if number.as_f64() == .Some(0.0) { return ask.t_with("gpm_zero", [("heroName", hero), ("num", common.json.number(0))]) }
+    ask.t_with("gpm_other", [
+        ("creepKills", ask.statistic(found, "gold_from_creep_kills").value ?? common.json.number(0)),
+        ("heroKills", ask.statistic(found, "gold_from_hero_kills").value ?? common.json.number(0)),
+        ("heroName", hero), ("num", number),
+    ])
+}
+
+priv fn Ask.actions_per_minute(ask: Ask) -> str fails { Answer } {
+    let own = ask.statistic(ask.find_in_match()?, "commands_issued")
+    let issued = if own.value is .Some(value) { value.as_f64() ?? 0.0 } else { 0.0 }
+    let minutes = (ask.reading.number(["map", "game_time"]) ?? 1.0) / 60.0
+    let rate = if issued == 0.0 { 0.0 } else { (issued / minutes + 0.5).floor() }
+    ask.t_with("apm", [("count", dota.to_number(rate)), ("emote", common.json.string("Chatting")), ("heroName", common.json.string(own.hero))])
+}
+
+priv fn Ask.build(ask: Ask) -> str fails { Answer } {
+    let hero = ask.find_player()?.hero_name()
+    ask.t("dota2pt", [("heroName", hero.clone()), ("url", "dota2protracker.com/hero/${hero.replace(" ", "%20").replace("'", "%27")}")])
+}
+
+priv fn Ask.delay(ask: Ask) -> str {
+    let seconds = (ask.streamer.settings.get("streamDelay", ask.streamer.subscription).as_f64() ?? 0.0) / 1000.0
+    if seconds <= 0.0 { ask.t("streamDelayNone", []) } else { ask.t_with("streamDelay", [("seconds", dota.to_number(seconds))]) }
+}
+
+priv fn Ask.describe_match(ask: Ask) -> str {
+    if ask.roster_match_id() is .Some(id) { return ask.t("matchId", [("matchId", id)]) }
+    ask.t(if ask.is_custom_game() { "customGameNoMatchId" } else { "currentMatchIdNotFound" }, [])
+}
+
+priv fn Ask.friends(ask: Ask) -> str {
+    if ask.reading.filled(["hero", "name"]) is .None { return ask.t("noHero", []) }
+    let id = ask.match_id() ?? return ask.not_playing()
+    if ask.is_playing() { ask.t("matchId", [("matchId", id)]) } else { ask.not_playing() }
+}
+
+priv fn Ask.translators(ask: Ask) -> str {
+    let names: Vec<str> = match ask.streamer.locale {
+        "en" => ["@techleed"],
+        "ru-RU" => ["MorTal", "nikkkolai", "azverin7"],
+        "it-IT" => ["OmniXen", "@helle_xxx"],
+        "pt-PT" => ["BDN", "chefinhu"],
+        "pt-BR" => ["KenjiMomose", "! Eldo"],
+        "es-ES" => ["@SirShirou"],
+        "hu-HU" => ["@slinkyone", "ggeeli"],
+        "cs-CZ" => ["matt100893", "Poody"],
+        "uk-UA" => ["@dankYbat"],
+        "fa-IR" => ["@RSaber"],
+        "tr-TR" => ["Bedirhan"],
+        "de-DE" => ["Ostfreeze"],
+        "sv-SE" | "fi-FI" => ["@poecco"],
+        "pl-PL" => ["PoliG^", "@ProximusPL"],
+        _ => [],
+    }
+    let options: Vec<(str, std.json.Value)> = [("count", common.json.number(names.len()))]
+    if names.len() > 0 { options.push(("translators", common.json.string(std.text.join(names, " · ")))) }
+    options.push(("url", common.json.string(TRANSLATIONS_URL)))
+    ask.t_with("translated.by", options)
+}

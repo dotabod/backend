@@ -1,0 +1,88 @@
+/// The background jobs of the shared parts.
+namespace dota
+
+pub enum BaseJob {
+    /// Keeps a blocked user in Redis, or removes them.
+    StoreBlock { key: str, blocked: bool },
+    WriteFirstSignal { row: std.json.Value },
+    WriteSignals,
+    /// Lookups that a connection waits for.
+    FindForPacket { conn: common.web.Conn, token: str, json: str },
+    FindForResubscribe { conn: common.web.Conn, token: str },
+    Tooltips { conn: common.web.Conn, twitch_id: str },
+    FindMember { socket: common.sockets.Socket, who: Who },
+    AnswerRecord { socket: common.sockets.Socket, ack: u64, token: str, request: std.json.Value, may_preview: bool },
+    /// An overlay just connected.
+    GreetOverlay { token: str },
+    /// The Steam service stored a complete roster.
+    RosterStored { token: str, match_id: str },
+    Changed { change: common.realtime.Change },
+}
+
+pub fn run_base_job(app: App, move job: BaseJob) needs { dota.Work } {
+    match move job {
+        .StoreBlock { key, blocked } => app.store_block(key, blocked),
+        .WriteFirstSignal { row } => app.write_first_signal(row),
+        .WriteSignals => app.write_signals(),
+        .FindForPacket { conn, token, json } => app.find_for_packet(conn, token, move json),
+        .FindForResubscribe { conn, token } => app.find_for_resubscribe(conn, token),
+        .Tooltips { conn, twitch_id } => app.answer_tooltips(conn, twitch_id),
+        .FindMember { socket, who } => app.overlays.push(.Joined { socket, token: app.find(who) }),
+        .AnswerRecord { socket, ack, token, request, may_preview } => app.answer_record(socket, ack, token, request, may_preview),
+        .GreetOverlay { token } => app.overlay_connected(token),
+        .RosterStored { token, match_id } => app.roster_stored(token, match_id),
+        .Changed { change } => app.on_change(change),
+    }
+}
+
+/// The answer to a packet.
+@derive(Copy, Eq, Show)
+pub enum PacketReply { Ok, Offline, Invalid, Missing, Pending }
+
+priv fn App.find_for_resubscribe(app: App, conn: common.web.Conn, token: str) needs { dota.Work } {
+    let account = app.database.first("accounts", [("select", "providerAccountId"), ("userId", "eq.$token")]) ?? .None
+    let twitch_id = if account is .Some(row) { common.json.text(row, "providerAccountId") } else { "" }
+    if twitch_id.len() == 0 { return app.overlays.push(.Http { conn, reply: unknown_user() }) }
+    app.overlays.push(.Resubscribe { conn, token: token.clone(), twitch_id })
+}
+
+/// What the Twitch extension shows during a match.
+priv fn App.answer_tooltips(app: App, conn: common.web.Conn, twitch_id: str) needs { dota.Work } {
+    let reply = try { json_reply(200, app.tooltips(twitch_id)?) } catch {
+        error => {
+            common.log.error("[GSI] Tooltips failed", common.json.object([("error", "$error".json())]))
+            server_error()
+        },
+    }
+    app.overlays.push(.Http { conn, reply })
+}
+
+priv fn App.tooltips(app: App, twitch_id: str) -> str needs { dota.Work } fails { common.mongo.Error } {
+    let nothing = "{\"status\":\"ok\"}"
+    let token = app.find(.TwitchId { id: twitch_id.clone() }) ?? return nothing
+    let view = app.view(token) ?? return nothing
+    if !view.online || !app.is_fresh(view) { return nothing }
+    let roster = app.roster(view)?
+    let heroes: Vec<std.json.Value> = []
+    for player in roster.players { heroes.push(if player.hero_id is .Some(id) { id.to_u64().json() } else { .Null }) }
+    tooltips_json(view.read(), heroes).encode()
+}
+
+/// Leaves out what the packet does not have, like `JSON.stringify`.
+priv fn tooltips_json(reading: Reading, heroes: [std.json.Value]) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("abilities", names_in(reading, "abilities", "ability", 20))]
+    if reading.value(["hero", "id"]) is .Some(hero) { out.push(("hero", hero)) }
+    out.push(("heroes", common.json.list(heroes)))
+    out.push(("items", names_in(reading, "items", "slot", 9)))
+    if reading.text(["items", "neutral0", "name"]) is .Some(neutral) { out.push(("neutral", neutral.json())) }
+    common.json.object(out)
+}
+
+priv fn names_in(reading: Reading, group: str, slot: str, count: u64) -> std.json.Value {
+    let names: Vec<std.json.Value> = []
+    for at in 0..count {
+        let key = "$slot$at"
+        if reading.has([group.clone(), key.clone()]) { names.push(reading.value([group.clone(), key, "name"]) ?? .Null) }
+    }
+    common.json.list(names)
+}

@@ -1,0 +1,42 @@
+namespace dota
+
+priv fn subscribed() -> Streamer {
+    Streamer { subscription: .Some(Subscription { id: "s1", is_gift: false, status: "ACTIVE", tier: "PRO" }) }
+}
+
+test "stays silent when disabled or muted" {
+    let streamer = subscribed()
+    assert streamer.may_say(.None)
+    streamer.settings.set("chatter", common.json.boolean(false))
+    assert !streamer.may_say(.None)
+    streamer.settings.set("chatter", common.json.boolean(true))
+    streamer.settings.set("commandDisable", common.json.boolean(true))
+    assert !streamer.may_say(.None)
+}
+
+test "checks the message kind" {
+    let streamer = subscribed()
+    assert streamer.may_say(.Setting { name: "tellChatBets" }) && streamer.may_say(.Chatter { name: "roshPickup" })
+    streamer.subscription = .None
+    assert !streamer.may_say(.Setting { name: "tellChatBets" }) && !streamer.may_say(.Chatter { name: "roshPickup" })
+    assert streamer.may_say(.Chatter { name: "tip" })
+}
+
+test "adds the stream delay to the global one" {
+    let streamer = subscribed()
+    assert streamer.chat_delay_ms(false) == 7000
+    streamer.settings.set("streamDelay", common.json.number(5000))
+    assert streamer.chat_delay_ms(false) == 12_000 && streamer.chat_delay_ms(true) == 5000
+}
+
+priv fn rated(mmr: f64, account_mmr: f64, rank: Option<u64>) -> Streamer {
+    Streamer { mmr, steam_id: .Some(1), accounts: [SteamAccount { steam_id: 1, mmr: account_mmr, leaderboard_rank: rank, has_name: true }] }
+}
+
+test "recognises high MMR by rating or leaderboard" {
+    assert !rated(8500.0, 8499.0, .Some(0)).is_high_mmr()
+    assert rated(8501.0, 0.0, .None).is_high_mmr() && rated(0.0, 8500.0, .None).is_high_mmr() && rated(0.0, 0.0, .Some(4000)).is_high_mmr()
+    let other = rated(0.0, 9000.0, .Some(1))
+    other.steam_id = .Some(2)
+    assert !other.is_high_mmr()
+}

@@ -81,7 +81,7 @@ priv fn Session.recover(mut session: Session, app: App, move end: End) needs { s
             session.disconnected(app)?
             // Only works with a terminal attached. Otherwise this waits until the watchdog gives up, which
             // spaces out the logons.
-            while session.guard_code.len() == 0 { session.idle(app, TICK_NS)? }
+            while session.guard_code.len() == 0 { session.idle(app, SECOND_NS)? }
         },
         .Refused { result, message } => {
             common.log.info("[STEAM] steam error", common.json.object([("eresult", result.to_i64().json()), ("message", message.json())]))
@@ -142,14 +142,14 @@ pub fn Session.skip_commands(mut session: Session, app: App) fails { End } {
     }
 }
 
-/// Waits without a connection. A guard code ends the wait.
+/// Waits without a connection.
 pub fn Session.idle(mut session: Session, app: App, ns: u64) needs { steam.Work } fails { End } {
     let until = std.sys.Clock.now() + ns
     while true {
         let _ = session.tick(app)?
         session.skip_commands(app)?
         let now = std.sys.Clock.now()
-        if now >= until || session.guard_code.len() > 0 { return }
+        if now >= until { return }
         let _ = std.sys.Poll.wait(mut session.poller, mut session.ready, .Some(std.num.min(until, session.tick_at) - now)) ?? 0
     }
 }
@@ -222,6 +222,9 @@ pub fn Session.wait_on(mut session: Session, app: App, mut connection: Connectio
     }
 }
 
+/// Someone who waits for the answer to a job. Several can wait for the same one.
+priv linear struct Question { job: u64, body: Vec<u8>, asked: Asked }
+
 priv struct Coordinator {
     ready: bool = false,
     /// The first hello after a launch, and the ones that repeat. Set until it answers.
@@ -229,19 +232,21 @@ priv struct Coordinator {
     next_hello: Option<u64> = .None,
     hellos: u64 = 0,
     last_job: u64 = 0,
-    jobs: Vec<(u64, Asked)>,
+    jobs: Vec<Question>,
     lookups: Vec<Lookup>,
     /// The job that renews the token.
     renewal: Option<u64> = .None,
 }
 
-priv fn Coordinator.new() -> Coordinator { Coordinator { jobs: Vec.new_linear<(u64, Asked)>(), lookups: Vec.new_linear<Lookup>() } }
+priv fn Coordinator.new() -> Coordinator { Coordinator { jobs: Vec.new_linear<Question>(), lookups: Vec.new_linear<Lookup>() } }
 
 priv fn Coordinator.drop(move coordinator: Coordinator) {
     let Coordinator { jobs, lookups, .. } = move coordinator
-    Vec.drain_with<(u64, Asked)>(move jobs) { move entry => let (_, asked) = move entry; asked.drop() }
+    Vec.drain_with<Question>(move jobs) { move question => question.drop() }
     Vec.drain_with<Lookup>(move lookups) { move lookup => lookup.drop() }
 }
+
+priv fn Question.drop(move question: Question) { let Question { asked, .. } = move question; asked.drop() }
 
 /// Runs a connection that is logged on. Only returns by failing.
 priv fn Session.serve(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator, heartbeat_ns: u64) needs { steam.Work } fails { End } {
@@ -314,10 +319,13 @@ priv fn Session.on_command(mut session: Session, mut connection: Connection, mut
             if move asked is .Some(waiting) {
                 // Without a session the answer is dropped, which the caller notices.
                 if !gc.ready { waiting.drop(); return }
-                gc.last_job += 1
-                job = gc.last_job
-                gc.settle_jobs(.None, [], now)
-                gc.jobs.push_linear((job, move waiting))
+                let _ = gc.settle_jobs(NO_JOB, [], now)
+                let running: Option<u64> = if kind == GC_GET_PROFILE_CARD { gc.job_for(body) } else { .None }
+                if running is .None { gc.last_job += 1 }
+                job = running ?? gc.last_job
+                gc.jobs.push_linear(Question { job, body: if kind == GC_GET_PROFILE_CARD { body.clone() } else { [] }, asked: move waiting })
+                // Players of the same match are asked for by several streamers at once.
+                if running is .Some(_) { return }
             }
             if gc.ready { session.send_to_gc(mut connection, kind, job, body) }
         },
@@ -336,21 +344,27 @@ priv fn Session.on_command(mut session: Session, mut connection: Connection, mut
     }
 }
 
-/// Answers the job `done` with `body`, and forgets jobs whose callers have given up. Returns whether
+/// The job that asks for the same card already.
+priv fn Coordinator.job_for(gc: Coordinator, body: [u8]) -> Option<u64> {
+    let questions = gc.jobs.view_linear()
+    for at in 0..questions.len() { if std.bytes.eq(questions[at].body, body) { return .Some(questions[at].job) } }
+    .None
+}
+
+/// Answers the job `done` with `body`, and forgets questions whose askers have given up. Returns whether
 /// someone waited for `done`.
-priv fn Coordinator.settle_jobs(mut gc: Coordinator, done: Option<u64>, body: [u8], now: u64) -> bool {
+priv fn Coordinator.settle_jobs(mut gc: Coordinator, done: u64, body: [u8], now: u64) -> bool {
     let found = false
-    let before = std.mem.replace<Vec<(u64, Asked)>>(mut gc.jobs, Vec.new_linear<(u64, Asked)>())
-    Vec.drain_with<(u64, Asked)>(move before) { move entry =>
-        let (job, asked) = move entry
-        if done == .Some(job) {
+    let before = std.mem.replace<Vec<Question>>(mut gc.jobs, Vec.new_linear<Question>())
+    Vec.drain_with<Question>(move before) { move question =>
+        if question.job == done {
             found = true
-            let _ = asked.sink.try_send(body.to_vec())
-            asked.drop()
-        } else if asked.until <= now {
-            asked.drop()
+            let _ = question.asked.sink.try_send(body.to_vec())
+            question.drop()
+        } else if question.asked.until <= now {
+            question.drop()
         } else {
-            gc.jobs.push_linear((job, move asked))
+            gc.jobs.push_linear(move question)
         }
     }
     found
@@ -397,7 +411,7 @@ priv fn Session.on_packet(mut session: Session, app: App, mut connection: Connec
 /// Handles a message of the coordinator.
 priv fn Session.on_gc(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator, move packet: Packet) needs { steam.Work } fails { End } {
     let job = packet.header.target_job ?? NO_JOB
-    if job != NO_JOB && gc.settle_jobs(.Some(job), packet.body, std.sys.Clock.now()) { return }
+    if job != NO_JOB && gc.settle_jobs(job, packet.body, std.sys.Clock.now()) { return }
     let has_session = match packet.kind {
         GC_WELCOME => true,
         // Zero means that there is a session.

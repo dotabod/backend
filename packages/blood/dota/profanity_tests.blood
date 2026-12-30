@@ -1,0 +1,56 @@
+namespace dota
+
+/// The lists of a file, where each one starts after a line such as `=== name`.
+fn shared_lists(file: str) -> Map<str, Vec<str>> needs { std.sys.Fs } {
+    let lists: Map<str, Vec<str>> = Map.new()
+    for part in "\n${std.sys.Fs.read_text("../dota-rs/data/$file") ?? ""}".split("\n=== ") {
+        let lines = part.split("\n")
+        let end = lines.len()
+        while end > 1 && lines[end - 1].len() == 0 { end -= 1 }
+        lists.insert(lines[0].clone(), lines.slice(1, end))
+    }
+    lists
+}
+
+test "has the word lists of the shared file" {
+    let lists = provide { std.sys.Host } { shared_lists("profanity.txt") }
+    let own: Vec<(str, Vec<str>)> = [
+        ("whole", BAD_WHOLE.to_vec()), ("whole-patterns", BAD_WHOLE_PATTERNS.to_vec()), ("original", BAD_ORIGINAL.to_vec()),
+        ("underscore", BAD_UNDERSCORE.to_vec()), ("short", BAD_SHORT.to_vec()), ("anywhere", BAD_ANYWHERE.to_vec()), ("tokens", BAD_TOKENS.to_vec()),
+        ("russian", BAD_RUSSIAN.to_vec()), ("russian-letters", BAD_RUSSIAN_LETTERS.to_vec()), ("stripped", BAD_STRIPPED.to_vec()),
+        ("slurs", BAD_SLURS.to_vec()), ("safe", BAD_SAFE.to_vec()), ("evasion", BAD_EVASION.to_vec()), ("hateful", BAD_HATEFUL.to_vec()),
+        ("age", BAD_AGE.to_vec()), ("underage", BAD_UNDERAGE.to_vec()), ("normalize", BAD_NORMALIZE.to_vec()),
+        ("obscenity-characters", BAD_OBSCENITY_CHARACTERS.to_vec()), ("obscenity-patterns", BAD_OBSCENITY_PATTERNS.to_vec()), ("obscenity-allowed", BAD_OBSCENITY_ALLOWED.to_vec()),
+    ]
+    // The part before the first list is empty.
+    assert lists.len() == own.len() + 1
+    for (name, words) in own { assert (lists.get(name)?) == words }
+}
+
+test "finds words and the words a text starts with" {
+    let list = ["a", "ab", "abcd", "b", "дa"]
+    assert words_at_start(list, "abcde") == [4, 2, 1] && words_at_start(list, "abd") == [2, 1] && words_at_start(list, "дaa") == [3]
+    assert words_at_start(list, "c").len() == 0 && words_at_start(list, "").len() == 0
+    for word in list { assert has_word(list, word) }
+    for word in ["", "abc", "0", "я"] { assert !has_word(list, word) }
+    let pairs = ["key\tvalue", "keys\tmore"]
+    assert (word_after(pairs, "key\t") ?? "") == "value" && (word_after(pairs, "keys\t") ?? "") == "more" && word_after(pairs, "ke\t") is .None
+}
+
+test "lowers text like JavaScript" {
+    assert js_lower("ÄBC İ") == "äbc i\u{307}" && js_lower("ΟΔΟΣ ΣΑΣ, Σ") == "οδος σας, σ"
+}
+
+test "asks OpenAI only about text that passed the lists" {
+    provide { std.sys.Clock.Live, std.sys.Stdio.Null, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/moderations", 200, r#"{"results":[{"flagged":true}]}"#)
+        let moderator = Moderator.new(ModeratorConfig { key: "key", url: "http://openai/v1" })?
+        assert moderator.moderate("gg") == "gg" && moderator.moderate("what a fuck") == REDACTED && moderator.moderate("") == ""
+        assert http.ClientStubCtrl.requests().len() == 0
+        assert moderator.moderate("an ordinary sentence") == REDACTED
+        assert http.ClientStubCtrl.requests().len() == 1
+        let offline = Moderator.new(ModeratorConfig { key: "", url: "" })?
+        assert offline.moderate("an ordinary sentence") == "an ordinary sentence"
+        assert http.ClientStubCtrl.requests().len() == 1
+    }
+}

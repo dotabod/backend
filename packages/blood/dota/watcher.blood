@@ -1,0 +1,303 @@
+/// Applies live database changes to the streamers in memory. Port of `watcher.ts`.
+namespace dota
+
+/// Deleted subscriptions need `REPLICA IDENTITY FULL` on their table to arrive complete.
+priv const LISTEN: [(str, str); 10] = [
+    ("DELETE", "users"), ("INSERT", "subscriptions"), ("UPDATE", "subscriptions"), ("DELETE", "subscriptions"),
+    ("UPDATE", "accounts"), ("UPDATE", "users"), ("INSERT", "gift_subscriptions"), ("*", "settings"),
+    ("INSERT", "win_loss_adjustments"), ("*", "steam_accounts"),
+]
+priv const RECONNECT_MS: u64 = 1_000
+priv const RECONNECT_AT_MOST_MS: u64 = 10_000
+/// The database can report one change twice.
+priv const TOGGLE_NS: u64 = 5_000_000_000
+
+/// Listens until the process stops.
+pub fn watch(app: App) needs { dota.Work, http.HostLookup } {
+    let name = if app.config.environment == "production" { "dota" } else { "dev-dota" }
+    let changes = common.realtime.Realtime.new(app.config.database_url, app.config.database_secret, name, LISTEN, RECONNECT_MS)
+    changes.retry_at_most_ms = RECONNECT_AT_MOST_MS
+    changes.run { move event =>
+        match move event {
+            .Starting => (),
+            .Joined => common.log.info("[SUPABASE] Subscription status on dota:", common.json.object([("status", "SUBSCRIBED".json())])),
+            .Lost { reason } => common.log.info("[SUPABASE] Subscription status on dota:", common.json.object([("err", reason.json()), ("status", "CHANNEL_ERROR".json())])),
+            // Side by side, so that a slow answer for one user does not hold up a ban.
+            .Changed { change } => app.start(.Base { job: .Changed { change } }),
+        }
+        true
+    }
+}
+
+pub fn App.on_change(app: App, change: common.realtime.Change) needs { dota.Work } {
+    let new = change.new
+    let old = change.old
+    match change.table {
+        "users" => if change.kind is .Delete { app.user_deleted(common.json.text(old, "id")) } else { app.user_updated(new, old) },
+        "subscriptions" => match change.kind {
+            .Insert => {
+                let subscription = read_subscription(new)
+                if subscription.is_active() { app.set_subscription(common.json.text(new, "userId"), .Some(subscription)) }
+            },
+            .Update => {
+                let subscription = read_subscription(new)
+                let token = common.json.text(new, "userId")
+                if subscription.is_active() { app.set_subscription(token, .Some(subscription)) } else { app.subscription_ended(token, subscription.id) }
+            },
+            .Delete => app.subscription_ended(common.json.text(old, "userId"), common.json.text(old, "id")),
+        },
+        "accounts" => app.account_updated(new, old),
+        "gift_subscriptions" => app.gift_received(new),
+        "settings" => if !(change.kind is .Delete) { app.setting_changed(new) },
+        "win_loss_adjustments" => app.send_record(common.json.text(new, "user_id"), true),
+        "steam_accounts" => app.steam_account_changed(change.kind, new, old),
+        _ => (),
+    }
+}
+
+/// `None` if the streamer is not in memory.
+priv fn App.twitch_id_of(app: App, token: str) -> Option<str> {
+    if app.view(token) is .Some(view) { .Some(view.streamer.twitch_id.clone()) } else { .None }
+}
+
+priv fn App.user_deleted(app: App, token: str) needs { dota.Work } {
+    common.log.info("Removing user", common.json.object([("old", common.json.object([("id", token.json())]))]))
+    let view = app.view(token) ?? return
+    common.log.info("[WATCHER USER] Deleting user", common.json.object([("name", view.streamer.name.json())]))
+    app.forget(token)
+    // They may sign up again.
+    app.unblock(token)
+    app.unblock(view.streamer.twitch_id)
+}
+
+priv fn App.user_updated(app: App, new: std.json.Value, old: std.json.Value) needs { dota.Work } {
+    let token = common.json.text(new, "id")
+    let is_banned = common.json.text(new, "banned_at").len() > 0
+    let was_banned = common.json.text(old, "banned_at").len() > 0
+    if is_banned && !was_banned {
+        let twitch_id = app.twitch_id_of(token)
+        if twitch_id is .Some(_) {
+            common.log.info("[WATCHER USER] Banning user", common.json.object([("name", common.json.text(new, "name").json())]))
+            app.forget(token)
+        }
+        app.block(token)
+        return app.block(twitch_id ?? "")
+    }
+    if was_banned && !is_banned {
+        app.unblock(token)
+        app.unblock(app.twitch_id_of(token) ?? "")
+        return common.log.info("[WATCHER USER] Unbanning user", common.json.object([("userId", token.json())]))
+    }
+    let name = common.json.text(new, "name")
+    let online = common.json.is_true(new, "stream_online")
+    let now = std.sys.Clock.now()
+    let is_loaded = app.edit(token) { mut channel =>
+        channel.streamer.name = name.clone()
+        channel.streamer.locale = common.json.text(new, "locale")
+        channel.streamer.beta_tester = common.json.is_true(new, "beta_tester")
+        channel.streamer.stream_started = common.time.parse(common.json.text(new, "stream_start_date"))
+        channel.set_online(online, now)
+    }
+    if !is_loaded { return }
+    if online != common.json.is_true(old, "stream_online") {
+        app.overlay(token, "refresh-settings", ["mutate".json()])
+        if !online { return }
+        app.deliver_scheduled(token, name)
+        app.send_record(token, false)
+    }
+    let mmr = number_of(new, "mmr") ?? 0.0
+    // Zero means unknown. The account they play on may have another rating in memory.
+    if mmr == 0.0 || number_of(old, "mmr") == .Some(mmr) { return }
+    let is_new = false
+    let _ = app.edit(token) { mut channel =>
+        is_new = channel.streamer.mmr != mmr
+        channel.streamer.mmr = mmr
+    }
+    if !is_new || !online { return }
+    common.log.info("[WATCHER MMR] Sending mmr to socket", common.json.object([("mmr", to_number(mmr)), ("name", name.json())]))
+    app.send_medal(token)
+}
+
+priv fn App.set_subscription(app: App, token: str, subscription: Option<Subscription>) {
+    let _ = app.edit(token) { mut channel => channel.streamer.subscription = subscription.clone() }
+}
+
+/// Falls back to another active subscription if the ended one was in use.
+priv fn App.subscription_ended(app: App, token: str, id: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let is_used = if view.streamer.subscription is .Some(current) { current.id == id } else { false }
+    if id.len() == 0 || !is_used { return }
+    let query = [
+        ("select", "id,isGift,status,tier"), ("userId", "eq.$token"), ("id", "neq.$id"), ("isGift", "neq.true"),
+        ("status", "in.(ACTIVE,TRIALING)"), ("order", "transactionType.desc"), ("limit", "1"),
+    ]
+    let other = app.database.first("subscriptions", query) ?? .None
+    app.set_subscription(token, if other is .Some(row) { .Some(read_subscription(row)) } else { .None })
+}
+
+priv fn differs(new: std.json.Value, old: std.json.Value, key: str) -> bool { (new.get(key) ?? .Null) != (old.get(key) ?? .Null) }
+
+priv fn is_false(row: std.json.Value, key: str) -> bool { if row.get_view(key) is .Some(value) { value.as_bool() == .Some(false) } else { false } }
+
+priv fn App.account_updated(app: App, new: std.json.Value, old: std.json.Value) needs { dota.Work } {
+    let token = common.json.text(new, "userId")
+    let twitch_id = common.json.text(new, "providerAccountId")
+    let is_loaded = app.view(token) is .Some(_)
+    if common.json.is_true(new, "requires_refresh") && is_false(old, "requires_refresh") {
+        if is_loaded { app.forget(token) }
+        app.block(token)
+        return app.block(twitch_id)
+    }
+    let signed_in = is_false(new, "requires_refresh") && common.json.is_true(old, "requires_refresh")
+    if is_loaded && (signed_in || differs(new, old, "scope") || differs(new, old, "access_token")) {
+        let can_chat = may_chat(common.json.text(new, "scope"))
+        let _ = app.edit(token) { mut channel => channel.streamer.can_chat = can_chat }
+        if (try app.twitch.reload(twitch_id)) is .Err(error) {
+            common.log.error("[TWITCHAPI] Error updating twurple token", common.json.object([("error", "$error".json()), ("twitchId", twitch_id.json())]))
+        }
+    }
+    if !signed_in { return }
+    app.unblock(token)
+    app.unblock(twitch_id)
+    common.log.info("[WATCHER ACCOUNT] Refreshing account", common.json.object([("twitchId", twitch_id.json())]))
+    app.forget(token)
+}
+
+/// As JavaScript decides it. Older rows hold more than `true` and `false`.
+priv fn is_truthy(value: std.json.Value) -> bool {
+    match value {
+        .Null => false,
+        .Bool { value: flag } => flag,
+        .Number { .. } => (value.as_f64() ?? 1.0) != 0.0,
+        .Str { value: text } => text.len() > 0,
+        .List { .. } | .Object { .. } => true,
+    }
+}
+
+priv fn App.setting_changed(app: App, new: std.json.Value) needs { dota.Work } {
+    let token = common.json.text(new, "userId")
+    let key = common.json.text(new, "key")
+    if token.len() == 0 || key.len() == 0 || SIGNAL_KEYS.to_vec().contains(key) { return }
+    let value = new.get("value") ?? .Null
+    let is_loaded = app.view(token) is .Some(_)
+    if key == "commandDisable" {
+        // Has twitch-chat look again whether the bot may write.
+        if value.as_bool() == .Some(false) { app.chat.emit("clear-disable-cache", [common.json.object([("userId", token.json())])]) }
+        // After a restart a streamer who switched the bot off is not loaded.
+        app.toggle(token, is_truthy(value))
+    }
+    if !is_loaded { return }
+    let _ = app.edit(token) { mut channel => channel.streamer.settings.set(key, value) }
+    if key == "wlStatsDays" || key == "wlStatsStartDate" { app.send_record(token, false) }
+    // Also while offline, because they may be testing their overlay.
+    app.overlay(token, "refresh-settings", [key.json()])
+}
+
+/// When the bot was last turned on or off for a user, and which of the two.
+@derive(Copy)
+pub struct Toggled { at: u64, disabled: bool }
+
+/// Turns the bot off or on and says so. Loads the streamer if needed.
+priv fn App.toggle(app: App, token: str, disabled: bool) needs { dota.Work } {
+    let own = app.find(.Token { token: token.clone() }) ?? return
+    let view = app.view(own) ?? return
+    let about = common.json.object([("channel", view.streamer.name.json()), ("token", token.json())])
+    let now = std.sys.Clock.now()
+    let is_repeated = app.toggled.with { mut toggled =>
+        toggled.retain { _, last => now - std.num.min(now, last.at) < TOGGLE_NS }
+        let same = if toggled.lookup_str(token) is .Some(last) { last.disabled == disabled } else { false }
+        if !same { toggled.insert(token.clone(), Toggled { at: now, disabled }) }
+        same
+    }
+    if is_repeated { return common.log.info("[TOGGLE] Skipping duplicate toggle message", about) }
+    if disabled { common.log.info("[GSI] Disabling client", about) } else {
+        common.log.info("[GSI] Enabling client", about)
+        app.events.emit("enable", [view.streamer.twitch_id.json()])
+    }
+    let _ = app.edit(token) { mut channel => channel.disabled = disabled }
+    app.send_always(view.streamer, app.t(view.streamer, "toggle", common.json.object([("context", (if disabled { "disabled" } else { "enabled" }).json())])))
+}
+
+/// The users who may use an account that belongs to another one.
+priv fn sharing(row: std.json.Value) -> Vec<str> {
+    [id.as_str() ?? "" for id in common.json.items(row.get("connectedUserIds") ?? .Null)]
+}
+
+priv fn App.steam_account_changed(app: App, kind: common.realtime.Kind, new: std.json.Value, old: std.json.Value) needs { dota.Work } {
+    let owner = common.json.text(new, "userId")
+    let old_owner = common.json.text(old, "userId")
+    if kind is .Delete {
+        common.log.info("[WATCHER STEAM] Deleting steam account for", common.json.object([("userId", old_owner.json())]))
+        let affected = sharing(old)
+        affected.push(old_owner)
+        return app.look_up_again(affected)
+    }
+    let account = read_steam_account(new) ?? return
+    if owner.len() == 0 || number_of(new, "mmr") is .None { return }
+    if kind is .Update {
+        let kept = sharing(new)
+        let affected = [user.clone() for user in sharing(old) if !kept.contains(user)]
+        if owner != old_owner { affected.append_move([owner.clone(), old_owner]) }
+        app.look_up_again(affected)
+    }
+    let is_playing = false
+    let _ = app.edit(owner) { mut channel =>
+        let known = channel.streamer.accounts.find_index { one => one.steam_id == account.steam_id }
+        if known is .Some(at) { channel.streamer.accounts[at] = account } else { channel.streamer.accounts.push(account) }
+        is_playing = channel.streamer.steam_id == .Some(account.steam_id)
+        if is_playing { channel.streamer.mmr = account.mmr }
+        is_playing = is_playing && channel.session.is_online()
+    }
+    if is_playing { app.send_medal(owner) }
+}
+
+/// Has these users looked up again, because who owns a Steam account changed.
+priv fn App.look_up_again(app: App, users: [str]) needs { dota.Work } {
+    for token in users {
+        if token.len() == 0 { continue }
+        let twitch_id = app.twitch_id_of(token)
+        app.forget(token)
+        app.unblock(token)
+        app.unblock(twitch_id ?? "")
+    }
+}
+
+priv fn App.gift_received(app: App, gift: std.json.Value) needs { dota.Work } {
+    let query = [("select", "userId"), ("id", "eq.${common.json.text(gift, "subscriptionId")}"), ("isGift", "eq.true")]
+    let problem: std.json.Value = .Null
+    let row = app.database.first("subscriptions", query) catch { error => { problem = error.json(); .None } }
+    let token = if row is .Some(found) { common.json.text(found, "userId") } else { "" }
+    if token.len() == 0 {
+        let about = common.json.object([("error", problem), ("giftId", gift.get("id") ?? .Null), ("subscriptionId", gift.get("subscriptionId") ?? .Null)])
+        return common.log.error("Error fetching subscription or subscription not found for gift", about)
+    }
+    let view = app.view(token)
+    if view is .Some(seen) && seen.online {
+        let text = app.gift_text(seen.streamer, gift)
+        common.log.info("Sending gift notification: $text", .Null)
+        return app.send(seen.streamer, text)
+    }
+    common.log.info("Gift notification skipped: Client not found or not online", common.json.object([("found", (view is .Some(_)).json()), ("userId", token.json())]))
+}
+
+/// Thanks for a gift, with its length and message if there are any.
+pub fn App.gift_text(app: App, streamer: Streamer, gift: std.json.Value) -> str needs { std.sys.Clock, std.sys.Stdio } {
+    let sender = common.json.text(gift, "senderName")
+    let parts: Vec<str> = [if sender.len() == 0 { app.t(streamer, "giftSubAnonymous", .Null) } else { app.t(streamer, "giftSub", common.json.object([("senderName", sender.json())])) }]
+    let sent = gift.get("giftQuantity") ?? .Null
+    let quantity = if sent.as_str() is .Some(text) { std.num.parse_f64(text.trim()) ?? 0.0 } else { sent.as_f64() ?? 0.0 }
+    let about = common.json.object([("giftId", gift.get("id") ?? .Null), ("giftQuantity", sent.clone())])
+    if quantity > 0.0 {
+        let unit = match common.json.text(gift, "giftType") {
+            "monthly" => "month",
+            "annual" => "year",
+            "lifetime" => { parts.push("(Lifetime)"); "" },
+            "" => { common.log.warn("Gift type missing, cannot determine duration string", about); "" },
+            _ => "",
+        }
+        if unit.len() > 0 { parts.push(if quantity == 1.0 { "(1 $unit)" } else { "(${common.i18n.number_text(quantity)} ${unit}s)" }) }
+    } else if !sent.is_null() { common.log.warn("Gift quantity is invalid or not positive", about) }
+    let message = common.text.trim(common.json.text(gift, "giftMessage"))
+    if message.len() > 0 { parts.push("\"$message\"") }
+    std.text.join(parts, " ")
+}

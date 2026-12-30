@@ -1,0 +1,106 @@
+/// Finds out which Steam account the streamer plays on, and stores new ones. Port of the account half
+/// of `gsi-handler.ts`.
+namespace dota
+
+priv const FIRST_STEAM_ID: u64 = 76_561_197_960_265_728
+/// How long to wait before asking again whether an account still belongs to someone else.
+priv const ASK_OWNER_EVERY_NS: u64 = 30_000_000_000
+
+/// Called for every packet, because the streamer can switch accounts at any time. Also updates
+/// `streamer`. Returns false if the account belongs to another user.
+pub fn App.link_account(app: App, mut streamer: Streamer, reading: Reading) -> bool needs { dota.Work } {
+    let long_id = std.num.parse_u64(reading.text(["player", "steamid"]) ?? "") ?? 0
+    if long_id <= FIRST_STEAM_ID || long_id - FIRST_STEAM_ID > std.u32.MAX.to_u64() { return app.is_unblocked(streamer.token) }
+    let steam_id = (long_id - FIRST_STEAM_ID).to_u32()
+    let now = std.sys.Clock.now()
+    if streamer.account(steam_id) is .Some(account) {
+        let _ = app.edit(streamer.token) { mut channel =>
+            channel.streamer.steam_id = .Some(steam_id)
+            channel.streamer.mmr = account.mmr
+            if channel.game.multi_account is .Some(_) || channel.game.medal_is_due(steam_id, account.mmr, now) { channel.game.medal_wanted = true }
+            channel.game.multi_account = .None
+        }
+        streamer.steam_id = .Some(steam_id)
+        streamer.mmr = account.mmr
+        return true
+    }
+    let may_ask = false
+    let _ = app.edit(streamer.token) { mut channel =>
+        let asked_lately = if channel.game.multi_account is .Some(other) { other.steam_id == steam_id && now - other.checked_at < ASK_OWNER_EVERY_NS } else { false }
+        may_ask = !asked_lately && !channel.game.linking
+        if may_ask { channel.game.linking = true }
+    }
+    if may_ask {
+        if (try app.link_new_account(mut streamer, steam_id, reading.filled(["player", "name"]))) is .Err(error) {
+            common.log.error("Error in updateSteam32Id", common.json.object([("error", error.json()), ("name", streamer.name.json())]))
+        }
+        let _ = app.edit(streamer.token) { mut channel => channel.game.linking = false }
+    }
+    app.is_unblocked(streamer.token)
+}
+
+priv fn App.is_unblocked(app: App, token: str) -> bool {
+    let unblocked = false
+    let _ = app.edit(token) { mut channel => unblocked = channel.game.multi_account is .None }
+    unblocked
+}
+
+priv fn Streamer.account(streamer: Streamer, steam_id: u32) -> Option<SteamAccount> {
+    for account in streamer.accounts { if account.steam_id == steam_id { return .Some(account) } }
+    .None
+}
+
+priv fn App.block_account(app: App, token: str, steam_id: u32) needs { std.sys.Clock } {
+    let blocked = MultiAccount { steam_id, checked_at: std.sys.Clock.now() }
+    let _ = app.edit(token) { mut channel => channel.game.multi_account = .Some(blocked) }
+}
+
+priv fn App.link_new_account(app: App, mut streamer: Streamer, steam_id: u32, name: Option<str>) needs { dota.Work } fails { common.database.Error } {
+    let token = streamer.token.clone()
+    let asked = try app.database.first("steam_accounts", [("steam32Id", "eq.$steam_id"), ("select", "id,userId,mmr,connectedUserIds")])
+    // No answer does not free an account that was blocked before.
+    if asked is .Err(_) && !app.is_unblocked(token) { app.block_account(token, steam_id) }
+    let found = asked?
+    let mmr = 0.0
+    if found is .Some(row) {
+        if common.json.text(row, "userId") != token {
+            app.block_account(token, steam_id)
+            return app.note_sharing(row, token)?
+        }
+        mmr = number_at(row, "mmr") ?? 0.0
+    } else {
+        // Before the first account, the MMR is kept on the user.
+        if streamer.accounts.len() == 0 { mmr = streamer.mmr }
+        common.log.info("[STEAM32ID] Adding steam32Id", common.json.object([("name", streamer.name.json())]))
+        let row = common.json.object([("mmr", to_number(mmr)), ("name", text_or_null(name)), ("steam32Id", steam_id.to_u64().json()), ("userId", token.json())])
+        let stored = try app.database.insert("steam_accounts", row)
+        // Someone else can claim the account at the same moment.
+        if stored is .Err(_) { app.block_account(token, steam_id) }
+        stored?
+    }
+    let changes = common.json.object([("mmr", common.json.number(0)), ("steam32Id", .Null), ("updated_at", common.time.now_iso().json())])
+    if (try app.database.update("users", [("id", "eq.$token"), ("select", "id")], changes)) is .Err(error) {
+        common.log.error("Error in updateSteam32Id", common.json.object([("error", error.json())]))
+    }
+    let account = SteamAccount { steam_id, mmr, leaderboard_rank: .None, has_name: name is .Some(_) }
+    streamer.use_account(account)
+    let _ = app.edit(token) { mut channel =>
+        channel.game.multi_account = .None
+        channel.streamer.use_account(account)
+    }
+    if found is .None { app.send_medal(token) }
+}
+
+priv fn Streamer.use_account(mut streamer: Streamer, account: SteamAccount) {
+    streamer.steam_id = .Some(account.steam_id)
+    streamer.mmr = account.mmr
+    if streamer.account(account.steam_id) is .None { streamer.accounts.push(account) }
+}
+
+/// Adds the user to those who also play on the account, for the dashboard.
+priv fn App.note_sharing(app: App, account: std.json.Value, token: str) needs { dota.Work } fails { common.database.Error } {
+    let users = [user.as_str() ?? "" for user in common.json.items(account.get("connectedUserIds") ?? .Null)]
+    if !users.contains(token) { users.push(token.clone()) }
+    let changes = common.json.object([("connectedUserIds", texts_json(users)), ("updated_at", common.time.now_iso().json())])
+    let _ = app.database.update("steam_accounts", [("id", "eq.${common.json.text(account, "id")}"), ("select", "id")], changes)?
+}

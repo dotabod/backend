@@ -13,12 +13,19 @@ pub fn exit_after_reporting(code: u8) needs { std.sys.Process, common.report.Rep
     std.sys.Process.exit(code)
 }
 
-/// Runs `work` until the process is asked to stop, which calls `before_exit` and ends it with code 0.
-/// `work` calls `crash` if it cannot go on.
+/// Runs `work` until the process is asked to stop, which ends it with code 0. `work` calls `crash`
+/// if it cannot go on.
 ///
 /// The main process of a container ignores SIGTERM unless it listens for it. It ends at once, as the
 /// Node services do, because every service recovers by itself.
-pub fn run(name: str, work: () -> (), before_exit: () -> ())
+pub fn run(name: str, work: () -> ())
+    needs { std.sys.Signals, std.sys.Process, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+{
+    run_with_farewell(name, work, { => () })
+}
+
+/// The same, but calls `farewell` before the process ends.
+pub fn run_with_farewell(name: str, work: () -> (), farewell: () -> ())
     needs { std.sys.Signals, std.sys.Process, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     // Before any other thread starts, so that they all leave the signals to this one.
@@ -35,7 +42,7 @@ pub fn run(name: str, work: () -> (), before_exit: () -> ())
         let service = fork { work() }
         while true {
             if (try std.sys.Signals.wait(signals, .None)) is .Ok(.Some(_)) {
-                before_exit()
+                farewell()
                 std.sys.Process.exit(0)
             }
         }

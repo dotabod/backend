@@ -1,0 +1,10 @@
+namespace dota
+
+test "reads a clip that Node scheduled" {
+    let member = r#"{"executeAt":1798623566705,"id":"a","accountId":"77","detectPath":"detect","logContext":{"matchId":"7","name":"Lina","state":"DOTA_GAMERULES_STATE_STRATEGY_TIME"},"logPrefix":"[Clip]","matchId":"7","opts":{"maxAttempts":3}}"#
+    let .Some(task) = ClipTask.read(member) else { assert false; return }
+    assert task.screen == .Strategy && task.twitch_id == "77" && task.match_id == .Some("7") && task.execute_at == 1_798_623_566_705
+    assert task.fields([("attempt", 1u64.json())]).encode() == r#"{"matchId":"7","name":"Lina","state":"DOTA_GAMERULES_STATE_STRATEGY_TIME","attempt":1}"#
+    assert ClipTask.read("garbage") is .None
+    assert ClipTask.read(r#"{"executeAt":1,"accountId":"77","detectPath":"other"}"#) is .None
+}

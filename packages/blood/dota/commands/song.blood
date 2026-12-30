@@ -1,0 +1,98 @@
+/// What the streamer listens to, from Last.fm. Port of `song.ts`.
+namespace dota.commands
+
+priv const LAST_FM_TIMEOUT_MS: u64 = 10_000
+
+priv struct Track { artist: str, title: str, album: str }
+
+/// `code` is 0 unless Last.fm itself answered with an error, such as for an unknown user.
+priv struct SongError { code: f64, why: str }
+
+pub fn Ask.song(ask: Ask, config: Config, moderate: (str) -> str) -> str needs { common.Work } {
+    let user = ask.streamer.settings.get("lastFmUsername", ask.streamer.subscription).as_str() ?? ""
+    if user.len() == 0 { return ask.t("lastFmNotConfigured", []) }
+    if config.last_fm_key.len() == 0 { return ask.t("songError", []) }
+    let playing = now_playing(config, user) catch {
+        SongError { code, why } => {
+            if code != 0.0 {
+                common.log.warn("Last.fm refused the request", common.json.object([("code", dota.to_number(code)), ("reason", common.json.string(why))]))
+            } else {
+                common.log.error("Error fetching Last.fm data", common.json.object([("error", common.json.string(why))]))
+            }
+            return ask.t("songError", [])
+        },
+    }
+    let .Some(track) = playing else { return ask.t("songNotPlaying", []) }
+    let album = moderate(track.album)
+    ask.t_with("currentSong", [
+        ("album", common.json.string(if album.len() > 0 { " [$album]" } else { "" })),
+        ("artist", common.json.string(or_unknown(moderate(or_unknown(track.artist))))),
+        // Chat shows HTML entities as they are.
+        ("interpolation", common.json.object([("escapeValue", common.json.boolean(false))])),
+        ("title", common.json.string(or_unknown(moderate(or_unknown(track.title))))),
+        ("url", common.json.string("")),
+    ])
+}
+
+priv fn or_unknown(text: str) -> str { if text.len() > 0 { text.clone() } else { "Unknown" } }
+
+/// The current track, or `None` while nothing plays.
+priv fn now_playing(config: Config, user: str) -> Option<Track> needs { http.Client } fails { SongError } {
+    let query = common.database.query_text([("method", "user.getrecenttracks"), ("user", user.clone()), ("api_key", config.last_fm_key.clone()), ("format", "json"), ("limit", "1")])
+    let reply = http.Client.execute(http.ClientRequest.get("${config.last_fm_url}?$query").with_timeout(http.ClientTimeout { total_ms: LAST_FM_TIMEOUT_MS })) catch {
+        // The address holds the key.
+        http.ClientError.Request { kind, .. } => fail SongError { code: 0.0, why: "$kind" },
+        http.ClientError.Response { kind, .. } => fail SongError { code: 0.0, why: "$kind" },
+    }
+    let answer = std.json.Value.parse(std.text.from_utf8_lossy(reply.bytes())) ?? .Null
+    if dota.number_at(answer, "error") is .Some(code) { if dota.text_at(answer, "message") is .Some(why) { fail SongError { code, why } } }
+    let tracks = common.json.at(answer, ["recenttracks", "track"])
+    if !tracks.is_array() { fail SongError { code: 0.0, why: "unexpected answer" } }
+    let track = tracks.at(0) ?? return .None
+    let found = Track {
+        artist: entry(common.json.at(track, ["artist", "#text"]))?, title: entry(track.get("name") ?? .Null)?, album: entry(common.json.at(track, ["album", "#text"]))?,
+    }
+    if common.json.at(track, ["@attr", "nowplaying"]).as_str() == .Some("true") { .Some(found) } else { .None }
+}
+
+priv fn entry(value: std.json.Value) -> str fails { SongError } {
+    let text = value.as_str() ?? fail SongError { code: 0.0, why: "unexpected answer" }
+    decode_entities(text) ?? fail SongError { code: 0.0, why: "unexpected answer" }
+}
+
+/// Last.fm sends HTML entities. `None` for a character that does not exist.
+pub fn decode_entities(text: str) -> Option<str> {
+    let decimal = decode_numbers(text, "&#", 10) ?? return .None
+    let out = decode_numbers(decimal, "&#x", 16) ?? return .None
+    .Some(out.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+}
+
+priv fn decode_numbers(text: str, open: str, base: u64) -> Option<str> {
+    let out = ""
+    let at: u64 = 0
+    while true {
+        let start = text.find_from(open, at) ?? break
+        out.push(text[at..start])
+        let from = start + open.len()
+        let end = from
+        let code: u64 = 0
+        while end < text.len() {
+            let byte = std.text.ascii_lower(text.byte(end))
+            let digit: u64 = if std.text.is_ascii_digit(byte) { (byte - '0').to_u64() } else if byte >= 'a' && byte <= 'f' { (byte - 'a').to_u64() + 10 } else { 99 }
+            if digit >= base { break }
+            code = std.num.min(code * base + digit, 0x110000)
+            end += 1
+        }
+        if end == from || end == text.len() || text.byte(end) != ';' {
+            out.push(open)
+            at = from
+            continue
+        }
+        if code >= 0x110000 { return .None }
+        // Half of a pair cannot be written on its own.
+        std.text.push_scalar(mut out, if code >= 0xd800 && code <= 0xdfff { 0xfffd } else { code.to_u32() })
+        at = end + 1
+    }
+    out.push(text[at..])
+    .Some(out)
+}

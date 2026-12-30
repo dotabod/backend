@@ -1,0 +1,290 @@
+/// What every part of the service shares: one `App`.
+///
+/// - Find a streamer: `app.find(who)` loads them if needed. Streamers are named by their token.
+/// - Read their state: `app.view(token)` copies it as it is now. Take one at the start of a piece
+///   of work and again after waiting for something. Change it with `app.edit(token) { mut channel => .. }`.
+/// - Write in chat: `app.say(..)` waits for the stream delay and checks the streamer's settings,
+///   `app.reply(..)` answers a viewer with one or more lines, `app.whisper(..)` writes privately.
+/// - Do something later or side by side: `app.start(job)`, `app.later(delay, job)`, `app.cancel(timer)`.
+/// - Write to overlays: `app.overlay(token, name, args)`.
+///
+/// A lock is only held inside one method, and never while waiting for anything.
+namespace dota
+
+/// What the work of this service needs, to write `needs { dota.Work }`.
+pub bundle dota.Work = {
+    std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, http.Client.Live, common.report.Reporter.Off,
+    std.sys.Net.Live, std.sys.Dns.Live, std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited,
+}
+
+/// Each part has its own jobs, so that they stay apart.
+pub enum Job {
+    /// Matches, bets and events. See `run_core_job`.
+    Core { job: CoreJob },
+    /// Chat commands. See `dota.commands.run_command_job`.
+    Command { job: dota.commands.CommandJob },
+    /// Settings, HTTP, overlays and the database. See `run_base_job`.
+    Base { job: BaseJob },
+}
+
+/// Work that waits its turn, and connections that jobs share.
+pub struct App {
+    pub config: Config,
+    pub database: common.database.Database,
+    pub store: common.store.Store,
+    pub mongo: Mongo,
+    pub twitch: common.twitch.Twitch,
+    /// The other services.
+    pub steam: common.socket_client.Client,
+    pub chat: common.socket_client.Client,
+    pub events: common.socket_client.Client,
+    pub channels: std.sync.Mutex<Channels>,
+    pub blocked: Blocked,
+    pub translations: std.sync.Mutex<common.i18n.I18n>,
+    pub health: Health,
+    pub signals: std.sync.Mutex<Signals>,
+    pub moderator: Moderator,
+    pub translator: Translator,
+    /// What the matches and the commands remember that belongs to no single streamer.
+    pub core: Core,
+    pub commands: dota.commands.Commands,
+    pub overlays: Overlays,
+    pub pool: common.work.Pool<Job>,
+    /// Chat lines that wait for the stream delay.
+    pub lines: std.sync.Mutex<Vec<Line>>,
+    pub whispers: std.sync.Channel<Whisper>,
+    /// Users that are being looked up.
+    pub looking_up: std.sync.Mutex<Set<str>>,
+    /// Users the bot was just turned on or off for.
+    pub toggled: std.sync.Mutex<Map<str, Toggled>>,
+}
+
+/// At once, as in Node. Far more than ever wait at the same time.
+priv const JOBS: u64 = 512
+priv const LONGEST_DELAY_MS: u64 = 3_000_000
+priv const LOOKUP_CHECKS: u64 = 20
+priv const LOOKUP_CHECK_MS: i64 = 100
+
+/// What `main` reads before the service starts.
+pub struct Parts {
+    pub config: Config,
+    pub twitch: common.twitch.Config,
+    pub moderator: Moderator,
+    pub translator: Translator,
+    pub commands: dota.commands.Commands,
+    pub translations: common.i18n.I18n,
+}
+
+pub struct CannotStart { pub why: str }
+
+/// Fails only if the address of Redis is invalid. Outages, also at the start, end by themselves.
+pub fn App.new(move parts: Parts) -> App needs { dota.Work } fails { CannotStart } {
+    let Parts { config, twitch, moderator, translator, commands, translations } = move parts
+    errdefer commands.release()
+    let store = common.store.Store.connect(config.redis_url, common.store.Timing {}) catch { error => fail CannotStart { why: "$error" } }
+    errdefer store.release()
+    let blocked = Blocked.new() catch { error => fail CannotStart { why: "$error" } }
+    let database = common.database.Database.new(config.database_url, config.database_secret)
+    App {
+        database: database.clone(),
+        store,
+        mongo: Mongo.new(config.mongo_url),
+        twitch: common.twitch.Twitch.new(twitch, database),
+        steam: common.socket_client.Client.new(config.steam_host, 5035),
+        chat: common.socket_client.Client.new(config.chat_host, 5005),
+        events: common.socket_client.Client.new(config.events_host, 5015),
+        channels: std.sync.Mutex.new<Channels>(Channels {}),
+        blocked,
+        translations: std.sync.Mutex.new<common.i18n.I18n>(translations),
+        health: Health.new(std.sys.Clock.now()),
+        signals: std.sync.Mutex.new<Signals>(Signals {}),
+        moderator,
+        translator,
+        core: Core.new(),
+        commands,
+        overlays: Overlays.new(),
+        pool: common.work.Pool.new<Job>(JOBS),
+        lines: std.sync.Mutex.new<Vec<Line>>([]),
+        whispers: std.sync.Channel.unbounded<Whisper>(),
+        looking_up: std.sync.Mutex.new<Set<str>>(Set.new()),
+        toggled: std.sync.Mutex.new<Map<str, Toggled>>(Map.new()),
+        config,
+    }
+}
+
+pub fn App.release(move app: App) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    let App { store, mongo, twitch, steam, chat, events, channels, blocked, translations, health, signals, core, commands, overlays, pool, lines, whispers, looking_up, toggled, .. } = move app
+    store.release()
+    mongo.release()
+    twitch.release()
+    steam.release()
+    chat.release()
+    events.release()
+    let _ = std.sync.Mutex.into_inner(move channels)
+    blocked.release()
+    let _ = std.sync.Mutex.into_inner(move translations)
+    health.release()
+    let _ = std.sync.Mutex.into_inner(move signals)
+    core.release()
+    commands.release()
+    overlays.release()
+    pool.release()
+    let _ = std.sync.Mutex.into_inner(move lines)
+    whispers.release()
+    let _ = std.sync.Mutex.into_inner(move looking_up)
+    let _ = std.sync.Mutex.into_inner(move toggled)
+}
+
+// Jobs
+
+/// Runs a job side by side with everything else.
+pub fn App.start(app: App, move job: Job) { app.pool.start(move job) }
+
+/// Runs a job after a delay of at most 50 minutes. Jobs that are due at the same time may overlap.
+pub fn App.later(app: App, delay_ms: u64, move job: Job) -> common.work.Timer needs { std.sys.Clock } {
+    app.pool.after(std.num.min(delay_ms, LONGEST_DELAY_MS), move job)
+}
+
+/// Does nothing once the job has started, so a bet is never left half open.
+pub fn App.cancel(app: App, timer: common.work.Timer) { app.pool.cancel(timer) }
+
+pub fn run_job(app: App, move job: Job) needs { dota.Work } {
+    match move job {
+        .Core { job: inner } => run_core_job(app, move inner),
+        .Command { job: inner } => dota.commands.run_command_job(app, move inner),
+        .Base { job: inner } => run_base_job(app, move inner),
+    }
+}
+
+// Streamers
+
+/// A streamer's state as it is now. `None` if they are not in memory.
+pub fn App.view(app: App, token: str) -> Option<View> {
+    app.channels.with { mut channels => if channels.all.get_view_str(token) is .Some(channel) { .Some(channel.view()) } else { .None } }
+}
+
+/// Changes a streamer's state while nothing else can see it. Keep it short, and do not call `app`
+/// inside. Returns false if they are not in memory. To get something out, write to a local.
+pub fn App.edit(app: App, token: str, change: (mut Channel) -> ()) -> bool {
+    app.channels.with { mut channels =>
+        if channels.all.index_of_str_opt(token) is .Some(at) { channels.all.with_value_mut(at, change); true } else { false }
+    }
+}
+
+/// The token of a streamer in memory.
+pub fn App.token_of(app: App, who: Who) -> Option<str> { app.channels.with { mut channels => channels.token_of(who) } }
+
+/// Looks at every streamer, so prefer `token_of`. Accepts `#Name`.
+pub fn App.token_by_name(app: App, name: str) -> Option<str> {
+    let wanted = lower(if name.starts_with("#") { name[1..].clone() } else { name.clone() })
+    app.channels.with { mut channels =>
+        for channel in channels.all.values_view() { if lower(channel.streamer.name) == wanted { return .Some(channel.streamer.token.clone()) } }
+        .None
+    }
+}
+
+/// The tokens of all streamers in memory.
+pub fn App.tokens(app: App) -> Vec<str> { app.channels.with { mut channels => channels.all.keys() } }
+
+/// How many streamers are in memory.
+pub fn App.streamer_count(app: App) -> u64 { app.channels.with { mut channels => channels.len() } }
+
+/// Whether the packet in `view` still describes the game.
+pub fn App.is_fresh(app: App, view: View) -> bool needs { std.sys.Clock } {
+    if view.received is .Some(received) { app.health.is_fresh(received, std.sys.Clock.now()) } else { false }
+}
+
+pub enum Lookup {
+    Found { token: str },
+    /// There is no such user, they may not use the bot, or the database did not answer.
+    Blocked,
+    /// Another job is looking the same user up.
+    Running,
+}
+
+/// Finds a streamer in memory or in the database and returns their token. Waits up to two seconds
+/// for a lookup of the same user that is already running.
+pub fn App.find(app: App, who: Who) -> Option<str> needs { dota.Work } {
+    for _ in 0..=LOOKUP_CHECKS {
+        match app.look_up(who) {
+            .Found { token } => return .Some(token),
+            .Blocked => return .None,
+            .Running => std.tasks.sleep(std.time.millis(LOOKUP_CHECK_MS)) ?? return .None,
+        }
+    }
+    .None
+}
+
+/// What is known without asking the database. `None` if that is needed.
+pub fn App.known(app: App, who: Who) -> Option<Lookup> needs { std.sys.Clock } {
+    if app.blocked.contains(who.key(), std.sys.Clock.now()) { return .Some(.Blocked) }
+    if app.token_of(who) is .Some(token) { .Some(.Found { token }) } else { .None }
+}
+
+/// Like `find`, but does not wait for another lookup. The only place that decides how long a failed
+/// lookup blocks a user.
+pub fn App.look_up(app: App, who: Who) -> Lookup needs { dota.Work } {
+    if app.known(who) is .Some(answer) { return answer }
+    let key = who.key()
+    let is_first = app.looking_up.with { mut running => running.insert(key.clone()) }
+    if !is_first { return .Running }
+    let answer = app.load(who)
+    let _ = app.looking_up.with { mut running => running.remove(key) }
+    answer
+}
+
+pub fn App.is_looking_up(app: App, key: str) -> bool { app.looking_up.with { mut running => running.contains(key) } }
+
+pub fn App.lookups_running(app: App) -> u64 { app.looking_up.with { mut running => running.len() } }
+
+priv fn App.load(app: App, who: Who) -> Lookup needs { dota.Work } {
+    let key = who.key()
+    let found = load_streamer(app.database, who) catch {
+        error => {
+            common.log.error("[USER] users lookup failed", common.json.object([("error", error.json()), ("lookupToken", key.json())]))
+            app.blocked.block_briefly(key, std.sys.Clock.now())
+            return .Blocked
+        },
+    }
+    let .Some(loaded) = move found else {
+        app.block(key)
+        return .Blocked
+    }
+    let token = loaded.streamer.token.clone()
+    let is_new = app.channels.with { mut channels =>
+        let is_new = !channels.all.contains_str(token)
+        channels.add(Channel.new(move loaded))
+        is_new
+    }
+    if is_new {
+        app.unblock(token)
+        if app.view(token) is .Some(view) && !view.disabled {
+            app.send_medal(token)
+            app.send_record(token, false)
+        }
+    }
+    .Found { token }
+}
+
+/// Removes a streamer from memory, so that they are loaded again when needed. Does not change
+/// whether they are blocked.
+pub fn App.forget(app: App, token: str) needs { dota.Work } {
+    let twitch_id = ""
+    let is_loaded = app.edit(token) { mut channel =>
+        channel.disabled = true
+        channel.game.multi_account = .None
+        twitch_id = channel.streamer.twitch_id.clone()
+    }
+    if !is_loaded { return }
+    app.twitch.forget(twitch_id)
+    let _ = app.delete_match_data(token)
+    app.channels.with { mut channels => channels.remove(token) }
+}
+
+/// A text in the streamer's language. `options` holds the variables, `count` and `context`.
+pub fn App.t(app: App, streamer: Streamer, key: str, options: std.json.Value) -> str {
+    app.translations.with { mut i18n => i18n.t(streamer.locale, key, options) }
+}
+
+/// `toLowerCase` for names.
+pub fn lower(text: str) -> str { std.text.lower(text) }

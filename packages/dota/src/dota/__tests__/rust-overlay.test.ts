@@ -115,7 +115,7 @@ describe.skipIf(binary === '')('rust overlay server', () => {
     const wizard = connect({ client: 'setup-diagnostic', token: 'token' })
 
     await expect(received(wizard, 'diagnostic-ready')).resolves.toStrictEqual([{ status: 'ok' }])
-    await expect(probe).resolves.toBeDefined()
+    await expect(probe).resolves.toStrictEqual([])
   })
 
   it('counts overlay heartbeats', async () => {

@@ -1,0 +1,376 @@
+/// Whole packets against a small Redis, and a database and a Twitch that only answer. Most of these
+/// tests stand for a bet or result that once went wrong.
+namespace dota
+
+priv const SCOPES: str = "channel:manage:predictions channel:read:predictions channel:manage:broadcast"
+priv const PREDICTION: str = r#"{"data":[{"id":"p1","status":"ACTIVE","outcomes":[{"id":"win","users":2},{"id":"loss","users":3}]}]}"#
+/// As many as `common.store.Timing` opens.
+priv const CONNECTIONS: u64 = 4
+
+priv fn bulk(value: Option<str>) -> str { if value is .Some(text) { "$$${text.len()}\r\n$text\r\n" } else { "$$-1\r\n" } }
+
+priv fn answer_command(mut data: Map<str, str>, args: [str]) -> str {
+    match args[0] {
+        "GET" | "JSON.GET" => bulk(data.lookup(args[1])),
+        "MGET" => {
+            let out = "*${args.len() - 1}\r\n"
+            for at in 1..args.len() { out.push(bulk(data.lookup(args[at]))) }
+            out
+        },
+        "MSET" => {
+            for at in 0..(args.len() - 1) / 2 { data.insert(args[1 + at * 2].clone(), args[2 + at * 2].clone()) }
+            "+OK\r\n"
+        },
+        "SET" | "SETEX" | "JSON.SET" => {
+            data.insert(args[1].clone(), args[args.len() - 1].clone())
+            "+OK\r\n"
+        },
+        "DEL" => {
+            for at in 1..args.len() { let _ = data.remove(args[at]) }
+            ":1\r\n"
+        },
+        "PING" => "+PONG\r\n",
+        _ => ":1\r\n",
+    }
+}
+
+/// Takes one whole command off the front of `rx`.
+priv fn next_command(mut rx: std.bytes.Bytes) -> Option<Vec<str>> {
+    let text = std.text.from_utf8_lossy(rx)
+    let lines = text.split("\r\n")
+    if !text.starts_with("*") { return .None }
+    let count = std.num.parse_u64(lines[0][1..]) ?? return .None
+    if lines.len() < 2 + count * 2 { return .None }
+    let used = lines[0].len() + 2
+    let args: Vec<str> = []
+    for at in 0..count {
+        used += lines[1 + at * 2].len() + lines[2 + at * 2].len() + 4
+        args.push(lines[2 + at * 2].clone())
+    }
+    rx.consume(used)
+    .Some(args)
+}
+
+/// Answers one connection until the app closes it.
+priv fn serve_connection(data: std.sync.Mutex<Map<str, str>>, listener: std.os.Fd) needs { std.sys.Net } {
+    let fd = std.sys.Net.accept(listener) ?? return
+    let rx = std.bytes.Bytes.new()
+    while (std.sys.Net.recv_upto(fd, mut rx, 4096) ?? 0) > 0 {
+        while next_command(mut rx) is .Some(args) {
+            let reply = data.with { mut all => answer_command(mut all, args) }
+            std.sys.Net.send(fd, reply) ?? ()
+        }
+    }
+    std.sys.Net.close_quiet(move fd)
+}
+
+priv fn serve_redis(data: std.sync.Mutex<Map<str, str>>, listener: std.os.Fd) needs { std.sys.Net, std.tasks.Tasks } {
+    scope {
+        let serving = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        for _ in 0..CONNECTIONS { serving.push_linear(fork { serve_connection(data, listener) }) }
+        Vec.drain_with<std.tasks.Task<(), std.tasks.NoError>>(move serving) { move task => task.join_ok() }
+    }
+}
+
+/// Runs `act` with an app whose Redis holds `stored`, and returns what `act` saw. The app knows the
+/// streamer `a` with the Steam account 777 and 5000 MMR.
+priv fn play_out(stored: [(str, str)], act: (App, std.sync.Mutex<Map<str, str>>) -> Vec<str>) -> Vec<str>
+    needs { dota.Work, http.ClientStubCtrl } fails { std.sys.IoError }
+{
+    let all: Map<str, str> = Map.new()
+    for (key, value) in stored { all.insert(key.clone(), value.clone()) }
+    let home = std.sys.SocketAddr.V4 { ip: std.sys.Ipv4Addr.from_octets([127u8, 0u8, 0u8, 1u8]), port: 0 }
+    let listener = std.sys.Net.listen(home, std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    let data = std.sync.Mutex.new<Map<str, str>>(all)
+    http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, "[{\"access_token\":\"x\",\"refresh_token\":\"y\",\"expires_in\":99999999,\"scope\":\"$SCOPES\"}]")
+    http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, headers: http.ClientHeaders.new(), body: std.bytes.of_str("[]") }))
+    let seen = scope {
+        let redis = fork { serve_redis(data, listener) }
+        let found = act_with("redis://127.0.0.1:$port", data, act)
+        redis.join_ok()
+        found
+    }
+    let _ = std.sync.Mutex.into_inner(move data)
+    seen
+}
+
+/// Runs the app's jobs meanwhile.
+priv fn act_with(redis_url: str, data: std.sync.Mutex<Map<str, str>>, act: (App, std.sync.Mutex<Map<str, str>>) -> Vec<str>) -> Vec<str> needs { dota.Work } {
+    let app = open_at(redis_url) catch { error => return ["no app: ${error.why}"] }
+    defer app.release()
+    scope {
+        let jobs = fork { app.pool.run { move job => run_job(app, move job) } }
+        let seen = act(app, data)
+        app.pool.stop()
+        jobs.join_ok()
+        seen
+    }
+}
+
+priv fn open_at(redis_url: str) -> App needs { dota.Work } fails { CannotStart } {
+    let moderator = Moderator.new(ModeratorConfig { key: "", url: "" }) catch { error => fail CannotStart { why: "$error" } }
+    let app = App.new(Parts {
+        // Without the general delay for chat.
+        config: Config { is_dev: true, redis_url: redis_url.clone(), database_url: "http://db", database_secret: "key", steam_host: "none", chat_host: "none", events_host: "none" },
+        twitch: common.twitch.Config { client_id: "id", client_secret: "secret", bot_id: "9", api_url: "http://twitch/helix", auth_url: "http://auth/oauth2" },
+        moderator,
+        translator: Translator.new(TranslatorConfig { key: "", url: "" }),
+        commands: dota.commands.Commands.new(dota.commands.Config {}),
+        translations: common.i18n.I18n.new(json(r#"{"en":{"predictions":{"title":"Will we win with {{heroName}}","yes":"Yes","no":"No"}}}"#)),
+    })?
+    let account = SteamAccount { steam_id: 777, mmr: 5000.0, leaderboard_rank: .None, has_name: true }
+    let streamer = Streamer { token: "a", twitch_id: "tw-a", name: "Anna", locale: "en", mmr: 5000.0, steam_id: .Some(777), accounts: [account] }
+    streamer.subscription = .Some(Subscription { id: "s", is_gift: false, status: "ACTIVE", tier: "PRO" })
+    app.channels.with { mut channels => channels.add(Channel.new(Loaded { streamer: streamer.clone(), online: true })) }
+    app
+}
+
+priv const IN_GAME: str = r#"{"auth":{"token":"a"},"map":{"matchid":"7001","game_state":"DOTA_GAMERULES_STATE_GAME_IN_PROGRESS","win_team":"none","radiant_score":9,"dire_score":4},"player":{"activity":"playing","team_name":"dire","steamid":"76561197960266505","accountid":"777","kills":3},"hero":{"id":11,"name":"npc_dota_hero_nevermore"}}"#
+priv const IN_MENU: str = r#"{"auth":{"token":"a"}}"#
+/// The slot is known, so the first packet can open a bet.
+priv const NEW_MATCH: [(str, str); 1] = [("a:playingHeroSlot", "6")]
+priv const RUNNING: [(str, str); 4] = [("a:playingHeroSlot", "6"), ("a:matchId", "7001"), ("a:playingTeam", "dire"), ("a:playingHero", "npc_dota_hero_nevermore")]
+
+/// The bodies of the requests to a path so far, such as `PATCH` to `/matches`.
+priv fn written(method: str, path: str) -> Vec<std.json.Value> needs { http.ClientStubCtrl } {
+    let out: Vec<std.json.Value> = []
+    for sent in http.ClientStubCtrl.requests() {
+        if http.method_name(sent.method) != method || !sent.url.split("?")[0].ends_with(path) { continue }
+        out.push(if sent.body is .Json { data } { json(data) } else { .Null })
+    }
+    out
+}
+
+/// The values of these keys in every body, one line for each.
+priv fn columns(rows: Vec<std.json.Value>, keys: [str]) -> str {
+    std.text.join([std.text.join([(row.get(key) ?? "-".json()).encode() for key in keys], " ") for row in rows], "\n")
+}
+
+/// Waits up to two seconds.
+priv fn wait_for(is_done: () -> bool) needs { std.tasks.Tasks } {
+    for _ in 0..400 {
+        if is_done() { return }
+        std.tasks.sleep(std.time.millis(5)) ?? ()
+    }
+}
+
+priv fn pause(ms: i64) needs { std.tasks.Tasks } { std.tasks.sleep(std.time.millis(ms)) ?? () }
+
+priv fn stored_value(data: std.sync.Mutex<Map<str, str>>, key: str) -> str { data.with { mut all => all.lookup(key) ?? "nothing" } }
+
+priv fn set_stream_delay(app: App, ms: u64) { let _ = app.edit("a") { mut channel => channel.streamer.settings.set("streamDelay", common.json.number(ms)) } }
+
+/// Has the app hold a packet without acting on it.
+priv fn hold(app: App, packet: str) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let _ = app.edit("a") { mut channel => let _ = channel.session.receive(Packet.new(packet.clone()), now, true) }
+}
+
+test "a bet keeps the match, hero and team it was opened for" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/helix/predictions", 200, PREDICTION)
+        let seen = play_out(NEW_MATCH) { app, data =>
+            set_stream_delay(app, 200)
+            let _ = answer(app, IN_GAME)
+            wait_for() { stored_value(data, "a:matchId") == "7001" }
+            // The game is gone before viewers have seen its start.
+            let _ = answer(app, IN_MENU)
+            wait_for() { written("POST", "/matches").len() > 0 }
+            let _ = answer(app, IN_GAME)
+            pause(100)
+            [columns(written("POST", "/predictions"), ["title"]), columns(written("POST", "/matches"), ["matchId", "hero_name", "myTeam", "predictionId"])]
+        }?
+        assert seen == ["\"Will we win with Shadow Fiend\"", "\"7001\" \"npc_dota_hero_nevermore\" \"dire\" \"p1\""]
+    }
+}
+
+test "a match that already has a bet gets no second one after a restart" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","myTeam":"radiant"}]"#)
+        let seen = play_out(NEW_MATCH) { app, data =>
+            for _ in 0..2 {
+                let _ = answer(app, IN_GAME)
+                wait_for() { stored_value(data, "a:matchId") == "7001" }
+                pause(50)
+            }
+            [stored_value(data, "a:playingTeam"), "${written("POST", "/predictions").len()} ${written("POST", "/matches").len()}"]
+        }?
+        assert seen == ["radiant", "0 0"]
+    }
+}
+
+test "a refused prediction keeps the match and is not tried again" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/helix/predictions", 400, r#"{"message":"prediction event already active, only one allowed at a time"}"#)
+        let seen = play_out(NEW_MATCH) { app, data =>
+            let _ = answer(app, IN_GAME)
+            wait_for() { written("POST", "/matches").len() > 0 }
+            let _ = answer(app, IN_GAME)
+            pause(100)
+            [columns(written("POST", "/matches"), ["matchId", "predictionId"]), "${written("POST", "/predictions").len()}", stored_value(data, "a:matchId")]
+        }?
+        assert seen == ["\"7001\" null", "1", "7001"]
+    }
+}
+
+test "a match that ends within the stream delay gets no bet" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/helix/predictions", 200, PREDICTION)
+        let seen = play_out(NEW_MATCH) { app, data =>
+            set_stream_delay(app, 200)
+            let _ = answer(app, IN_GAME)
+            wait_for() { stored_value(data, "a:matchId") == "7001" }
+            pause(50)
+            app.reset_match("a")
+            pause(400)
+            ["${written("POST", "/predictions").len()} ${written("POST", "/matches").len()}", stored_value(data, "a:matchId")]
+        }?
+        assert seen == ["0 0", "nothing"]
+    }
+}
+
+test "a win is stored, counted and paid out once" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","predictionId":"p1"}]"#)
+        http.ClientStubCtrl.on_patch("/rest/v1/steam_accounts", 200, r#"[{"userId":"a"}]"#)
+        http.ClientStubCtrl.on_get("/helix/predictions", 200, PREDICTION)
+        let seen = play_out(RUNNING) { app, data =>
+            let won = IN_GAME.replace(r#""win_team":"none""#, r#""win_team":"dire""#)
+            let _ = answer(app, won.replace(r#"{"auth""#, r#"{"previously":{"map":{"win_team":"none"}},"auth""#))
+            let _ = answer(app, won)
+            wait_for() { stored_value(data, "a:matchId") == "nothing" }
+            let _ = answer(app, won)
+            pause(100)
+            [
+                columns(written("PATCH", "/matches"), ["won", "myTeam", "hero_name", "hero_slot"]),
+                columns(written("PATCH", "/predictions"), ["id", "status", "winning_outcome_id"]),
+                columns(written("PATCH", "/steam_accounts"), ["mmr"]), "${streamer(app, "a").mmr}",
+            ]
+        }?
+        assert seen == ["true \"dire\" \"npc_dota_hero_nevermore\" 6", "\"p1\" \"RESOLVED\" \"win\"", "5025", "5025.0"]
+    }
+}
+
+test "a match without a prediction ends without asking Twitch" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","predictionId":null}]"#)
+        let seen = play_out(RUNNING) { app, data =>
+            hold(app, IN_GAME)
+            app.close_bets("a", .Some(.Radiant), .None)
+            wait_for() { stored_value(data, "a:matchId") == "nothing" }
+            [columns(written("PATCH", "/matches"), ["won"]), "${written("GET", "/predictions").len()}", stored_value(data, "a:matchId")]
+        }?
+        assert seen == ["false", "0", "nothing"]
+    }
+}
+
+test "only the current match can be one without scores" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","predictionId":"p1"}]"#)
+        http.ClientStubCtrl.on_get("/helix/predictions", 200, PREDICTION)
+        let unscored = IN_GAME.replace(r#""radiant_score":9,"dire_score":4"#, r#""radiant_score":0,"dire_score":0"#)
+        let seen = play_out(RUNNING) { app, _ =>
+            // Steam's answer about 7001 arrives when the next match has already begun.
+            hold(app, unscored.replace("7001", "7002"))
+            app.close_bets("a", .Some(.Radiant), .None)
+            [columns(written("PATCH", "/matches"), ["won", "predictionId"])]
+        }?
+        assert seen == ["false \"-\""]
+        http.ClientStubCtrl.clear_requests()
+        let refunded = play_out(RUNNING) { app, data =>
+            hold(app, unscored)
+            app.close_bets("a", .Some(.Radiant), .None)
+            [columns(written("PATCH", "/matches"), ["won", "predictionId"]), columns(written("PATCH", "/predictions"), ["status"]), stored_value(data, "a:matchId")]
+        }?
+        assert refunded == ["\"-\" null", "\"CANCELED\"", "nothing"]
+    }
+}
+
+test "an answer about an earlier match does not end the current one" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let seen = play_out(RUNNING) { app, data =>
+            hold(app, IN_GAME)
+            app.close_bets("a", .Some(.Radiant), .Some(json(r#"{"matches":[{"match_id":{"low":6999,"high":0},"match_outcome":2,"players":[]}]}"#)))
+            ["${written("PATCH", "/matches").len()}", stored_value(data, "a:matchId")]
+        }?
+        assert seen == ["0", "7001"]
+    }
+}
+
+test "another hero gets a new bet, or none, but always its name" {
+    let swapped = IN_GAME.replace("nevermore", "pudge").replace(r#"{"auth""#, r#"{"previously":{"hero":{"name":"npc_dota_hero_nevermore"}},"auth""#)
+    for (status, expected) in [(200u16, "\"npc_dota_hero_pudge\" \"p1\""), (500u16, "\"npc_dota_hero_pudge\" null")] {
+        provide { Bench, http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","predictionId":"p1"}]"#)
+            http.ClientStubCtrl.on_get("/helix/predictions", 200, PREDICTION)
+            http.ClientStubCtrl.on_post("/helix/predictions", if status == 200 { 200u16 } else { 403u16 }, if status == 200 { PREDICTION.clone() } else { r#"{"message":"channel points not enabled"}"# })
+            let seen = play_out(RUNNING) { app, _ =>
+                let _ = answer(app, swapped)
+                wait_for() { written("PATCH", "/matches").len() > 0 }
+                [columns(written("PATCH", "/predictions"), ["status"]), columns(written("POST", "/predictions"), ["title"]), columns(written("PATCH", "/matches"), ["hero_name", "predictionId"])]
+            }?
+            assert seen == ["\"CANCELED\"", "\"Will we win with Pudge\"", expected.clone()]
+        }
+    }
+}
+
+priv const POST_GAME: str = "DOTA_GAMERULES_STATE_POST_GAME"
+
+priv fn in_state(state: str) -> str { IN_GAME.replace("DOTA_GAMERULES_STATE_GAME_IN_PROGRESS", state) }
+
+/// How often the database was asked for matches without a result, which is how the check of a match
+/// that ended without a winner begins.
+priv fn exit_checks() -> u64 needs { http.ClientStubCtrl } {
+    let count: u64 = 0
+    for sent in http.ClientStubCtrl.requests() { if sent.url.contains("won=is.null") { count += 1 } }
+    count
+}
+
+test "a match that is over clears the overlay and gets its result looked up" {
+    for (state, kind, checks) in [(POST_GAME, "null", 1u64), ("DOTA_GAMERULES_STATE_INIT", "null", 1u64), ("DOTA_GAMERULES_STATE_STRATEGY_TIME", "\"empty\"", 0u64)] {
+        provide { Bench, http.Client.Stub(.empty()) } {
+            let seen = play_out(RUNNING) { app, _ =>
+                let _ = answer(app, in_state(state))
+                wait_for() { checks > 0 && exit_checks() > 0 }
+                let shown: Vec<str> = []
+                for line in sent(app).split("\n") { if line.contains("\"block\"") { shown.push(line.clone()) } }
+                shown.push("${exit_checks()}")
+                shown
+            }?
+            assert seen == ["a [\"block\",{\"matchId\":\"7001\",\"state\":\"$state\",\"team\":\"dire\",\"type\":$kind}]", "$checks"]
+        }
+    }
+}
+
+test "takes the winner from a later packet if the first one was lost" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","predictionId":null}]"#)
+        let seen = play_out(RUNNING) { app, _ =>
+            let _ = answer(app, in_state(POST_GAME).replace(r#""win_team":"none""#, r#""win_team":"dire""#))
+            wait_for() { written("PATCH", "/matches").len() > 0 }
+            [columns(written("PATCH", "/matches"), ["won"]), "${exit_checks()}"]
+        }?
+        assert seen == ["true", "0"]
+    }
+}
+
+test "only a match that goes on counts as joined again" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let seen = play_out(RUNNING) { app, _ =>
+            let checked: Vec<str> = []
+            for packet in [IN_GAME.clone(), IN_GAME.clone(), in_state(POST_GAME)] {
+                hold(app, packet)
+                let checking = false
+                let _ = app.edit("a") { mut channel => channel.game.checking_exit = true }
+                app.ask_for_result("a", Unresolved { match_id: "7001", row: .Null }, 0)
+                let _ = app.edit("a") { mut channel => checking = channel.game.checking_exit }
+                checked.push("${exit_checks()} $checking")
+            }
+            checked
+        }?
+        // The next exit is checked again.
+        assert seen == ["0 false", "0 false", "1 false"]
+    }
+}

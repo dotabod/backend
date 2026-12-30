@@ -1,0 +1,231 @@
+/// Turns a packet's `previously` and `added` sections into events, and rebuilds those sections when
+/// Dota leaves them out. Port of `global-event-emitter.ts`.
+namespace dota
+
+/// A change that has a handler, such as `hero:alive`, with the current value.
+pub struct Event { pub name: str, pub data: std.json.Value }
+
+/// The parts of a packet in which changes matter, and the changes that have a handler.
+priv const WATCHED: [(str, str, str); 10] = [
+    ("hero", "alive", "hero:alive"),
+    ("hero", "id", "hero:id"),
+    ("hero", "name", "hero:name"),
+    ("hero", "smoked", "hero:smoked"),
+    ("map", "game_state", "map:game_state"),
+    ("map", "paused", "map:paused"),
+    ("map", "win_team", "map:win_team"),
+    ("player", "deaths", "player:deaths"),
+    ("player", "kill_list", "player:kill_list"),
+    ("player", "kill_streak", "player:kill_streak"),
+]
+
+/// The events of `previously` or `added`, in the order Dota listed the changes.
+priv fn Reading.push_events(reading: Reading, section: str, mut events: Vec<Event>) {
+    reading.at([section.clone()]) { changed =>
+        let parts = changed.fields()
+        while parts.next(changed) is .Some(part) {
+            for name in ["hero", "map", "player"] {
+                if part.key_eq(name) { reading.at([name.clone()]) { now => push_part(name, part.value, now, mut events) } }
+            }
+        }
+    }
+}
+
+priv fn push_part(part: str, changed: std.json.DocNode, now: std.json.DocNode, mut events: Vec<Event>) {
+    // Without a list of keys the whole part is new, so everything in it counts as changed.
+    let all = !changed.is_object()
+    let listed = if all { now } else { changed }
+    let keys = listed.fields()
+    while keys.next(listed) is .Some(key) {
+        for at in 0..WATCHED.len() {
+            if WATCHED[at].0 != part || !key.key_eq(WATCHED[at].1) { continue }
+            let .Some(value) = now.get(WATCHED[at].1) else { continue }
+            if value.is_null() && !all { continue }
+            let data = if !all && key.value.is_object() && value.is_object() { changed_values(key.value, value) } else { value.to_value() }
+            events.push(Event { name: WATCHED[at].2.clone(), data })
+        }
+    }
+}
+
+/// Current values of the keys that changed.
+priv fn changed_values(changed: std.json.DocNode, now: std.json.DocNode) -> std.json.Value {
+    let out = std.json.object()
+    let keys = changed.fields()
+    while keys.next(changed) is .Some(key) {
+        let name = key.key_str()
+        if now.get(name) is .Some(value) { if !value.is_null() { out.push(name, value.to_value()) } }
+    }
+    out.finish()
+}
+
+/// After a POST times out, Dota sends full state with no `previously` or `added`. Without them a game
+/// end or hero change in that packet would never be noticed.
+pub fn Packet.fill_changes(mut packet: Packet, before: Packet) {
+    let changes = packet.changes_since(before)
+    packet.changes = changes
+}
+
+priv fn Packet.changes_since(packet: Packet, before: Packet) -> str {
+    let after = parsed(packet.json)
+    if after.root().get("previously") is .Some(_) || after.root().get("added") is .Some(_) { return "" }
+    let added = std.bytes.Bytes.new()
+    let previously = std.bytes.Bytes.new()
+    push_changes(parsed(before.json).root(), after.root(), true, mut added, mut previously)
+    let text = std.bytes.Bytes.with_capacity(added.len() + previously.len() + 32)
+    if added.len() > 0 { text.push_str("{\"added\":{"); text.push_bytes(added); text.push_str("}") }
+    if previously.len() > 0 {
+        text.push_str(if added.len() > 0 { "," } else { "{" })
+        text.push_str("\"previously\":{")
+        text.push_bytes(previously)
+        text.push_str("}")
+    }
+    if text.len() > 0 { text.push_str("}") }
+    std.bytes.Bytes.into_str(move text) ?? ""
+}
+
+priv fn is_meta(key: std.json.DocField) -> bool {
+    key.key_eq("added") || key.key_eq("auth") || key.key_eq("previously") || key.key_eq("provider")
+}
+
+/// Writes the members Dota would have sent for the step from `before` to `after`: old values of
+/// changed leaves, `true` for a removed object, and `true` at every leaf of anything new.
+priv fn push_changes(before: std.json.DocNode, after: std.json.DocNode, is_root: bool, mut added: std.bytes.Bytes, mut previously: std.bytes.Bytes) {
+    let now = after.fields()
+    while now.next(after) is .Some(field) {
+        if is_root && is_meta(field) { continue }
+        let name = field.key_str()
+        let .Some(was) = before.get(name) else {
+            push_key(mut added, name)
+            push_added(field.value, mut added)
+            continue
+        }
+        if was.is_object() && field.value.is_object() {
+            let added_from = added.len()
+            push_key(mut added, name)
+            added.push_str("{")
+            let added_at = added.len()
+            let previously_from = previously.len()
+            push_key(mut previously, name)
+            previously.push_str("{")
+            let previously_at = previously.len()
+            push_changes(was, field.value, false, mut added, mut previously)
+            if added.len() == added_at { added.truncate(added_from) } else { added.push_str("}") }
+            if previously.len() == previously_at { previously.truncate(previously_from) } else { previously.push_str("}") }
+        } else if !same(was, field.value) {
+            push_key(mut previously, name)
+            previously.push_bytes(was.raw_bytes())
+        }
+    }
+    let old = before.fields()
+    while old.next(before) is .Some(field) {
+        if is_root && is_meta(field) { continue }
+        let name = field.key_str()
+        if after.get(name) is .Some(_) { continue }
+        push_key(mut previously, name)
+        if field.value.is_object() { previously.push_str("true") } else { previously.push_bytes(field.value.raw_bytes()) }
+    }
+}
+
+/// A comma goes before every member but the first of its object.
+priv fn push_key(mut out: std.bytes.Bytes, name: str) {
+    if out.len() > 0 && out.byte(out.len() - 1) != '{' { out.push_str(",") }
+    std.json.push_str(mut out, name)
+    out.push_str(":")
+}
+
+priv fn push_added(value: std.json.DocNode, mut out: std.bytes.Bytes) {
+    if !value.is_object() { out.push_str("true"); return }
+    out.push_str("{")
+    let fields = value.fields()
+    while fields.next(value) is .Some(field) {
+        push_key(mut out, field.key_str())
+        push_added(field.value, mut out)
+    }
+    out.push_str("}")
+}
+
+/// Equality as JavaScript sees it: 1 and 1.0 match, and objects inside lists match only when their
+/// keys are in the same order.
+priv fn same(was: std.json.DocNode, now: std.json.DocNode) -> bool {
+    if was.is_number() && now.is_number() { return was.as_f64() == now.as_f64() }
+    if was.is_array() && now.is_array() {
+        if was.len() != now.len() { return false }
+        for at in 0..was.len() {
+            match (was.at(at), now.at(at)) {
+                (.Some(one), .Some(other)) => if !same(one, other) { return false },
+                _ => return false,
+            }
+        }
+        return true
+    }
+    if was.is_object() && now.is_object() {
+        if was.len() != now.len() { return false }
+        let ones = was.fields()
+        let others = now.fields()
+        while ones.next(was) is .Some(one) {
+            let .Some(other) = others.next(now) else { return false }
+            if !std.bytes.eq(one.key(), other.key()) || !same(one.value, other.value) { return false }
+        }
+        return true
+    }
+    if was.is_str() && now.is_str() {
+        return match (was.as_str_bytes(), now.as_str_bytes()) { (.Some(one), .Some(other)) => std.bytes.eq(one, other), _ => false }
+    }
+    std.bytes.eq(was.raw_bytes(), now.raw_bytes())
+}
+
+/// Kill counts from the last packet of one streamer's match.
+pub struct Kills {
+    /// `None` until the first packet, when there is nothing to compare against.
+    priv match_id: Option<str> = .None,
+    priv counts: Vec<(str, f64)> = [],
+}
+
+priv fn Kills.count(kills: Kills, victim: str) -> f64 {
+    for at in 0..kills.counts.len() { if kills.counts[at].0 == victim { return kills.counts[at].1 } }
+    0.0
+}
+
+/// Dota sometimes raises a kill count without listing it as changed. Returns those increases, or
+/// `None` when there are none.
+pub fn Kills.unmarked_increases(mut kills: Kills, reading: Reading, is_dev: bool) -> Option<std.json.Value> {
+    if !reading.is_playing_match(is_dev) { return .None }
+    let match_id = reading.text(["map", "matchid"]) ?? ""
+    let same_match = if kills.match_id is .Some(last) { last == match_id } else { false }
+    let counts: Vec<(str, f64)> = []
+    let increases = std.json.object()
+    let listed = false
+    let found = false
+    reading.at(["player", "kill_list"]) { list =>
+        listed = list.is_object()
+        let fields = list.fields()
+        while fields.next(list) is .Some(field) {
+            if field.value.as_f64() is .Some(count) {
+                let victim = field.key_str()
+                if same_match && count > kills.count(victim) && !reading.marks_kill("previously", victim) && !reading.marks_kill("added", victim) {
+                    increases.push(victim, field.value.to_value())
+                    found = true
+                }
+                counts.push((victim, count))
+            }
+        }
+    }
+    if listed {
+        kills.match_id = .Some(match_id)
+        kills.counts = counts
+    }
+    if found { .Some(increases.finish()) } else { .None }
+}
+
+priv fn Reading.marks_kill(reading: Reading, section: str, victim: str) -> bool {
+    reading.flag_is([section.clone(), "player", "kill_list"], true) || reading.has([section.clone(), "player", "kill_list", victim.clone()])
+}
+
+/// All events of a packet. `unmarked` holds the kills Dota did not mark in it.
+pub fn Reading.events(reading: Reading, unmarked: Option<std.json.Value>) -> Vec<Event> {
+    let events: Vec<Event> = []
+    reading.push_events("previously", mut events)
+    reading.push_events("added", mut events)
+    if unmarked is .Some(kills) { events.push(Event { name: "player:kill_list", data: kills.clone() }) }
+    events
+}

@@ -32,10 +32,10 @@ pub struct Store {
     priv suspect: std.sync.Channel<()>,
 }
 
-/// Fails if Redis cannot be reached now. Run `Store.supervise` on a task to recover from later
-/// outages.
+/// Returns once the first attempt to connect is over. Run `Store.supervise` on a task to recover
+/// from outages, including one at the start. Fails only if `url` is invalid.
 pub fn Store.connect(url: str, timing: Timing) -> Store
-    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls } fails { redis.Error }
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, tls.Tls, common.report.Reporter } fails { redis.Error }
 {
     let config = redis.Config.from_url(url)?
     config.connect_timeout_ms = timing.reply_within_ms
@@ -50,8 +50,9 @@ pub fn Store.connect(url: str, timing: Timing) -> Store
         stopped: std.sync.Atomic.new<bool>(false),
         suspect: std.sync.Channel.new<()>(1),
     }
-    errdefer store.release()
-    store.open_all()?
+    if (try store.open_all()) is .Err(error) {
+        common.log.error("REDIS CONNECT ERR", common.json.object([("error", common.json.string("$error"))]))
+    }
     store
 }
 
@@ -139,6 +140,67 @@ pub fn Store.set_json(store: Store, key: str, value: std.json.Value) needs { std
     let _ = store.command(["JSON.SET", key.clone(), "$$", value.encode()])?
 }
 
+pub fn Store.expire(store: Store, key: str, seconds: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    let _ = store.command(["EXPIRE", key.clone(), "$seconds"])?
+}
+
+/// Reads all of them at the same moment.
+pub fn Store.get_all(store: Store, keys: [str]) -> Vec<Option<str>> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    let args: Vec<str> = ["MGET"]
+    for at in 0..keys.len() { args.push(keys[at].clone()) }
+    let answer = store.command(args.view_of())?
+    let found: Vec<Option<str>> = []
+    if answer is .Array(values) { for value in values { found.push(text_of(value)) } }
+    while found.len() < keys.len() { found.push(.None) }
+    found
+}
+
+/// Stores all of the values or none of them.
+pub fn Store.set_all(store: Store, values: [(str, str)]) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    let args: Vec<str> = ["MSET"]
+    for at in 0..values.len() {
+        args.push(values[at].0.clone())
+        args.push(values[at].1.clone())
+    }
+    let _ = store.command(args.view_of())?
+}
+
+/// Adds a member to a set that is sorted by time.
+pub fn Store.add_timed(store: Store, key: str, member: str, at: i64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    let _ = store.command(["ZADD", key.clone(), "$at", member.clone()])?
+}
+
+/// Returns whether the member was there.
+pub fn Store.remove_timed(store: Store, key: str, member: str) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    text_of(store.command(["ZREM", key.clone(), member.clone()])?) == .Some("1")
+}
+
+/// The members, the oldest first.
+pub fn Store.timed(store: Store, key: str) -> Vec<str> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    texts_of(store.command(["ZRANGEBYSCORE", key.clone(), "-inf", "+inf"])?)
+}
+
+/// Every key that matches `pattern`.
+pub fn Store.scan(store: Store, pattern: str) -> Vec<str> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
+    let found: Vec<str> = []
+    let cursor = "0"
+    while true {
+        let answer = store.command(["SCAN", cursor.clone(), "MATCH", pattern.clone(), "COUNT", "500"])?
+        let .Array(parts) = answer else { return found }
+        if parts.len() < 2 { return found }
+        found.append_move(texts_of(parts[1]))
+        cursor = text_of(parts[0]) ?? "0"
+        if cursor == "0" { break }
+    }
+    found
+}
+
+priv fn texts_of(value: redis.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    if value is .Array(items) { for item in items { if text_of(item) is .Some(text) { out.push(text) } } }
+    out
+}
+
 /// Deletes all of the keys or none of them.
 pub fn Store.delete(store: Store, keys: [str]) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error } {
     let args: Vec<str> = ["DEL"]
@@ -160,14 +222,16 @@ pub fn Store.supervise(store: Store)
     needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, tls.Tls, std.tasks.Tasks, common.report.Reporter }
 {
     while !store.stopped.load(.Acquire) {
-        // Either way it is time to ping.
-        let _ = store.suspect.recv_timeout(store.timing.ping_every_ms * 1_000_000)
-        if store.stopped.load(.Acquire) { return }
-        let reason = try { let _ = store.command(["PING"])?; "" } catch { error => "$error" }
-        if reason.len() == 0 { continue }
-        store.ready.store(false, .Release)
-        // Logged once per outage, not once per retry.
-        common.log.error("Redis connection lost", common.json.object([("error", common.json.string(reason))]))
+        if store.is_ready() {
+            // Either way it is time to ping.
+            let _ = store.suspect.recv_timeout(store.timing.ping_every_ms * 1_000_000)
+            if store.stopped.load(.Acquire) { return }
+            let reason = try { let _ = store.command(["PING"])?; "" } catch { error => "$error" }
+            if reason.len() == 0 { continue }
+            store.ready.store(false, .Release)
+            // Logged once per outage, not once per retry.
+            common.log.error("Redis connection lost", common.json.object([("error", common.json.string(reason))]))
+        }
         while !store.stopped.load(.Acquire) {
             while store.idle.try_recv() is .Ok(old) { old.close() }
             std.tasks.sleep(std.time.millis(store.timing.retry_after_ms.to_i64())) ?? return

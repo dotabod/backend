@@ -27,7 +27,7 @@ pub fn main() {
         provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
             let app = App.new(settings)
             defer app.release()
-            common.service.run("steam", { => start(app, heartbeats, commit) }, { => log_off(app) })
+            common.service.run_with_farewell("steam", { => start(app, heartbeats, commit) }, { => log_off(app) })
         }
     }
 }

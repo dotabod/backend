@@ -1,0 +1,241 @@
+/// Receives chat. Port of `twitch/index.ts`.
+namespace dota.commands
+
+/// The only channel that points out new accounts, and the user who may switch that on.
+priv const ALT_CHECK_CHANNEL: str = "40754777"
+priv const ALT_CHECK_USER: str = "32474777"
+priv const RANK_TIMEOUT_SECONDS: u64 = 30
+priv const CLEAN_EVERY_MS: u64 = 300_000
+/// Keeps commands that run by themselves within Twitch's limits.
+priv const BETWEEN_COMMANDS_MS: i64 = 100
+
+pub struct Config {
+    pub last_fm_url: str = "https://ws.audioscrobbler.com/2.0/",
+    pub last_fm_key: str = "",
+    pub steam_url: str = "https://api.steampowered.com",
+    pub steam_key: str = "",
+    pub commit: str = "",
+}
+
+pub fn Config.from_env() -> Config needs { std.sys.Env } {
+    let read = Config { last_fm_key: common.report.env("LASTFM_API_KEY"), steam_key: common.report.env("STEAM_WEB_API"), commit: common.report.env("COMMIT_HASH") }
+    let last_fm = common.report.env("LASTFM_URL")
+    if last_fm.len() > 0 { read.last_fm_url = last_fm }
+    let steam = common.report.env("STEAM_API_URL")
+    if steam.len() > 0 { read.steam_url = if steam.ends_with("/") { steam[0..steam.len() - 1].clone() } else { steam } }
+    read
+}
+
+/// Cooldowns, rooms and the bot's own admins.
+pub struct Commands { pub config: Config, pub gate: std.sync.Mutex<Gate>, pub rooms: std.sync.Mutex<Rooms> }
+
+pub fn Commands.new(move config: Config) -> Commands {
+    Commands { config, gate: std.sync.Mutex.new<Gate>(Gate {}), rooms: std.sync.Mutex.new<Rooms>(Rooms {}) }
+}
+
+pub fn Commands.release(move commands: Commands) {
+    let Commands { gate, rooms, .. } = move commands
+    let _ = std.sync.Mutex.into_inner(move gate)
+    let _ = std.sync.Mutex.into_inner(move rooms)
+}
+
+/// Call it once before the first message. Without an answer there are no admins, as in Node.
+pub fn load_admins(app: dota.App) needs { dota.Work } {
+    let names: Vec<str> = []
+    for row in app.database.select("admin", [("select", "users(name)"), ("role", "eq.admin")]) ?? [] {
+        let name = common.json.at(row, ["users", "name"]).as_str() ?? ""
+        if name.len() > 0 { names.push(name) }
+    }
+    app.commands.gate.with { mut gate => gate.set_admins(names) }
+}
+
+pub enum CommandJob {
+    /// The arguments of a `msg` event from twitch-chat.
+    Message { args: Vec<std.json.Value> },
+    /// Runs the commands that the streamer wants at the start of each match.
+    RunAutomatic { token: str },
+    /// Frees ended cooldowns, and starts itself again.
+    CleanCooldowns,
+}
+
+pub fn run_command_job(app: dota.App, move job: CommandJob) needs { dota.Work } {
+    match move job {
+        .Message { args } => if Message.read(args) is .Some(message) { handle(app, message) },
+        .RunAutomatic { token } => run_automatic(app, token),
+        .CleanCooldowns => {
+            let now = std.sys.Clock.now()
+            app.commands.gate.with { mut gate => gate.clean(now) }
+            let _ = app.later(CLEAN_EVERY_MS, .Command { job: .CleanCooldowns })
+        },
+    }
+}
+
+/// Who sent a command, and where.
+pub struct Sender {
+    pub name: str,
+    pub id: str,
+    pub role: Role,
+    /// With a leading `#`.
+    pub channel: str,
+    pub message_id: str,
+    /// Empty for commands that run by themselves.
+    pub command_id: str,
+}
+
+priv fn named(name: str) -> str { if name.starts_with("#") { name.clone() } else { "#$name" } }
+
+/// As the streamer.
+priv fn run_automatic(app: dota.App, token: str) needs { dota.Work } {
+    let .Some(view) = app.view(token) else { return }
+    let streamer = view.streamer.clone()
+    let wanted = streamer.settings.get("autoCommandsOnMatchStart", streamer.subscription)
+    common.log.info("[AUTO_COMMANDS] Processing auto commands", common.json.object([("autoCommands", wanted.clone()), ("hasCommands", common.json.boolean(wanted.len() > 0)), ("token", common.json.string(token))]))
+    let sender = Sender { name: streamer.name.clone(), id: streamer.twitch_id.clone(), role: .Broadcaster, channel: named(streamer.name), message_id: "", command_id: "" }
+    for key in common.json.items(wanted) {
+        let text = ""
+        for at in 0..MATCH_COMMANDS.len() { if text.len() == 0 && key.as_str() == .Some(MATCH_COMMANDS[at].1.clone()) { text = MATCH_COMMANDS[at].0.clone() } }
+        if text.len() == 0 {
+            common.log.warn("[AUTO_COMMANDS] Command not found in DelayedCommands", common.json.object([("commandKey", key.clone()), ("token", common.json.string(token))]))
+            continue
+        }
+        common.log.info("[AUTO_COMMANDS] Executing auto command", common.json.object([("command", common.json.string(text)), ("commandKey", key.clone()), ("token", common.json.string(token))]))
+        run_text(app, token, sender, text)
+        common.log.info("[AUTO_COMMANDS] Successfully executed auto command", common.json.object([("command", common.json.string(text)), ("commandKey", key.clone())]))
+        std.tasks.sleep(std.time.millis(BETWEEN_COMMANDS_MS)) ?? return
+    }
+}
+
+priv fn handle(app: dota.App, message: Message) needs { dota.Work } {
+    if message.channel_id.len() == 0 {
+        common.log.error("No channelId", common.json.object([("channel", common.json.string(message.channel)), ("text", common.json.string(message.text)), ("user", common.json.string(message.user))]))
+        return
+    }
+    let token = match app.look_up(.TwitchId { id: message.channel_id.clone() }) { .Found { token } => token, _ => return report_missing(app, message) }
+    let view = app.view(token) ?? return
+    app.commands.rooms.with { mut rooms => rooms.is_known(message.channel) }
+    if message.text == "!altcheck" && (message.user_id == ALT_CHECK_USER || message.is_staff()) {
+        app.commands.rooms.with { mut rooms => rooms.checks_alt_accounts = !rooms.checks_alt_accounts }
+        return
+    }
+    if message.channel_id == ALT_CHECK_CHANNEL && (app.commands.rooms.with { mut rooms => rooms.checks_alt_accounts }) { check_account(app, message, view) }
+    if !message.is_staff() && lacks_rank(app, message, view) { return }
+    if (app.commands.rooms.with { mut rooms => rooms.was_let_in(message) }) { return close_after(app, message, view) }
+    if !message.text.starts_with("!") || is_silenced(view.streamer, message.text) { return }
+    let sender = Sender { name: message.user.clone(), id: message.user_id.clone(), role: message.role, channel: named(message.channel), message_id: message.message_id.clone(), command_id: message.command_id.clone() }
+    run_text(app, token, sender, message.text)
+}
+
+priv fn report_missing(app: dota.App, message: Message) needs { dota.Work } {
+    let now = std.sys.Clock.now()
+    if !(app.commands.rooms.with { mut rooms => rooms.reports_missing(message, now) }) { return }
+    common.log.info("[TWITCH] Missing user", common.json.object([("channel", common.json.string(message.channel)), ("channelId", common.json.string(message.channel_id)), ("user", common.json.string(message.user))]))
+    // Only someone who was loaded before can be written to.
+    if app.token_by_name(message.channel) is .Some(token) { if app.view(token) is .Some(view) { app.send(view.streamer, in_english(app, "missingUser", .Null)) } }
+}
+
+priv fn in_english(app: dota.App, key: str, options: std.json.Value) -> str { app.translations.with { mut i18n => i18n.t("en", key, options) } }
+
+/// Lets nobody else in after the one viewer that `!pleb` was for.
+priv fn close_after(app: dota.App, message: Message, view: dota.View) needs { dota.Work } {
+    app.twitch.update_chat_settings(message.channel_id, common.twitch.ChatSettings { emote_only: false, subscriber_only: true }) catch {
+        error => {
+            common.log.error("[TWITCH] Failed to turn subscriber mode on again", common.json.object([("channel", common.json.string(message.channel)), ("error", common.json.string("$error"))]))
+            return
+        },
+    }
+    app.send(view.streamer, in_english(app, "pleb", common.json.object([("context", common.json.string("off")), ("emote", common.json.string("EZ Clap")), ("name", common.json.string(message.user))])))
+}
+
+priv fn check_account(app: dota.App, message: Message, view: dota.View) needs { dota.Work } {
+    let now = std.sys.Clock.now()
+    let known = app.commands.rooms.with { mut rooms => rooms.warns_about(message.user, now) }
+    let warn = known ?? {
+        let suspicious = is_new_account(app, message)
+        app.commands.rooms.with { mut rooms => rooms.remember_account(message.user, suspicious, now) }
+        suspicious
+    }
+    if !warn { return }
+    let text = app.t(view.streamer, "altAccount", common.json.object([("emote", common.json.string("hesRight")), ("emote2", common.json.string("PepeMods")), ("name", common.json.string(message.user))]))
+    app.reply(view.streamer, dota.Asked { message_id: .Some(message.message_id.clone()) }, [text])
+}
+
+/// Failed checks count as harmless and are not repeated.
+priv fn is_new_account(app: dota.App, message: Message) -> bool needs { dota.Work } {
+    try {
+        let .Some(user) = app.twitch.user("login", message.user)? else { return false }
+        let .Some(followed) = app.twitch.followed_at(message.channel_id, message.user_id)? else { return false }
+        match (common.time.parse(user.created_at), common.time.parse(followed)) { (.Some(created), .Some(since)) => is_suspicious(created, since), _ => false }
+    } catch {
+        error => {
+            common.log.error("Error checking alt account", common.json.object([("channel", common.json.string(message.channel)), ("error", common.json.string("$error")), ("user", common.json.string(message.user))]))
+            false
+        },
+    }
+}
+
+/// Times out viewers below the rank that the channel requires.
+priv fn lacks_rank(app: dota.App, message: Message, view: dota.View) -> bool needs { dota.Work } {
+    let .Some(required) = required_rank(view.streamer) else { return false }
+    let tier: u32 = if app.rank_profile(message.user) is .Some(profile) { profile.tier } else { 0 }
+    if tier.to_f64() >= required.tier { return false }
+    let name = if required.name.len() > 0 { required.name.clone() } else { dota.rank_title(required.tier.to_u32()) }
+    let options: Vec<(str, std.json.Value)> = [("name", common.json.string(message.user)), ("requiredRank", common.json.string(name)), ("url", common.json.string(VERIFY_URL))]
+    let reason = app.t(view.streamer, "rankOnlyMode", common.json.object(options))
+    app.twitch.ban(message.channel_id, message.user_id, RANK_TIMEOUT_SECONDS, reason) catch {
+        error => common.log.error("[TWITCH] Failed to delete message or timeout user", common.json.object([
+            ("channel", common.json.string(message.channel)), ("error", common.json.string("$error")), ("messageId", common.json.string(message.message_id)), ("user", common.json.string(message.user)),
+        ])),
+    }
+    let now = std.sys.Clock.now()
+    if (app.commands.rooms.with { mut rooms => rooms.explains_rank(message.channel, now) }) {
+        options.push(("userRank", common.json.string(dota.rank_title(tier))))
+        app.send(view.streamer, app.t(view.streamer, "rankOnlyMode", common.json.object(options)))
+    }
+    true
+}
+
+/// Runs a command as `sender`, if they may.
+priv fn run_text(app: dota.App, token: str, sender: Sender, text: str) needs { dota.Work } {
+    let view = app.view(token) ?? return
+    let now = std.sys.Clock.now()
+    match (app.commands.gate.with { mut gate => gate.decide(view, sender.name, sender.role, text, now) }) {
+        .Ignore => (),
+        .Reply { key, options } => {
+            let fields: Vec<(str, std.json.Value)> = [(name.clone(), common.json.string(value)) for (name, value) in options]
+            app.reply(view.streamer, dota.Asked { message_id: .Some(sender.message_id.clone()), command_id: sender.command_id.clone() }, [app.t(view.streamer, key, common.json.object(fields))])
+        },
+        .Run { command, parsed, suggested } => {
+            let hint = if suggested.len() > 0 { app.t(view.streamer, "commandSuggestion", common.json.object([("cmd", common.json.string("!$suggested"))])) } else { "" }
+            let answers = Answers { view: view.clone(), sender: sender.clone(), hint }
+            try { run_command(app, token, command.action, parsed, mut answers)? } catch {
+                Broken { reason } => common.log.error("[COMMAND] Handler threw", common.json.object([
+                    ("channel", common.json.string(sender.channel)), ("command", common.json.string(command.name)), ("error", common.json.string(reason)),
+                ])),
+            }
+        },
+    }
+}
+
+/// Where the answers to one command go.
+pub struct Answers {
+    pub view: dota.View,
+    pub sender: Sender,
+    /// Added to the first answer.
+    pub hint: str,
+}
+
+/// Only the first line replies to the viewer.
+pub fn Answers.lines(mut answers: Answers, app: dota.App, lines: [str]) needs { std.sys.Clock } {
+    if lines.len() == 0 { return }
+    let all = lines.to_vec()
+    all[0] = dota.with_suggestion(all[0], answers.hint)
+    answers.hint = ""
+    app.reply(answers.view.streamer, dota.Asked { message_id: .Some(answers.sender.message_id.clone()), command_id: answers.sender.command_id.clone() }, all)
+}
+
+/// Says a line in chat without replying to anyone.
+pub fn Answers.say(mut answers: Answers, app: dota.App, text: str) needs { std.sys.Clock } {
+    let line = dota.with_suggestion(text, answers.hint)
+    answers.hint = ""
+    app.reply(answers.view.streamer, dota.Asked { command_id: answers.sender.command_id.clone() }, [line])
+}

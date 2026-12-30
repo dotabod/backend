@@ -18,7 +18,7 @@ pub fn main() {
             commit: common.report.env("COMMIT_HASH"),
         }
         provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
-            common.service.run("twitch-chat", { => start(settings) }, { => () })
+            common.service.run("twitch-chat") { => start(settings) }
         }
     }
 }

@@ -1,0 +1,53 @@
+namespace dota
+
+priv const SECOND: u64 = 1_000_000_000
+
+priv fn playing(state: str, winner: str) -> Packet {
+    packet_of("{\"map\":{\"customgamename\":\"\",\"game_state\":\"$state\",\"matchid\":\"1\",\"win_team\":\"$winner\"},\"player\":{\"activity\":\"playing\",\"team_name\":\"radiant\"}}")
+}
+
+/// The names of the events, or "offline".
+priv fn seen(mut session: Session, move packet: Packet, at: u64) -> str {
+    let .Some(events) = session.receive(move packet, at, false) else { return "offline" }
+    std.text.join([event.name.clone() for event in events], " ")
+}
+
+priv fn state_of(session: Session) -> str { if session.packet() is .Some(packet) { packet.read().text(["map", "game_state"]) ?? "" } else { "none" } }
+
+test "notices a game end sent without changes" {
+    let session = Session.new(true)
+    assert seen(mut session, playing("IN_PROGRESS", "none"), 5) == ""
+    assert seen(mut session, playing("POST_GAME", "radiant"), 5 + 60 * SECOND) == "map:game_state map:win_team"
+}
+
+test "does not compare across sessions" {
+    let session = Session.new(true)
+    let _ = seen(mut session, playing("IN_PROGRESS", "none"), 5)
+    assert seen(mut session, playing("POST_GAME", "radiant"), 5 + 61 * SECOND) == ""
+}
+
+test "restores the held packet when the stream starts" {
+    let session = Session.new(false)
+    assert seen(mut session, playing("PRE_GAME", "none"), 5) == "offline"
+    assert state_of(session) == "none"
+    session.set_online(true, 5 + STALE_AFTER_NS)
+    assert state_of(session) == "PRE_GAME"
+    assert session.pending_since() is .None
+}
+
+test "drops a held packet that is too old" {
+    let session = Session.new(false)
+    let _ = seen(mut session, playing("PRE_GAME", "none"), 5)
+    session.set_online(true, 6 + STALE_AFTER_NS)
+    assert state_of(session) == "none"
+}
+
+test "clears the live packet when the stream ends, but still compares with it" {
+    let session = Session.new(true)
+    let _ = seen(mut session, playing("IN_PROGRESS", "none"), 5)
+    session.set_online(false, 6)
+    assert state_of(session) == "none"
+    session.set_online(true, 7)
+    assert state_of(session) == "none"
+    assert seen(mut session, playing("POST_GAME", "radiant"), 8) == "map:game_state map:win_team"
+}

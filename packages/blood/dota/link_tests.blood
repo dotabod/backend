@@ -1,0 +1,88 @@
+/// The conflicts about a Steam account in `open-the-bet.test.ts`.
+namespace dota
+
+/// Someone plays on account 440614454, which the streamer does not have.
+priv const UNKNOWN_ACCOUNT: str = r#"{"player":{"name":"Dota Account","steamid":"76561198400880182"}}"#
+priv const OTHER_ID: u32 = 440_614_454
+
+/// Links the account of `UNKNOWN_ACCOUNT` after a conflict `seconds` ago, or without one. Returns
+/// whether the packet counts, and what the app knows then: the account that is blocked, whether the
+/// wait began again, the account in use and its MMR.
+priv fn link_after(app: App, seconds: Option<u64>) -> str needs { dota.Work } {
+    let now = std.sys.Clock.now()
+    let blocked: Option<MultiAccount> = if seconds is .Some(ago) { .Some(MultiAccount { steam_id: OTHER_ID, checked_at: now - ago * 1_000_000_000 }) } else { .None }
+    let _ = app.edit("a") { mut channel => channel.game.multi_account = blocked }
+    let user = streamer(app, "a")
+    let packet = Packet.new(UNKNOWN_ACCOUNT.clone())
+    let counts = app.link_account(mut user, packet.read())
+    let conflict = "free"
+    let _ = app.edit("a") { mut channel => if channel.game.multi_account is .Some(other) { conflict = "${other.steam_id} ${other.checked_at >= now}" } }
+    let current = streamer(app, "a")
+    "$counts, $conflict, ${current.steam_id ?? 0} ${current.mmr}"
+}
+
+priv fn asked_for_owner() -> u64 needs { http.ClientStubCtrl } { written("GET", "/steam_accounts").len() }
+
+test "asks about a conflict again after 30 seconds" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/steam_accounts", 200, r#"[{"id":"row","userId":"other","mmr":5000,"connectedUserIds":[]}]"#)
+        http.ClientStubCtrl.on_patch("/rest/v1/steam_accounts", 200, "[]")
+        let app = open(["a"], true)?
+        assert link_after(app, .Some(29)) == "false, 440614454 false, 777 5000.0"
+        assert asked_for_owner() == 0
+        assert link_after(app, .Some(30)) == "false, 440614454 true, 777 5000.0"
+        assert asked_for_owner() == 1
+        // The dashboard shows who else plays on the account.
+        assert columns(written("PATCH", "/steam_accounts"), ["connectedUserIds"]) == r#"["a"]"#
+        app.release()
+    }
+}
+
+test "a new conflict blocks at once" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/steam_accounts", 200, r#"[{"id":"row","userId":"other","mmr":5000,"connectedUserIds":["a"]}]"#)
+        http.ClientStubCtrl.on_patch("/rest/v1/steam_accounts", 200, "[]")
+        let app = open(["a"], true)?
+        assert link_after(app, .None) == "false, 440614454 true, 777 5000.0"
+        app.release()
+    }
+}
+
+test "takes an account over that was given up or handed on" {
+    for (rows, mmr, inserts) in [("[]", "0.0", 1u64), (r#"[{"id":"row","userId":"a","mmr":6123}]"#, "6123.0", 0u64)] {
+        provide { Bench, http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_get("/rest/v1/steam_accounts", 200, rows)
+            http.ClientStubCtrl.on_post("/rest/v1/steam_accounts", 201, "")
+            http.ClientStubCtrl.on_patch("/rest/v1/users", 200, "[]")
+            let app = open(["a"], true)?
+            assert link_after(app, .Some(30)) == "true, free, 440614454 $mmr"
+            let added = written("POST", "/steam_accounts")
+            assert added.len() == inserts
+            if inserts > 0 { assert columns(added, ["steam32Id", "userId", "name"]) == "440614454 \"a\" \"Dota Account\"" }
+            app.release()
+        }
+    }
+}
+
+test "no answer from the database keeps the conflict and adds nothing" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/steam_accounts", 400, r#"{"code":"500","message":"database unavailable"}"#)
+        let app = open(["a"], true)?
+        assert link_after(app, .Some(30)) == "false, 440614454 true, 777 5000.0"
+        assert written("POST", "/steam_accounts").len() == 0
+        app.release()
+    }
+}
+
+test "an account that someone else claims at the same moment is blocked" {
+    let conflicts: Vec<Option<u64>> = [.None, .Some(30)]
+    for seconds in conflicts {
+        provide { Bench, http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_get("/rest/v1/steam_accounts", 200, "[]")
+            http.ClientStubCtrl.on_post("/rest/v1/steam_accounts", 409, r#"{"code":"23505","message":"duplicate key value"}"#)
+            let app = open(["a"], true)?
+            assert link_after(app, seconds) == "false, 440614454 true, 777 5000.0"
+            app.release()
+        }
+    }
+}

@@ -10,15 +10,18 @@ pub struct I18n { priv languages: Map<str, Map<str, str>> }
 
 /// `resources` maps each language to the contents of its `translation.json`.
 pub fn I18n.new(resources: std.json.Value) -> I18n {
-    let languages: Map<str, Map<str, str>> = Map.new()
-    if resources is .Object { keys, values } {
-        for at in 0..keys.len() {
-            let messages: Map<str, str> = Map.new()
-            flatten("", values.get(at), mut messages)
-            languages.insert(keys.get(at).clone(), messages)
-        }
-    }
-    I18n { languages }
+    let i18n = I18n { languages: Map.new() }
+    if resources is .Object { keys, values } { for at in 0..keys.len() { i18n.set(keys.get(at), values.get(at)) } }
+    i18n
+}
+
+/// Replaces the messages of one language.
+pub fn I18n.set(mut i18n: I18n, language: str, resources: std.json.Value) {
+    // i18next looks for Tagalog under its newer name, "fil", so Node answers in English.
+    if language.starts_with("tl") { return }
+    let messages: Map<str, str> = Map.new()
+    flatten("", resources, mut messages)
+    i18n.languages.insert(language.clone(), messages)
 }
 
 /// Returns the key itself when no language has it. `options` may hold `count` and `context`
@@ -53,12 +56,24 @@ priv fn I18n.translate(i18n: I18n, language: str, key: str, options: std.json.Va
 
 priv fn count_of(text: str, part: str) -> u64 { text.split(part).len() }
 
-priv fn I18n.find(i18n: I18n, language: str, key: str, options: std.json.Value) -> Option<str> {
+/// Where to look for a text, in this order.
+priv fn codes_for(language: str) -> Vec<str> {
     let codes: Vec<str> = [language.clone()]
     let base = language[0..language.find("-") ?? language.len()].clone()
     if base != language { codes.push(base) }
     if language != FALLBACK { codes.push(FALLBACK.clone()) }
-    for code in codes {
+    codes
+}
+
+/// A copy with only what `language` needs, which is small enough to take for one piece of work.
+pub fn I18n.only(i18n: I18n, language: str) -> I18n {
+    let languages: Map<str, Map<str, str>> = Map.new()
+    for code in codes_for(language) { if i18n.languages.get_view(code) is .Some(messages) { languages.insert(code.clone(), messages.to_owned()) } }
+    I18n { languages }
+}
+
+priv fn I18n.find(i18n: I18n, language: str, key: str, options: std.json.Value) -> Option<str> {
+    for code in codes_for(language) {
         if i18n.languages.get_view(code) is .Some(messages) {
             for name in candidates(code, key, options) {
                 if messages.get_view(name) is .Some(message) { return .Some(message.to_owned()) }

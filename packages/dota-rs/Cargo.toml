@@ -7,17 +7,29 @@ publish.workspace = true
 
 [dependencies]
 axum.workspace = true
+base64 = "0.23"
 dotabod-common.workspace = true
+flate2 = "1"
+form_urlencoded = "1"
+futures-util.workspace = true
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
+icu_properties = "2"
 jiff.workspace = true
 redis = { version = "1", default-features = false, features = ["tokio-comp"] }
+regex-lite = "0.1"
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1 = "0.11"
 socketioxide.workspace = true
 tokio.workspace = true
 tower-http = { version = "0.6", features = ["cors"] }
 
 [dev-dependencies]
+bson = { version = "3", features = ["serde"] }
 tokio = { workspace = true, features = ["io-util", "test-util"] }
+tokio-tungstenite = "0.30"
 tower = { version = "0.5", features = ["util"] }
 
 [lints]

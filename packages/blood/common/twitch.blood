@@ -333,6 +333,9 @@ pub fn Twitch.reload(twitch: Twitch, user_id: str)
     twitch.users.with { mut users => users.insert(user_id.clone(), move tokens) }
 }
 
+/// Drops the user's tokens from memory. The next request loads them again.
+pub fn Twitch.forget(twitch: Twitch, user_id: str) { twitch.users.with { mut users => let _ = users.remove(user_id) } }
+
 priv fn Twitch.user_token(twitch: Twitch, id: str, scope: str, rejected: str) -> str
     needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
 {

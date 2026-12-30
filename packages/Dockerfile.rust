@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Builds any of the Rust services:
+#   docker build -f packages/Dockerfile.rust --build-arg SERVICE=dota .
+FROM rust:1.100-slim-bookworm AS build
+
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY --parents packages/*-rs ./
+
+ARG SERVICE
+ARG TARGETARCH
+# The caches keep dependencies between builds, so only changed crates are compiled again.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target,id=dotabod-rust-$TARGETARCH \
+    cargo install --locked --no-track --path "packages/$SERVICE-rs" --root /app \
+    && mv "/app/bin/dotabod-$SERVICE" /app/bin/service
+
+#------------------------ prod
+
+# Runs as root like the Node image, because the existing Steam volume belongs to root.
+FROM gcr.io/distroless/cc-debian12 AS prod
+
+ARG SERVICE
+ARG DOTABOD_ENV
+ARG COMMIT_HASH
+
+LABEL org.opencontainers.image.source="https://github.com/dotabod/backend" \
+    org.opencontainers.image.description="Dotabod container: ${SERVICE} (Rust)" \
+    org.opencontainers.image.licenses="AGPL-3.0"
+
+WORKDIR /app
+COPY --link --from=build /app/bin/ ./bin/
+COPY --link packages/$SERVICE/locales/ ./locales/
+# The health check of Steam is a shell script. Both programs only need the C library.
+COPY --link --from=build /usr/bin/dash /bin/sh
+COPY --link --from=build /usr/bin/date /bin/date
+COPY --link packages/steam/healthcheck.sh ./healthcheck.sh
+
+ENV DOTABOD_ENV=$DOTABOD_ENV
+ENV COMMIT_HASH=$COMMIT_HASH
+ENV SERVICE_CONTEXT=packages/$SERVICE
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=5s --retries=3 \
+  CMD case "$SERVICE_CONTEXT" in *steam) . ./healthcheck.sh ;; esac
+CMD ["/app/bin/service"]

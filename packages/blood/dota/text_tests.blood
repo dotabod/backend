@@ -1,0 +1,60 @@
+namespace dota
+
+fn game_data(name: str) -> std.json.Value needs { std.sys.Fs } {
+    std.json.Value.parse(std.sys.Fs.read_text("../dota-rs/data/$name.json") ?? "") ?? .Null
+}
+
+test "has the skills and items of the shared files" {
+    let (skills, items) = provide { std.sys.Host } { (common.json.items(game_data("hero_skills")), common.json.items(game_data("items"))) }
+    assert skills.len() == SKILLS.len() && items.len() == ITEMS.len()
+    for one in skills {
+        let hero = common.json.text(one, "hero")
+        let kinds: Vec<(str, SkillKind)> = [("innate", .Innate), ("scepter", .Scepter), ("shard", .Shard)]
+        for (key, kind) in kinds {
+            let skill = hero_skill(hero, kind) ?? Skill { title: "missing" }
+            let wanted = one.get(key)?
+            assert skill.title == common.json.text(wanted, "title")
+            assert skill.description == common.json.text(wanted, "description")
+        }
+    }
+    for at in 0..items.len() {
+        assert items[at].get("id")?.as_u64() == Option.Some(ITEMS[at].id)
+        assert common.json.text(items[at], "key") == ITEMS[at].key && common.json.text(items[at], "name") == ITEMS[at].name
+    }
+}
+
+test "names items" {
+    assert item_name_by_id(1) == Option.Some("Blink Dagger") && item_name_by_id(0) == Option.Some("ability_base")
+    assert item_name_by_id(999_999).is_none() && hero_skill("npc_dota_hero_nobody", .Shard).is_none()
+    assert item_name_by_key("branches") == "Iron Branch" && item_name_by_key("brand_new") == "brand_new"
+}
+
+fn times(text: str, count: u64) -> str { let out = ""; for _ in 0..count { out.push(text) }; out }
+
+test "shortens only what is too long" {
+    assert fit("Lina") { name => "$name 1L" } == "Lina"
+    assert fit(times("x", 600)) { name => "$name 1L" } == "${times("x", 494)}…"
+    // Each of these counts twice.
+    let short = fit(times("😀", 300)) { name => "$name 1L" }
+    assert common.text.len("$short 1L") == 498
+    let full = times("x", 498)
+    assert fit("Lina") { name => "$name$full" } == ""
+}
+
+test "keeps parts whole" {
+    let parts: Vec<str> = [times("a", 300), times("b", 197), "c"]
+    let lines = split_lines(parts, "|") { text => text.clone() }
+    assert lines.len() == 2 && lines[0] == "${parts[0]}|${parts[1]}" && lines[1] == "c"
+    assert split_lines([], "|") { text => text.clone() }.len() == 0
+}
+
+test "leaves out a suggestion that does not fit" {
+    assert with_suggestion(times("x", 483), "Also try !np").ends_with(" · Also try !np")
+    assert with_suggestion(times("x", 484), "Also try !np").len() == 484
+    assert with_suggestion("Hi", "") == "Hi"
+}
+
+test "spells flags" {
+    assert country_flag("SE") == "🇸🇪" && country_flag("us") == "🇺🇸"
+    assert country_flag("??") == "??" && country_flag("USA") == "USA"
+}

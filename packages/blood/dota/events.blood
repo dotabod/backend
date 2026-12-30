@@ -1,0 +1,419 @@
+/// Reacts to what changed in a match. Port of the handlers in `gsi-events`.
+namespace dota
+
+priv const EVENT_TYPES: [str; 8] = [
+    "roshan_killed", "aegis_picked_up", "aegis_denied", "tip", "bounty_rune_pickup", "courier_killed", "chat_message", "generic_event",
+]
+priv const LOG_UNKNOWN_EVERY_NS: u64 = 3_600_000_000_000
+/// More kills or runes may follow right away.
+priv const COLLECT_MS: u64 = 15_000
+priv const TRANSLATE_AFTER_MS: u64 = 5_000
+priv const EARLIER_CHAT_NS: u64 = 60_000_000_000
+/// Everyone near the smoke has the buff by then.
+priv const SMOKE_SETTLES_MS: u64 = 3_000
+/// Later runes are not contested by everyone.
+priv const FIRST_RUNES_UNTIL: f64 = 120.0
+
+/// Items that could have prevented a death, and whether they need charges.
+priv const SAVING_ITEMS: [(str, str, bool); 8] = [
+    ("item_magic_stick", "magic stick", true),
+    ("item_magic_wand", "magic wand", true),
+    ("item_faerie_fire", "faerie fire", false),
+    ("item_cheese", "cheese", false),
+    ("item_holy_locket", "holy locket", true),
+    ("item_mekansm", "mek", false),
+    ("item_satanic", "satanic", false),
+    ("item_guardian_greaves", "greaves", false),
+]
+
+/// Runs the handler of an event that `act_on_packet` found.
+pub fn App.handle(app: App, tick: Tick, event: Event) needs { dota.Work } {
+    let problem = try { app.react(tick, event)?; "" } catch {
+        common.store.Error.Down => "Redis is not connected",
+        common.store.Error.Failed { message } => message,
+        common.mongo.Error.BadAddress { reason } | common.mongo.Error.Network { reason } => reason,
+        common.mongo.Error.Refused { message, .. } => message,
+        common.database.Error { message, .. } => message,
+    }
+    if problem.len() > 0 { app.log_failure(tick.streamer.token, event.name, problem) }
+}
+
+priv fn App.react(app: App, tick: Tick, event: Event) needs { dota.Work } fails { common.store.Error, common.mongo.Error, common.database.Error } {
+    let reading = tick.packet.read()
+    let streamer = tick.streamer
+    let data = event.data
+    if event.name == "map:game_state" { return app.on_game_state(streamer, reading, data.as_str() ?? "") }
+    if !reading.is_playing_match(app.config.is_dev) { return }
+    match event.name {
+        "hero:alive" => app.on_alive(streamer.token, data)?,
+        "hero:id" => {
+            app.announce_cosmetics(streamer, reading)
+            app.announce_feature(streamer, reading)?
+        },
+        "hero:name" => app.on_hero(streamer, reading, data)?,
+        "hero:smoked" => if data.as_bool() == .Some(true) {
+            let hero = app.hero_name(streamer.token, reading)? ?? "We"
+            app.say(streamer, .Chatter("smoke"), app.t(streamer, "chatters.smoked", common.json.object([("emote", "Shush".json()), ("heroName", hero.json())])))
+        },
+        "map:paused" => app.on_pause(streamer, data),
+        "map:win_team" => app.on_winner(streamer, reading, data)?,
+        "player:deaths" => app.on_death(streamer, reading, data)?,
+        "player:kill_list" => app.on_kills(streamer.token, data)?,
+        "player:kill_streak" => app.on_streak(streamer, reading, data)?,
+        "event:aegis_denied" => app.on_aegis_denied(streamer, reading, data)?,
+        "event:aegis_picked_up" => app.on_aegis(streamer, reading, data)?,
+        "event:bounty_rune_pickup" => app.on_bounty(streamer, reading, data)?,
+        "event:chat_message" => app.on_chat(streamer, data),
+        "event:generic_event" => app.on_announcement(streamer, reading, data)?,
+        "event:roshan_killed" => app.on_roshan(streamer, reading, data)?,
+        "event:tip" => app.on_tip(streamer, reading, data)?,
+        _ => (),
+    }
+}
+
+/// Dota lists each event in several packets, and some in only one.
+pub fn App.handle_new_events(app: App, tick: Tick, reading: Reading) needs { std.sys.Clock, std.sys.Stdio } {
+    let found: Vec<std.json.Value> = []
+    reading.at(["events"]) { events =>
+        let places: Vec<u64> = []
+        let _ = app.edit(tick.streamer.token) { mut channel => places = select_new(mut channel.game.seen_events, events) }
+        for place in places { if events.at(place) is .Some(event) { found.push(event.to_value()) } }
+    }
+    // OpenAI checks each line of chat, and a later answer must not change their order.
+    let chat: Vec<Event> = []
+    for event in found {
+        let one = Event { name: "event:${common.json.text(event, "event_type")}", data: event.clone() }
+        if one.name == "event:chat_message" { chat.push(one) } else { app.dispatch(tick, [one]) }
+        app.log_unknown(event)
+    }
+    if chat.len() > 0 { app.dispatch(tick, chat) }
+}
+
+/// New kinds of events appear with patches.
+priv fn App.log_unknown(app: App, event: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+    let kind = common.json.text(event, "event_type")
+    let parsed_data: Option<std.json.Value> = if text_at(event, "data") is .Some(text) { (try std.json.Value.parse(text)).ok() } else { .None }
+    let announcement = if parsed_data is .Some(data) { common.json.text(data, "type") } else { "" }
+    let unknown: Vec<str> = []
+    if !is_listed(EVENT_TYPES, kind) { unknown.push("event:$kind") }
+    if announcement.len() > 0 && !is_listed(ANNOUNCEMENTS, announcement) { unknown.push("message:$announcement") }
+    if unknown.len() == 0 { return }
+    let now = std.sys.Clock.now()
+    let is_due = false
+    app.core.memory.with { mut memory =>
+        for name in unknown {
+            let logged = memory.unknown_events.lookup(name)
+            if logged is .Some(at) { if now - at < LOG_UNKNOWN_EVERY_NS { continue } }
+            memory.unknown_events.insert(name.clone(), now)
+            is_due = true
+        }
+    }
+    if is_due { common.log.info("[NEWEVENT]", common.json.object([("dataWasJsonParsed", (parsed_data is .Some(_)).json()), ("event", event.clone()), ("unknownDiagnosticKeys", texts_json(unknown))])) }
+}
+
+priv fn is_listed(list: [str], text: str) -> bool {
+    for one in list { if one == text { return true } }
+    false
+}
+
+/// The name of the streamer's hero, from the start of the match if possible.
+priv fn App.hero_name(app: App, token: str, reading: Reading) -> Option<str> needs { dota.Work } fails { common.store.Error } {
+    let key = app.store.get("$token:playingHero")? ?? reading.text(["hero", "name"]) ?? return .None
+    display_name(key)
+}
+
+priv fn App.playing_team(app: App, token: str, reading: Reading) -> Option<Team> needs { dota.Work } fails { common.store.Error } {
+    Team.parse(app.store.get("$token:playingTeam")? ?? reading.text(["player", "team_name"]) ?? "")
+}
+
+priv fn App.on_game_state(app: App, streamer: Streamer, reading: Reading, state: str) needs { dota.Work } {
+    if !reading.is_own_match(app.config.is_dev) { return }
+    app.announce_cosmetics(streamer, reading)
+    // Below this level the names can be found without clips.
+    if !streamer.is_high_mmr() || streamer.is_on("disableAutoClipping") { return }
+    let screen = Screen.of_state(state) ?? return
+    let match_id = reading.match_id() ?? ""
+    let now = std.sys.Clock.now()
+    let is_wanted = app.core.memory.with { mut memory =>
+        match screen {
+            .Draft => {
+                let _ = memory.draft_starts.insert(match_id, now)
+                memory.draft_clips.insert(match_id, now)
+            },
+            .Strategy => true,
+            .Game => app.config.reads_game_clips && memory.game_clips.insert(match_id, now),
+        }
+    }
+    if is_wanted && streamer.twitch_id.len() > 0 { app.schedule_clip(streamer, match_id, screen) }
+}
+
+/// Another hero for the same match, whose bets are opened again.
+pub struct HeroSwap { pub refunded: Option<str>, pub old: str, pub new: str, pub match_id: str }
+
+/// The streamer picked another hero, so bets on the first one are refunded.
+priv fn App.on_hero(app: App, streamer: Streamer, reading: Reading, data: std.json.Value) needs { dota.Work } fails { common.store.Error, common.database.Error } {
+    if !streamer.is_on("bets") { return }
+    let hero = data.as_str() ?? return
+    let token = streamer.token
+    let stored = app.store.get_all(["$token:playingHero", "$token:matchId"])?
+    let old = stored[0].clone() ?? ""
+    let match_id = stored[1].clone() ?? ""
+    if old.len() > 0 && old != hero {
+        if match_id.len() == 0 { return common.log.error("No matchId found for hero:name event", common.json.object([("token", token.json())])) }
+        if reading.match_id() is .Some(current) {
+            // A new match, which gets its own bet.
+            if current != match_id {
+                return common.log.info("[BETS] Ignoring hero change - different match detected", common.json.object([("gsiMatchId", current.json()), ("redisMatchId", match_id.json()), ("token", token.json())]))
+            }
+        }
+        let prediction = app.open_prediction_of(token, match_id)?
+        // At once, because viewers are betting on the wrong hero.
+        if prediction is .Some(id) { let _ = app.refund(streamer.twitch_id, id) }
+        let swap = HeroSwap { refunded: prediction, old: old.clone(), new: hero.clone(), match_id: match_id.clone() }
+        let _ = app.later(streamer.chat_delay_ms(app.config.is_dev), .Core { job: .ReopenBet { token: token.clone(), swap } })
+    }
+    app.store.set("$token:playingHero", hero)?
+}
+
+priv fn App.on_pause(app: App, streamer: Streamer, data: std.json.Value) needs { std.sys.Clock } {
+    if !streamer.chatter_is_on("pause") { return }
+    // The overlay stops its timers.
+    app.overlay(streamer.token, "paused", [data.clone()])
+    if data.as_bool() == .Some(true) { app.say(streamer, .Chatter("pause"), app.t(streamer, "chatters.pause", common.json.object([("emote", "PauseChamp".json())]))) }
+}
+
+priv fn App.on_winner(app: App, streamer: Streamer, reading: Reading, data: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    // Coming back to a running match sets the winner to "none".
+    let winner = Team.parse(data.as_str() ?? "") ?? return
+    common.log.info("Map win team", common.json.object([("channel", streamer.name.json()), ("winningTeam", winner.name().json())]))
+    // After an outage Redis can still hold the match before, which this team did not win.
+    let tracked = app.store.get("${streamer.token}:matchId")?
+    if tracked is .None || tracked == reading.match_id() { app.close_bets(streamer.token, .Some(winner), .None) }
+}
+
+priv fn App.on_death(app: App, streamer: Streamer, reading: Reading, data: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    if (data.as_f64() ?? 0.0) == 0.0 { return }
+    let hero = app.hero_name(streamer.token, reading)? ?? ""
+    if app.playing_team(streamer.token, reading)? is .Some(team) {
+        let own = reading.number(["map", "${team.name()}_score"])
+        let theirs = reading.number(["map", "${team.other().name()}_score"])
+        if own == .Some(0.0) && theirs == .Some(1.0) {
+            app.say(streamer, .Chatter("firstBloodDeath"), app.t(streamer, "chatters.firstBloodDeath", common.json.object([("emote", "PepeLaugh".json()), ("heroName", hero.json())])))
+        }
+    }
+    let items = reading.unused_items()
+    if items.len() > 0 {
+        let options = common.json.object([("emote", "ICANT".json()), ("heroName", hero.json()), ("itemNames", std.text.join(items, ", ").json())])
+        app.say(streamer, .Chatter("passiveDeath"), app.t(streamer, "chatters.died", options))
+    }
+}
+
+/// Items the streamer could have used before dying.
+pub fn Reading.unused_items(reading: Reading) -> Vec<str> {
+    let titles: Vec<str> = []
+    for state in ["muted", "hexed", "stunned"] { if reading.flag_is(["previously", "hero", state.clone()], true) { return titles } }
+    let names = [item.0.clone() for item in SAVING_ITEMS]
+    reading.each_item(names, false) { item =>
+        let can_cast = if item.get("can_cast") is .Some(flag) { flag.as_bool() == .Some(true) } else { false }
+        if can_cast && (node_number(item, "cooldown") ?? 0.0) <= 0.0 {
+            for saving in SAVING_ITEMS {
+                let is_this = if item.get("name") is .Some(name) { node_is(name, saving.0) } else { false }
+                if is_this && (!saving.2 || (node_number(item, "charges") ?? 0.0) >= 10.0) { titles.push(saving.1.clone()) }
+            }
+        }
+    }
+    titles
+}
+
+priv fn App.on_streak(app: App, streamer: Streamer, reading: Reading, data: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    let streak = data.as_f64() ?? 0.0
+    let before = reading.number(["previously", "player", "kill_streak"]) ?? 0.0
+    let is_lost = before >= 3.0 && streak == 0.0
+    if !is_lost && streak <= 3.0 { return }
+    let hero = app.hero_name(streamer.token, reading)? ?? "We"
+    let options = common.json.object([("count", to_number(if is_lost { before } else { streak })), ("emote", (if is_lost { "BibleThump" } else { "POGGIES" }).json()), ("heroName", hero.json())])
+    let text = app.t(streamer, if is_lost { "killstreak.lost" } else { "killstreak.won" }, options)
+    let next: Option<common.work.Timer> = .None
+    if is_lost { app.say(streamer, .Chatter("killstreak"), text) } else {
+        next = .Some(app.later(COLLECT_MS, .Core { job: .Say { token: streamer.token.clone(), gate: .Chatter("killstreak"), text } }))
+    }
+    let last: Option<common.work.Timer> = .None
+    let _ = app.edit(streamer.token) { mut channel =>
+        last = channel.game.streak_timer
+        channel.game.streak_timer = next
+    }
+    if last is .Some(timer) { app.cancel(timer) }
+}
+
+priv fn App.clear_aegis(app: App, token: str) needs { dota.Work } fails { common.store.Error } {
+    app.store.delete(["$token:aegis"])?
+    app.overlay(token, "aegis-picked-up", [common.json.object([])])
+}
+
+/// The streamer died, maybe with the Aegis.
+priv fn App.on_alive(app: App, token: str, data: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    if data.as_bool() == .Some(true) { return }
+    let aegis = app.store.get_json("$token:aegis")? ?? return
+    let holder = integer_at(aegis, "playerId") ?? return
+    if app.hero_slot(token)? == .Some(holder) { app.clear_aegis(token)? }
+}
+
+/// The streamer killed someone, maybe the holder of the Aegis.
+priv fn App.on_kills(app: App, token: str, data: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    let stored = app.store.get_json("$token:aegis")? ?? return
+    let aegis = Aegis.from_json(stored) ?? return
+    if aegis.holder_was_killed(data) { app.clear_aegis(token)? }
+}
+
+/// A text about a hero, or the `Unknown` variant of it without one.
+priv fn App.t_about(app: App, streamer: Streamer, key: str, emote: str, hero: Option<str>) -> str {
+    if hero is .Some(name) { app.t(streamer, key, common.json.object([("emote", emote.json()), ("heroName", name.json())])) } else { app.t(streamer, "${key}Unknown", common.json.object([("emote", emote.json())])) }
+}
+
+priv fn App.on_aegis_denied(app: App, streamer: Streamer, reading: Reading, event: std.json.Value) needs { dota.Work } fails { common.mongo.Error } {
+    let player = index_at(event, "player_id") ?? return
+    let hero = app.roster_of(reading)?.event_hero(player, streamer.is_high_mmr())
+    app.say(streamer, .Chatter("roshDeny"), app.t_about(streamer, "aegis.denied", "ICANT", hero))
+}
+
+priv fn App.on_aegis(app: App, streamer: Streamer, reading: Reading, event: std.json.Value) needs { dota.Work } fails { common.store.Error, common.mongo.Error } {
+    let roster = app.roster_of(reading)?
+    let now = common.time.now_ms()
+    let aegis = Aegis.picked_up(reading, event, roster, streamer.is_high_mmr(), now) ?? return
+    app.store.set_json("${streamer.token}:aegis", aegis.to_json())?
+    aegis.refresh(now)
+    app.say(streamer, .Chatter("roshPickup"), app.translations.with { mut i18n => aegis.message(i18n, streamer.locale) })
+    app.send_aegis(streamer, aegis)
+}
+
+priv fn App.on_roshan(app: App, streamer: Streamer, reading: Reading, event: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    let is_turbo = app.is_turbo(streamer.token)?
+    let key = "${streamer.token}:roshan"
+    let kills = index_at(app.store.get_json(key)? ?? .Null, "count") ?? 0
+    let now = common.time.now_ms()
+    let roshan = Roshan.killed(reading, event, kills, is_turbo, now)
+    app.store.set_json(key, roshan.to_json())?
+    roshan.refresh(now)
+    app.say(streamer, .Chatter("roshanKilled"), app.translations.with { mut i18n => roshan.message(i18n, streamer.locale) })
+    app.send_roshan(streamer, roshan)
+}
+
+priv fn App.on_tip(app: App, streamer: Streamer, reading: Reading, event: std.json.Value) needs { dota.Work } fails { common.store.Error, common.mongo.Error } {
+    let sender = index_at(event, "sender_player_id") ?? return
+    let receiver = index_at(event, "receiver_player_id") ?? return
+    let roster = app.roster_of(reading)?
+    let own = app.hero_slot(streamer.token)? ?? return
+    let high = streamer.is_high_mmr()
+    if roster.event_index(receiver).to_i64() == own { app.say(streamer, .Chatter("tip"), app.t_about(streamer, "tip.from", "ICANT", roster.event_hero(sender, high))) }
+    if roster.event_index(sender).to_i64() == own { app.say(streamer, .Chatter("tip"), app.t_about(streamer, "tip.to", "PepeLaugh", roster.event_hero(receiver, high))) }
+}
+
+priv fn App.on_bounty(app: App, streamer: Streamer, reading: Reading, event: std.json.Value) needs { dota.Work } fails { common.store.Error, common.mongo.Error } {
+    if (reading.number(["map", "clock_time"]) ?? 0.0) > FIRST_RUNES_UNTIL { return }
+    let player = index_at(event, "player_id") ?? return
+    let team = app.playing_team(streamer.token, reading)? ?? return
+    if common.json.text(event, "team") != team.name() { return }
+    let roster = app.roster_of(reading)?
+    let index = roster.event_index(player)
+    // Without the hero there is only the slot, which can belong to someone else.
+    if index >= roster.players.len() || roster.players[index].hero_id is .None { return }
+    let hero = roster.event_hero(player, streamer.is_high_mmr()) ?? return
+    let value = number_at(event, "bounty_value") ?? 0.0
+    let next = app.later(COLLECT_MS, .Core { job: .ThankForRunes { token: streamer.token.clone(), value } })
+    let last: Option<common.work.Timer> = .None
+    let _ = app.edit(streamer.token) { mut channel =>
+        channel.game.bounty_heroes.push(hero.clone())
+        last = channel.game.bounty_timer
+        channel.game.bounty_timer = .Some(next)
+    }
+    if last is .Some(timer) { app.cancel(timer) }
+}
+
+pub fn App.thank_for_runes(app: App, token: str, value: f64) needs { std.sys.Clock } {
+    let heroes: Vec<str> = []
+    let _ = app.edit(token) { mut channel =>
+        channel.game.bounty_timer = .None
+        heroes = std.mem.take(mut channel.game.bounty_heroes)
+    }
+    let view = app.view(token) ?? return
+    let options = common.json.object([
+        ("bountyValue", to_number(value * heroes.len().to_f64())), ("emote", "EZ Clap".json()), ("emote2", "SeemsGood".json()),
+        ("heroNames", list_heroes(heroes).json()), ("totalBounties", heroes.len().json()),
+    ])
+    app.say(view.streamer, .Chatter("bounties"), app.t(view.streamer, "bounties.pickup", options))
+}
+
+/// Such as `2x Lina, Axe, and Pudge`.
+priv fn list_heroes(heroes: [str]) -> str {
+    let counts: Map<str, u64> = Map.new()
+    for hero in heroes { counts.insert(hero.clone(), (counts.lookup(hero) ?? 0) + 1) }
+    let names: Vec<str> = []
+    counts.for_each { name, count => names.push(if count > 1 { "${count}x $name" } else { name.clone() }) }
+    if names.len() == 2 { return "${names[0]} and ${names[1]}" }
+    let out = ""
+    for at in 0..names.len() {
+        if at > 0 { out.push(if at + 1 == names.len() { ", and " } else { ", " }) }
+        out.push(names[at])
+    }
+    out
+}
+
+/// Dota's own announcements. Only a teammate's smoke is of interest.
+priv fn App.on_announcement(app: App, streamer: Streamer, reading: Reading, event: std.json.Value) needs { dota.Work } fails { common.store.Error } {
+    let data = std.json.Value.parse(common.json.text(event, "data")) ?? return
+    if common.json.text(data, "type") != "CHAT_MESSAGE_SMOKE_ACTIVATED" { return }
+    let player = integer_at(data, "playerid1") ?? return
+    // Never tell about the other team's smoke.
+    let team: Team = if player <= 4 { .Radiant } else { .Dire }
+    if !reading.text_is(["player", "team_name"], team.name()) || app.hero_slot(streamer.token)? == .Some(player) { return }
+    let _ = app.later(SMOKE_SETTLES_MS, .Core { job: .CheckSmoke { token: streamer.token.clone() } })
+}
+
+pub fn App.check_smoke(app: App, token: str) needs { std.sys.Clock } {
+    let view = app.view(token) ?? return
+    let reading = view.read()
+    let is_left_out = view.online && reading.is_playing_match(app.config.is_dev) && view.streamer.wants_feature("smokeActivated")
+        && !reading.flag_is(["hero", "alive"], false) && !reading.flag_is(["hero", "smoked"], true)
+    if is_left_out { app.say(view.streamer, .None, app.t(view.streamer, "chatters.smokeWithoutYou", common.json.object([("emote", "HAH".json())]))) }
+}
+
+priv fn App.on_chat(app: App, streamer: Streamer, event: std.json.Value) needs { dota.Work } {
+    let player = integer_at(event, "player_id") ?? return
+    let text = text_at(event, "message") ?? return
+    let (prepared, target) = app.translator.prepare(streamer, text, app.moderator) ?? return
+    let is_first = false
+    let _ = app.edit(streamer.token) { mut channel =>
+        channel.game.chat_waiting.push((player, prepared.clone()))
+        is_first = channel.game.chat_waiting.len() == 1
+    }
+    // Players split one sentence over several lines.
+    if is_first { let _ = app.later(TRANSLATE_AFTER_MS, .Core { job: .TranslateChat { token: streamer.token.clone(), target } }) }
+}
+
+pub fn App.translate_chat(app: App, token: str, target: Target) needs { dota.Work } {
+    let now = std.sys.Clock.now()
+    let messages: Vec<ChatMessage> = []
+    let _ = app.edit(token) { mut channel =>
+        channel.game.chat_earlier.retain { line => now - line.1 < EARLIER_CHAT_NS }
+        messages = merge_lines(channel.game.chat_waiting, [line.0.clone() for line in channel.game.chat_earlier])
+        channel.game.chat_waiting = []
+        for message in messages { channel.game.chat_earlier.push((message.text.clone(), now)) }
+    }
+    let view = app.view(token) ?? return
+    let streamer = view.streamer
+    let roster = app.roster(view) catch { error => return app.log_failure(token, "event:chat_message", "$error") }
+    let heroes: Vec<str> = []
+    for player in roster.players { if player.hero_id is .Some(id) { if hero_by_id(id) is .Some(hero) { heroes.push(hero.name) } } }
+    let parts: Vec<str> = []
+    for line in app.translator.translate(messages, heroes, target, app.moderator) {
+        if line.text.len() == 0 { continue }
+        let speaker = app.translations.with { mut i18n => speaker_label(i18n, streamer, roster.players, line.player_id) }
+        parts.push("$speaker: ${line.text}")
+    }
+    if parts.len() == 0 { return }
+    let text = std.text.join(parts, TRANSLATION_SEPARATOR)
+    if target.on_overlay { app.overlay(token, "chatMessage", [common.json.object([("message", text.json()), ("timestamp", common.time.now_ms().json())])]) }
+    if !target.in_chat { return }
+    let lines = app.translations.with { mut i18n => translation_lines(i18n, streamer.locale, text) }
+    app.reply(streamer, Asked {}, lines)
+}
