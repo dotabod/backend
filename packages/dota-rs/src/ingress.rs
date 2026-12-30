@@ -35,8 +35,7 @@ const OFFLINE: &str = r#"{"error":"Stream offline"}"#;
 const INVALID: &str = r#"{"error":"Invalid token, skipping auth check"}"#;
 const MISSING: &str = r#"{"error":"Invalid request! No token provided."}"#;
 const PENDING: &str = r#"{"error":"Still validating token, skipping requests until auth"}"#;
-const MALFORMED: &str =
-    r#"{"message":"Body Parser failed to parse request --> invalid JSON"}"#;
+const MALFORMED: &str = r#"{"message":"Body Parser failed to parse request --> invalid JSON"}"#;
 
 /// What the service does with a live packet. Changes arrive before the packet itself.
 pub trait Handler: Send + Sync + 'static {
@@ -54,13 +53,7 @@ pub struct Gateway<H> {
 
 impl<H: Handler> Gateway<H> {
     pub fn new(handler: H, index: EventIndex, is_dev: bool) -> Self {
-        Self {
-            handler,
-            index,
-            invalid_until: Mutex::default(),
-            is_dev,
-            sessions: Mutex::default(),
-        }
+        Self { handler, index, invalid_until: Mutex::default(), is_dev, sessions: Mutex::default() }
     }
 
     pub fn sessions(&self) -> MutexGuard<'_, HashMap<String, Session>> {

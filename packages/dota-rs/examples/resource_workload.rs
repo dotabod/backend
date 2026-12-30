@@ -71,6 +71,7 @@ async fn main() {
         }
     }
 
+    let app = router(Arc::clone(&gateway));
     let started = Arc::new(AtomicU64::new(0));
     let result = Arc::new(Mutex::new(json!(null)));
     let start = {
@@ -123,7 +124,7 @@ async fn main() {
         "ok"
     });
 
-    let app = router(gateway)
+    let app = app
         .route("/start", start)
         .route("/stop", stop)
         .route("/pending", pending)
