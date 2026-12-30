@@ -67,8 +67,9 @@ images)
   for job in "${jobs[@]}"; do wait "$job"; done
   ;;
 replay | bench)
-  # The harness starts the other containers, and reads their memory use from /proc.
-  exec docker run --rm --name "dotabod-compare-$command-$$" --cpus 4 --memory 4g --pid host \
+  # The harness starts the other containers, and reads their memory use from /proc. SYS_PTRACE
+  # also allows that for a service that does not run as root.
+  exec docker run --rm --name "dotabod-compare-$command-$$" --cpus 4 --memory 4g --pid host --cap-add SYS_PTRACE \
     -v /var/run/docker.sock:/var/run/docker.sock -v "$folder:/app/scripts/service-compare" \
     dotabod-compare/harness node --disable-warning=ExperimentalWarning --import tsx \
     "scripts/service-compare/$command.ts" "$@"

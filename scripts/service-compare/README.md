@@ -73,7 +73,8 @@ The clips are made from drawn screens with `ffmpeg` when the image `dotabod-comp
 
 Replies, requests to the fakes and database rows are compared. In addition to the list above:
 
-- Match scores may differ by 0.0005 and OCR confidence by 0.1.
+- Match scores and colour similarities may differ by 0.0005 and OCR confidence by 0.1.
+- The methods in an `Allow` header are sorted, because Flask lists them in a random order.
 - Times, the names of temporary files, tracebacks and what `/metrics` says about the process are left out. Waits that are estimated from how long earlier clips took are only compared where no clip was processed.
 - Images are compared by their size and, to within 1 KiB, their length.
 - Scenarios compare no delays, because versions work at different speeds.
