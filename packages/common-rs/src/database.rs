@@ -4,10 +4,14 @@ use std::fmt;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
-use reqwest::{Client, Method, RequestBuilder};
+use reqwest::{Client, Method, RequestBuilder, Response};
 use serde_json::Value;
+use tokio::time::sleep;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// How often a read is repeated, as the JavaScript client does.
+const READ_RETRIES: u32 = 3;
+const RETRY_AFTER: Duration = Duration::from_secs(1);
 
 /// Conditions such as `("matchId", "eq.7")`, and options such as `("limit", "1")`.
 pub type Query<'a> = [(&'a str, &'a str)];
@@ -16,7 +20,7 @@ pub type Query<'a> = [(&'a str, &'a str)];
 pub struct Error {
     /// The Postgres or PostgREST code. `None` if the database did not answer.
     pub code: Option<String>,
-    message: String,
+    pub message: String,
 }
 
 impl fmt::Display for Error {
@@ -58,8 +62,24 @@ impl Database {
         })
     }
 
+    /// Repeated while the database restarts or cannot be reached. Writes are not, because they may
+    /// have taken effect.
     pub async fn select(&self, table: &str, query: &Query<'_>) -> Result<Vec<Value>, Error> {
-        rows(send(self.request(Method::GET, table).query(query)).await?)
+        let mut retries = 0;
+        let response = loop {
+            let result = self.request(Method::GET, table).query(query).send().await;
+            let may_recover = match &result {
+                Ok(response) => matches!(response.status().as_u16(), 503 | 520),
+                // Waiting that long once is enough.
+                Err(error) => !error.is_timeout(),
+            };
+            if !may_recover || retries == READ_RETRIES {
+                break result?;
+            }
+            sleep(RETRY_AFTER * 2_u32.pow(retries)).await;
+            retries += 1;
+        };
+        rows(read(response).await?)
     }
 
     pub async fn insert(&self, table: &str, row: &Value) -> Result<(), Error> {
@@ -113,7 +133,10 @@ impl Database {
 }
 
 async fn send(request: RequestBuilder) -> Result<String, Error> {
-    let response = request.send().await?;
+    read(request.send().await?).await
+}
+
+async fn read(response: Response) -> Result<String, Error> {
     let status = response.status();
     let text = response.text().await?;
     if status.is_success() {
