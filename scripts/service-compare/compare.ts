@@ -119,7 +119,7 @@ const entryDifferences = (left: Entry, right: Entry): string[] => {
     { at: left.at, value: left.data },
     { at: right.at, value: right.data }
   )
-  const later = right.time - left.time
+  const later = left.time === null || right.time === null ? 0 : right.time - left.time
   return Math.abs(later) <= TIME_TOLERANCE_MS
     ? differences
     : [...differences, `came ${Math.round(later / 100) / 10} s later`]
@@ -189,10 +189,25 @@ const groupEntries = (entries: Entry[]): Map<string, Entry[]> =>
     [owner === '' ? 'shared' : owner, step, channel === 'database' ? name : channel].join(' › ')
   )
 
+/** Requests that repeat for as long as a run lasts. The first of each kind counts. */
+const REPEATING = new Set(['heartbeat', 'steam-api'])
+
+const dropRepeats = (entries: Entry[]): Entry[] => {
+  const seen = new Set<string>()
+  return entries.filter((entry) => {
+    if (!REPEATING.has(entry.channel) || entry.owner !== '') {
+      return true
+    }
+    const isNew = !seen.has(entry.name)
+    seen.add(entry.name)
+    return isNew
+  })
+}
+
 /** Compares what two versions did in the same scenarios. */
 export const compareRecordings = (left: Entry[], right: Entry[]): Difference[] => {
-  const leftGroups = groupEntries(left)
-  const rightGroups = groupEntries(right)
+  const leftGroups = groupEntries(dropRepeats(left))
+  const rightGroups = groupEntries(dropRepeats(right))
   return [...new Set([...leftGroups.keys(), ...rightGroups.keys()])].flatMap((place) => {
     const details = compareStreams(
       leftGroups.get(place) ?? [],

@@ -9,11 +9,15 @@ export interface Entry {
   /** The scenario it belongs to, or an empty string. */
   owner: string
   step: string
-  /** Milliseconds since that step began. */
-  time: number
+  /** Milliseconds since that step began, or null if the service may choose the time. */
+  time: number | null
 }
 
-const NO_STEP = { at: 0, name: 'startup' }
+interface Step {
+  at: number
+  isTimed: boolean
+  name: string
+}
 
 /** Everything a service sent to the outside, in order. */
 export class Recorder {
@@ -22,8 +26,7 @@ export class Recorder {
   enabled = true
   private readonly lastAt = new Map<string, number>()
   private readonly owners = new Map<string, string>()
-  private readonly steps = new Map<string, { at: number; name: string }>()
-  private startedAt = Date.now()
+  private readonly steps = new Map<string, Step>()
 
   /** Entries that carry one of these IDs belong to this scenario. */
   own(owner: string, ids: string[]): void {
@@ -32,12 +35,8 @@ export class Recorder {
     }
   }
 
-  start(): void {
-    this.startedAt = Date.now()
-  }
-
-  beginStep(owner: string, name: string): void {
-    this.steps.set(owner, { at: Date.now(), name })
+  beginStep(owner: string, name: string, isTimed = true): void {
+    this.steps.set(owner, { at: Date.now(), isTimed, name })
   }
 
   /** When the scenario last caused an entry. */
@@ -60,8 +59,18 @@ export class Recorder {
 
   addFor(owner: string, channel: string, name: string, data: Json): void {
     const at = Date.now()
-    const step = this.steps.get(owner) ?? { ...NO_STEP, at: this.startedAt }
+    // Versions start at different speeds, so startup begins with the first output.
+    const step = this.steps.get(owner) ?? { at, isTimed: true, name: 'startup' }
+    this.steps.set(owner, step)
     this.lastAt.set(owner, at)
-    this.entries.push({ at, channel, data, name, owner, step: step.name, time: at - step.at })
+    this.entries.push({
+      at,
+      channel,
+      data,
+      name,
+      owner,
+      step: step.name,
+      time: step.isTimed ? at - step.at : null,
+    })
   }
 }

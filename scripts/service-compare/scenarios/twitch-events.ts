@@ -242,7 +242,7 @@ const liveChanges: Scenario[] = [
           const row = { ...token, providerAccountId: id, userId }
           database.insert('accounts', row)
         },
-        1500
+        { wait: 1500 }
       )
     },
   },
@@ -290,7 +290,7 @@ const liveChanges: Scenario[] = [
         () => {
           setAccount(stage, { requires_refresh: false })
         },
-        4000
+        { wait: 4000 }
       )
     },
     seed: (fakes, owner) => {
@@ -384,7 +384,7 @@ const sockets: Scenario[] = [
         () => {
           client.emit('enable', '999')
         },
-        1500
+        { wait: 1500 }
       )
       await stage.step('empty channel', () => {
         client.emit('resubscribe', '')
@@ -409,7 +409,7 @@ const sockets: Scenario[] = [
           await sleep(1000)
           client.emit('revoke', id)
         },
-        3500
+        { wait: 3500 }
       )
       await stage.step('sign in again', () => {
         setAccount(stage, { requires_refresh: false })
@@ -568,7 +568,7 @@ const alone: Scenario[] = [
         const conflict = EXISTS
         fakes.twitch.plan(SUBSCRIBE, id, [conflict])
       })
-      await stage.step('health check', nothing, 301_000)
+      await stage.step('health check', nothing, { wait: 301_000 })
     },
     seed: (fakes, owner) => {
       seedSubscribed(fakes, owner)
@@ -579,11 +579,11 @@ const alone: Scenario[] = [
     alone: true,
     name: 'database outage at startup',
     run: async (stage) => {
-      await stage.step('down', nothing, 122_000)
+      await stage.step('down', nothing, { wait: 122_000 })
       await stage.step('up again', () => {
         stage.fakes.failDatabase(null)
       })
-      await stage.step('health check', nothing, 181_000)
+      await stage.step('health check', nothing, { wait: 181_000 })
     },
     seed: (fakes, owner) => {
       seedChannel(fakes, owner)
@@ -598,7 +598,7 @@ export const twitchEvents: Suite = {
     const response = await fetch(`http://${host}:5011/webhook`)
     return response.ok
   },
-  joinsRealtime: true,
+  isSettled: ({ realtime }) => realtime.joinCount() > 0,
   scenarios: [...startup, ...liveChanges, ...sockets, ...alone],
   seed: seedBot,
 }

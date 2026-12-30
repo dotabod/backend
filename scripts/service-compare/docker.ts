@@ -167,6 +167,11 @@ export const containerLogs = async (name: string): Promise<string> => {
   return parts.join('')
 }
 
-/** Files under a path in a container as a tar archive. Works in images without a shell. */
-export const readArchive = async (name: string, path: string): Promise<IncomingMessage> =>
-  await send('GET', `/containers/${name}/archive?path=${encodeURIComponent(path)}`)
+/** Reads one file from a container. Works in images without a shell. */
+export const readFileInContainer = async (name: string, path: string): Promise<string> => {
+  const response = await send('GET', `/containers/${name}/archive?path=${encodeURIComponent(path)}`)
+  // A tar archive with one file: a header of 512 bytes with an octal size, then the contents.
+  const archive = await buffer(response)
+  const size = Number.parseInt(archive.toString('latin1', 124, 135), 8)
+  return archive.toString('utf-8', 512, 512 + size)
+}

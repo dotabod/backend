@@ -12,7 +12,8 @@ import type { Service, Version } from './versions.js'
 import { startWorld, until } from './world.js'
 
 const SETTLED_MS = 700
-const WORLDS_AT_ONCE = 6
+// Most of a scenario is waiting, so several fit on a few cores.
+const WORLDS_AT_ONCE = 8
 
 interface Group {
   name: string
@@ -60,13 +61,12 @@ const runGroup = async (
     version,
   })
   try {
-    world.fakes.recorder.start()
     await world.start(async () => await suite.isReady(world.host))
     // Startup work goes on after the service first answers.
-    const { realtime, recorder } = world.fakes
+    const { recorder } = world.fakes
     await until('the service to settle', () => {
-      const isJoined = suite.joinsRealtime !== true || realtime.joinCount() > 0
-      return isJoined && Date.now() - recorder.lastAnyAt() > SETTLED_MS ? true : null
+      const isSettled = suite.isSettled(world.fakes)
+      return isSettled && Date.now() - recorder.lastAnyAt() > SETTLED_MS ? true : null
     })
     await Promise.all(
       scenarios.map(async (scenario) => {
@@ -81,7 +81,7 @@ const runGroup = async (
       })
     )
     const { ExitCode, Running } = await world.state()
-    if (!Running) {
+    if (!Running && !scenarios.some(({ stops }) => stops === true)) {
       failures.push(`${group.name}: the service stopped with code ${ExitCode}`)
     }
     const logs = await world.logs()
@@ -145,6 +145,7 @@ const main = async (): Promise<void> => {
       list: { type: 'boolean' },
       logs: { type: 'string' },
       only: { type: 'string' },
+      show: { type: 'boolean' },
       slow: { type: 'boolean' },
       versions: { multiple: true, type: 'string' },
     },
@@ -153,7 +154,7 @@ const main = async (): Promise<void> => {
   const service = SERVICES.find((candidate) => candidate === name)
   if (service === undefined || (versionNames.length !== 2 && values.list !== true)) {
     throw new Error(
-      'Usage: replay.ts <service> <version> <version> [--only text] [--slow] [--logs folder]'
+      'Usage: replay.ts <service> <version> <version> [--only text] [--slow] [--show] [--logs folder]'
     )
   }
   const { only } = values
@@ -175,6 +176,11 @@ const main = async (): Promise<void> => {
   )
   const startedAt = Date.now()
   const runs = await replay(service, versions, isWanted, values.logs)
+  if (values.show === true) {
+    for (const { channel, data, name: output, owner, step, time } of runs[0].entries) {
+      console.log(`${owner} › ${step} +${time} ${channel} ${output} ${JSON.stringify(data)}`)
+    }
+  }
   const differences = compareRecordings(runs[0].entries, runs[1].entries)
   for (const { details, place } of differences) {
     console.log(`${place}\n    ${details.join('\n    ')}`)

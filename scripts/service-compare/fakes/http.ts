@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server } from 'node:http'
 import { text } from 'node:stream/consumers'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Json } from '../json.js'
 
@@ -14,6 +15,8 @@ export interface Call {
 
 export interface Reply {
   body?: Json
+  /** Milliseconds to wait before answering. */
+  delay?: number
   headers?: Record<string, string>
   status: number
 }
@@ -34,6 +37,7 @@ export const serveJson = (handle: (call: Call) => Promise<Reply | null> | Reply 
         if (reply === null) {
           return
         }
+        await sleep(reply.delay ?? 0)
         const body = reply.body === undefined ? '' : JSON.stringify(reply.body)
         response.writeHead(reply.status, {
           'Content-Type': 'application/json; charset=utf-8',

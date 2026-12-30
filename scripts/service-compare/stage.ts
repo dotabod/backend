@@ -15,6 +15,8 @@ export interface Scenario {
   run: (stage: Stage) => Promise<void>
   /** Data that exists before the service starts. */
   seed?: (fakes: Fakes, owner: string) => void
+  /** The service ends by itself. */
+  stops?: boolean
   /** Takes longer than a minute, mostly waiting for a timer in the service. */
   slow?: boolean
 }
@@ -60,8 +62,12 @@ export class Stage {
   }
 
   /** Starts a new step, acts and waits for the effects. */
-  async step(name: string, act: () => Promise<void> | void, wait = 0): Promise<void> {
-    this.fakes.recorder.beginStep(this.owner, name)
+  async step(
+    name: string,
+    act: () => Promise<void> | void,
+    { isTimed = true, wait = 0 }: { isTimed?: boolean; wait?: number } = {}
+  ): Promise<void> {
+    this.fakes.recorder.beginStep(this.owner, name, isTimed)
     await act()
     await this.settle(wait)
   }
@@ -88,8 +94,12 @@ export class Stage {
     }
   }
 
-  /** Connects a Socket.IO client and records every event it gets under this name. */
-  async connect(name: string, port: number, auth: Record<string, string> = {}) {
+  /** Connects a Socket.IO client and records its events, or only those that mention `only`. */
+  async connect(
+    name: string,
+    port: number,
+    { auth = {}, only }: { auth?: Record<string, string>; only?: string } = {}
+  ) {
     const socket = connectSocket(`http://${this.world.host}:${port}`, {
       auth,
       forceNew: true,
@@ -100,7 +110,9 @@ export class Stage {
       socket.disconnect()
     })
     socket.onAny((event: string, ...args: Json[]) => {
-      this.record(name, event, args)
+      if (only === undefined || JSON.stringify(args).includes(only)) {
+        this.record(name, event, args)
+      }
     })
     const { promise, resolve } = Promise.withResolvers<null>()
     socket.on('connect', () => {

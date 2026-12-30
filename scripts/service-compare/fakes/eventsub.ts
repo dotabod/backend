@@ -23,8 +23,8 @@ export const serveEventSub = (server: Server, recorder: Recorder, address: strin
       },
       payload,
     })
-    // Twitch uses one socket at a time. During a handover that is still the old one.
-    const [current] = sockets.clients
+    // Twitch uses the newest connection.
+    const current = [...sockets.clients].at(-1)
     current?.send(message)
   }
 
@@ -32,6 +32,13 @@ export const serveEventSub = (server: Server, recorder: Recorder, address: strin
     sessions += 1
     const id = `session-${sessions}`
     recorder.add('eventsub', 'connect', { path: request.url ?? '' })
+    if (request.url?.includes('reconnect=') === true) {
+      for (const old of sockets.clients) {
+        if (old !== socket) {
+          old.close(4004)
+        }
+      }
+    }
     const time = new Date().toISOString()
     const details = { connected_at: time, reconnect_url: null, status: 'connected' }
     socket.send(
@@ -74,7 +81,7 @@ export const serveEventSub = (server: Server, recorder: Recorder, address: strin
       }
     },
     connected: (): boolean => sockets.clients.size > 0,
-    notify: (type: string, condition: Row, event: Row): void => {
+    notify: (type: string, condition: Row, event: Row | null): void => {
       const subscription = { condition, id: 'subscription', status: 'enabled', type, version: '1' }
       const metadata = { subscription_type: type, subscription_version: '1' }
       send('notification', { event, subscription }, metadata)
