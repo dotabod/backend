@@ -33,6 +33,7 @@ pub struct Ask {
     /// `request.host_url` without the slash.
     pub host: str,
     pub key: str,
+    pub conditions: vision.conditional.Headers,
 }
 
 pub fn json_reply(status: u16, value: std.json.Value) -> common.web.Reply {
@@ -144,6 +145,10 @@ pub fn serve(app: App, move listener: std.os.Fd) needs { vision.app.Io } fails {
     }
 }
 
+fn header(request: common.web.Request, name: str) -> Option<str> {
+    if request.header(name) is .Some(value) { .Some(value.clone()) } else { .None }
+}
+
 fn App.on_request(app: App, mut hub: common.web.Hub, conn: common.web.Conn, request: common.web.Request) needs { vision.app.Io } {
     let host = "http://${request.header("Host") ?? "localhost"}"
     let raw = request.path()
@@ -151,7 +156,14 @@ fn App.on_request(app: App, mut hub: common.web.Hub, conn: common.web.Conn, requ
     let target = route(method_name(request.method()), raw, query, host)
     let path = ""
     std.enc.push_percent_decode_lossy(mut path, raw)
-    let ask = Ask { target, path, query, host, key: request.header("X-API-Key") ?? "" }
+    let conditions = vision.conditional.Headers {
+        range: header(request, "Range"),
+        if_range: header(request, "If-Range"),
+        if_modified_since: header(request, "If-Modified-Since"),
+        if_none_match: header(request, "If-None-Match"),
+        if_match: header(request, "If-Match"),
+    }
+    let ask = Ask { target, path, query, host, key: request.header("X-API-Key") ?? "", conditions }
     // What needs no work is answered here, however busy the pool is.
     if app.is_initialized() {
         if app.quick(ask) is .Some(reply) { return hub.reply(conn, reply) }
@@ -191,7 +203,7 @@ pub fn App.handle(app: App, ask: Ask) -> common.web.Reply needs { vision.app.Io 
         .Canary => app.canary(),
         .QueueDebug => app.queue_debug(ask),
         .QueueStatus { request_id } => app.queue_state(ask, request_id),
-        .Image { name } => app.image(name),
+        .Image { name } => app.image(name, ask.conditions),
         .Detect { kind } => app.detect(ask, kind),
         .Stream => app.detect_stream(ask),
         .Metrics => app.metrics(),
@@ -300,7 +312,7 @@ fn printable(name: str) -> bool {
 
 fn no_image() -> common.web.Reply { error_json(404, "Image not found") }
 
-fn App.image(app: App, name: str) -> common.web.Reply needs { vision.app.Io } {
+fn App.image(app: App, name: str, conditions: vision.conditional.Headers) -> common.web.Reply needs { vision.app.Io } {
     if name.contains("/") || name.contains("\\") || name.contains("..") {
         vision.log.warn(NAME, "Attempted path traversal with invalid characters")
         return error_json(400, "Invalid filename")
@@ -325,18 +337,43 @@ fn App.image(app: App, name: str) -> common.web.Reply needs { vision.app.Io } {
         vision.log.error(NAME, "Error serving image", name)
         return error_json(500, "Internal server error")
     }
-    common.web.Reply {
+    let size = bytes.len()
+    let tag = "${found.modified.ns}-$size"
+    let modified = std.i64.div_floor(found.modified.ns, 1_000_000_000)
+    let reply = common.web.Reply {
         headers: [
-            ("Content-Type", "image/$kind"),
             ("Content-Disposition", "inline; filename=${header_name(name)}"),
-            ("Last-Modified", vision.times.http(found.modified)),
             ("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0"),
             ("Content-Security-Policy", "default-src 'self'"),
             ("X-Content-Type-Options", "nosniff"),
             ("Pragma", "no-cache"),
+            ("ETag", "\"$tag\""),
+            ("Accept-Ranges", "bytes"),
         ],
         bytes,
     }
+    match vision.conditional.outcome(conditions, tag, modified, size) {
+        .NotModified => {
+            reply.status = 304
+            reply.bytes = []
+            return reply
+        },
+        .PreconditionFailed => reply.status = 412,
+        .Unsatisfiable => {
+            vision.log.error(NAME, "Error serving image", "$name: 416 Requested Range Not Satisfiable")
+            return error_json(500, "Internal server error")
+        },
+        .Part { from, end } => {
+            reply.status = 206
+            let part = reply.bytes[from..end].to_vec()
+            reply.bytes = part
+            reply.headers.push(("Content-Range", "bytes $from-${end - 1}/$size"))
+        },
+        .Whole => {},
+    }
+    reply.headers.push(("Content-Type", "image/$kind"))
+    reply.headers.push(("Last-Modified", vision.times.http(found.modified)))
+    reply
 }
 
 /// The parameters that the three clip routes share.

@@ -168,3 +168,32 @@ test "tries 1080p60 first and then the best rendition" {
     let found = std.text.join(order, " ")
     std.test.assert_msg(found == "https://x/a/wide https://x/a/tall", found)
 }
+
+fn optional(case: std.json.Value, key: str) -> Option<str> {
+    if vision.pyjson.get(case, key).as_str() is .Some(value) { .Some(value.clone()) } else { .None }
+}
+
+test "answers conditional and range requests like Flask" {
+    provide { std.sys.Host } {
+        for case in cases("conditions") {
+            let sent = vision.pyjson.get(case, "headers")
+            let headers = vision.conditional.Headers {
+                range: optional(sent, "Range"),
+                if_range: optional(sent, "If-Range"),
+                if_modified_since: optional(sent, "If-Modified-Since"),
+                if_none_match: optional(sent, "If-None-Match"),
+                if_match: optional(sent, "If-Match"),
+            }
+            let found = match vision.conditional.outcome(headers, "tag", 1_000_000_000, 10) {
+                .Whole => "200 ",
+                .Part { from, end } => "206 bytes $from-${end - 1}/10",
+                .NotModified => "304 ",
+                .PreconditionFailed => "412 ",
+                .Unsatisfiable => "416 ",
+            }
+            let status = (vision.pyjson.get(case, "status").as_f64() ?? 0.0).to_u64()
+            let want = "$status ${text(case, "range")}"
+            std.test.assert_msg(found == want, "${sent.encode()}: $found instead of $want")
+        }
+    }
+}

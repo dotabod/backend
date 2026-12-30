@@ -13,8 +13,9 @@ import sys
 from urllib.parse import urlparse
 
 from streamlink.plugins.twitch import Twitch
+from werkzeug.exceptions import RequestedRangeNotSatisfiable
 from werkzeug.test import EnvironBuilder
-from werkzeug.wrappers import Request
+from werkzeug.wrappers import Request, Response
 
 logging.disable(logging.CRITICAL)
 sys.path.insert(0, os.getcwd())
@@ -147,6 +148,43 @@ def url_case(url):
     return {"url": url, "scheme": parts.scheme, "netloc": parts.netloc, "path": parts.path}
 
 
+def condition_case(headers):
+    """What Flask answers for a file of ten bytes, last changed at 1000000000.5."""
+    response = Response(b"0123456789")
+    response.set_etag("tag")
+    response.headers["Last-Modified"] = "Sun, 09 Sep 2001 01:46:40 GMT"
+    environ = EnvironBuilder(headers=headers).get_environ()
+    try:
+        response.make_conditional(environ, accept_ranges=True, complete_length=10)
+    except RequestedRangeNotSatisfiable:
+        return {"headers": headers, "status": 416, "range": None}
+    return {"headers": headers, "status": response.status_code, "range": response.headers.get("Content-Range")}
+
+
+def conditions():
+    same, before, after = (f"Sun, 09 Sep 2001 01:46:{second} GMT" for second in (40, 39, 41))
+    ranges = [
+        "bytes=2-4", "bytes=0-", "bytes=9-9", "bytes=5-99", "bytes=-3", "bytes=-10", "bytes=-11", "bytes=-0",
+        "bytes=10-", "bytes=20-30", "bytes=4-2", "bytes=1-2,4-5", "bytes=", "bytes", "items=0-1", " BYTES = 1 - 2 ",
+        "bytes=a-b", "bytes=1", "bytes=1-2-3", "bytes=+1-2",
+    ]
+    cases = [{}] + [{"Range": value} for value in ranges]
+    for value in [same, before, after, "yesterday", ""]:
+        cases.append({"If-Modified-Since": value})
+    for value in ['"tag"', 'W/"tag"', '"other"', '"other", "tag"', "tag", "*", ""]:
+        cases.append({"If-None-Match": value})
+        cases.append({"If-Match": value})
+        cases.append({"Range": "bytes=2-4", "If-Range": value})
+    for value in [same, before, after]:
+        cases.append({"Range": "bytes=2-4", "If-Range": value})
+    cases += [
+        {"If-None-Match": '"other"', "If-Modified-Since": same},
+        {"Range": "bytes=2-4", "If-None-Match": '"tag"'},
+        {"Range": "bytes=2-4", "If-Range": same, "If-None-Match": '"other"'},
+    ]
+    return [condition_case(headers) for headers in cases]
+
+
 rng = random.Random(1)
 names = [name(rng) for _ in range(300)] + PARTS + ["ΣΑΣ ΣΣ", "ὈΔΥΣΣΕΎΣ", "A\u0345Σ"]
 pairs = [(a, mangle(rng, a)) for a in names[:150]] + [
@@ -219,6 +257,7 @@ json.dump(
             "1080p60", "720p", "720p30", "480p", "160p_alt", "720p60_alt2", "audio_only", "chunked",
             "source", "2500k", "1080p60_portrait", "720p+", "best", "", "720p60_alt", "720p_portrait_alt",
         ]],
+        "conditions": conditions(),
         "merges": [merge_case(rng) for _ in range(40)],
         "errors": [error_case(result, only_draft) for result in results for only_draft in (False, True)],
         "titles": [{"tag": tag, "title": tag.replace("_", " ").title()} for tag in [

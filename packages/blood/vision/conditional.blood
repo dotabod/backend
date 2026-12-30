@@ -1,0 +1,97 @@
+/// Conditional and `Range` requests, as Werkzeug's `make_conditional` answers them for a file.
+namespace vision.conditional
+
+/// The request headers that can change the reply.
+pub struct Headers {
+    pub range: Option<str> = .None,
+    pub if_range: Option<str> = .None,
+    pub if_modified_since: Option<str> = .None,
+    pub if_none_match: Option<str> = .None,
+    pub if_match: Option<str> = .None,
+}
+
+@derive(Copy)
+pub enum Outcome {
+    Whole,
+    /// The bytes from `from` up to `end`.
+    Part { from: u64, end: u64 },
+    NotModified,
+    PreconditionFailed,
+    /// Werkzeug raises 416, which the image route turns into a 500.
+    Unsatisfiable,
+}
+
+/// `tag` is the entity tag without quotes, and `modified` whole seconds since 1970.
+pub fn outcome(headers: Headers, tag: str, modified: i64, length: u64) -> Outcome {
+    // An `If-Range` that no longer matches asks for the whole file.
+    let ranged = length > 0 && match headers.if_range {
+        .Some(validator) => unmodified(headers, tag, modified, validator),
+        .None => true,
+    }
+    if ranged && headers.range is .Some(range) {
+        return if part(range, length) is .Some((from, end)) { .Part { from, end } } else { .Unsatisfiable }
+    }
+    if !unmodified(headers, tag, modified, "") { return .Whole }
+    if headers.if_match is .Some(list) && list.len() > 0 { return .PreconditionFailed }
+    .NotModified
+}
+
+/// `is_resource_modified`, turned around. `if_range` is empty unless a range is asked for.
+fn unmodified(headers: Headers, tag: str, modified: i64, if_range: str) -> bool {
+    let range_date = vision.times.parse_http(if_range)
+    let since: Option<i64> = match range_date {
+        .Some(date) => .Some(date),
+        .None => if headers.if_modified_since is .Some(value) { vision.times.parse_http(value) } else { .None },
+    }
+    if if_range.len() > 0 && range_date is .None { return entity(if_range).1 == tag }
+    let same = since is .Some(date) && modified <= date
+    if headers.if_none_match is .Some(list) && list.len() > 0 { same = list == "*" || lists(list, tag, true) }
+    if headers.if_match is .Some(list) && list.len() > 0 { same = !lists(list, tag, false) }
+    same
+}
+
+/// Whether the entity tag is weak, and the tag without quotes.
+fn entity(text: str) -> (bool, str) {
+    let tag = text.trim().clone()
+    let weak = tag.starts_with("W/") || tag.starts_with("w/")
+    if weak { tag = tag[2..].clone() }
+    if tag.len() >= 2 && tag.starts_with("\"") && tag.ends_with("\"") { tag = tag[1..tag.len() - 1].clone() }
+    (weak, tag)
+}
+
+fn lists(list: str, tag: str, weak_too: bool) -> bool {
+    for item in list.split(",") {
+        let (weak, listed) = entity(item)
+        if listed == tag && (weak_too || !weak) { return true }
+    }
+    false
+}
+
+/// The one range of bytes that the header asks for. Several ranges are not served.
+fn part(header: str, length: u64) -> Option<(u64, u64)> {
+    let pieces = header.split("=")
+    if pieces.len() != 2 || std.text.ascii_lower_str(pieces[0].trim().clone()) != "bytes" { return .None }
+    let item = pieces[1].trim()
+    if item.starts_with("-") {
+        let back = count(item[1..])?
+        return if back > 0 && back <= length { .Some((length - back, length)) } else { .None }
+    }
+    let ends = item.split("-")
+    if ends.len() != 2 { return .None }
+    let from = count(ends[0])?
+    let last = ends[1].trim()
+    let end = if last.len() == 0 { length } else {
+        let inclusive = count(last)?
+        if inclusive < from { return .None }
+        if inclusive < length { inclusive + 1 } else { length }
+    }
+    if from < end && from < length { .Some((from, end)) } else { .None }
+}
+
+fn count(text: str) -> Option<u64> {
+    let digits = text.trim()
+    for at in 0..digits.len() {
+        if digits.byte(at) < '0' || digits.byte(at) > '9' { return .None }
+    }
+    (try std.num.parse_u64(digits)).ok()
+}

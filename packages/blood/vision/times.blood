@@ -35,6 +35,16 @@ pub fn http(at: std.time.Timestamp) -> str {
     "${names[weekday * 3..weekday * 3 + 3]}, ${iso[8..10]} ${months[month * 3..month * 3 + 3]} ${iso[0..4]} ${iso[11..19]} GMT"
 }
 
+/// Whole seconds since 1970 of an HTTP date as `http` writes it, which is what clients send back.
+pub fn parse_http(text: str) -> Option<i64> {
+    let parts = text.split(" ")
+    if parts.len() != 6 || parts[5] != "GMT" || parts[2].len() != 3 { return .None }
+    let month = (try "JanFebMarAprMayJunJulAugSepOctNovDec".find(parts[2])).ok()? / 3 + 1
+    let zero = if month < 10 { "0" } else { "" }
+    let at = common.time.parse("${parts[3]}-$zero$month-${parts[1]}T${parts[4]}Z")?
+    .Some(std.i64.div_floor(at.ns, 1_000_000_000))
+}
+
 /// `http` of a column value.
 pub fn http_of_column(column: str) -> str {
     let at = common.time.parse(iso(column)) ?? return column.clone()
