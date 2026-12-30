@@ -1,0 +1,513 @@
+[
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!beta",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "#streamer is now a beta tester. Visit discord.dotabod.com to see the beta features. Type !beta to undo",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "user": [{ "beta_tester": true }]
+    }
+  },
+  {
+    "beta": true,
+    "live": true,
+    "settings": {},
+    "text": "!leavebeta",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["#streamer is no longer a beta tester. Type !beta to join again", true]],
+      "settings": [],
+      "switched": [],
+      "user": [{ "beta_tester": false }]
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!mute",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Will now auto chat on game events. Type !mute to undo", true]],
+      "settings": [["chatter", false]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": { "chatter": false },
+    "text": "!unmute",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Will no longer auto chat on game events, but will still respond to commands. Type !unmute to undo",
+          true
+        ]
+      ],
+      "settings": [["chatter", true]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!online",
+    "effects": {
+      "overlay": [["refresh-settings", "mutate"]],
+      "records": 0,
+      "said": [["No changes made, user already online. Try !offline to toggle.", false]],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!offline",
+    "effects": {
+      "overlay": [["refresh-settings", "mutate"]],
+      "records": 0,
+      "said": [["Dotabod will treat #streamer as offline. Type !online to undo", false]],
+      "settings": [],
+      "switched": [],
+      "user": [{ "stream_online": false, "stream_start_date": null }]
+    }
+  },
+  {
+    "beta": false,
+    "live": false,
+    "settings": {},
+    "text": "!online",
+    "effects": {
+      "overlay": [["refresh-settings", "mutate"]],
+      "records": 0,
+      "said": [["Dotabod will treat #streamer as online. Type !offline to undo", false]],
+      "settings": [],
+      "switched": [],
+      "user": [{ "stream_online": true, "stream_start_date": null }]
+    }
+  },
+  {
+    "beta": false,
+    "live": false,
+    "settings": {},
+    "text": "!offline",
+    "effects": {
+      "overlay": [["refresh-settings", "mutate"]],
+      "records": 0,
+      "said": [["No changes made, user already offline. Try !online to toggle.", false]],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!only",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Verified mode is currently disabled.", true]],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": { "rankOnly": { "enabled": true, "minimumRank": "Legend", "minimumRankTier": 50 } },
+    "text": "!only",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Verified mode is currently enabled. Only Legend+ ranks can chat. Visit dotabod.com/verify to become Dotabod verified.",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": { "rankOnly": { "enabled": true, "minimumRank": "", "minimumRankTier": 0 } },
+    "text": "!only",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Verified mode is currently enabled. Only Herald+ ranks can chat. Visit dotabod.com/verify to become Dotabod verified.",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": { "rankOnly": { "enabled": true, "minimumRank": "Legend", "minimumRankTier": 50 } },
+    "text": "!only OFF",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Verified mode is now disabled. Everyone can chat.", true]],
+      "settings": [
+        ["rankOnly", "{\"enabled\":false,\"minimumRank\":\"Legend\",\"minimumRankTier\":50}"]
+      ],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!only stop",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Verified mode is now disabled. Everyone can chat.", true]],
+      "settings": [
+        ["rankOnly", "{\"enabled\":false,\"minimumRank\":\"Herald\",\"minimumRankTier\":0}"]
+      ],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!only herald",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Verified mode is now enabled. Only Herald or higher ranks can chat. Visit dotabod.com/verify to become Dotabod verified.",
+          true
+        ]
+      ],
+      "settings": [
+        ["rankOnly", "{\"enabled\":true,\"minimumRank\":\"Herald\",\"minimumRankTier\":10}"]
+      ],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!only Divine5",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Verified mode is now enabled. Only Divine or higher ranks can chat. Visit dotabod.com/verify to become Dotabod verified.",
+          true
+        ]
+      ],
+      "settings": [
+        ["rankOnly", "{\"enabled\":true,\"minimumRank\":\"Divine\",\"minimumRankTier\":70}"]
+      ],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!only immortal",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Verified mode is now enabled. Only Immortal or higher ranks can chat. Visit dotabod.com/verify to become Dotabod verified.",
+          true
+        ]
+      ],
+      "settings": [
+        ["rankOnly", "{\"enabled\":true,\"minimumRank\":\"Immortal\",\"minimumRankTier\":80}"]
+      ],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!only notarank",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [
+        [
+          "Invalid rank. Valid ranks are: Herald, Guardian, Crusader, Archon, Legend, Ancient, Divine, Immortal",
+          true
+        ]
+      ],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!refresh",
+    "effects": {
+      "overlay": [["refresh"]],
+      "records": 0,
+      "said": [["Refreshing overlay...", true]],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!resetwl",
+    "effects": {
+      "overlay": [["refresh"]],
+      "records": 1,
+      "said": [
+        ["Refreshing overlay...", true],
+        ["Resetting win/loss to 0 for #streamer", true]
+      ],
+      "settings": [["wlResetAt", "1970-01-01T00:00:00.000Z"]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!toggle",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [
+        [
+          "disable",
+          "MANUAL_DISABLE",
+          {
+            "additional_info": "Manually disabled by modUser via chat command",
+            "command": "!toggle",
+            "disabled_by": "modUser"
+          }
+        ]
+      ],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": { "commandDisable": true },
+    "text": "!enable",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [],
+      "settings": [],
+      "switched": [["enable"]],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Invalid stream delay, use !setdelay <seconds>", true]],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay abc",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Invalid stream delay, use !setdelay <seconds>", true]],
+      "settings": [],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay 5",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 5 seconds", true]],
+      "settings": [["streamDelay", 5000]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay 1",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 1 second", true]],
+      "settings": [["streamDelay", 1000]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay 1.5",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 1.5 seconds", true]],
+      "settings": [["streamDelay", 1500]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay 0",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Removing stream delay", true]],
+      "settings": [["streamDelay", 0]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay -3",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Removing stream delay", true]],
+      "settings": [["streamDelay", 0]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay 9999",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 3000 seconds", true]],
+      "settings": [["streamDelay", 3000000]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay 0x10",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 16 seconds", true]],
+      "settings": [["streamDelay", 16000]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!setdelay Infinity",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 3000 seconds", true]],
+      "settings": [["streamDelay", 3000000]],
+      "switched": [],
+      "user": []
+    }
+  },
+  {
+    "beta": false,
+    "live": true,
+    "settings": {},
+    "text": "!delay= 7",
+    "effects": {
+      "overlay": [],
+      "records": 0,
+      "said": [["Setting stream delay to: 7 seconds", true]],
+      "settings": [["streamDelay", 7000]],
+      "switched": [],
+      "user": []
+    }
+  }
+]

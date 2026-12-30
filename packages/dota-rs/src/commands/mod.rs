@@ -1,6 +1,7 @@
 //! Chat commands. Port of `packages/dota/src/twitch`.
 
 pub mod answers;
+pub mod control;
 pub mod cooldowns;
 pub mod current;
 pub mod gate;
