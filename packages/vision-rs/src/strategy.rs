@@ -1,6 +1,5 @@
 //! The strategy panel: where its ten slots are, and what is read from each.
 
-use crate::glyphs::RankReader;
 use crate::matching::{self, Candidate, Slot};
 use crate::ocr::{Engines, Options};
 use crate::ops::color;
@@ -253,7 +252,8 @@ impl Recognizer {
             let banner = bar.rank_banner(frame, slot);
             hero.rank_banner_shape = Some([banner.height(), banner.width()]);
             let index = usize::from(hero.position) + if hero.team == Team::Dire { 5 } else { 0 };
-            let read = match self.ranks().and_then(|reader| reader.read(frame, boxes[index])) {
+            let read = match self.ranks.as_ref().and_then(|reader| reader.read(frame, boxes[index]))
+            {
                 Some(rank) => Some((rank, format!("Rank {rank}"))),
                 None => banner_text(&self.engines, &banner),
             };
@@ -264,10 +264,6 @@ impl Recognizer {
             }
         }
         heroes
-    }
-
-    pub(crate) fn ranks(&self) -> Option<&RankReader> {
-        self.ranks.as_ref()
     }
 }
 
