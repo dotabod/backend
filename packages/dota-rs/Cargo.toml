@@ -12,6 +12,7 @@ dotabod-common.workspace = true
 flate2 = "1"
 form_urlencoded = "1"
 futures-util.workspace = true
+icu_properties = "2"
 jiff.workspace = true
 redis = { version = "1", default-features = false, features = ["tokio-comp"] }
 regex-lite = "0.1"

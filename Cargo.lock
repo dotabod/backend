@@ -548,6 +548,7 @@ dependencies = [
  "flate2",
  "form_urlencoded",
  "futures-util",
+ "icu_properties",
  "jiff",
  "redis",
  "regex-lite",
