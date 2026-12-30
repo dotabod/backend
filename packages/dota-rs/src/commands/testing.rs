@@ -3,10 +3,12 @@
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 
-use axum::http::Uri;
+use axum::http::{Method, Uri};
 use axum::Router;
 use dotabod_common::database::Database;
 use dotabod_common::i18n::I18n;
+use dotabod_common::twitch::{Config, Twitch};
+use jiff::Timestamp;
 use serde_json::{json, Value};
 
 use super::lobby::Games;
@@ -72,6 +74,42 @@ pub async fn serve(answer: Value) -> (String, Sent) {
 pub async fn database(rows: Value) -> (Database, Sent) {
     let (url, sent) = serve(rows).await;
     (Database::new(&url, "secret").expect("a client"), sent)
+}
+
+/// Twitch, with the bot's own account in the database. Records the requests to the API.
+pub async fn twitch(banned: bool, subscriber_only: bool) -> (Twitch, Sent) {
+    let sent = Sent::default();
+    let record = Arc::clone(&sent);
+    let app = Router::new().fallback(move |method: Method, uri: Uri, body: String| async move {
+        if !uri.path().starts_with("/helix") {
+            let account = json!([{
+                "access_token": "token", "expires_in": 14_000,
+                "obtainment_timestamp": Timestamp::now().to_string(), "refresh_token": "refresh",
+                "requires_refresh": banned,
+                "scope": "moderator:manage:banned_users moderator:manage:chat_settings"
+            }]);
+            return account.to_string();
+        }
+        record.lock().expect("the log").push(format!("{method} {uri} {body}"));
+        let settings = json!({ "emote_mode": false, "subscriber_mode": subscriber_only });
+        json!({ "data": [settings] }).to_string()
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a free port");
+    let url = format!("http://{}", listener.local_addr().expect("an address"));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let config = Config {
+        client_id: "client".to_owned(),
+        client_secret: "hidden".to_owned(),
+        bot_id: "99".to_owned(),
+        conduit_id: None,
+        extension_client_id: String::new(),
+        extension_secret: String::new(),
+        api_url: format!("{url}/helix"),
+        auth_url: format!("{url}/auth"),
+        gql_url: format!("{url}/gql"),
+    };
+    let database = Database::new(&url, "secret").expect("a client");
+    (Twitch::new(config, Arc::new(database)).expect("a client"), sent)
 }
 
 /// One chat message and what Node answers in each language.

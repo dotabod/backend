@@ -127,6 +127,19 @@ pub fn find(typed: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|command| command.name == typed || command.aliases.contains(&typed))
 }
 
+/// Commands that need a match, with their settings. Chat is told once they work, and streamers
+/// can have them run by themselves. Port of `delayed-commands.ts`.
+pub const MATCH_COMMANDS: [(&str, &str); 8] = [
+    ("!np", "commandNP"),
+    ("!smurfs", "commandSmurfs"),
+    ("!gm", "commandGM"),
+    ("!lg", "commandLG"),
+    ("!avg", "commandAvg"),
+    ("!items", "commandItems"),
+    ("!wp", "commandWinProbability"),
+    ("!stats", "commandItems"),
+];
+
 pub static COMMANDS: &[Command] = &[
     Command::new("aghs", Action::Aghs).setting("commandAghs").only_live(),
     Command::new("apm", Action::Apm).setting("commandAPM").only_live(),
@@ -276,6 +289,7 @@ mod tests {
             })
             .collect();
         assert_eq!(Value::from(commands), shared["commands"]);
+        assert_eq!(json!(MATCH_COMMANDS), shared["matchCommands"]);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import rust from '../../../../../dota-rs/data/commands.json' with { type: 'json' }
+import { DelayedCommands } from '../../../dota/lib/delayed-commands.ts'
 import { commandHandler } from './setup-mocks.ts'
 
 await import('../../command-loader.ts')
@@ -28,6 +29,12 @@ describe('command table shared with the Rust service', () => {
       permission: options?.permission ?? 0,
       setting: options?.dbkey ?? null,
     })
+  })
+
+  it('has the same commands for a new match', () => {
+    expect(rust.matchCommands).toStrictEqual(
+      DelayedCommands.map(({ command, key }) => [command, key])
+    )
   })
 
   it('has the same suggestions', () => {

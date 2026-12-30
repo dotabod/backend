@@ -12,6 +12,7 @@ pub mod lobby;
 pub mod number;
 pub mod parse;
 pub mod player;
+pub mod rooms;
 pub mod services;
 pub mod song;
 pub mod suggest;
