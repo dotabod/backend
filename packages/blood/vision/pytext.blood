@@ -1,0 +1,159 @@
+/// Text handled like Python handles it.
+namespace vision.pytext
+
+/// `str.isspace`, which is also `\s` in a regular expression.
+pub fn is_space(n: u32) -> bool {
+    n == 32 || (n >= 9 && n <= 13) || (n >= 28 && n <= 31) || n == 133 || n == 160 || n == 5760
+        || (n >= 8192 && n <= 8202) || n == 8232 || n == 8233 || n == 8239 || n == 8287 || n == 12288
+}
+
+/// Whether `code` is in one of the sorted runs, each given by its first and last code point.
+fn in_runs(runs: [u32], code: u32) -> bool {
+    let low: u64 = 0
+    let high = runs.len() / 2
+    while low < high {
+        let middle = (low + high) / 2
+        if code < runs[middle * 2] {
+            high = middle
+        } else if code > runs[middle * 2 + 1] {
+            low = middle + 1
+        } else {
+            return true
+        }
+    }
+    false
+}
+
+pub fn is_alnum(code: u32) -> bool { in_runs(vision.unicode_data.ALNUM, code) }
+
+/// Whether the text starts with `\d`.
+pub fn starts_with_digit(text: str) -> bool {
+    for c in text.chars() { return in_runs(vision.unicode_data.DIGITS, c) }
+    false
+}
+
+fn push_canonical(mut out: Vec<u32>, code: u32) {
+    let .Some(c) = std.text.Char.check(code) else { return }
+    match std.text.decompose(c) {
+        .Some(.Single(a)) => push_canonical(mut out, a),
+        .Some(.Pair(a, b)) => {
+            push_canonical(mut out, a)
+            push_canonical(mut out, b)
+        },
+        .None => out.push(code),
+    }
+}
+
+/// `unicodedata.normalize("NFKD", text)` as code points. Combining marks are not reordered,
+/// because no caller keeps them.
+fn nfkd(text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in text.chars() {
+        let code: u32 = c
+        let low: u64 = 0
+        let high = vision.unicode_data.COMPAT_KEYS.len()
+        while low < high {
+            let middle = (low + high) / 2
+            if vision.unicode_data.COMPAT_KEYS[middle] < code { low = middle + 1 } else { high = middle }
+        }
+        if low < vision.unicode_data.COMPAT_KEYS.len() && vision.unicode_data.COMPAT_KEYS[low] == code {
+            let from = if low == 0 { 0 } else { vision.unicode_data.COMPAT_ENDS[low - 1].to_u64() }
+            for at in from..vision.unicode_data.COMPAT_ENDS[low].to_u64() {
+                out.push(vision.unicode_data.COMPAT_VALUES[at])
+            }
+        } else {
+            push_canonical(mut out, code)
+        }
+    }
+    out
+}
+
+/// The Latin letters that stand for a Cyrillic or accented one.
+fn skeleton(code: u32) -> Option<str> {
+    let letters = match code {
+        0x430 | 0xe0 | 0xe1 | 0xe2 | 0xe4 | 0xe5 => "a",
+        0x435 | 0x451 | 0xe8 | 0xe9 | 0xea | 0xeb => "e",
+        0x43e | 0xf2 | 0xf3 | 0xf4 | 0xf6 => "o",
+        0x440 => "p",
+        0x441 => "c",
+        0x445 => "x",
+        0x443 => "y",
+        0x43a => "k",
+        0x432 => "v",
+        0x43c => "m",
+        0x442 => "t",
+        0x43d => "n",
+        0x433 => "g",
+        0x456 | 0x457 | 0x439 | 0x438 => "i",
+        0x431 => "b",
+        0x434 => "d",
+        0x436 => "zh",
+        0x437 => "z",
+        0x43b => "l",
+        0x43f => "p",
+        0x444 => "f",
+        0x447 => "ch",
+        0x448 | 0x449 => "sh",
+        0x44b => "y",
+        0x44d => "e",
+        0x44e => "yu",
+        0x44f => "ya",
+        _ => return .None,
+    }
+    .Some(letters.clone())
+}
+
+/// A capital sigma is written differently at the end of a word.
+fn lower_at(codes: [u32], at: u64) -> u32 {
+    let code = codes[at]
+    if code != 0x3a3 {
+        let .Some(c) = std.text.Char.check(code) else { return code }
+        return std.text.lower_char(c)
+    }
+    let before = at
+    while before > 0 && is_mark(codes[before - 1]) { before -= 1 }
+    let after = at + 1
+    while after < codes.len() && is_mark(codes[after]) { after += 1 }
+    let ends_word = before > 0 && is_cased(codes[before - 1]) && !(after < codes.len() && is_cased(codes[after]))
+    if ends_word { 0x3c2 } else { 0x3c3 }
+}
+
+fn is_mark(code: u32) -> bool {
+    let .Some(c) = std.text.Char.check(code) else { return false }
+    std.text.mark_kind(c) is .Some(_)
+}
+
+fn is_cased(code: u32) -> bool {
+    let .Some(c) = std.text.Char.check(code) else { return false }
+    std.text.lower_char(c) != code || std.text.upper_char(c) != code
+}
+
+/// `_normalize_name`: what is left of a name for comparing it, across Latin and Cyrillic.
+pub fn normalize_name(name: str) -> str {
+    let codes = nfkd(name)
+    let out = ""
+    for at in 0..codes.len() {
+        let code = lower_at(codes, at)
+        match skeleton(code) {
+            .Some(letters) => out.push(letters),
+            .None => if is_alnum(code) { out.push_scalar(code) },
+        }
+    }
+    out
+}
+
+/// `text.strip().split()`.
+pub fn words(text: str) -> Vec<str> {
+    let words: Vec<str> = []
+    let word = ""
+    for c in text.chars() {
+        if is_space(c) {
+            if word.len() > 0 { words.push(word.clone()) }
+            word = ""
+        } else {
+            word.push_scalar(c)
+        }
+    }
+    if word.len() > 0 { words.push(word) }
+    words
+}

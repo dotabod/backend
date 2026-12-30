@@ -1,0 +1,241 @@
+/// Which player of a roster is which name of the draft strip, as `api_server.py` decides it.
+namespace vision.align
+
+const MIN_RATIO: f64 = 0.7
+
+struct Name {
+    raw: str,
+    normal: str,
+    /// Words of two letters or more, without repeats.
+    words: Vec<str>,
+}
+
+fn name(raw: str) -> Name {
+    let words: Vec<str> = []
+    for word in vision.pytext.words(raw) {
+        let normal = vision.pytext.normalize_name(word)
+        if std.text.char_count(normal) < 2 { continue }
+        let known = false
+        for other in words { if other == normal { known = true } }
+        if !known { words.push(normal) }
+    }
+    Name { raw: raw.clone(), normal: vision.pytext.normalize_name(raw), words }
+}
+
+fn names(raw: [str]) -> Vec<Name> {
+    let out: Vec<Name> = []
+    for one in raw { out.push(name(one)) }
+    out
+}
+
+struct Candidate { score: f64, draft: u64, player: u64 }
+
+/// How many of the draft name's words are part of one of the player's.
+fn overlap(draft: Name, player: Name) -> f64 {
+    if draft.words.len() == 0 { return 0.0 }
+    let matches: u64 = 0
+    for word in draft.words {
+        for other in player.words {
+            if other.contains(word) {
+                matches += 1
+                break
+            }
+        }
+    }
+    matches.to_f64() / draft.words.len().to_f64()
+}
+
+fn bonus(draft: Name, player: Name) -> f64 {
+    if vision.pytext.starts_with_digit(draft.raw) && vision.pytext.starts_with_digit(player.raw) { 0.05 } else { 0.0 }
+}
+
+/// The player of each draft position, or `None`.
+struct Pairs {
+    of_draft: Vec<Option<u64>>,
+    taken: Vec<bool>,
+}
+
+fn Pairs.pair(mut pairs: Pairs, draft: u64, player: u64) {
+    pairs.of_draft[draft] = .Some(player)
+    pairs.taken[player] = true
+}
+
+fn Pairs.open(pairs: Pairs, draft: u64, player: u64) -> bool {
+    pairs.of_draft[draft] is .None && !pairs.taken[player]
+}
+
+/// The order in which CPython walks a `set` of these numbers, added from the lowest up. It decides
+/// between equal scores. Five or more make its table large enough to be in order, but in the eight
+/// slots of a small one, 8 and 9 land ahead of lower numbers.
+fn set_order(move numbers: Vec<u64>) -> Vec<u64> {
+    if numbers.len() >= 5 { return move numbers }
+    let slots: Vec<Option<u64>> = Vec.filled(8, Option<u64>.None)
+    for number in numbers {
+        let at = number % 8
+        while slots[at] is .Some(_) { at = (at * 5 + 1) % 8 }
+        slots[at] = .Some(number)
+    }
+    let out: Vec<u64> = []
+    for slot in slots { if slot is .Some(number) { out.push(number) } }
+    out
+}
+
+/// The draft positions with a name, and the players, that have no partner yet.
+fn unpaired(pairs: Pairs, draft: [Name]) -> (Vec<u64>, Vec<u64>) {
+    let drafts: Vec<u64> = []
+    for d in 0..draft.len() {
+        if pairs.of_draft[d] is .None && draft[d].normal.len() > 0 { drafts.push(d) }
+    }
+    let players: Vec<u64> = []
+    for p in 0..pairs.taken.len() {
+        if !pairs.taken[p] { players.push(p) }
+    }
+    (set_order(move drafts), set_order(move players))
+}
+
+/// Pairs the best candidates first.
+fn Pairs.assign(mut pairs: Pairs, move candidates: Vec<Candidate>) {
+    // Scores are never negative, so their bits order them. The sort keeps the order of equals.
+    candidates.sort_by { a, b => b.score.to_bits().cmp(a.score.to_bits()) }
+    for candidate in candidates {
+        if pairs.open(candidate.draft, candidate.player) { pairs.pair(candidate.draft, candidate.player) }
+    }
+}
+
+/// `_align_players_with_draft` and `_refine_alignment_with_captains_and_leftovers`: for each draft
+/// position, the index of its player. `captains` are the names of the Radiant and Dire captains.
+pub fn align(player_names: [str], draft_names: [str], captains: [str]) -> Vec<Option<u64>> {
+    let players = names(player_names)
+    let draft = names(draft_names)
+    let pairs = Pairs {
+        of_draft: Vec.filled(draft.len(), Option<u64>.None),
+        taken: Vec.filled(players.len(), false),
+    }
+
+    let (draft_order, player_order) = unpaired(pairs, draft)
+    for d in draft_order {
+        for p in player_order {
+            if pairs.open(d, p) && draft[d].normal == players[p].normal {
+                pairs.pair(d, p)
+                break
+            }
+        }
+    }
+
+    let candidates: Vec<Candidate> = []
+    for d in draft_order {
+        for p in player_order {
+            if !pairs.open(d, p) || players[p].normal.len() == 0 { continue }
+            let contains = players[p].normal.contains(draft[d].normal) || draft[d].normal.contains(players[p].normal)
+            let shared = overlap(draft[d], players[p])
+            let like = ratio(draft[d].normal, players[p].normal)
+            let extra = bonus(draft[d], players[p])
+            let score = if contains {
+                1.10 + extra
+            } else if shared >= 0.6 {
+                1.00 + (shared - 0.6) * 0.5 + extra
+            } else {
+                like + extra
+            }
+            if contains || shared >= 0.5 || like >= MIN_RATIO { candidates.push(Candidate { score, draft: d, player: p }) }
+        }
+    }
+    pairs.assign(move candidates)
+
+    // The captains are read apart from the names, so they anchor what is left.
+    let (draft_order, player_order) = unpaired(pairs, draft)
+    for d in 0..captains.len() {
+        if d >= draft.len() || d >= 2 || captains[d].len() == 0 || draft[d].normal.len() == 0 { continue }
+        let captain = vision.pytext.normalize_name(captains[d])
+        for p in player_order {
+            if pairs.open(d, p) && players[p].normal.len() > 0 && players[p].normal == captain {
+                pairs.pair(d, p)
+                break
+            }
+        }
+    }
+
+    // The rest are paired without a threshold.
+    let leftovers: Vec<Candidate> = []
+    for d in draft_order {
+        for p in player_order {
+            if !pairs.open(d, p) || players[p].normal.len() == 0 { continue }
+            let contains = players[p].normal.contains(draft[d].normal) || draft[d].normal.contains(players[p].normal)
+            let shared = overlap(draft[d], players[p])
+            let extra = bonus(draft[d], players[p])
+            let score = if contains {
+                1.10 + extra
+            } else if shared > 0.0 {
+                0.9 + shared * 0.2 + extra
+            } else {
+                ratio(draft[d].normal, players[p].normal) + extra
+            }
+            leftovers.push(Candidate { score, draft: d, player: p })
+        }
+    }
+    pairs.assign(move leftovers)
+    pairs.of_draft.clone()
+}
+
+fn scalars(text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in text.chars() {
+        let code: u32 = c
+        out.push(code)
+    }
+    out
+}
+
+/// `difflib.SequenceMatcher(None, a, b).ratio()`.
+pub fn ratio(a: str, b: str) -> f64 {
+    let left = scalars(a)
+    let right = scalars(b)
+    let total = left.len() + right.len()
+    if total == 0 { return 1.0 }
+    // In a long `b`, frequent characters do not start a match.
+    let popular: Vec<bool> = Vec.filled(right.len(), false)
+    if right.len() >= 200 {
+        let most = right.len() / 100 + 1
+        for i in 0..right.len() {
+            let count: u64 = 0
+            for c in right { if c == right[i] { count += 1 } }
+            popular[i] = count > most
+        }
+    }
+    2.0 * matched(left, right, popular, 0, left.len(), 0, right.len()).to_f64() / total.to_f64()
+}
+
+/// The total length of the matching blocks of `a[alo..ahi]` and `b[blo..bhi]`: the longest one,
+/// the earliest of equals, and then the blocks on either side of it.
+fn matched(a: [u32], b: [u32], popular: [bool], alo: u64, ahi: u64, blo: u64, bhi: u64) -> u64 {
+    if alo >= ahi || blo >= bhi { return 0 }
+    let best_a = alo
+    let best_b = blo
+    let best: u64 = 0
+    // Entry `j + 1` is the length of the match that ends at `a[i - 1]` and `b[j]`.
+    let lengths: Vec<u64> = Vec.filled(bhi + 1, 0)
+    for i in alo..ahi {
+        let next: Vec<u64> = Vec.filled(bhi + 1, 0)
+        for j in blo..bhi {
+            if a[i] != b[j] || popular[j] { continue }
+            let length = lengths[j] + 1
+            next[j + 1] = length
+            if length > best {
+                best_a = i + 1 - length
+                best_b = j + 1 - length
+                best = length
+            }
+        }
+        lengths = move next
+    }
+    while best_a > alo && best_b > blo && a[best_a - 1] == b[best_b - 1] {
+        best_a -= 1
+        best_b -= 1
+        best += 1
+    }
+    while best_a + best < ahi && best_b + best < bhi && a[best_a + best] == b[best_b + best] { best += 1 }
+    if best == 0 { return 0 }
+    best
+        + matched(a, b, popular, alo, best_a, blo, best_b)
+        + matched(a, b, popular, best_a + best, ahi, best_b + best, bhi)
+}

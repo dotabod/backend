@@ -1,0 +1,97 @@
+/// `data/cases.json` holds what the Python service does with the same inputs.
+namespace vision.align
+
+fn cases(kind: str) -> Vec<std.json.Value> needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("vision/data/cases.json") ?? ""
+    let data = std.json.Value.parse(text) ?? std.json.Value.Null
+    let list = common.json.items(vision.pyjson.get(data, kind))
+    assert list.len() > 0
+    list
+}
+
+fn text(case: std.json.Value, key: str) -> str { vision.pyjson.get(case, key).as_str() ?? "" }
+
+fn texts(case: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in common.json.items(vision.pyjson.get(case, key)) { out.push(item.as_str() ?? "") }
+    out
+}
+
+test "normalizes names like Python" {
+    provide { std.sys.Host } {
+        for case in cases("names") {
+            let raw = text(case, "name")
+            let normal = vision.pytext.normalize_name(raw)
+            std.test.assert_msg(normal == text(case, "normal"), "$raw: $normal")
+            let words = name(raw).words.clone()
+            words.sort()
+            std.test.assert_msg(std.text.join(words, "|") == std.text.join(texts(case, "words"), "|"), "words of $raw")
+        }
+    }
+}
+
+test "rates like difflib" {
+    provide { std.sys.Host } {
+        for case in cases("ratios") {
+            let found = ratio(text(case, "a"), text(case, "b"))
+            let wanted = vision.pyjson.get(case, "ratio").as_f64() ?? -1.0
+            std.test.assert_msg(found == wanted, "${text(case, "a")} / ${text(case, "b")}: $found, not $wanted")
+        }
+    }
+}
+
+test "pairs players with the draft strip like Python" {
+    provide { std.sys.Host } {
+        for case in cases("alignments") {
+            let found = align(texts(case, "players"), texts(case, "draft"), texts(case, "captains"))
+            let pairs: Vec<std.json.Value> = []
+            for player in found {
+                pairs.push(if player is .Some(at) { common.json.number(at) } else { std.json.Value.Null })
+            }
+            let mapping = common.json.list(pairs).encode()
+            let wanted = vision.pyjson.get(case, "mapping").encode()
+            std.test.assert_msg(mapping == wanted, "${vision.pyjson.get(case, "draft").encode()}: $mapping, not $wanted")
+        }
+    }
+}
+
+test "reads clip IDs like Python" {
+    provide { std.sys.Host } {
+        for case in cases("clip_ids") {
+            let url = text(case, "url")
+            let found = vision.pyjson.optional_text(vision.clips.clip_id(url)).encode()
+            std.test.assert_msg(found == vision.pyjson.get(case, "id").encode(), "$url: $found")
+        }
+    }
+}
+
+test "merges hero slots like Python" {
+    provide { std.sys.Host } {
+        for case in cases("merges") {
+            let merged = vision.rules.merge_heroes(common.json.items(vision.pyjson.get(case, "results")))
+            let heroes = vision.pyjson.body(common.json.list(merged.clone()))
+            std.test.assert_msg(heroes == vision.pyjson.body(vision.pyjson.get(case, "heroes")), heroes)
+            let players = vision.pyjson.body(vision.rules.players_from_heroes(merged))
+            std.test.assert_msg(players == vision.pyjson.body(vision.pyjson.get(case, "players")), players)
+        }
+    }
+}
+
+test "fails queued results like Python" {
+    provide { std.sys.Host } {
+        for case in cases("errors") {
+            let result = vision.pyjson.get(case, "result")
+            let only_draft = vision.pyjson.truthy(vision.pyjson.get(case, "only_draft"))
+            let found = vision.pyjson.optional_text(vision.rules.result_error(result, only_draft)).encode()
+            std.test.assert_msg(found == vision.pyjson.get(case, "error").encode(), "${result.encode()} $only_draft: $found")
+        }
+    }
+}
+
+test "names heroes from their tags like Python" {
+    provide { std.sys.Host } {
+        for case in cases("titles") {
+            std.test.assert_msg(vision.heroes.title(text(case, "tag")) == text(case, "title"), text(case, "tag"))
+        }
+    }
+}

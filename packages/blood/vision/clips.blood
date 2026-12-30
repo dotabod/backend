@@ -39,7 +39,7 @@ pub fn clip_id(url: str) -> Option<str> {
         rest = rest[at + host.len()..rest.len()].clone()
         let end = rest.len()
         for (at, c) in std.text.char_indices(rest) {
-            if c == '/' || is_space(c) {
+            if c == '/' || vision.pytext.is_space(c) {
                 end = at
                 break
             }
@@ -52,12 +52,6 @@ pub fn clip_id(url: str) -> Option<str> {
         }
         return .Some(slug)
     }
-}
-
-/// `\s` of Python's regular expressions.
-fn is_space(n: u32) -> bool {
-    n == 32 || (n >= 9 && n <= 13) || (n >= 28 && n <= 31) || n == 133 || n == 160 || n == 5760
-        || (n >= 8192 && n <= 8202) || n == 8232 || n == 8233 || n == 8239 || n == 8287 || n == 12288
 }
 
 /// `urllib.parse.quote`.
