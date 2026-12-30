@@ -214,7 +214,7 @@ impl Runner {
                     let _ = self.events.send(Incoming::Event { name, args });
                 }
             }
-        } else if let Some(answer) = text.strip_prefix("43") {
+        } else if let Some(answer) = text.strip_prefix("43").or_else(|| without_bytes(text)) {
             if let Some((Some(id), args)) = split_id(answer) {
                 if let Some(waiting) = answers.remove(&id) {
                     let _ = waiting.send(args);
@@ -247,6 +247,12 @@ async fn open(address: &str) -> Result<(Connection, Duration), Ended> {
         }
     }
     Err(Ended::Lost)
+}
+
+/// Bytes in an answer follow in messages of their own. Nobody reads them, so a placeholder stays
+/// where they belong. The answer starts with their number, as in `461-12[null]`.
+fn without_bytes(text: &str) -> Option<&str> {
+    Some(text.strip_prefix("46")?.split_once('-')?.1)
 }
 
 /// Splits `12["name",1]` into the ID and the content.

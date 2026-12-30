@@ -395,6 +395,7 @@ impl Keeper {
             log::info("[SERVER] Connected to dota game server", json!({}));
         } else if !session && gc.ready {
             log::info("[STEAM] disconnected from dota game coordinator", json!({}));
+            log::info("[SERVER] Disconnected from dota game server", json!({}));
             gc.ready = false;
             gc.relaunched = false;
             self.link.send_replace(Link::Down);

@@ -6,7 +6,7 @@ mod cards;
 mod connection;
 mod js;
 mod login;
-mod proto;
+pub mod proto;
 mod realtime;
 mod server;
 mod session;
