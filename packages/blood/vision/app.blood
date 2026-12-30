@@ -1,0 +1,491 @@
+/// The state of the service, its startup and the work behind the queue. Port of `api_server.py`.
+namespace vision.app
+
+const NAME: str = "src.api_server"
+/// Requests that are answered at once, like the threads of gunicorn.
+const REQUEST_THREADS: u64 = 4
+/// The monitor and the two sweepers run beside the queue workers.
+const SWEEPERS: u64 = 3
+const MONITOR_MS: u64 = 300_000
+const STUCK_MINUTES: i64 = 2
+
+/// What the work of this service needs.
+pub bundle vision.app.Io = {
+    std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, crypto.Crypto, tls.Tls,
+    std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, http.Client, common.report.Reporter, vision.media.Media,
+    vision.recognition.Native,
+}
+
+pub struct Config {
+    pub api_key: str = "",
+    pub run_locally: bool = false,
+    pub workers: u64 = 5,
+    pub sweep_ms: u64 = 300_000,
+    pub temp_ttl_s: u64 = 7_200,
+    pub cleanup_ms: u64 = 300_000,
+    /// The clip that `/health/twitch_gql` looks up, or nothing.
+    pub canary: str = "",
+    pub port: u16 = 5000,
+    pub database_url: str,
+    pub clips: vision.clips.Source,
+    pub live: vision.live.Source,
+    pub heroes: vision.heroes.Sources,
+    pub settings: vision.recognition.Settings,
+    /// The font of the rank badges.
+    pub font: str = "radiance-regular.otf",
+}
+
+/// Work for the threads of the two pools.
+pub enum Job {
+    Request { conn: common.web.Conn, ask: Ask },
+    Worker { number: u64 },
+    Monitor,
+    ReplaySweep,
+    TempCleanup,
+}
+
+/// A reply on its way back to the thread that owns the connections.
+pub struct Answer {
+    pub conn: common.web.Conn,
+    pub reply: common.web.Reply,
+}
+
+pub struct App {
+    pub config: Config,
+    pub db: vision.db.Db,
+    pub requests: common.work.Pool<Job>,
+    pub background: common.work.Pool<Job>,
+    pub outbox: std.sync.Channel<Answer>,
+    pub waker: common.web.Waker,
+    /// Requests that have no reply yet.
+    pub busy: std.sync.Atomic<u64>,
+    /// Kept once the portraits have loaded.
+    priv media: std.sync.Mutex<Option<std.sync.Shared<vision.process.Media>>>,
+    priv initialized: std.sync.Atomic<bool>,
+    priv initializing: std.sync.Mutex<u64>,
+    /// Held from reading the next request to marking it as taken.
+    priv taking: std.sync.Mutex<u64>,
+    priv workers_started: std.sync.Atomic<bool>,
+}
+
+pub fn App.new(move config: Config) -> App {
+    let db = vision.db.Db.new(config.database_url)
+    let background = common.work.Pool.new<Job>(config.workers + SWEEPERS)
+    App {
+        config,
+        db,
+        requests: common.work.Pool.new<Job>(REQUEST_THREADS),
+        background,
+        outbox: std.sync.Channel.unbounded<Answer>(),
+        waker: common.web.Waker.new(),
+        busy: std.sync.Atomic.new<u64>(0),
+        media: std.sync.Mutex.new<Option<std.sync.Shared<vision.process.Media>>>(.None),
+        initialized: std.sync.Atomic.new<bool>(false),
+        initializing: std.sync.Mutex.new<u64>(0),
+        taking: std.sync.Mutex.new<u64>(0),
+        workers_started: std.sync.Atomic.new<bool>(false),
+    }
+}
+
+pub fn App.release(move app: App) needs { std.sys.Net, std.sys.Poll, tls.Tls } {
+    let App { db, requests, background, outbox, waker, initializing, taking, media, .. } = move app
+    db.release()
+    requests.release()
+    background.release()
+    outbox.release()
+    waker.release()
+    let _ = std.sync.Mutex.into_inner(move initializing)
+    let _ = std.sync.Mutex.into_inner(move taking)
+    if move std.sync.Mutex.into_inner(move media) is .Some(held) { held.release() }
+}
+
+pub fn App.is_initialized(app: App) -> bool { app.initialized.load(.Acquire) }
+
+pub fn App.run_job(app: App, move job: Job) needs { vision.app.Io } {
+    match move job {
+        .Request { conn, ask } => {
+            let reply = app.handle(ask)
+            let _ = app.outbox.try_send(Answer { conn, reply })
+            app.waker.wake()
+        },
+        .Worker { number } => app.work("Worker-$number"),
+        .Monitor => app.monitor(),
+        .ReplaySweep => app.sweep_failed(),
+        .TempCleanup => app.clean_temp(),
+    }
+}
+
+/// Prepares the service. Every request calls it until it has worked once, and waits for the one
+/// that is doing it.
+pub fn App.initialize(app: App) -> bool needs { vision.app.Io } {
+    app.initializing.with { mut _turn => app.initialize_now() }
+}
+
+priv fn App.initialize_now(app: App) -> bool needs { vision.app.Io } {
+    if app.is_initialized() {
+        vision.log.info(NAME, "App already initialized, skipping initialization")
+        return true
+    }
+    // The portraits are refreshed before the templates are made, so that new heroes match.
+    vision.log.info(NAME, "Refreshing hero data and abilities...")
+    let heroes = vision.heroes.refresh(app.config.heroes)
+    if heroes.len() == 0 {
+        vision.log.error(NAME, "Failed to load hero abilities", "")
+        return false
+    }
+    vision.log.info(NAME, "Successfully loaded abilities for ${heroes.len()} heroes")
+    vision.log.info(NAME, "Loading hero templates...")
+    if app.held_media() is .Some(held) {
+        held.release()
+    } else {
+        let built = vision.heroes.templates(app.config.heroes, app.config.settings)
+        let .Some(templates) = move built else {
+            vision.log.error(NAME, "Failed to load hero templates", "")
+            return false
+        }
+        if app.build_media(move templates) is .Some(made) { app.keep_media(move made) } else { return false }
+    }
+    vision.log.info(NAME, "Successfully loaded templates for ${heroes.len()} heroes")
+
+    vision.log.info(NAME, "Running database migrations...")
+    if app.db.migrate() {
+        vision.log.info(NAME, "Database migrations completed successfully")
+    } else {
+        vision.log.warn(NAME, "Database migrations failed, some features may not work correctly")
+    }
+    vision.log.info(NAME, "Initializing PostgreSQL client...")
+    if app.db.initialize() {
+        vision.log.info(NAME, "PostgreSQL client initialized successfully")
+    } else {
+        vision.log.error(NAME, "Failed to initialize PostgreSQL client, caching will be disabled", "")
+    }
+
+    vision.log.info(NAME, "Starting worker thread...")
+    app.start_workers()
+    if !app.config.run_locally {
+        app.background.start(.Monitor)
+        vision.log.info(NAME, "Started worker monitoring thread")
+        app.background.start(.ReplaySweep)
+        vision.log.info(NAME, "Started failed-clip sweeper (every ${app.config.sweep_ms / 1000}s)")
+        app.background.start(.TempCleanup)
+        vision.log.info(NAME, "Started temp file cleanup sweeper (every ${app.config.cleanup_ms / 1000}s, TTL ${app.config.temp_ttl_s}s)")
+    }
+    app.initialized.store(true, .Release)
+    vision.log.info(NAME, "Application initialization complete")
+    true
+}
+
+priv fn App.held_media(app: App) -> Option<std.sync.Shared<vision.process.Media>> {
+    app.media.with { mut slot => if slot is .Some(held) { .Some(held.share()) } else { .None } }
+}
+
+priv fn App.keep_media(app: App, move made: std.sync.Shared<vision.process.Media>) {
+    app.media.with { mut slot =>
+        let before = std.mem.replace<Option<std.sync.Shared<vision.process.Media>>>(mut slot, .Some(move made))
+        if move before is .Some(old) { old.release() }
+    }
+}
+
+priv fn App.build_media(app: App, move templates: vision.recognition.Templates) -> Option<std.sync.Shared<vision.process.Media>>
+    needs { vision.app.Io }
+{
+    let built = try vision.recognition.Recognizer.new(app.config.font, app.config.settings.clone(), move templates)
+    match move built {
+        .Ok(recognizer) => .Some(std.sync.Shared.new(vision.process.Media {
+            clips: app.config.clips.clone(),
+            live: app.config.live.clone(),
+            recognizer,
+        })),
+        .Err(bad) => {
+            vision.log.error(NAME, "Could not load the rank font", bad.path)
+            .None
+        },
+    }
+}
+
+/// What processing needs. Without portraits it still reads drafts and names, and tries to load
+/// them again the next time.
+pub fn App.media(app: App) -> Option<std.sync.Shared<vision.process.Media>> needs { vision.app.Io } {
+    if app.held_media() is .Some(held) { return .Some(move held) }
+    let built = vision.heroes.templates(app.config.heroes, app.config.settings)
+    if move built is .Some(templates) {
+        let .Some(made) = app.build_media(move templates) else { return .None }
+        app.keep_media(made.share())
+        return .Some(move made)
+    }
+    app.build_media(vision.recognition.Templates.new(app.config.settings))
+}
+
+pub fn App.worker_running(app: App) -> bool { app.workers_started.load(.Acquire) && app.config.workers > 0 }
+
+/// The names of the queue workers that run.
+pub fn App.worker_names(app: App) -> Vec<str> {
+    let names: Vec<str> = []
+    if !app.workers_started.load(.Acquire) { return names }
+    for number in 1..app.config.workers + 1 { names.push("Worker-$number") }
+    names
+}
+
+pub fn App.start_workers(app: App) needs { std.sys.Clock, std.sys.Stdio } {
+    if app.config.run_locally {
+        vision.log.info(NAME, "Running locally, not starting worker thread")
+        return
+    }
+    if app.workers_started.swap(true, .AcqRel) { return }
+    for number in 1..app.config.workers + 1 {
+        app.background.start(.Worker { number })
+        vision.log.info(NAME, "Started queue worker Worker-$number")
+    }
+}
+
+/// Fails requests that have been processing for too long. Returns how many there were.
+pub fn App.reset_stuck(app: App) -> u64 needs { vision.app.Io } {
+    let ids = app.db.reset_stuck(STUCK_MINUTES)
+    if ids.len() == 0 { return 0 }
+    let listed = ""
+    for at in 0..ids.len() {
+        if at > 0 { listed.push(", ") }
+        listed.push("'${ids[at]}'")
+    }
+    vision.log.info(NAME, "Reset ${ids.len()} stuck processing requests: [$listed]")
+    if !app.worker_running() {
+        app.start_workers()
+        vision.log.info(NAME, "Restarted worker thread after resetting stuck requests")
+    }
+    ids.len()
+}
+
+priv fn pause(ms: u64) -> bool needs { std.sys.Clock, std.tasks.Tasks } {
+    std.tasks.sleep(std.time.nanos(ms * 1_000_000)) ?? return false
+    true
+}
+
+priv fn App.monitor(app: App) needs { vision.app.Io } {
+    while pause(MONITOR_MS) {
+        app.start_workers()
+        let _ = app.reset_stuck()
+    }
+}
+
+/// Twitch breakages usually end on their side. Without this, clips that failed meanwhile would
+/// stay failed. The retry budget of a row limits how often a broken clip is tried.
+priv fn App.sweep_failed(app: App) needs { vision.app.Io } {
+    // Sweeps first, so that a new deployment catches up at once.
+    while true {
+        let requeued: u64 = 0
+        for request_id in app.db.failed_clips() {
+            if app.db.requeue(request_id, 0) { requeued += 1 }
+        }
+        if requeued > 0 { vision.log.info(NAME, "[ReplaySweep] re-queued $requeued failed clip(s)") }
+        if !pause(app.config.sweep_ms) { return }
+    }
+}
+
+/// Downloaded clips and frames are kept for retries, and nothing else removes them.
+priv fn App.clean_temp(app: App) needs { vision.app.Io } {
+    while true {
+        let temp = app.config.clips.temp.clone()
+        let removed = remove_old(temp, ".mp4", app.config.temp_ttl_s) + remove_old("$temp/frames", ".jpg", app.config.temp_ttl_s)
+        if removed > 0 { vision.log.info(NAME, "[TempCleanup] removed $removed stale clip/frame file(s)") }
+        if !pause(app.config.cleanup_ms) { return }
+    }
+}
+
+/// Removes the files of `folder` with this ending that are older than `ttl_s`.
+pub fn remove_old(folder: str, ending: str, ttl_s: u64) -> u64 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let entries = (try std.sys.Fs.list(folder)).ok() ?? []
+    let now = std.sys.Clock.wall().ns
+    let removed: u64 = 0
+    for entry in entries {
+        if entry.name.starts_with(".") || !entry.name.ends_with(ending) { continue }
+        let path = "$folder/${entry.name}"
+        let .Ok(found) = try std.sys.Fs.stat(path) else { continue }
+        if (now - found.modified.ns) / 1_000_000_000 < ttl_s.to_i64() { continue }
+        if (try std.sys.Fs.remove(path)) is .Ok(_) {
+            removed += 1
+        } else {
+            vision.log.warn(NAME, "[TempCleanup] failed to remove $path")
+        }
+    }
+    removed
+}
+
+priv fn App.work(app: App, name: str) needs { vision.app.Io } {
+    vision.log.info(NAME, "[$name] Queue worker thread started")
+    let empty_checks: u64 = 0
+    while true {
+        let next: Option<std.json.Value> = app.taking.with { mut _turn => app.take_next(name) }
+        let .Some(row) = move next else {
+            empty_checks += 1
+            let wait = if empty_checks < 12 { 5 * empty_checks } else { 60 }
+            if !pause(wait * 1000) { return }
+            continue
+        }
+        empty_checks = 0
+        if app.run_queued(name, row) && !pause(1000) { return }
+    }
+}
+
+priv fn App.take_next(app: App, name: str) -> Option<std.json.Value> needs { vision.app.Io } {
+    let next = app.db.next_pending()
+    if next is .Some(row) {
+        let request_id = common.json.text(row, "request_id")
+        let _ = app.db.update_status(request_id, "processing", .None, .None)
+        vision.log.info(NAME, "[$name] Picked up request $request_id from queue")
+    }
+    next
+}
+
+/// Completes a queued request without processing it, if an earlier one did its work.
+priv fn App.answered_already(app: App, name: str, row: std.json.Value) -> bool needs { vision.app.Io } {
+    let match_id = common.json.text(row, "match_id")
+    if match_id.len() == 0 || common.json.is_true(row, "force") { return false }
+    let request_id = common.json.text(row, "request_id")
+    if common.json.is_true(row, "only_draft") {
+        let .Some(draft) = app.db.latest_draft(match_id) else { return false }
+        if vision.rules.result_error(draft, true) is .Some(_) { return false }
+        let clip = common.json.text(draft, "clip_id")
+        let clip_id = if clip.len() > 0 { clip } else { "unknown" }
+        vision.log.info(NAME, "[$name] Match ID $match_id already has a draft result (clip $clip_id)")
+        let _ = app.db.update_status(request_id, "completed", .Some(clip_id), .None)
+        return true
+    }
+    // In-game clips always run, because they add a better read to the match.
+    if common.json.text(row, "request_type") == "clip_in_game" { return false }
+    let .Some(status) = app.db.match_status(match_id) else { return false }
+    if status.status != "completed" { return false }
+    let clip_id = status.clip_id.as_str() ?? ""
+    vision.log.info(NAME, "[$name] Match ID $match_id already completed for clip $clip_id")
+    if app.db.clip_result(clip_id) is .None { return false }
+    let _ = app.db.update_status(request_id, "completed", .Some(clip_id.clone()), .None)
+    true
+}
+
+/// Runs one queued request. `false` if it needed no processing.
+priv fn App.run_queued(app: App, name: str, row: std.json.Value) -> bool needs { vision.app.Io } {
+    let request_id = common.json.text(row, "request_id")
+    let kind = common.json.text(row, "request_type")
+    vision.log.info(NAME, "[$name] Processing request $request_id")
+    let started = std.sys.Clock.now()
+    let is_clip = kind == "clip" || kind == "clip_in_game"
+    if is_clip && app.answered_already(name, row) { return false }
+
+    let outcome: Result<std.json.Value, str> = if is_clip {
+        vision.log.info(NAME, "[$name] Processing clip request: ${common.json.text(row, "clip_url")}")
+        app.queued_clip(row)
+    } else if kind == "stream" {
+        vision.log.info(NAME, "[$name] Processing stream request: ${common.json.text(row, "stream_username")}")
+        app.queued_stream(row)
+    } else {
+        .Err("Unknown request type: $kind")
+    }
+    let seconds = (std.sys.Clock.now() - started).to_f64() / 1_000_000_000.0
+    let taken = two_decimals(seconds)
+    vision.log.info(NAME, "[$name] Request $request_id processed in ${taken}s")
+    app.taking.with { mut _turn => app.finish_queued(name, row, outcome, seconds) }
+    true
+}
+
+priv fn App.queued_clip(app: App, row: std.json.Value) -> Result<std.json.Value, str> needs { vision.app.Io } {
+    let clip_id = common.json.text(row, "clip_id")
+    let match_id = common.json.text(row, "match_id")
+    let wish = ClipWish {
+        clip_url: common.json.text(row, "clip_url"),
+        clip_id,
+        debug: common.json.is_true(row, "debug"),
+        force: common.json.is_true(row, "force"),
+        include_image: common.json.is_true(row, "include_image"),
+        match_id: if match_id.len() > 0 { .Some(match_id) } else { .None },
+        only_draft: common.json.is_true(row, "only_draft"),
+        in_game: common.json.text(row, "request_type") == "clip_in_game",
+    }
+    match try app.clip_request(wish) {
+        .Ok(result) => {
+            if wish.clip_id.len() > 0 { point_at_image(mut result, wish.clip_id) }
+            .Ok(result)
+        },
+        .Err(failed) => .Err(failed.message.clone()),
+    }
+}
+
+priv fn App.queued_stream(app: App, row: std.json.Value) -> Result<std.json.Value, str> needs { vision.app.Io } {
+    let username = common.json.text(row, "stream_username")
+    let wish = StreamWish {
+        username,
+        num_frames: vision.pyjson.get(row, "num_frames").as_u64() ?? 3,
+        debug: common.json.is_true(row, "debug"),
+        include_image: common.json.is_true(row, "include_image"),
+    }
+    match try app.stream_request(wish) {
+        .Ok(result) => {
+            point_at_image(mut result, "stream_${wish.username}")
+            .Ok(result)
+        },
+        .Err(failed) => .Err(failed.message.clone()),
+    }
+}
+
+/// A worker has no address to build a link from, so the reply fills in the host.
+priv fn point_at_image(mut result: std.json.Value, name: str) needs { std.sys.Fs } {
+    let path = common.json.text(vision.pyjson.get(result, "best_frame_info"), "frame_path")
+    if path.len() > 0 && ((try std.sys.Fs.exists(path)).ok() ?? false) {
+        vision.pyjson.set(mut result, "saved_image_path", common.json.string("__HOST_URL__/images/$name.jpg"))
+    }
+}
+
+priv fn App.finish_queued(app: App, name: str, row: std.json.Value, outcome: Result<std.json.Value, str>, seconds: f64)
+    needs { vision.app.Io }
+{
+    let request_id = common.json.text(row, "request_id")
+    let kind = common.json.text(row, "request_type")
+    let is_clip = kind == "clip" || kind == "clip_in_game"
+    let clip_id = common.json.text(row, "clip_id")
+    match outcome {
+        .Err(error) => {
+            vision.log.error(NAME, "Error processing a queued request", error)
+            // Twitch's public API shows a new clip tens of seconds after it was made, and lists
+            // files before it has them. That clip is the only one of this part of the match.
+            let transient = is_clip
+                && (error.contains("Clip not found or inaccessible") || error.contains("Clip renditions not yet available"))
+            if transient && app.db.requeue(request_id, 60) {
+                vision.log.warn(NAME, "[$name] Re-queued request $request_id (transient): $error")
+            } else {
+                // The sweeper tries transient ones again.
+                let reason = if transient { "transient" } else { "permanent" }
+                let _ = app.db.update_status(request_id, "failed", .None, .Some(reason.clone()))
+                vision.log.error(NAME, "Failed a queued request", "$reason: $error")
+            }
+        },
+        .Ok(found) => {
+            if vision.rules.result_error(found, common.json.is_true(row, "only_draft")) is .Some(problem) {
+                // The same clip would not give a roster another time.
+                let _ = app.db.update_status(request_id, "failed", .None, .Some("permanent"))
+                vision.log.error(NAME, "Failed a queued request", problem)
+                return
+            }
+            let result = found.clone()
+            vision.pyjson.set(mut result, "processing_time", common.json.string("${two_decimals(seconds)}s"))
+            if is_clip && clip_id.len() > 0 {
+                vision.pyjson.remove(mut result, "frame_image_url")
+                let match_id = common.json.text(row, "match_id")
+                let _ = app.db.save_clip_result(
+                    clip_id,
+                    common.json.text(row, "clip_url"),
+                    result,
+                    .Some(seconds),
+                    if match_id.len() > 0 { .Some(match_id) } else { .None },
+                )
+            }
+            let result_id: Option<str> = if clip_id.len() > 0 { .Some(clip_id) } else { .None }
+            let _ = app.db.update_status(request_id, "completed", result_id, .None)
+            vision.log.info(NAME, "[$name] Completed request $request_id")
+        },
+    }
+}
+
+/// `f"{seconds:.2f}"`.
+pub fn two_decimals(seconds: f64) -> str {
+    let out = ""
+    std.text.push_f64(mut out, seconds, 2)
+    out
+}
