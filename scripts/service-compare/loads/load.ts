@@ -1,5 +1,37 @@
+import { cpuNanoseconds } from '../docker.js'
 import type { Fakes } from '../fakes/index.js'
 import type { World } from '../world.js'
+
+/** How one service is measured. */
+export interface Plan {
+  /** A sentence under the title of the table. */
+  about: string
+  limits: { cpus: number; memoryMb: number }
+  /** Measures a service that has just started, which took `startMs`. */
+  measure: (world: World, startMs: number) => Promise<Record<string, number>>
+  /** The rows of the table: what they show, their title and how many digits matter. */
+  rows: [string, string, number][]
+  seed: (fakes: Fakes) => void
+  /** The row that only is a lower limit if the service still had CPU left. */
+  throughput: string
+}
+
+export const median = (values: number[]): number => {
+  const sorted = values.toSorted((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+/** Runs some work and returns its CPU time in microseconds and as a share of one core. */
+export const measureCpu = async <T>({ name }: World, act: () => Promise<T>) => {
+  const before = await cpuNanoseconds(name)
+  const startedAt = performance.now()
+  const result = await act()
+  const after = await cpuNanoseconds(name)
+  const seconds = (performance.now() - startedAt) / 1000
+  const micros = (after - before) / 1000
+  return { micros, percent: micros / seconds / 1e4, result, seconds }
+}
 
 export interface Work {
   /** Milliseconds each measured unit took. */

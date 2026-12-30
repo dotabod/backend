@@ -15,6 +15,7 @@ import type { Answer } from './sockets.js'
 import { serveSteam } from './steam.js'
 import { Twitch } from './twitch.js'
 import { Upstreams } from './upstreams.js'
+import { VisionUpstreams } from './vision.js'
 
 const HTTP_PORT = 8080
 const VERSION = 'compare'
@@ -33,6 +34,7 @@ export const startFakes = async (address: string) => {
   const database = new Database()
   const twitch = new Twitch(recorder)
   const upstreams = new Upstreams(recorder)
+  const vision = new VisionUpstreams(recorder)
   /** While set, every database request gets this reply. */
   let databaseOutage: Reply | null = null
 
@@ -56,7 +58,7 @@ export const startFakes = async (address: string) => {
       recorder.add('heartbeat', call.path, { msg, status })
       return { body: { ok: true }, status: 200 }
     }
-    return upstreams.answer(call)
+    return vision.answer(call, `http://fakes:${HTTP_PORT}`) ?? upstreams.answer(call)
   }
 
   const failures: string[] = []
@@ -112,6 +114,7 @@ export const startFakes = async (address: string) => {
     steamNetwork,
     twitch,
     upstreams,
+    vision,
   }
 }
 
