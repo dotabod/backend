@@ -3,6 +3,7 @@
 
 pub mod changes;
 pub mod game_events;
+pub mod heroes;
 pub mod i18n;
 pub mod ingress;
 pub mod overlay;
