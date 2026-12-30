@@ -36,7 +36,7 @@ impl Service for Fake {
 
     fn overlay_seen(&self, _token: &str) {}
 
-    async fn overlay_connected(&self, _overlays: &Overlays, _token: &str) {}
+    async fn overlay_connected(&self, _token: &str) {}
 
     async fn win_loss(&self, _token: &str, _window: Window) -> Option<Value> {
         None
@@ -46,7 +46,8 @@ impl Service for Fake {
 async fn connect() -> TcpStream {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let (overlays, _) = router(Arc::new(Fake));
+    let (_, overlays) = Overlays::new();
+    let overlays = router(Arc::new(Fake), overlays);
     tokio::spawn(serve(listener, Arc::new(Fake), overlays));
     TcpStream::connect(address).await.unwrap()
 }

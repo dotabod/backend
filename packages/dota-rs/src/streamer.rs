@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use jiff::Timestamp;
 use serde_json::Value;
 
 use crate::settings::{Settings, Subscription};
@@ -15,6 +16,8 @@ pub struct SteamAccount {
     pub steam_id: u32,
     pub mmr: f64,
     pub leaderboard_rank: Option<u32>,
+    /// Whether the account's name is known. `!mmr` has no answer without it.
+    pub has_name: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -23,6 +26,11 @@ pub struct Streamer {
     pub twitch_id: String,
     pub name: String,
     pub locale: String,
+    /// Whether the bot may write in the channel. Streamers who signed up long ago have to sign in
+    /// again first.
+    pub can_chat: bool,
+    pub beta_tester: bool,
+    pub stream_started: Option<Timestamp>,
     pub mmr: f64,
     pub steam_id: Option<u32>,
     pub accounts: Vec<SteamAccount>,
@@ -127,7 +135,12 @@ mod tests {
 
     #[test]
     fn recognises_high_mmr_by_rating_or_leaderboard() {
-        let account = |mmr, leaderboard_rank| SteamAccount { steam_id: 1, mmr, leaderboard_rank };
+        let account = |mmr, leaderboard_rank| SteamAccount {
+            steam_id: 1,
+            mmr,
+            leaderboard_rank,
+            has_name: true,
+        };
         let with = |mmr, account| Streamer {
             mmr,
             steam_id: Some(1),
