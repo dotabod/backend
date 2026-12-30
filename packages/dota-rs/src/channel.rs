@@ -85,8 +85,11 @@ impl State {
         Arc::make_mut(&mut self.streamer)
     }
 
-    /// Call when the stream starts or ends.
+    /// Does nothing if the stream was already like that, so a bot that was turned off stays off.
     pub fn set_online(&mut self, online: bool, now: Instant) {
+        if self.session.is_online() == online {
+            return;
+        }
         self.session.set_online(online, now);
         self.disabled = !online;
     }
@@ -199,6 +202,19 @@ mod tests {
         }
         channels.remove("a");
         assert!(channels.is_empty() && channels.get(Who::TwitchId("7")).is_none());
+    }
+
+    #[test]
+    fn stays_off_until_the_next_stream() {
+        let channel = Channel::new(loaded("a", "7", "Lina"));
+        let set_online = |online| {
+            channel.update(|state| state.set_online(online, Instant::now()));
+            channel.view().disabled
+        };
+        channel.update(|state| state.disabled = true);
+        assert!(set_online(true));
+        assert!(set_online(false));
+        assert!(!set_online(true));
     }
 
     #[test]
