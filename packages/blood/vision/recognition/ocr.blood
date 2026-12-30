@@ -1,0 +1,67 @@
+/// Tesseract as `pytesseract` runs it: an engine reads pictures that carry no resolution, and gives
+/// the text or the words of each.
+///
+/// Python starts a process for each list of pictures. Here an engine lives for one recognition
+/// call at most: opening one costs about 50 ms of processor time, and keeping it would hold 15 to
+/// 25 MB in a service that mostly waits.
+namespace vision.recognition
+
+/// `--psm 3`, what `tesseract` does when it is not told.
+pub const PAGE_AUTO: i32 = 3
+/// `--psm 7`: the picture is one line of text.
+pub const PAGE_LINE: i32 = 7
+
+@derive(Copy)
+pub struct Engine {
+    handle: u64,
+}
+
+/// A word and its confidence, which `pytesseract` cuts to a whole number.
+pub struct Word {
+    pub text: str,
+    pub confidence: i64,
+}
+
+/// Missing if the models of the language cannot be loaded. Empty lists allow every character.
+pub fn Engine.open(language: str, allowed: str, refused: str, page_mode: i32) -> Option<Engine>
+    needs { Native }
+{
+    let name = std.bytes.of_str(language)
+    let allow = std.bytes.of_str(allowed)
+    let refuse = std.bytes.of_str(refused)
+    let handle = Native.ocr_open(name, allow, refuse, page_mode)
+    if handle == 0 { return .None }
+    .Some(Engine { handle })
+}
+
+/// `image_to_string`.
+pub fn Engine.text(engine: Engine, picture: Gray) -> Option<str> needs { Native } {
+    engine.output(picture, 0)
+}
+
+/// The words of `image_to_data`.
+pub fn Engine.words(engine: Engine, picture: Gray) -> Vec<Word> needs { Native } {
+    let words: Vec<Word> = []
+    let table = engine.output(picture, 1) ?? ""
+    for row in std.text.split(table, "\n") {
+        let columns = std.text.split(row, "\t")
+        if columns.len() < 12 { continue }
+        let text = columns[11].clone()
+        if std.text.trim(text) == "" { continue }
+        let confidence = std.num.parse_f64(columns[10]) ?? -1.0
+        words.push(Word { text, confidence: confidence.to_i64() })
+    }
+    words
+}
+
+priv fn Engine.output(engine: Engine, picture: Gray, table: i32) -> Option<str> needs { Native } {
+    let length = Native.ocr_read(engine.handle, picture.data, picture.width.to_i32(), picture.height.to_i32(), table)
+    if length < 0 { return .None }
+    let bytes = Vec.filled(length.to_u64(), 0u8)
+    Native.ocr_take(engine.handle, mut bytes)
+    .Some(std.text.from_utf8_lossy(bytes))
+}
+
+pub fn Engine.close(engine: Engine) needs { Native } {
+    Native.ocr_close(engine.handle)
+}

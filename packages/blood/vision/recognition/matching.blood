@@ -1,0 +1,105 @@
+/// Compares the ten slots of a bar with the portraits, and settles who is who.
+namespace vision.recognition
+
+/// A portrait that may be in a slot.
+@derive(Copy)
+struct Candidate {
+    /// Index in the list of portraits.
+    template: u64,
+    score: f64,
+}
+
+/// The team of a slot: 0 to 4 are Radiant and 5 to 9 are Dire, left to right.
+pub fn team_of(slot: u64) -> Team { if slot < 5 { .Radiant } else { .Dire } }
+
+/// The best `limit` portraits for an icon that reach `minimum`, best first. Of equal scores the
+/// earlier portrait comes first. `coefficient` picks the measure of the live bar.
+pub fn best_portraits(templates: [Template], icon: Icon, coefficient: bool, minimum: f64, limit: u64) -> Vec<Candidate>
+    needs { std.tasks.Tasks }
+{
+    let indices: Vec<u64> = []
+    for at in 0..templates.len() { indices.push(at) }
+    let scores = std.tasks.par_map(indices, |at| {
+        if coefficient {
+            vision.recognition.coefficient(icon, templates[at].portrait)
+        } else {
+            correlation(icon, templates[at].portrait)
+        }
+    })
+    let taken = Vec.filled(templates.len(), false)
+    let out: Vec<Candidate> = []
+    while out.len() < limit {
+        let best: Option<u64> = .None
+        for at in 0..scores.len() {
+            if taken[at] || scores[at] < minimum { continue }
+            if best is .Some(held) && scores[at] <= scores[held] { continue }
+            best = .Some(at)
+        }
+        let .Some(at) = best else { break }
+        taken[at] = true
+        out.push(Candidate { template: at, score: scores[at] })
+    }
+    out
+}
+
+/// Gives each portrait variant to one slot only, the surest slot first
+/// (`resolve_hero_duplicates`). The result has an entry for each slot.
+pub fn resolve_duplicates(templates: Templates, portraits: [Template], candidates: [Vec<Candidate>]) -> Vec<Option<Candidate>> {
+    let chosen: Vec<Option<Candidate>> = []
+    for _ in 0..candidates.len() { chosen.push(.None) }
+    let settled = Vec.filled(candidates.len(), false)
+    let assigned: Vec<str> = []
+    for _ in 0..candidates.len() {
+        let next: Option<u64> = .None
+        for slot in 0..candidates.len() {
+            if settled[slot] || candidates[slot].is_empty() { continue }
+            if next is .Some(held) && candidates[slot][0].score <= candidates[held][0].score { continue }
+            next = .Some(slot)
+        }
+        let .Some(slot) = next else { break }
+        settled[slot] = true
+        for at in 0..candidates[slot].len() {
+            let candidate = candidates[slot][at]
+            let template = portraits[candidate.template]
+            let key = "${templates.heroes[template.hero].id}_${template.variant}"
+            if assigned.contains(key) { continue }
+            assigned.push(key)
+            chosen[slot] = .Some(candidate)
+            break
+        }
+    }
+    chosen
+}
+
+/// The result for a slot with the portrait that was chosen for it.
+pub fn matched_hero(templates: Templates, portraits: [Template], slot: u64, candidate: Candidate) -> Hero {
+    let template = portraits[candidate.template]
+    let name = templates.heroes[template.hero].name.clone()
+    let localized_name = templates.heroes[template.hero].localized_name.clone()
+    let hero = Hero.unknown(slot)
+    hero.hero_id = templates.heroes[template.hero].id
+    hero.hero_name = .Some(name)
+    hero.hero_localized_name = .Some(localized_name)
+    hero.variant = .Some(template.variant.clone())
+    hero.match_score = candidate.score
+    hero
+}
+
+/// A slot with nothing known about it.
+pub fn Hero.unknown(slot: u64) -> Hero {
+    Hero {
+        team: team_of(slot),
+        position: slot % 5,
+        hero_id: 0,
+        hero_name: .None,
+        hero_localized_name: .None,
+        variant: .None,
+        match_score: 0.0,
+        player_name: .None,
+        rank_banner_shape: .None,
+        rank: .None,
+        rank_text: .None,
+        low_confidence: false,
+        pick_screen: false,
+    }
+}

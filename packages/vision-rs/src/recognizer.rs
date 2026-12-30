@@ -10,6 +10,12 @@ use crate::{
     Templates,
 };
 
+// The service shares one between its threads.
+const _: fn() = || {
+    fn shared<T: Send + Sync>() {}
+    shared::<Recognizer>();
+};
+
 /// Reads frames. A frame is a decoded BGR image as `cv2.imread` returns it, so a frame that
 /// Python writes to a JPEG file first must take the same way here. All methods block for
 /// CPU work and can be called from several threads.
@@ -127,8 +133,7 @@ impl Recognizer {
     }
 
     /// The draft screen: `None` when `isFrameDraft` says no, else the result of `processDraft`.
-    /// `debug` changes nothing but the pictures that Python saves.
-    pub fn draft(&self, frame: &Image, _debug: bool) -> Option<Draft> {
+    pub fn draft(&self, frame: &Image) -> Option<Draft> {
         self.read_draft(&self.corrected(frame))
     }
 

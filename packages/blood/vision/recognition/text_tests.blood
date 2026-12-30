@@ -1,0 +1,65 @@
+namespace vision.recognition
+
+fn boxes_of(areas: [Area]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for area in areas {
+        out.push(common.json.list([
+            std.json.Value.from_i64(area.left), std.json.Value.from_i64(area.top),
+            std.json.Value.from_i64(area.right), std.json.Value.from_i64(area.bottom),
+        ]))
+    }
+    common.json.list(out)
+}
+
+test "text is read as Python reads it" {
+    provide { std.sys.Host } { check_text() }
+}
+
+fn check_text() needs { std.sys.Fs, std.test.Asserts } {
+    let cases = case_json("text.json")
+    let wrong: Vec<str> = []
+    let ranks = member(cases, "top_bar_ranks")
+    for at in 0..ranks.len() {
+        let case = item(ranks, at)
+        let text = text_of(member(case, "text"))
+        let confidence = number_of(member(case, "confidence"))
+        if top_bar_rank(text, confidence, 10.0) != member(case, "rank").as_u64() { wrong.push("rank of $text at $confidence") }
+    }
+
+    let banners = member(cases, "banner_ranks")
+    for at in 0..banners.len() {
+        let case = item(banners, at)
+        let first = text_of(member(case, "first"))
+        let text = banner_text(first)
+        if text == "" { text = strip(member(case, "second").as_str() ?? first) }
+        if text != text_of(member(case, "text")) { wrong.push("banner text of $first") }
+        if banner_rank(text) != member(case, "rank").as_u64() { wrong.push("banner rank of $first") }
+    }
+
+    let names = member(cases, "names")
+    for at in 0..names.len() {
+        let case = item(names, at)
+        let text = text_of(member(case, "text"))
+        if clean_name(text) != text_of(member(case, "cleaned")) { wrong.push("cleaned $text") }
+        if is_plausible_name(text) != (member(case, "plausible").as_bool() ?? false) { wrong.push("plausible $text") }
+        if is_noise(text) != (member(case, "noise").as_bool() ?? true) { wrong.push("noise $text") }
+    }
+
+    let boxes = member(cases, "boxes")
+    let settings = Settings.default()
+    for at in 0..boxes.len() {
+        let case = item(boxes, at)
+        let width = integer_of(member(case, "width"))
+        let height = integer_of(member(case, "height"))
+        let got = [
+            ("cards", card_boxes(settings, width, height)),
+            ("top_bar_names", name_boxes(settings, width, height)),
+            ("top_bar_ranks", rank_boxes(settings, width, height)),
+        ]
+        for (key, areas) in got {
+            if std.json.encode(boxes_of(areas)) != std.json.encode(member(case, key)) { wrong.push("$key at ${width}x$height") }
+        }
+    }
+    assert ranks.len() > 100 && banners.len() > 20 && names.len() > 30 && boxes.len() == 5
+    assert std.text.join(wrong, "\n") == ""
+}

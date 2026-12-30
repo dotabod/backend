@@ -9,11 +9,6 @@ pub fn Image.resize(img: Image, width: u64, height: u64, filter: Filter) -> Imag
     Image { width, height, data }
 }
 
-pub fn Gray.resize(gray: Gray, width: u64, height: u64, filter: Filter) -> Gray {
-    let data = resize_pixels(gray.data, gray.width, gray.height, 1, width, height, filter)
-    Gray { width, height, data }
-}
-
 /// Where each output pixel of one direction comes from.
 priv struct Axis {
     /// `taps` source indices for each output, inside the source.

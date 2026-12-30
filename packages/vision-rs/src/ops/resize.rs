@@ -1,4 +1,4 @@
-//! `cv2.resize` of 8-bit images.
+//! `cv2.resize` of 8-bit colour images, the only kind that recognition resizes.
 
 use crate::Image;
 
@@ -154,15 +154,15 @@ fn resize(
     if (width, height) == (src.width(), src.height()) {
         return src.clone();
     }
-    let channels = src.channels();
+    debug_assert_eq!(src.channels(), 3);
     let columns = axis(width, src.width(), scale_x, filter, true);
     let rows = axis(height, src.height(), scale_y, filter, false);
-    let row_len = width * channels;
+    let row_len = width * 3;
     let taps = rows.taps;
     // The horizontally filtered source rows that the current destination row uses.
     let mut lines = vec![0i32; row_len * taps];
     let mut held = [usize::MAX; 8];
-    let mut out = Image::new(width, height, channels);
+    let mut out = Image::new(width, height, 3);
     for y in 0..height {
         let wanted = &rows.from[y * taps..(y + 1) * taps];
         let weights = &rows.weights[y * taps..(y + 1) * taps];
@@ -174,10 +174,7 @@ fn resize(
                 lines.copy_within(other * row_len..(other + 1) * row_len, k * row_len);
             } else {
                 let line = &mut lines[k * row_len..(k + 1) * row_len];
-                match channels {
-                    1 => horizontal::<1>(src.row(source_row), &columns, line),
-                    _ => horizontal::<3>(src.row(source_row), &columns, line),
-                }
+                horizontal(src.row(source_row), &columns, line);
             }
             held[k] = source_row;
         }
@@ -186,16 +183,16 @@ fn resize(
     out
 }
 
-fn horizontal<const C: usize>(row: &[u8], columns: &Axis, out: &mut [i32]) {
+fn horizontal(row: &[u8], columns: &Axis, out: &mut [i32]) {
     let taps = columns.taps;
-    let pixels = out.as_chunks_mut::<C>().0.iter_mut();
+    let pixels = out.as_chunks_mut::<3>().0.iter_mut();
     for ((pixel, from), weights) in
         pixels.zip(columns.from.chunks_exact(taps)).zip(columns.weights.chunks_exact(taps))
     {
-        let mut sums = [0i32; C];
+        let mut sums = [0i32; 3];
         for (&x, &weight) in from.iter().zip(weights) {
-            let source = &row[x * C..x * C + C];
-            for c in 0..C {
+            let source = &row[x * 3..x * 3 + 3];
+            for c in 0..3 {
                 sums[c] += i32::from(source[c]) * i32::from(weight);
             }
         }

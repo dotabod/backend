@@ -24,11 +24,6 @@ pub struct Gray {
     pub data: Vec<u8>,
 }
 
-/// A black picture.
-pub fn Image.blank(width: u64, height: u64) -> Image {
-    Image { width, height, data: Vec.filled(width * height * 3, 0u8) }
-}
-
 /// A copy of a rectangle, cut off at the right and bottom edges like a NumPy slice.
 pub fn Image.crop(img: Image, x: u64, y: u64, width: u64, height: u64) -> Image {
     let left = min_u64(x, img.width)
