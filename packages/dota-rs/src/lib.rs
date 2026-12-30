@@ -3,6 +3,7 @@
 
 pub mod accounts;
 pub mod app;
+mod backlog;
 pub mod bets;
 pub mod blocked_tokens;
 pub mod changes;

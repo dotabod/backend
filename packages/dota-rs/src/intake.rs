@@ -75,7 +75,8 @@ impl App {
             self.dispatch(&channel, &event.name, event.data.into_owned());
         }
         let app = Arc::clone(self);
-        tokio::spawn(async move { app.on_packet(&channel, &tick.packet, was_blocked).await });
+        let work = async move { app.on_packet(&channel, &tick.packet, was_blocked).await };
+        self.backlog.start(work).await;
         OK
     }
 

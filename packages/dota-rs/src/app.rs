@@ -29,6 +29,7 @@ use tokio::sync::mpsc;
 use tokio::time::{interval, sleep, Instant, MissedTickBehavior};
 
 use crate::accounts::{self, Who};
+use crate::backlog::Backlog;
 use crate::blocked_tokens::BlockedTokens;
 use crate::channel::{Channel, Channels, View};
 use crate::chat::send_whispers;
@@ -79,6 +80,7 @@ pub struct App {
     pub(crate) profiles: Profiles,
     pub(crate) started: mpsc::UnboundedSender<Arc<Channel>>,
     pub(crate) unknown_events: UnknownEvents,
+    pub(crate) backlog: Backlog,
     pub(crate) whispers: mpsc::UnboundedSender<(String, String)>,
     looking_up: Mutex<HashSet<String>>,
     translations: Mutex<Arc<I18n>>,
@@ -153,6 +155,7 @@ impl App {
                 .as_ref()
                 .map(|deepl| Translator::new(http.clone(), &deepl.url, &deepl.key)),
             unknown_events: UnknownEvents::default(),
+            backlog: Backlog::default(),
             signals: SetupSignals::new(Arc::clone(&database)),
             health: IngressHealth::new(Instant::now()),
             mongo: Mongo::new(&config.mongo_url),
