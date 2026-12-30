@@ -115,8 +115,10 @@ def strategy_frame(heroes, names=(), ranks=(), color_bars=True, covered=(), blan
         region = image[6:72, left:left + 118]
         region[mask > 0] = layer[mask > 0]
         if slot in covered:
-            overlay = portrait(9000 + seed + slot, 108, 66)
-            image[6:72, x + 4:x + 104] = cv2.resize(overlay, (100, 66))
+            # A checkerboard matches no portrait well.
+            rows, columns = np.mgrid[0:66, 0:100]
+            squares = ((rows // 7 + columns // 7) % 2 * 255).astype(np.uint8)
+            image[6:72, x + 4:x + 104] = squares[:, :, None]
     for slot, rank in enumerate(ranks):
         if rank:
             _rank_badge(image, slot_left(slot) + (28 if slot < 5 else 18), rank)
