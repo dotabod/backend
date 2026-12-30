@@ -14,6 +14,7 @@ import {
 
 vi.stubEnv('DEEPL_KEY', 'test-key')
 await import('../event.chat_message.ts')
+const { logger } = await import('@dotabod/shared-utils')
 
 const chat = (playerId: number, message: string) => {
   const event = { channel_type: 11, message, player_id: playerId }
@@ -67,5 +68,17 @@ describe('event:chat_message', () => {
       { message: "Pudge: Let's take Roshan and finish" },
       { message: 'Pudge: They took it' },
     ])
+  })
+
+  it('keeps the chat text out of the log title when a translation fails', async () => {
+    const error = new Error('DeepL is down')
+    vi.spyOn(DeepLClient.prototype, 'translateText').mockRejectedValue(error)
+    const logError = vi.spyOn(logger, 'error')
+
+    chat(2, 'забрали')
+    await vi.advanceTimersByTimeAsync(6000)
+
+    // Winston would add a field named `message` to the title.
+    expect(logError.mock.calls).toStrictEqual([['[Translate] Error:', { error, text: 'забрали' }]])
   })
 })
