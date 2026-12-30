@@ -328,6 +328,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "dotabod-twitch-chat"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dotabod-common",
+ "futures-util",
+ "jiff",
+ "rand",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "socketioxide",
+ "tokio",
+ "tokio-tungstenite",
+ "tower-http 0.6.11",
+]
+
+[[package]]
 name = "dotabod-twitch-events"
 version = "0.1.0"
 dependencies = [
