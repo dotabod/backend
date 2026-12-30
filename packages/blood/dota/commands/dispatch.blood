@@ -44,7 +44,8 @@ priv fn Ask.needs_roster(ask: Ask, action: Action) -> bool {
         .D2pt | .Gpm | .Xpm => for_player,
         .Apm | .Dotabuff | .Opendota | .Profile => for_player && in_match,
         .Geo => ask.match_id() is .Some(_),
-        .Items | .Stats => in_match,
+        // A spectating client sends the items and scores of everyone.
+        .Items | .Stats => in_match && (for_player || !ask.reading.is_spectator()),
         .Lg | .Smurfs => in_match && ask.steam_id() is .Some(_),
         .Avg | .Gm | .Np => (try ask.check_match()) is .Ok(_),
         .Streamers => ask.is_playing(),
