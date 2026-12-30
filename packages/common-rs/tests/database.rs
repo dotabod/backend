@@ -1,5 +1,6 @@
 //! Runs the real client against a small server that records what it was sent.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::body::to_bytes;
@@ -71,4 +72,24 @@ async fn reports_the_code_but_not_the_row() {
     let (database, _) = serve(502, "<html>").await;
     let error = database.select("matches", &[]).await.unwrap_err();
     assert_eq!(error.to_string(), "no code: 502 Bad Gateway");
+}
+
+#[tokio::test]
+async fn repeats_reads_but_not_writes_while_the_database_restarts() {
+    let requests = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&requests);
+    let app = Router::new().fallback(move || async move {
+        // Only the first request of the read and the one of the write fail.
+        let is_down = matches!(count.fetch_add(1, Ordering::Relaxed), 0 | 2);
+        let status = if is_down { StatusCode::SERVICE_UNAVAILABLE } else { StatusCode::OK };
+        (status, "[]")
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let database = Database::new(&url, "secret").unwrap();
+    assert!(database.select("matches", &[]).await.unwrap().is_empty());
+    assert_eq!(requests.load(Ordering::Relaxed), 2);
+    assert!(database.insert("matches", &json!({})).await.is_err());
+    assert_eq!(requests.load(Ordering::Relaxed), 3);
 }
