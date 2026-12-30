@@ -1,9 +1,9 @@
 /// Tesseract as `pytesseract` runs it: an engine reads pictures that carry no resolution, and gives
 /// the text or the words of each.
 ///
-/// Python starts a process for each list of pictures. Here an engine lives for one recognition
-/// call at most: opening one costs about 50 ms of processor time, and keeping it would hold 15 to
-/// 25 MB in a service that mostly waits.
+/// Python starts a process for each list of pictures. Here `native.c` keeps one engine for each
+/// language between calls, as the Rust port does: loading one costs about 50 ms of processor time,
+/// and the three hold about 20 MB while idle.
 namespace vision.recognition
 
 /// `--psm 3`, what `tesseract` does when it is not told.
