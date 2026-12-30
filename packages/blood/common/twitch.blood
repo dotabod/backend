@@ -391,9 +391,9 @@ priv fn Twitch.account(twitch: Twitch, user_id: str, columns: str) -> Option<std
     let query = [("select", columns.replace(" ", "")), ("providerAccountId", "eq.$user_id"), ("provider", "eq.twitch")]
     let problem = try {
         if twitch.db.first("accounts", query)? is .Some(row) { return .Some(row) }
-        "no account"
-    } catch { error => "$error" }
-    common.log.error("[TWITCH] Error fetching tokens", common.json.object([("error", common.json.string(problem)), ("twitchId", common.json.string(user_id))]))
+        common.json.string("no account")
+    } catch { error => error.json() }
+    common.log.error("[TWITCH] Error fetching tokens", common.json.object([("error", problem), ("twitchId", common.json.string(user_id))]))
     .None
 }
 

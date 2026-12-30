@@ -12,3 +12,24 @@ test "reads times with and without a zone" {
     }
     assert parse("yesterday") is .None
 }
+
+/// How many milliseconds after the start each of two ticks came, if the work before them took `work_ms`.
+priv fn ticks(work_ms: i64) -> (u64, u64) needs { std.sys.Clock, std.tasks.Tasks } {
+    let began = std.sys.Clock.now()
+    let interval = Interval.new(100)
+    std.tasks.sleep(std.time.millis(work_ms)) ?? ()
+    let _ = interval.wait()
+    let first = std.sys.Clock.now()
+    let _ = interval.wait()
+    ((first - began) / 1_000_000, (std.sys.Clock.now() - began) / 1_000_000)
+}
+
+test "an interval counts from its start and skips missed ticks" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let (first, second) = ticks(60)
+        assert first >= 100 && first < 160
+        assert second >= 200
+        let (late, _) = ticks(250)
+        assert late >= 300
+    }
+}

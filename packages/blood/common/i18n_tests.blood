@@ -20,20 +20,20 @@ test "matches i18next" {
     assert std.text.join(wrong, "\n") == ""
 }
 
-/// `plurals.json` holds what `Intl.PluralRules` selects in Node.
+/// `plurals.json` holds what `Intl.PluralRules` selects in Node for each of the counts.
 test "picks the plural that Node picks" {
     let text = provide { std.sys.Host } { std.sys.Fs.read_text("common/data/plurals.json")? }
     let data = std.json.Value.parse(text)?
-    let counts = data.get("counts")?
+    let counts = (data.get("counts")?.as_str() ?? "").split(" ")
     let wrong: Vec<str> = []
     let checked: u64 = 0
     if data.get("languages")? is .Object { keys, values } {
         for at in 0..keys.len() {
+            let expected = (values.get(at).as_str() ?? "").split(" ")
+            assert expected.len() == counts.len()
             for of in 0..counts.len() {
-                let count = counts.at(of)?.as_f64() ?? -1.0
-                let expected = values.get(at).at(of)?.as_str() ?? ""
-                let actual = plural(keys.get(at), count)
-                if actual != expected { wrong.push("${keys.get(at)} $count: want $expected, got $actual") }
+                let actual = plural(keys.get(at), std.num.parse_f64(counts[of])?)
+                if actual != expected[of] { wrong.push("${keys.get(at)} ${counts[of]}: want ${expected[of]}, got $actual") }
                 checked += 1
             }
         }

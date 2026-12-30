@@ -21,3 +21,20 @@ pub fn parse(text: str) -> Option<std.time.Timestamp> {
     if (try std.time.parse_rfc3339(text)) is .Ok(at) { return .Some(at) }
     (try std.time.parse_rfc3339("${text}Z")).ok()
 }
+
+/// Ticks like `setInterval`: counted from the start, however long the work in between takes.
+pub struct Interval { priv every_ns: u64, priv due: u64 }
+
+pub fn Interval.new(every_ms: u64) -> Interval needs { std.sys.Clock } {
+    let every_ns = every_ms * 1_000_000
+    Interval { every_ns, due: std.sys.Clock.now() + every_ns }
+}
+
+/// Waits for the next tick and skips those that passed. Returns `false` if the task was cancelled.
+pub fn Interval.wait(mut interval: Interval) -> bool needs { std.sys.Clock, std.tasks.Tasks } {
+    let now = std.sys.Clock.now()
+    while interval.due < now { interval.due += interval.every_ns }
+    std.tasks.sleep(std.time.nanos(interval.due - now)) ?? return false
+    interval.due += interval.every_ns
+    true
+}

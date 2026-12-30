@@ -1,7 +1,7 @@
 /// Tells the Uptime Kuma push monitors whether something works. Port of `heartbeat.ts`.
 namespace common.heartbeat
 
-priv const EVERY_MS: i64 = 30_000
+priv const EVERY_MS: u64 = 30_000
 priv const TIMEOUT_MS: u64 = 10_000
 priv const HEALTH_MS: u64 = 8_000
 
@@ -16,6 +16,7 @@ pub fn run(name: str, url: str, patience_ms: u64, check: () -> Status)
         common.log.warn("$name: push URL not set, heartbeat disabled", .Null)
         return
     }
+    let interval = common.time.Interval.new(EVERY_MS)
     let down_since: Option<u64> = .None
     while true {
         let status = check()
@@ -32,7 +33,7 @@ pub fn run(name: str, url: str, patience_ms: u64, check: () -> Status)
         if failure.len() > 0 {
             common.log.error("$name: failed to send heartbeat", common.json.object([("error", common.json.string(failure))]))
         }
-        std.tasks.sleep(std.time.millis(EVERY_MS)) ?? return
+        if !interval.wait() { return }
     }
 }
 

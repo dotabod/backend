@@ -2,7 +2,7 @@
 /// minutes. Port of `index.ts`, `subscribe-to-events.ts` and `subscription-health-check.ts`.
 namespace twitch_events
 
-priv const HEALTH_CHECK_MS: i64 = 300_000
+priv const HEALTH_CHECK_MS: u64 = 300_000
 priv const PAGE_SIZE: u64 = 1000
 priv const SETUP_CHUNK: u64 = 30
 priv const REPAIR_CHUNK: u64 = 25
@@ -146,9 +146,9 @@ priv fn reconcile(app: App) -> bool needs { common.Work } {
 /// Reconciles everyone now, then looks for missing subscriptions every five minutes. That catches
 /// changes that Realtime did not deliver.
 pub fn keep_reconciled(app: App) needs { common.Work } {
+    let interval = common.time.Interval.new(HEALTH_CHECK_MS)
     let done = reconcile(app)
-    while true {
-        std.tasks.sleep(std.time.millis(HEALTH_CHECK_MS)) ?? return
+    while interval.wait() {
         if check_health(app) is .Err(error) {
             common.log.error("[HEALTHCHECK] subscription scan failed", common.json.object([("error", "$error".json())]))
         }
