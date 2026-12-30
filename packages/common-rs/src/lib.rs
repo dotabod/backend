@@ -2,11 +2,16 @@
 //! same.
 
 pub mod database;
+pub mod disable;
+pub mod health;
 pub mod heartbeat;
 pub mod i18n;
 pub mod log;
 pub mod realtime;
+pub mod report;
+pub mod signal;
 pub mod socket_client;
+pub mod twitch;
 
 /// A JSON object that keeps the order of its keys.
 pub type Object = serde_json::Map<String, serde_json::Value>;
