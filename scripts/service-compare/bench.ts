@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cpus, loadavg, release } from 'node:os'
+import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
@@ -260,6 +261,7 @@ const main = async (): Promise<void> => {
       program,
       rounds,
     }))
+    mkdirSync(path.dirname(values.json), { recursive: true })
     writeFileSync(values.json, JSON.stringify({ results, service }, null, 2))
   }
 }
