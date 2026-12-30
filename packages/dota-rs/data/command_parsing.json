@@ -1,0 +1,23 @@
+[
+  { "text": "!np", "words": ["np"] },
+  { "text": "!NP Add 123 Some Name", "words": ["np", "Add", "123", "Some", "Name"] },
+  { "text": "!mmr= 4000", "words": ["mmr=", "4000"] },
+  { "text": "!mmr=4000", "words": ["mmr=", "4000"] },
+  { "text": "!win%", "words": ["win", "%"] },
+  { "text": "!hero \"storm spirit\"", "words": ["hero", "stor", "spirit\""] },
+  { "text": "!hero \"axe\" \"lion", "words": ["hero", "axe", "lio"] },
+  { "text": "!hero \"", "words": ["hero", ""] },
+  { "text": "!np \uDB40\uDC00", "words": ["np"] },
+  { "text": "!n\uDB40\uDC00p", "words": ["np"] },
+  { "text": "!hero\u00A0storm\u3000spirit\uFEFF", "words": ["hero", "storm", "spirit"] },
+  { "text": "!hero a\u0085b", "words": ["hero", "a\u0085b"] },
+  { "text": "!hero axe\nlion", "words": ["hero", "axe"] },
+  { "text": "!hero\naxe lion", "words": ["hero", "axe", "lion"] },
+  { "text": "!hero storm spirit \u034F", "words": ["hero", "storm", "spirit", "\u034F"] },
+  { "text": "!герой", "words": [] },
+  { "text": "! np", "words": [] },
+  { "text": "!!np", "words": [] },
+  { "text": " !np", "words": [] },
+  { "text": "np", "words": [] },
+  { "text": "", "words": [] }
+]
