@@ -1,7 +1,7 @@
 //! Chat messages through the whole application, with every other service replaced by a local one.
 
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::body::to_bytes;
 use axum::extract::Request;
@@ -17,7 +17,7 @@ use dotabod_dota::config::Config;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
-use tokio::time::{sleep, timeout};
+use tokio::time::{sleep, timeout, Instant};
 
 use crate::database::{self, Shared};
 use crate::redis::{FakeRedis, TIMING};

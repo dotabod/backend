@@ -3,7 +3,7 @@
 use std::env;
 use std::error::Error;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::heartbeat::{self, Status};
 use dotabod_common::i18n::I18n;
@@ -20,6 +20,7 @@ use dotabod_dota::watcher::{self, Watcher};
 use dotabod_dota::{inputs, jobs, overlay_socket};
 use serde_json::json;
 use tokio::net::TcpListener;
+use tokio::time::Instant;
 
 async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
     let environment = env::var("DOTABOD_ENV").unwrap_or_default();
@@ -32,7 +33,8 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
         .ok();
     let translations =
         locales.as_ref().map_or_else(|| I18n::new(&Object::new()), Locales::translations);
-    let (app, Inputs { overlays, steam, chat, events }) = App::start(config, translations).await?;
+    let (app, Inputs { overlays, steam, chat, events, matches }) =
+        App::start(config, translations).await?;
     start_heartbeats(&app);
 
     let service = Service::new(Arc::clone(&app));
@@ -52,7 +54,7 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
     // Together, because each waits several seconds for a database that is away.
     let ((), commands) =
         tokio::join!(app.blocked.load(&app.database), Commands::start(Arc::clone(&app), moderator));
-    inputs::listen(&app, commands, steam, chat, events);
+    inputs::listen(&app, commands, steam, chat, events, matches);
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     log::info(&format!("[GSI] Dota 2 GSI listening on *:{PORT}"), json!({}));
     jobs::start(&app, &service, locales, started);

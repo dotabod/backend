@@ -1,59 +1,55 @@
 //! The Rust side of `packages/dota/src/__tests__/resource-workload.ts`, driven by the same
-//! client. Reports CPU per packet and resident memory. Linux only.
+//! client. Covers a packet up to the point where handlers would run. Reports CPU per packet and
+//! resident memory. Linux only.
 
+use std::collections::HashMap;
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use tokio::time::Instant;
 
 use axum::routing::get;
-use dotabod_dota::blocked_tokens::BlockedTokens;
-use dotabod_dota::changes::{Event, EventIndex};
+use dotabod_dota::changes::EventIndex;
 use dotabod_dota::error::Error;
 use dotabod_dota::http::{router, Reply, Site};
-use dotabod_dota::ingress::{Gateway, Handler, Lookup};
-use dotabod_dota::ingress_health::IngressHealth;
-use dotabod_dota::packet::Object;
+use dotabod_dota::packet::{get_str, Object};
 use dotabod_dota::session::Session;
-use dotabod_dota::store::{Store, Timing};
 use serde_json::{json, Value};
 
 const PACKETS: u64 = 6000;
 
-#[derive(Default)]
-struct Counter {
+struct Bench {
+    index: EventIndex,
+    sessions: Mutex<HashMap<String, Session>>,
     changes: AtomicU64,
     packets: AtomicU64,
 }
 
-impl Handler for Counter {
-    async fn load(&self, token: &str) -> Lookup {
-        panic!("unexpected lookup of {token}")
-    }
-
-    fn seen(&self, _token: &str) {}
-
-    fn change(&self, _token: &str, _event: &Event<'_>) {
-        self.changes.fetch_add(1, Ordering::Relaxed);
-    }
-
-    fn packet(&self, _token: &str, _packet: &Arc<Object>) {
-        let packets = self.packets.fetch_add(1, Ordering::Relaxed) + 1;
-        assert_eq!(self.changes.load(Ordering::Relaxed), packets);
-    }
-}
-
-impl Counter {
+impl Bench {
     fn reset(&self) -> (u64, u64) {
         (self.packets.swap(0, Ordering::Relaxed), self.changes.swap(0, Ordering::Relaxed))
     }
 }
 
-struct Bench(Arc<Gateway<Counter>>);
-
 impl Site for Bench {
     async fn packet(&self, packet: Object) -> Reply {
-        self.0.accept(packet).await
+        let token = get_str(&packet, &["auth", "token"]).unwrap_or_default().to_owned();
+        let tick = {
+            let mut sessions = self.sessions.lock().unwrap();
+            let Some(session) = sessions.get_mut(&token) else {
+                return Reply { body: "{}", hold: true };
+            };
+            session.receive(packet, Instant::now(), false)
+        };
+        let Some(tick) = tick else {
+            return Reply { body: "{}", hold: true };
+        };
+        let changes = tick.events(&self.index).len() as u64;
+        self.changes.fetch_add(changes, Ordering::Relaxed);
+        self.packets.fetch_add(1, Ordering::Relaxed);
+        Reply { body: "{}", hold: false }
     }
 
     async fn twitch_id(&self, _token: &str) -> Option<String> {
@@ -89,38 +85,30 @@ fn resident_bytes() -> u64 {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let index = EventIndex::new(["hero:alive"]);
-    // Nothing listens there, so blocks are only kept in memory.
-    let store =
-        Store::connect("redis://127.0.0.1:1", Timing::default()).await.expect("a valid URL");
-    let blocked = Arc::new(BlockedTokens::new(store));
-    let health = Arc::new(IngressHealth::new(Instant::now()));
-    let gateway = Arc::new(Gateway::new(Counter::default(), blocked, health, index, false));
-    for i in 0..500 {
-        let token = i.to_string();
-        if i >= 400 {
-            gateway.blocked.block(&token);
-        } else {
-            gateway.sessions().insert(token, Session::new(i < 145));
-        }
-    }
-
-    let app = router(Arc::new(Bench(Arc::clone(&gateway))));
+    // The remaining 100 tokens of the client are unknown.
+    let sessions = (0..400).map(|i| (i.to_string(), Session::new(i < 145))).collect();
+    let bench = Arc::new(Bench {
+        index: EventIndex::new(["hero:alive"]),
+        sessions: Mutex::new(sessions),
+        changes: AtomicU64::new(0),
+        packets: AtomicU64::new(0),
+    });
+    let app = router(Arc::clone(&bench));
     let started = Arc::new(AtomicU64::new(0));
     let result = Arc::new(Mutex::new(json!(null)));
     let start = {
-        let (gateway, started) = (Arc::clone(&gateway), Arc::clone(&started));
+        let (bench, started) = (Arc::clone(&bench), Arc::clone(&started));
         get(move || async move {
-            gateway.handler.reset();
+            bench.reset();
             started.store(cpu_nanos(), Ordering::Relaxed);
             "ok"
         })
     };
     let stop = {
-        let (gateway, result) = (Arc::clone(&gateway), Arc::clone(&result));
+        let (bench, result) = (Arc::clone(&bench), Arc::clone(&result));
         get(move || async move {
             let nanos = cpu_nanos() - started.load(Ordering::Relaxed);
-            let (packets, changes) = gateway.handler.reset();
+            let (packets, changes) = bench.reset();
             assert_eq!(packets, PACKETS);
             let cpu = nanos as f64 / 1000.0 / PACKETS as f64;
             *result.lock().unwrap() =
@@ -129,11 +117,17 @@ async fn main() {
         })
     };
     let pending = {
-        let (gateway, result) = (Arc::clone(&gateway), Arc::clone(&result));
+        let (bench, result) = (Arc::clone(&bench), Arc::clone(&result));
         get(move || async move {
-            let held = gateway.sessions().values().filter(|session| session.has_pending()).count();
+            let held = bench
+                .sessions
+                .lock()
+                .unwrap()
+                .values()
+                .filter(|session| session.has_pending())
+                .count();
             assert_eq!(held, 255);
-            assert_eq!(gateway.handler.reset().0, 145);
+            assert_eq!(bench.reset().0, 145);
             result.lock().unwrap()["pending"] = json!(resident_bytes());
             "ok"
         })
@@ -141,7 +135,7 @@ async fn main() {
     let finish = get(move || async move {
         if result.lock().unwrap()["pending"].is_number() {
             for i in 145..400 {
-                let mut sessions = gateway.sessions();
+                let mut sessions = bench.sessions.lock().unwrap();
                 let session = sessions.get_mut(&i.to_string()).expect("an offline streamer");
                 session.set_online(true, Instant::now());
                 let packet = session.current().expect("the held packet");

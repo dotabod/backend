@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Router;
 use dotabod_common::i18n::I18n;
@@ -23,10 +23,12 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 use socketioxide::extract::{Data, Event, SocketRef};
 use socketioxide::SocketIo;
-use tokio::time::{sleep, timeout};
+use tokio::sync::mpsc::unbounded_channel;
+use tokio::time::{sleep, timeout, Instant};
 
 use crate::database::{self, Shared};
 use crate::redis::{FakeRedis, TIMING};
+use crate::stage::Stage;
 
 pub type Sent = Arc<Mutex<Vec<String>>>;
 
@@ -147,8 +149,8 @@ impl Bench {
         let (app, inputs) =
             App::start(config, I18n::new(english.as_object().unwrap())).await.unwrap();
         let commands = Commands::start(Arc::clone(&app), Unfiltered).await;
-        let Inputs { steam, chat: messages, events, .. } = inputs;
-        inputs::listen(&app, commands, steam, messages, events);
+        let Inputs { steam, chat: messages, events, matches, .. } = inputs;
+        inputs::listen(&app, commands, steam, messages, events, matches);
         tables.lock().unwrap().insert("users", [user("a", false)]);
         let accounts = [json!({ "provider": "twitch", "providerAccountId": "7", "userId": "a" })];
         tables.lock().unwrap().insert("accounts", accounts);
@@ -277,4 +279,23 @@ async fn answers_a_command_from_chat() {
         bench.chat.emit("msg", &("anna", "viewer", text, &details)).await.unwrap();
     }
     assert_eq!(bench.sent(1).await, [r#"say ["7","Pong","m1","m1",0]"#]);
+}
+
+#[tokio::test]
+async fn a_match_start_runs_the_commands_the_streamer_chose() {
+    let chosen = json!(["unknown", "commandItems"]);
+    let settings = json!([{ "key": "autoCommandsOnMatchStart", "value": chosen }]);
+    let mut stage = Stage::with(json!({ "settings": settings })).await;
+    let commands = Commands::start(Arc::clone(&stage.app), Unfiltered).await;
+    let nothing = || unbounded_channel().1;
+    let matches = std::mem::replace(&mut stage.matches, unbounded_channel().1);
+    inputs::listen(&stage.app, commands, nothing(), nothing(), nothing(), matches);
+    // The second packet belongs to the same match, so it must not run them again.
+    for expected in [&["Game was not found"][..], &[]] {
+        stage.send("7", json!({})).await;
+        sleep(Duration::from_millis(600)).await;
+        let mut lines = stage.chat();
+        lines.retain(|line| !line.starts_with("Match data found"));
+        assert_eq!(lines, expected);
+    }
 }

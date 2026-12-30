@@ -2,9 +2,11 @@
 //! compared against.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::Value;
+
+use tokio::time::Instant;
 
 use crate::changes::{fill_missing_changes, section_events, Event, EventIndex, KillSnapshot};
 use crate::packet::Object;

@@ -1,7 +1,7 @@
 //! A small Redis that can drop connections or stop answering, and tests of the client with it.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,11 @@ pub const TIMING: Timing = Timing {
 
 pub struct FakeRedis {
     pub data: Mutex<HashMap<String, String>>,
+    pub commands: AtomicUsize,
+    /// The members of the only sorted set.
+    pub timed: Mutex<Vec<String>>,
+    /// Commands on keys that contain one of these fail.
+    pub rejected: Mutex<Vec<&'static str>>,
     drop_all: broadcast::Sender<()>,
     hanging: AtomicBool,
     refusing: AtomicBool,
@@ -41,6 +46,9 @@ impl FakeRedis {
     fn serve_on(listener: TcpListener) -> Arc<Self> {
         let redis = Arc::new(Self {
             data: Mutex::default(),
+            commands: AtomicUsize::new(0),
+            timed: Mutex::default(),
+            rejected: Mutex::default(),
             drop_all: broadcast::channel(1).0,
             hanging: AtomicBool::new(false),
             refusing: AtomicBool::new(false),
@@ -63,11 +71,32 @@ impl FakeRedis {
         redis
     }
 
+    pub fn get(&self, key: &str) -> Option<String> {
+        self.data.lock().unwrap().get(key).cloned()
+    }
+
+    /// Drops all connections and accepts no new ones.
+    pub async fn stop(&self, store: &Store) {
+        self.refusing.store(true, Ordering::Relaxed);
+        let _ = self.drop_all.send(());
+        wait_until(store, false).await;
+    }
+
+    pub async fn resume(&self, store: &Store) {
+        self.refusing.store(false, Ordering::Relaxed);
+        wait_until(store, true).await;
+    }
+
     async fn serve(&self, socket: TcpStream) -> std::io::Result<()> {
+        // Like the real server. Otherwise a second reply waits 40 ms for the first one.
+        socket.set_nodelay(true)?;
         let mut socket = BufReader::new(socket);
         let mut queued: Option<Vec<String>> = None;
         loop {
             let args = read_command(&mut socket).await?;
+            if args[0] != "PING" {
+                self.commands.fetch_add(1, Ordering::Relaxed);
+            }
             if self.hanging.load(Ordering::Relaxed) {
                 continue;
             }
@@ -91,12 +120,37 @@ impl FakeRedis {
     }
 
     fn answer(&self, args: &[String]) -> String {
+        let is_rejected =
+            |key: &String| self.rejected.lock().unwrap().iter().any(|part| key.contains(part));
+        if args.get(1).is_some_and(is_rejected) {
+            return "-ERR rejected by test\r\n".to_owned();
+        }
+        let bulk = |value: Option<&String>| match value {
+            Some(value) => format!("${}\r\n{value}\r\n", value.len()),
+            None => "$-1\r\n".to_owned(),
+        };
         let mut data = self.data.lock().unwrap();
         match args[0].to_uppercase().as_str() {
-            "GET" | "JSON.GET" => match data.get(&args[1]) {
-                Some(value) => format!("${}\r\n{value}\r\n", value.len()),
-                None => "$-1\r\n".to_owned(),
-            },
+            "GET" | "JSON.GET" => bulk(data.get(&args[1])),
+            "MGET" => {
+                let values: String = args[1..].iter().map(|key| bulk(data.get(key))).collect();
+                format!("*{}\r\n{values}", args.len() - 1)
+            }
+            "ZADD" => {
+                self.timed.lock().unwrap().push(args[3].clone());
+                ":1\r\n".to_owned()
+            }
+            "ZREM" => {
+                let mut timed = self.timed.lock().unwrap();
+                let before = timed.len();
+                timed.retain(|member| *member != args[2]);
+                format!(":{}\r\n", before - timed.len())
+            }
+            "ZRANGEBYSCORE" => {
+                let timed = self.timed.lock().unwrap();
+                let members: String = timed.iter().map(|member| bulk(Some(member))).collect();
+                format!("*{}\r\n{members}", timed.len())
+            }
             "SET" | "SETEX" | "JSON.SET" => {
                 data.insert(args[1].clone(), args[args.len() - 1].clone());
                 "+OK\r\n".to_owned()

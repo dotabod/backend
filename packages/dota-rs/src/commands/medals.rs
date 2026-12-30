@@ -189,7 +189,7 @@ mod tests {
             if !matches!(action, Action::Avg | Action::Gm | Action::Np) {
                 continue;
             }
-            let number = |value: &Value| value.as_u64().unwrap().try_into().unwrap();
+            let number = |value: &Value| value.as_i64().unwrap();
             let cards: Vec<_> = loaded
                 .realtime
                 .as_array()
@@ -197,8 +197,8 @@ mod tests {
                 .flatten()
                 .map(|card| Card {
                     account_id: 0,
-                    rank_tier: number(&card["rank_tier"]),
-                    leaderboard_rank: number(&card["leaderboard_rank"]),
+                    rank_tier: number(&card["rank_tier"]) as i32,
+                    leaderboard_rank: number(&card["leaderboard_rank"]) as u32,
                     lifetime_games: 0,
                 })
                 .collect();

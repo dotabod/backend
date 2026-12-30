@@ -9,6 +9,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::accounts::Who;
 use crate::app::App;
+use crate::channel::Channel;
 use crate::commands::run::Commands;
 use crate::commands::song::Moderator;
 
@@ -18,7 +19,15 @@ pub fn listen<M: Moderator + Send + 'static>(
     mut steam: UnboundedReceiver<Incoming>,
     mut chat: UnboundedReceiver<Incoming>,
     mut events: UnboundedReceiver<Incoming>,
+    mut matches: UnboundedReceiver<Arc<Channel>>,
 ) {
+    let automatic = Arc::clone(&commands);
+    tokio::spawn(async move {
+        while let Some(channel) = matches.recv().await {
+            let commands = Arc::clone(&automatic);
+            tokio::spawn(async move { commands.run_automatic(&channel).await });
+        }
+    });
     let app_for_steam = Arc::clone(app);
     tokio::spawn(async move {
         while let Some(incoming) = steam.recv().await {

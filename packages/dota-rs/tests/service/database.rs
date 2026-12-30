@@ -29,6 +29,15 @@ impl Tables {
         self.rows.entry(table.to_owned()).or_default().extend(rows);
     }
 
+    pub fn change(&mut self, table: &str, id: &str, column: &str, value: Value) {
+        let rows = self.rows.get_mut(table).into_iter().flatten();
+        rows.into_iter().find(|row| row["id"] == id).unwrap()[column] = value;
+    }
+
+    pub fn all(&self, table: &str) -> Vec<Value> {
+        self.rows.get(table).cloned().unwrap_or_default()
+    }
+
     pub fn row(&self, table: &str, id: &str) -> Value {
         let rows = self.rows.get(table).into_iter().flatten();
         rows.into_iter().find(|row| row["id"] == id).cloned().unwrap_or_default()
