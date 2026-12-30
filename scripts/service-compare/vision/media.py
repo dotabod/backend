@@ -156,7 +156,10 @@ def replay_clips(folder):
     encode(folder, 'other', [(frames.scenery(5), 8)])
     # The index is at the end, so the first 512 KB cannot be opened.
     encode(folder, 'index_last', [(panel, 6)], rate=30, motion=True, fast_start=False)
-    encode(folder, 'live', [(panel, 20)])
+    # A dark or even screen counts as an advert, so the lower part shows something.
+    live = panel.copy()
+    live[650:] = frames.scenery(7)[650:]
+    encode(folder, 'live', [(live, 20)])
     encode(folder, 'live_dark', [(frames.flat_frame((12, 12, 12)), 20)])
     encode(folder, 'live_waiting', [(frames.message_frame('preparing your stream'), 20)])
 
