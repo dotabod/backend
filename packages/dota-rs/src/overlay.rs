@@ -1,6 +1,32 @@
 //! Decides what the stream overlay hides. Port of the rules in `setupOBSBlockers`.
 
+use serde_json::{json, Value};
+
 use crate::packet::{get, get_str, is_arcade, is_spectator, Object};
+
+/// The kinds of units on the minimap overlay.
+pub const MINIMAP_LISTS: [&str; 7] =
+    ["buildings", "couriers", "creeps", "hero_units", "heroes", "scan", "tp"];
+
+/// Whether the overlay hides the minimap. Port of the status in `minimap/parser.ts`.
+pub fn minimap_status(packet: &Object) -> Value {
+    let state = get_str(packet, &["map", "game_state"]).unwrap_or_default();
+    let is_running =
+        matches!(state, "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" | "DOTA_GAMERULES_STATE_PRE_GAME");
+    if !is_running || ["player", "hero", "minimap"].iter().any(|key| !packet.contains_key(*key)) {
+        return json!({ "active": false });
+    }
+    let is_playing = get(packet, &["player", "steamid"]).is_some();
+    let (hero, team) = if is_playing {
+        (get(packet, &["hero", "name"]), get(packet, &["player", "team_name"]).cloned())
+    } else {
+        (get(packet, &["hero", "team2", "player0", "name"]), Some("radiant".into()))
+    };
+    json!({
+        "active": true, "hero": hero, "paused": get(packet, &["map", "paused"]),
+        "playing": is_playing, "team": team
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Blocker {
@@ -46,7 +72,6 @@ fn hero_selection(packet: &Object) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
 
     fn check(packet: Value, state: &str) -> Blocker {
         let state = format!("DOTA_GAMERULES_STATE_{state}");

@@ -5,12 +5,14 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import cases from '../../../../../dota-rs/data/command_replies.json' with { type: 'json' }
+import medals from '../../../../../dota-rs/data/medals.json' with { type: 'json' }
 import { commandHandler, makeMessage, resetState, state } from './setup-mocks.ts'
 
 await import('../../command-loader.ts')
 
 const ADMIN = 4
 // By language: each line, and whether it replies to the viewer.
+const settingsSchema = z.record(z.string(), z.json())
 const repliesSchema = z.record(z.string(), z.array(z.tuple([z.string(), z.boolean()])))
 const locales = new URL('../../../../locales/', import.meta.url)
 
@@ -22,7 +24,7 @@ for (const locale of readdirSync(locales)) {
 type Shared = Omit<(typeof cases)[number], 'replies'>
 
 const ask = async function ask(
-  { game, history, multiAccount, packet, realtime, rows, settings, steamId, text }: Shared,
+  { game, history, mmr, multiAccount, packet, realtime, rows, settings, steamId, text }: Shared,
   locale: string
 ) {
   resetState()
@@ -30,6 +32,7 @@ const ask = async function ask(
   Object.assign(state, {
     delayedGame: game ?? null,
     gameHistory: history ?? [],
+    medals,
     recentList: rows ?? [],
     steamCards: realtime ?? [],
     steamPlayerSummaries: realtime ?? [],
@@ -38,8 +41,12 @@ const ask = async function ask(
   const message = makeMessage({
     clientOverrides: {
       locale,
+      mmr: mmr ?? 5000,
       multiAccount: multiAccount === true ? 1 : undefined,
-      settings: Object.entries(settings ?? {}).map(([key, value]) => ({ key, value })),
+      settings: Object.entries(settingsSchema.parse(settings ?? {})).map(([key, value]) => ({
+        key,
+        value,
+      })),
       steam32Id: steamId === false ? null : 99_999,
     },
     content: text,

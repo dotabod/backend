@@ -1,0 +1,19 @@
+namespace common.scrub
+
+test "matches Node" {
+    let data = provide { std.sys.Host } { std.sys.Fs.read_text("common/data/scrub.json")? }
+    let cases = std.json.Value.parse(data)?
+    assert cases.len() > 10
+    for at in 0..cases.len() {
+        let input = cases.at(at)?.at(0)?.as_str() ?? "?"
+        assert text(input) == (cases.at(at)?.at(1)?.as_str() ?? "")
+    }
+}
+
+test "never leaves half a token" {
+    let long = ""
+    for _ in 0..1990 { long.push("a ") }
+    long.push(" cm3x9k2p10000abcd1234efgh")
+    assert !text(long).contains("cm3x")
+    assert text(long).len() == MAX_OUTPUT
+}

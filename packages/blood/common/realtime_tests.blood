@@ -1,0 +1,69 @@
+namespace common.realtime
+
+priv const CHANGE: str = r#"{"event":"postgres_changes","topic":"realtime:dota","payload":{"data":{"type":"UPDATE","table":"users","record":{"id":"a","locale":"en"},"old_record":{"id":"a"}},"ids":[1]}}"#
+
+/// Refuses the first subscription, drops the second after a change, and accepts the third.
+priv fn serve(mut hub: common.web.Hub, stopped: std.sync.Atomic<bool>, mut joins: Vec<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
+    while !stopped.load(.Acquire) {
+        match move hub.next()? {
+            .Request { conn, request } => { let _ = hub.upgrade(conn, request) },
+            .Message { conn, text } => {
+                joins.push(text)
+                let status = if joins.len() == 1 { "error" } else { "ok" }
+                hub.send(conn, "{\"event\":\"phx_reply\",\"topic\":\"realtime:dota\",\"payload\":{\"status\":\"$status\"}}")
+                if joins.len() > 1 { hub.send(conn, CHANGE) }
+                if joins.len() == 2 { hub.close(conn, 1001) }
+            },
+            .Closed { .. } | .Timer { .. } | .Woken => (),
+        }
+    }
+}
+
+priv fn exercise() -> (Vec<str>, Vec<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls, std.tasks.Tasks }
+    fails { std.sys.IoError }
+{
+    let listener = common.web.listen(0)?
+    let port = std.sys.Net.local_port(listener) ?? 0
+    let waker = common.web.Waker.new()
+    defer waker.release()
+    let hub = common.web.Hub.open(move listener, waker, common.web.Options {})?
+    defer hub.close_all()
+    let stopped = std.sync.Atomic.new<bool>(false)
+    let joins: Vec<str> = []
+    let seen = scope {
+        let client = fork {
+            let seen: Vec<str> = []
+            let realtime = Realtime.new("http://127.0.0.1:$port/", "secret", "dota", [("UPDATE", "users"), ("*", "settings")], 20)
+            realtime.run { move event =>
+                match move event {
+                    .Starting => seen.push("start"),
+                    .Joined => seen.push("joined"),
+                    .Lost { .. } => seen.push("lost"),
+                    .Changed { change } => seen.push("${change.table} ${common.json.text(change.new, "locale")} ${common.json.text(change.old, "id")}"),
+                }
+                seen.len() < 9
+            }
+            stopped.store(true, .Release)
+            waker.wake()
+            seen
+        }
+        let served = try serve(mut hub, stopped, mut joins)
+        let seen = client.join_ok()
+        served?
+        seen
+    }
+    (seen, joins)
+}
+
+test "delivers changes and joins again after a refusal and a drop" {
+    let (seen, joins) = provide { std.sys.Host, std.tasks.PoolTasks, tls.Disabled, http.DnsLookup } { exercise()? }
+    assert seen == ["start", "lost", "start", "joined", "users en a", "lost", "start", "joined", "users en a"]
+    let join = std.json.Value.parse(joins[0])?
+    assert common.json.text(join, "event") == "phx_join"
+    assert common.json.at(join, ["payload", "access_token"]).as_str() == .Some("secret")
+    assert common.json.at(join, ["payload", "config", "postgres_changes"]).encode()
+        == r#"[{"event":"UPDATE","schema":"public","table":"users"},{"event":"*","schema":"public","table":"settings"}]"#
+}

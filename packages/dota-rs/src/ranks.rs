@@ -2,10 +2,12 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::{database, log};
 use serde_json::{json, Value};
+
+use tokio::time::Instant;
 
 use crate::app::App;
 use crate::channel::Channel;

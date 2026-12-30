@@ -15,8 +15,7 @@ pub async fn database(database: &Database) -> Status {
     let query = [("select", "id"), ("limit", "1")];
     let problem = match timeout(TIMEOUT, database.select("users", &query)).await {
         Ok(Ok(_)) => return Status { up: true, message: "supabase reachable".to_owned() },
-        Ok(Err(error)) if error.code.is_some() => format!("supabase error: {error}"),
-        Ok(Err(error)) => format!("supabase unreachable: {error}"),
+        Ok(Err(error)) => format!("supabase error: {}", error.message),
         Err(_) => "supabase unreachable: timed out".to_owned(),
     };
     Status { up: false, message: problem }

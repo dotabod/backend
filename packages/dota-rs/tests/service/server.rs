@@ -1,8 +1,10 @@
 //! Raw requests to the whole server, because the HTTP library also changes replies.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use dotabod_dota::accounts::Who;
+use dotabod_dota::error::Error;
 use dotabod_dota::http::{Reply, Site};
 use dotabod_dota::overlay_socket::{router, Client, Overlays, Service, Window};
 use dotabod_dota::packet::Object;
@@ -10,6 +12,8 @@ use dotabod_dota::server::serve;
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+
+const IDLE_TIMEOUT: Duration = Duration::from_millis(200);
 
 struct Fake;
 
@@ -24,8 +28,8 @@ impl Site for Fake {
 
     fn resubscribe(&self, _twitch_id: &str) {}
 
-    async fn tooltips(&self, _twitch_id: &str) -> Option<Value> {
-        None
+    async fn tooltips(&self, _twitch_id: &str) -> Result<Option<Value>, Error> {
+        Ok(None)
     }
 }
 
@@ -46,8 +50,9 @@ impl Service for Fake {
 async fn connect() -> TcpStream {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let (_, server) = Overlays::new();
-    tokio::spawn(serve(listener, Arc::new(Fake), router(Arc::new(Fake), server)));
+    let (_, overlays) = Overlays::new();
+    let overlays = router(Arc::new(Fake), overlays);
+    tokio::spawn(serve(listener, Arc::new(Fake), overlays, IDLE_TIMEOUT));
     TcpStream::connect(address).await.unwrap()
 }
 
@@ -113,4 +118,12 @@ async fn serves_overlays_on_the_same_port() {
     assert_eq!(reply[0], "HTTP/1.1 200 OK");
     assert!(reply.contains(&"access-control-allow-origin: https://dotabod.com".to_owned()));
     assert!(reply.iter().any(|line| line.contains(r#""pingInterval":15000,"pingTimeout":60000"#)));
+}
+
+#[tokio::test]
+async fn closes_a_connection_without_requests() {
+    let mut connection = connect().await;
+    let mut rest = Vec::new();
+    let closed = tokio::time::timeout(IDLE_TIMEOUT * 10, connection.read_to_end(&mut rest)).await;
+    assert!(closed.expect("the server to hang up").is_ok());
 }

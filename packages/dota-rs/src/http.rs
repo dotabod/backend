@@ -29,6 +29,7 @@ use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
 use tokio::time::{sleep, timeout, Instant};
 
+use crate::error::Error;
 use crate::packet::Object;
 
 /// Dota waits for a reply before starting its next timer, so holding the reply to discarded
@@ -73,7 +74,10 @@ pub trait Site: Send + Sync + 'static {
     fn resubscribe(&self, twitch_id: &str);
 
     /// What the Twitch extension shows during a match. `None` outside of one.
-    fn tooltips(&self, twitch_id: &str) -> impl Future<Output = Option<Value>> + Send;
+    fn tooltips(
+        &self,
+        twitch_id: &str,
+    ) -> impl Future<Output = Result<Option<Value>, Error>> + Send;
 }
 
 struct Shared<S> {
@@ -154,11 +158,16 @@ impl<S: Site> Shared<S> {
             _ => match route.strip_prefix("/tooltips/") {
                 Some(id) if is_read && !id.is_empty() && !id.contains('/') => {
                     let is_id = id.bytes().all(|byte| byte.is_ascii_digit());
-                    let tooltips = if is_id { self.site.tooltips(id).await } else { None };
-                    json_reply(
-                        StatusCode::OK,
-                        &tooltips.unwrap_or_else(|| json!({ "status": "ok" })),
-                    )
+                    let tooltips = if is_id { self.site.tooltips(id).await } else { Ok(None) };
+                    match tooltips {
+                        Ok(Some(tooltips)) => json_reply(StatusCode::OK, &tooltips),
+                        Ok(None) => json_reply(StatusCode::OK, &json!({ "status": "ok" })),
+                        Err(error) => {
+                            let fields = json!({ "error": error.to_string() });
+                            log::error("[GSI] Tooltips failed", fields);
+                            error_page(StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error")
+                        }
+                    }
                 }
                 _ => not_found(method, path),
             },
@@ -394,12 +403,15 @@ fn not_found(method: &Method, path: &str) -> Response {
             other => safe.push(other),
         }
     }
+    error_page(StatusCode::NOT_FOUND, &format!("Cannot {method} {safe}"))
+}
+
+fn error_page(status: StatusCode, text: &str) -> Response {
     let page = format!(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
-        <title>Error</title>\n</head>\n<body>\n<pre>Cannot {method} {safe}</pre>\n</body>\n\
-        </html>\n"
+        <title>Error</title>\n</head>\n<body>\n<pre>{text}</pre>\n</body>\n</html>\n"
     );
-    let mut response = reply(StatusCode::NOT_FOUND, "text/html; charset=utf-8", page);
+    let mut response = reply(status, "text/html; charset=utf-8", page);
     let headers = response.headers_mut();
     headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'"));
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
@@ -423,6 +435,7 @@ mod tests {
     use super::*;
     use axum::http::header::HOST;
     use flate2::Compression;
+    use std::io;
     use tower::ServiceExt;
 
     /// Knows the user `known`, and repeats packets that ask for it.
@@ -443,8 +456,11 @@ mod tests {
             self.0.lock().unwrap().push(format!("resubscribe {twitch_id}"));
         }
 
-        async fn tooltips(&self, twitch_id: &str) -> Option<Value> {
-            (twitch_id == "7").then(|| json!({ "hero": 26 }))
+        async fn tooltips(&self, twitch_id: &str) -> Result<Option<Value>, Error> {
+            if twitch_id == "500" {
+                return Err(Error::Redis(io::Error::from(io::ErrorKind::NotConnected).into()));
+            }
+            Ok((twitch_id == "7").then(|| json!({ "hero": 26 })))
         }
     }
 
@@ -584,6 +600,13 @@ mod tests {
         tokio::time::advance(Duration::from_millis(199_500)).await;
         assert_eq!(ask().await, OK);
         assert_eq!(*site.0.lock().unwrap(), ["resubscribe 7", "resubscribe 7"]);
+    }
+
+    #[tokio::test]
+    async fn answers_a_failed_lookup_with_an_error() {
+        let request = request("GET", "/tooltips/500", &Value::Null, "");
+        let response = router(Arc::new(Fake::default())).oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
     #[tokio::test]

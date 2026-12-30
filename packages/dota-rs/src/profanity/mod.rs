@@ -17,6 +17,7 @@ use self::forms::{
     without_separators, Characters, Forms,
 };
 use crate::commands::parse::is_space;
+use crate::commands::song;
 use crate::words::{section, Lines};
 
 mod forms;
@@ -82,6 +83,13 @@ impl Moderator {
             .json(&json!({ "input": text, "model": "omni-moderation-latest" }));
         let answer: Value = request.send().await?.error_for_status()?.json().await?;
         Ok(answer["results"][0]["flagged"] == true)
+    }
+}
+
+impl song::Moderator for Moderator {
+    async fn moderate(&self, text: &str) -> Option<String> {
+        let text = self.moderate(text).await;
+        (!text.is_empty()).then_some(text)
     }
 }
 

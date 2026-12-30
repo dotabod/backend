@@ -7,10 +7,12 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::log;
 use serde_json::json;
+
+use tokio::time::Instant;
 
 use crate::session::STALE_AFTER;
 

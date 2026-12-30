@@ -1,0 +1,21 @@
+namespace common.bson
+
+test "keeps values and the order of the fields" {
+    let text = r#"{"b":1,"a":-2.5,"big":4294967296,"s":"Борис","t":true,"n":null,"l":[1,{"x":[]}],"d":{"$date":-5},"o":{"$oid":"0123456789abcdef01234567"}}"#
+    let out = std.bytes.Bytes.new()
+    encode(std.json.Value.parse(text)?, mut out)
+    let back = decode(out.view_of())?
+    assert back.encode().replace("4294967296.0", "4294967296") == text
+}
+
+test "matches the bytes of the specification" {
+    let out = std.bytes.Bytes.new()
+    encode(std.json.Value.parse(r#"{"hello":"world"}"#)?, mut out)
+    assert std.enc.hex_str(out) == "160000000268656c6c6f0006000000776f726c640000"
+}
+
+test "refuses damaged documents" {
+    let out = std.bytes.Bytes.new()
+    encode(std.json.Value.parse(r#"{"a":{"b":"c"},"d":[1,2]}"#)?, mut out)
+    for size in 0..out.len() { assert (try decode(out.view_range(0, size))) is .Err(_) }
+}

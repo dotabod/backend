@@ -1,0 +1,40 @@
+namespace common.database
+
+priv bundle Machine = { std.sys.Clock.Live, std.tasks.PoolTasks }
+
+test "selects rows with escaped conditions" {
+    provide { http.Client.Stub(.empty()), Machine } {
+        http.ClientStubCtrl.on(.Get, .Target { target: "/rest/v1/users?id=eq.a%26b&limit=1" }, 200, r#"[{"id":"a&b"}]"#)
+        let db = Database.new("http://db/", "secret")
+        let found = db.first("users", [("id", "eq.a&b"), ("limit", "1")])?
+        assert (found ?? .Null).encode() == r#"{"id":"a&b"}"#
+    }
+}
+
+test "an error keeps its code but not the address" {
+    provide { http.Client.Stub(.empty()), Machine } {
+        http.ClientStubCtrl.on_get("/rest/v1/users", 400, r#"{"code":"22P02","message":"bad input","details":null,"hint":null}"#)
+        let db = Database.new("http://db", "secret")
+        let shown = try { let _ = db.select("users", [])?; "" } catch { error => "$error" }
+        assert shown == "22P02: bad input"
+    }
+}
+
+test "repeats a read that the gateway refused, but not a write" {
+    provide { http.Client.Stub(.empty()), Machine } {
+        http.ClientStubCtrl.on_get("/rest/v1/users", 503, "")
+        http.ClientStubCtrl.on_post("/rest/v1/users", 503, "")
+        let db = Database.new("http://db", "secret")
+        assert (try db.select_within("users", [], 1_500)) is .Err(_)
+        assert http.ClientStubCtrl.request_count() == 2
+        assert (try db.insert("users", .Null)) is .Err(_)
+        assert http.ClientStubCtrl.request_count() == 3
+    }
+}
+
+test "never updates a whole table" {
+    provide { http.Client.Stub(.empty()), Machine } {
+        let shown = try { let _ = Database.new("http://db", "s").update("users", [], .Null)?; "" } catch { error => "$error" }
+        assert shown == "no code: update without conditions"
+    }
+}

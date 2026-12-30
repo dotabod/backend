@@ -544,10 +544,13 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
+ "bson",
  "dotabod-common",
  "flate2",
  "form_urlencoded",
  "futures-util",
+ "hyper",
+ "hyper-util",
  "icu_properties",
  "jiff",
  "redis",
@@ -558,8 +561,26 @@ dependencies = [
  "sha1",
  "socketioxide",
  "tokio",
+ "tokio-tungstenite",
  "tower",
  "tower-http 0.6.11",
+]
+
+[[package]]
+name = "dotabod-twitch-events"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dotabod-common",
+ "futures-util",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "socketioxide",
+ "tokio",
+ "tower-http 0.6.11",
+ "uuid",
 ]
 
 [[package]]

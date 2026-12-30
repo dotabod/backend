@@ -29,6 +29,15 @@ impl Tables {
         self.rows.entry(table.to_owned()).or_default().extend(rows);
     }
 
+    pub fn change(&mut self, table: &str, id: &str, column: &str, value: Value) {
+        let rows = self.rows.get_mut(table).into_iter().flatten();
+        rows.into_iter().find(|row| row["id"] == id).unwrap()[column] = value;
+    }
+
+    pub fn all(&self, table: &str) -> Vec<Value> {
+        self.rows.get(table).cloned().unwrap_or_default()
+    }
+
     pub fn row(&self, table: &str, id: &str) -> Value {
         let rows = self.rows.get(table).into_iter().flatten();
         rows.into_iter().find(|row| row["id"] == id).cloned().unwrap_or_default()
@@ -36,12 +45,17 @@ impl Tables {
 }
 
 pub async fn start() -> (Shared, Arc<Database>) {
+    let (tables, url) = listen().await;
+    (tables, Arc::new(Database::new(&url, "secret").unwrap()))
+}
+
+pub async fn listen() -> (Shared, String) {
     let tables = Shared::default();
     let app = Router::new().fallback(answer).with_state(Arc::clone(&tables));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
-    (tables, Arc::new(Database::new(&url, "secret").unwrap()))
+    (tables, url)
 }
 
 async fn answer(State(tables): State<Shared>, request: Request) -> Response {
@@ -89,6 +103,8 @@ fn matches(row: &Value, query: &[(String, String)]) -> bool {
             let (operator, expected) = condition.split_once('.').unwrap();
             let actual = row[key].as_str().map_or_else(|| row[key].to_string(), str::to_owned);
             match operator {
+                "not" => expected != format!("is.{actual}"),
+                "ilike" => actual.to_lowercase() == expected.to_lowercase(),
                 "eq" | "is" => actual == expected,
                 "neq" => actual != expected,
                 "gte" => *actual >= *expected,

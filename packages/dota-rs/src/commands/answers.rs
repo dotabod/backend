@@ -13,7 +13,7 @@ use crate::roster::Roster;
 use crate::streamer::Streamer;
 
 const TRANSLATIONS_URL: &str = "crowdin.com/project/dotabod";
-const FEATURES_URL: &str = "dotabod.com/dashboard/features";
+pub const FEATURES_URL: &str = "dotabod.com/dashboard/features";
 
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {

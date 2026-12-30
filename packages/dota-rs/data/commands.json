@@ -472,5 +472,15 @@
       "permission": 0,
       "setting": "commandXPM"
     }
+  ],
+  "matchCommands": [
+    ["!np", "commandNP"],
+    ["!smurfs", "commandSmurfs"],
+    ["!gm", "commandGM"],
+    ["!lg", "commandLG"],
+    ["!avg", "commandAvg"],
+    ["!items", "commandItems"],
+    ["!wp", "commandWinProbability"],
+    ["!stats", "commandItems"]
   ]
 }

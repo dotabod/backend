@@ -193,6 +193,19 @@ interface SupabaseBuilder {
   upsert: (values: MutationValues, options?: UpsertOptions) => Promise<{ data: null; error: null }>
 }
 
+interface NotablePlayerFixture {
+  account_id: number
+  addedBy?: string
+  channel: string
+  createdAt?: Date
+  name?: string
+}
+
+interface MedalFixture {
+  name: string
+  rank_tier: number
+}
+
 interface TwitchHarnessState {
   sessionMatch: SessionMatchRow | null
   olderMatch: { id: string } | null
@@ -252,7 +265,10 @@ interface TwitchHarnessState {
   delayedGame: DelayedGameFixture | null
   // What the mocked `delayedGames` find returns, newest first.
   gameHistory: DelayedGameFixture[]
+  medals: MedalFixture[]
   notablePlayers: { account_id: number; name: string; country_code: string }[]
+  // Writes to the mocked `notablePlayers` collection. Only account 7 can be removed.
+  notablePlayerCalls: { kind: 'remove' | 'save'; player: NotablePlayerFixture }[]
   // Optional override for the mocked `moderateText` — return a custom redacted
   // string. Default passthrough returns the input as-is.
   moderateTextOverride: ((text?: string | string[]) => string | string[] | undefined) | null
@@ -324,7 +340,9 @@ export const state: TwitchHarnessState = {
   gteCalls: [],
   loggerErrorCalls: [],
   loggerInfoCalls: [],
+  medals: [],
   moderateTextOverride: null,
+  notablePlayerCalls: [],
   notablePlayers: [],
   olderMatch: null,
   predictions: [],
@@ -592,9 +610,14 @@ reinstallSharedUtilsMock()
 
 const realRanks = await import('../../../dota/lib/ranks')
 
+type StoredFixture =
+  | DelayedGameFixture
+  | (MedalFixture | TwitchHarnessState['notablePlayers'][number])
+
 const createMongoCursorFixture = function createMongoCursorFixture(collectionName: string) {
-  const documents = new Map<string, DelayedGameFixture[] | TwitchHarnessState['notablePlayers']>([
+  const documents = new Map<string, StoredFixture[]>([
     ['delayedGames', state.gameHistory],
+    ['medals', state.medals],
     ['notablePlayers', state.notablePlayers],
   ])
   const cursor = {
@@ -607,8 +630,16 @@ const createMongoCursorFixture = function createMongoCursorFixture(collectionNam
 
 const createMongoCollectionFixture = function createMongoCollectionFixture(collectionName: string) {
   return {
+    deleteOne: async (player: NotablePlayerFixture) => {
+      state.notablePlayerCalls.push({ kind: 'remove', player })
+      return await Promise.resolve({ deletedCount: player.account_id === 7 ? 1 : 0 })
+    },
     find: () => createMongoCursorFixture(collectionName),
     findOne: async () => await Promise.resolve(state.delayedGame),
+    updateOne: async (_filter: NotablePlayerFixture, update: { $set: NotablePlayerFixture }) => {
+      state.notablePlayerCalls.push({ kind: 'save', player: update.$set })
+      await Promise.resolve()
+    },
   }
 }
 
@@ -864,6 +895,8 @@ export const resetState = function resetState() {
   state.chatSettingsUpdates = []
   state.delayedGame = null
   state.gameHistory = []
+  state.medals = []
+  state.notablePlayerCalls = []
   state.notablePlayers = []
   state.moderateTextOverride = null
   state.trackDisableReasonCalls = []

@@ -15,7 +15,7 @@
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dotabod_common::database::Database;
 use dotabod_common::i18n::I18n;
@@ -26,21 +26,24 @@ use dotabod_common::twitch::Twitch;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
-use tokio::time::{interval, sleep, MissedTickBehavior};
+use tokio::time::{interval, sleep, Instant, MissedTickBehavior};
 
 use crate::accounts::{self, Who};
 use crate::blocked_tokens::BlockedTokens;
 use crate::channel::{Channel, Channels, View};
 use crate::chat::send_whispers;
 use crate::config::Config;
+use crate::events::UnknownEvents;
 use crate::ingress_health::IngressHealth;
 use crate::match_ids::MatchIds;
 use crate::overlay_socket::{self, Overlays};
+use crate::profanity::Moderator;
 use crate::queue::Queue;
 use crate::ranks::Profiles;
 use crate::setup_signals::SetupSignals;
 use crate::store::Store;
 use crate::streamer::Streamer;
+use crate::translation::Translator;
 
 const QUEUE_EVERY: Duration = Duration::from_secs(1);
 const LOOKUP_CHECKS: u32 = 20;
@@ -61,13 +64,21 @@ pub struct App {
     pub blocked: Arc<BlockedTokens>,
     /// Matches whose draft was seen.
     pub draft_starts: MatchIds,
+    /// Matches with a clip of the draft.
+    pub draft_clips: MatchIds,
     /// Matches with a clip from the middle of the game.
     pub game_clips: MatchIds,
     pub signals: Arc<SetupSignals>,
     pub health: IngressHealth,
+    /// Hides offensive names and texts.
+    pub moderator: Moderator,
+    /// Translates in-game chat. `None` without a key.
+    pub translator: Option<Translator>,
     /// For anything that has no client of its own. Set a timeout on each request.
     pub http: reqwest::Client,
     pub(crate) profiles: Profiles,
+    pub(crate) started: mpsc::UnboundedSender<Arc<Channel>>,
+    pub(crate) unknown_events: UnknownEvents,
     pub(crate) whispers: mpsc::UnboundedSender<(String, String)>,
     looking_up: Mutex<HashSet<String>>,
     translations: Mutex<Arc<I18n>>,
@@ -79,6 +90,8 @@ pub struct Inputs {
     pub steam: mpsc::UnboundedReceiver<Incoming>,
     pub chat: mpsc::UnboundedReceiver<Incoming>,
     pub events: mpsc::UnboundedReceiver<Incoming>,
+    /// Streamers whose match just began, to run the commands they want then.
+    pub matches: mpsc::UnboundedReceiver<Arc<Channel>>,
 }
 
 pub enum Lookup {
@@ -98,7 +111,8 @@ struct LookingUp<'a> {
 impl<'a> LookingUp<'a> {
     fn start(app: &'a App, key: &'a str) -> Option<Self> {
         let mut running = app.looking_up.lock().unwrap_or_else(PoisonError::into_inner);
-        running.insert(key.to_owned()).then_some(Self { app, key })
+        // Not `then_some`: dropping an unused guard would wait for the lock held here.
+        running.insert(key.to_owned()).then(|| Self { app, key })
     }
 }
 
@@ -123,18 +137,24 @@ impl App {
         let (events, service_events) = SocketClient::connect(&config.events_url);
         let (overlays, server) = Overlays::new();
         let (whispers, waiting) = mpsc::unbounded_channel();
+        let (started, matches) = mpsc::unbounded_channel();
+        let http = reqwest::Client::new();
         tokio::spawn(send_whispers(chat.clone(), waiting));
         let app = Arc::new(Self {
             channels: Channels::default(),
             queue: Queue::default(),
             blocked: Arc::new(BlockedTokens::new(Arc::clone(&store))),
             draft_starts: MatchIds::default(),
+            draft_clips: MatchIds::default(),
             game_clips: MatchIds::default(),
+            moderator: Moderator::from_env(http.clone()),
+            translator: Translator::from_env(http.clone()),
+            unknown_events: UnknownEvents::default(),
             signals: SetupSignals::new(Arc::clone(&database)),
             health: IngressHealth::new(Instant::now()),
             mongo: Mongo::new(&config.mongo_url),
             twitch: Twitch::new(config.twitch.clone(), Arc::clone(&database))?,
-            http: reqwest::Client::new(),
+            http,
             profiles: Profiles::default(),
             looking_up: Mutex::default(),
             translations: Mutex::new(Arc::new(translations)),
@@ -146,6 +166,7 @@ impl App {
             events,
             overlays,
             whispers,
+            started,
         });
         let queue = Arc::downgrade(&app);
         tokio::spawn(async move {
@@ -162,6 +183,7 @@ impl App {
             steam: steam_events,
             chat: chat_events,
             events: service_events,
+            matches,
         };
         Ok((app, inputs))
     }

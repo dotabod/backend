@@ -43,8 +43,8 @@ enum Slot {
     #[default]
     Empty,
     Ready(UserTokens),
-    /// Twitch rejected the refresh token.
-    Rejected,
+    /// The last refresh failed.
+    Failed,
 }
 
 struct UserTokens {
@@ -195,9 +195,7 @@ impl Twitch {
             match self.refresh(id, &tokens.refresh).await {
                 Ok(fresh) => *tokens = fresh,
                 Err(error) => {
-                    if matches!(error, Error::RefreshRejected { .. }) {
-                        *slot = Slot::Rejected;
-                    }
+                    *slot = Slot::Failed;
                     return Err(error);
                 }
             }
@@ -253,13 +251,18 @@ impl Twitch {
         let query = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
         let granted = match self.grant(&query).await {
             Ok(granted) => granted,
-            // Only these say something about this user. After an outage the token still works.
-            Err(Error::Refused { status: status @ (400 | 401), message }) => {
+            // Any failure counts, as in Node. That includes an outage, although the token may
+            // still work afterwards.
+            Err(error) => {
                 log::error("[TWITCH] Failed to refresh tokens", json!({ "twitchId": user_id }));
                 self.save(user_id, json!({ "requires_refresh": true }));
-                return Err(Error::RefreshRejected { status, message });
+                return Err(match error {
+                    Error::Refused { status, message } => {
+                        Error::RefreshRejected { status, message }
+                    }
+                    other => other,
+                });
             }
-            Err(error) => return Err(error),
         };
         log::info("[TWITCH] Refreshing tokens", json!({ "twitchId": user_id }));
         let obtained = Timestamp::now();

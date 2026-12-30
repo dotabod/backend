@@ -113,7 +113,7 @@ fn read_answer(answer: &Value, match_id: &str) -> Option<ValveMatch> {
 }
 
 /// The Steam service may send the two signed halves of the number.
-fn read_match_id(id: &Value) -> Option<String> {
+pub(crate) fn read_match_id(id: &Value) -> Option<String> {
     let half = |key: &str| Some(id[key].as_i64()? as u32);
     match id {
         Value::String(id) => Some(id.clone()),
@@ -188,8 +188,9 @@ fn find_team(row: &Match, valve: &ValveMatch) -> Option<&'static str> {
         valve.players.iter().filter(|player| Some(player.hero_id) == hero_id).collect();
     let account_id = row.steam_id.map(u64::from);
     let by_account = valve.players.iter().filter(|player| Some(player.account_id) == account_id);
-    let mut teams =
-        by_account.chain(on_hero.into_iter().filter(|_| only_one_on_hero(valve, hero_id)));
+    // Two players on one hero happen in custom modes and identify nobody.
+    let by_hero = if on_hero.len() == 1 { on_hero } else { Vec::new() };
+    let mut teams = by_account.chain(by_hero);
     let team = teams.next()?.team;
     if teams.any(|player| player.team != team) {
         return None;
@@ -199,10 +200,6 @@ fn find_team(row: &Match, valve: &ValveMatch) -> Option<&'static str> {
         1 => Some("dire"),
         _ => None,
     }
-}
-
-fn only_one_on_hero(valve: &ValveMatch, hero_id: Option<u64>) -> bool {
-    valve.players.iter().filter(|player| Some(player.hero_id) == hero_id).count() == 1
 }
 
 /// Writes a decision and returns whether it was written. A result is only written while the row

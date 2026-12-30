@@ -1,0 +1,38 @@
+name: Service comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Benchmark rounds for each service
+        default: '3'
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node ${{ matrix.service }}
+    # Production runs on ARM.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [dota, steam, twitch-chat, twitch-events]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash scripts/service-compare/run.sh images
+      - name: Compare Node with itself
+        run: bash scripts/service-compare/run.sh replay "$SERVICE" node node
+        env:
+          SERVICE: ${{ matrix.service }}
+      - name: Measure the cost
+        run: |
+          bash scripts/service-compare/run.sh bench "$SERVICE" node --rounds "$ROUNDS" |
+            tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+          SERVICE: ${{ matrix.service }}

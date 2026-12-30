@@ -8,7 +8,10 @@ use std::time::Duration;
 
 use dotabod_common::log;
 use redis::aio::MultiplexedConnection;
-use redis::{cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, RedisResult};
+use redis::io::tcp::TcpSettings;
+use redis::{
+    cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, IntoConnectionInfo, RedisResult,
+};
 use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
@@ -41,8 +44,12 @@ impl Store {
     /// Returns once the first attempt to connect is over. Outages, including one at the start,
     /// are retried until Redis returns. Fails only if `url` is invalid.
     pub async fn connect(url: &str, timing: Timing) -> RedisResult<Arc<Self>> {
+        // Otherwise the system holds each command back until the last one is confirmed, which
+        // takes 40 ms.
+        let address = url.into_connection_info()?;
+        let address = address.set_tcp_settings(TcpSettings::default().set_nodelay(true));
         let store = Arc::new(Self {
-            client: Client::open(url)?,
+            client: Client::open(address)?,
             connection: Mutex::default(),
             suspect: Notify::new(),
             timing,
@@ -93,6 +100,36 @@ impl Store {
 
     pub async fn set_json(&self, key: &str, value: &Value) -> RedisResult<()> {
         self.run(cmd("JSON.SET").arg(key).arg("$").arg(value.to_string())).await
+    }
+
+    /// Reads both at the same moment.
+    pub async fn get_two(&self, keys: &[String; 2]) -> RedisResult<[Option<String>; 2]> {
+        self.run(cmd("MGET").arg(keys)).await
+    }
+
+    /// Stores all of the values or none of them.
+    pub async fn set_all(&self, values: &[(String, impl AsRef<str>)]) -> RedisResult<()> {
+        let mut transaction = pipe();
+        transaction.atomic();
+        for (key, value) in values {
+            transaction.set(key, value.as_ref()).ignore();
+        }
+        let mut connection = self.current()?;
+        self.watch(transaction.query_async(&mut connection).await)
+    }
+
+    /// Adds a member to a set that is sorted by time.
+    pub async fn add_timed(&self, key: &str, member: &str, at: i64) -> RedisResult<()> {
+        self.run(cmd("ZADD").arg(key).arg(at).arg(member)).await
+    }
+
+    /// Returns whether the member was there.
+    pub async fn remove_timed(&self, key: &str, member: &str) -> RedisResult<bool> {
+        self.run(cmd("ZREM").arg(key).arg(member)).await
+    }
+
+    pub async fn timed(&self, key: &str) -> RedisResult<Vec<String>> {
+        self.run(cmd("ZRANGEBYSCORE").arg(key).arg("-inf").arg("+inf")).await
     }
 
     /// Deletes all of the keys or none of them.

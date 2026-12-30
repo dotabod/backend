@@ -13,6 +13,13 @@ pub enum Error {
     Twitch(twitch::Error),
 }
 
+impl Error {
+    /// Whether Redis just started and still reads its data.
+    pub fn is_loading(&self) -> bool {
+        matches!(self, Self::Redis(error) if error.code() == Some("LOADING"))
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

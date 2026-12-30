@@ -1,0 +1,108 @@
+/// The two ports of the service: Socket.IO for the other services, and a health check.
+namespace twitch_events
+
+priv const SOCKET_PORT: u16 = 5015
+priv const HEALTH_PORT: u16 = 5011
+
+/// Serves the other services until the process stops.
+pub fn serve_sockets(app: App, commit: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { std.sys.IoError } {
+    let hub = common.web.Hub.open(common.web.listen(SOCKET_PORT)?, app.waker, common.web.Options {})?
+    defer hub.close_all()
+    let sockets = common.sockets.Server.new(common.sockets.Options {})?
+    while true {
+        let event = hub.next()?
+        if common.sockets.Server.wants(event) {
+            sockets.handle(mut hub, move event)
+        } else if event is .Request { conn, .. } {
+            hub.reply(conn, common.web.Reply { status: 404 })
+        }
+        while sockets.next() is .Some(next) { on_socket(app, mut hub, mut sockets, move next, commit) }
+        while app.outbox.try_recv() is .Ok(message) { sockets.emit(mut hub, message.socket, message.name, [message.payload.clone()]) }
+    }
+}
+
+priv fn on_socket(app: App, mut hub: common.web.Hub, mut sockets: common.sockets.Server, move event: common.sockets.Event, commit: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio }
+{
+    match move event {
+        .Joining { socket, .. } => {
+            common.log.info("[TWITCHEVENTS] Joining socket to room", .Null)
+            sockets.accept(mut hub, socket)
+            log_clients(app, sockets, "[TWITCHEVENTS] client connected")
+        },
+        .Left { .. } => log_clients(app, sockets, "[TWITCHEVENTS] Socket disconnected"),
+        .Message { socket, name, args, ack } => {
+            let first = args.get_cloned(0) ?? .Null
+            let id = first.as_str() ?? ""
+            match name {
+                "getVersion" => if ack is .Some(waiting) { sockets.answer(mut hub, socket, waiting, [if commit.len() > 0 { commit.json() } else { .Null }]) },
+                "getConduitData" => app.pool.start(.SendConduit { socket, refresh: common.json.is_true(first, "forceRefresh") }),
+                "grant" => {
+                    common.log.info("[TWITCHEVENTS] Granting events for user", common.json.object([("providerAccountId", first)]))
+                    if id.len() > 0 && id == app.twitch.bot_id() {
+                        common.log.info("Bot was granted in twitch-events!", .Null)
+                        app.twitch.set_bot_banned(false)
+                    }
+                },
+                "revoke" => revoke(app, id),
+                "enable" => app.pool.start(.Resubscribe { id, enable: true }),
+                "resubscribe" => app.pool.start(.Resubscribe { id, enable: false }),
+                _ => (),
+            }
+        },
+    }
+}
+
+priv fn log_clients(app: App, sockets: common.sockets.Server, message: str) needs { std.sys.Clock, std.sys.Stdio } {
+    app.clients.store(sockets.len(), .Release)
+    common.log.info(message, common.json.object([("clients", sockets.len().json())]))
+}
+
+/// Answers Uptime Kuma. `eventsConnected` tells whether twitch-chat is connected.
+pub fn serve_health(app: App) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let waker = common.web.Waker.new()
+    defer waker.release()
+    let hub = common.web.Hub.open(common.web.listen(HEALTH_PORT)?, waker, common.web.Options {})?
+    defer hub.close_all()
+    common.log.info("[TWITCHEVENTS] Health server listening on port $HEALTH_PORT", .Null)
+    while true {
+        if hub.next()? is .Request { conn, request } { hub.reply(conn, health_reply(request.method(), request.path(), app.clients.load(.Acquire) > 0)) }
+    }
+}
+
+/// Any case, and with or without a slash at the end.
+priv fn health_reply(method: http.Method, path: str, connected: bool) -> common.web.Reply {
+    let known = std.text.ascii_lower_str(path)
+    if known != "/webhook" && known != "/webhook/" { return common.web.Reply { status: 404 } }
+    match method {
+        .Options => common.web.Reply { headers: [("Allow", "GET,HEAD")], body: "GET,HEAD" },
+        .Get | .Head => common.web.Reply { headers: [("Content-Type", "application/json; charset=utf-8")], body: "{\"eventsConnected\":$connected,\"status\":\"ok\"}" },
+        _ => common.web.Reply { status: 404 },
+    }
+}
+
+/// Runs one piece of background work.
+pub fn run_job(app: App, move job: Job) needs { common.Work } {
+    match move job {
+        .SendConduit { socket, refresh } => {
+            common.log.info("[TWITCHEVENTS] Getting conduit data", common.json.object([("forceRefresh", refresh.json())]))
+            if app.twitch.conduit_id(refresh) is .Some(id) {
+                common.log.info("[TWITCHEVENTS] Sending conduit data", common.json.object([("conduitId", common.twitch.shorten(id).json())]))
+                app.answer(socket, "conduitData", common.json.object([("conduitId", id.json())]))
+            } else {
+                common.log.error("[TWITCHEVENTS] Failed to fetch conduit ID", .Null)
+                app.answer(socket, "conduitError", common.json.object([("error", "Failed to fetch conduit ID".json())]))
+            }
+        },
+        .Resubscribe { id, enable } => {
+            let start = if enable { "[TWITCHEVENTS] Enabling events for user" } else { "[TWITCHEVENTS] Resubscribing to events for user" }
+            common.log.info(start, common.json.object([("providerAccountId", id.json())]))
+            if handle_new_user(app, id, true) is .Err(error) {
+                let failed = if enable { "[TWITCHEVENTS] socket enable handleNewUser failed" } else { "[TWITCHEVENTS] socket resubscribe handleNewUser failed" }
+                common.log.error(failed, common.json.object([("error", "$error".json()), ("providerAccountId", id.json())]))
+            }
+        },
+        .Revoke { id } => execute_revoke(app, id),
+        .Changed { change } => on_change(app, change),
+    }
+}

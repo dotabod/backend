@@ -5,7 +5,8 @@ use jiff::Timestamp;
 use serde_json::{json, Value};
 
 use super::answers::Ask;
-use super::number::parse_number;
+use super::number::{parse_number, whole};
+use super::rating::Rating;
 use super::table::Action;
 
 const VERIFY_URL: &str = "dotabod.com/verify";
@@ -31,6 +32,12 @@ pub enum Step {
     },
     /// Changes columns of the streamer's row in `users`.
     UpdateUser(Value),
+    /// Changes columns of a row in `matches`.
+    UpdateMatch {
+        id: String,
+        columns: Value,
+    },
+    Rate(Rating),
     /// Sends an event to the streamer's overlays.
     Overlay {
         event: &'static str,
@@ -158,58 +165,85 @@ fn set_delay(ask: &Ask<'_>) -> Vec<Step> {
     vec![Step::Save { key: "streamDelay", value: whole(seconds * 1000.0) }, answer]
 }
 
-/// JavaScript stores 5000, not 5000.0.
-fn whole(number: f64) -> Value {
-    if number.fract() == 0.0 {
-        json!(number as i64)
-    } else {
-        json!(number)
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::convert::Infallible;
+    use std::sync::Mutex;
+
     use super::super::current::Current;
+    use super::super::notables::{edit, Notables};
     use super::super::parse::parse;
+    use super::super::rating;
+    use super::super::song::Moderator;
     use super::super::table::find;
-    use super::super::testing::{english, pro};
+    use super::super::testing::{database, english, pro};
     use super::*;
     use crate::roster::Roster;
+    use crate::streamer::{SteamAccount, Streamer};
 
     /// Sorts the steps by kind, as the Vitest test does.
-    fn effects(steps: Vec<Step>) -> Value {
+    fn effects(steps: Vec<Step>, notables: Vec<Value>) -> Value {
         let mut effects = json!({
-            "overlay": [], "records": 0, "said": [], "settings": [], "switched": [], "user": []
+            "notables": notables, "overlay": [], "rated": [], "records": 0, "said": [],
+            "settings": [], "switched": [], "updates": []
         });
-        let mut add = |kind: &str, value: Value| {
-            effects[kind].as_array_mut().expect("a list").push(value);
-        };
         let mut records = 0;
         for step in steps {
-            match step {
-                Step::Say { text, reply } => add("said", json!([text, reply])),
-                Step::Save { key, value } => add("settings", json!([key, value])),
+            let (kind, value) = match step {
+                Step::Say { text, reply } => ("said", json!([text, reply])),
+                Step::Save { key, value } => ("settings", json!([key, value])),
                 Step::ResetRecord { at } => {
-                    add("settings", json!(["wlResetAt", at]));
                     records += 1;
+                    ("settings", json!(["wlResetAt", at]))
                 }
-                Step::UpdateUser(columns) => add("user", columns),
+                Step::UpdateUser(columns) => ("updates", json!(["token-abc", columns])),
+                Step::UpdateMatch { id, columns } => ("updates", json!([id, columns])),
+                Step::Rate(Rating { current, new, steam_id, tell_chat, force }) => {
+                    let [current, new] = [current, new].map(whole);
+                    ("rated", json!([current, new, steam_id, tell_chat, force]))
+                }
                 Step::Overlay { event, argument } => {
-                    add("overlay", Value::from_iter([event].into_iter().chain(argument)));
+                    ("overlay", Value::from_iter([event].into_iter().chain(argument)))
                 }
-                Step::Enable => add("switched", json!(["enable"])),
+                Step::Enable => ("switched", json!(["enable"])),
                 Step::Disable { details } => {
-                    add("switched", json!(["disable", "MANUAL_DISABLE", details]));
+                    ("switched", json!(["disable", "MANUAL_DISABLE", details]))
                 }
-            }
+            };
+            effects[kind].as_array_mut().expect("a list").push(value);
         }
         effects["records"] = records.into();
         effects
     }
 
+    /// Knows only the player with the account 7.
+    #[derive(Default)]
+    struct Players(Mutex<Vec<Value>>);
+
+    impl Notables for Players {
+        type Error = Infallible;
+
+        async fn save(&self, player: Value) -> Result<(), Infallible> {
+            self.0.lock().unwrap().push(json!(["save", player]));
+            Ok(())
+        }
+
+        async fn remove(&self, player: Value) -> Result<bool, Infallible> {
+            let known = player["account_id"] == 7;
+            self.0.lock().unwrap().push(json!(["remove", player]));
+            Ok(known)
+        }
+    }
+
+    impl Moderator for Players {
+        async fn moderate(&self, text: &str) -> Option<String> {
+            Some(text.to_owned())
+        }
+    }
+
     /// A Vitest test checks the same cases against Node.
-    #[test]
-    fn matches_node() {
+    #[tokio::test]
+    async fn matches_node() {
         let cases: Vec<Value> =
             serde_json::from_str(include_str!("../../data/command_effects.json")).unwrap();
         let (i18n, roster) = (english(), Roster::default());
@@ -218,15 +252,27 @@ mod tests {
             let settings = case["settings"].as_object().unwrap();
             let settings: Vec<_> =
                 settings.iter().map(|(key, value)| (&**key, value.clone())).collect();
+            let id = |value: &Value| value.as_u64().map(|id| u32::try_from(id).unwrap());
+            let account = |account: &Value| SteamAccount {
+                steam_id: id(&account[0]).unwrap(),
+                mmr: account[1].as_f64().unwrap(),
+                leaderboard_rank: None,
+                has_name: true,
+            };
             let parsed = parse(text).unwrap();
             let ask = Ask {
                 i18n: &i18n,
-                streamer: &pro(&settings),
+                streamer: &Streamer {
+                    accounts: case["accounts"].as_array().unwrap().iter().map(account).collect(),
+                    mmr: 5000.0,
+                    steam_id: id(&case["steamId"]),
+                    ..pro(&settings)
+                },
                 current: Current { packet: None, fresh: true, is_dev: false },
                 roster: &roster,
                 used: &parsed.command,
                 args: &parsed.args,
-                multi_account: false,
+                multi_account: case["multiAccount"] == true,
             };
             let state = State {
                 user: "modUser",
@@ -236,7 +282,18 @@ mod tests {
                 now: Timestamp::UNIX_EPOCH,
             };
             let action = find(&parsed.command).unwrap().action;
-            assert_eq!(effects(steps(action, &ask, state).unwrap()), case["effects"], "{case}");
+            let players = Players::default();
+            let steps = if action == Action::Np {
+                let Ok(text) = edit(&ask, "channel-1", "modUser", &players, &players).await;
+                vec![Step::Say { text: text.expect("an answer"), reply: true }]
+            } else if let Some(steps) = steps(action, &ask, state) {
+                steps
+            } else {
+                let (database, _) = database(case["rows"].clone()).await;
+                rating::steps(action, &ask, state, &database).await.expect("a command")
+            };
+            let players = players.0.into_inner().unwrap();
+            assert_eq!(effects(steps, players), case["effects"], "{text}");
         }
     }
 }

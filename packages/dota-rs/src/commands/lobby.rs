@@ -13,6 +13,7 @@ use super::current::is_public;
 use super::history::matches_url;
 use super::number::thousands;
 use super::table::Action;
+use crate::app::App;
 use crate::heroes::name_or_color;
 use crate::objectives::{Aegis, Roshan};
 use crate::packet::{get_str, is_playing_match, is_spectator};
@@ -26,6 +27,15 @@ pub trait Games: Lookup {
         &self,
         account_id: u32,
     ) -> impl Future<Output = Result<Vec<Value>, Self::Error>> + Send;
+}
+
+impl Games for App {
+    async fn history(&self, account_id: u32) -> Result<Vec<Value>, Self::Error> {
+        let filter = json!({ "$or": [
+            { "players.accountid": account_id }, { "teams.players.accountid": account_id }
+        ] });
+        self.mongo.latest("delayedGames", filter, 2).await
+    }
 }
 
 /// What Steam knows about players. No answer counts as knowing nothing.
@@ -120,7 +130,7 @@ pub fn flag(code: &str) -> String {
 }
 
 /// The ID of the match, if there is anything to look up about its players.
-pub fn known_match<'a>(ask: &Ask<'a>) -> Result<&'a str, String> {
+fn known_match<'a>(ask: &Ask<'a>) -> Result<&'a str, String> {
     let match_id = ask.current.match_id().ok_or_else(|| ask.not_playing())?;
     if is_public(match_id) {
         Ok(match_id)

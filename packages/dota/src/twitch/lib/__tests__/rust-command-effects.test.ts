@@ -10,18 +10,36 @@ const settingsSchema = z.record(z.string(), z.json())
 
 type Shared = Omit<(typeof cases)[number], 'effects'>
 
-const run = async function run({ beta, live, settings, text }: Shared) {
+const run = async function run({
+  accounts,
+  beta,
+  live,
+  multiAccount,
+  rows,
+  settings,
+  steamId,
+  text,
+}: Shared) {
   resetState()
   commandHandler.cooldowns.clear()
+  Object.assign(state, { recentList: rows })
   vi.useFakeTimers({ now: new Date(NOW), toFake: ['Date'] })
   await commandHandler.handleMessage(
     makeMessage({
       clientOverrides: {
+        SteamAccount: accounts.map(([steam32Id, mmr]) => ({
+          leaderboard_rank: null,
+          mmr,
+          name: null,
+          steam32Id,
+        })),
         beta_tester: beta,
+        multiAccount: multiAccount ? 1 : undefined,
         settings: Object.entries(settingsSchema.parse(settings)).map(([key, value]) => ({
           key,
           value,
         })),
+        steam32Id: steamId,
         stream_online: live,
       },
       content: text,
@@ -29,17 +47,29 @@ const run = async function run({ beta, live, settings, text }: Shared) {
   )
   await flushAsync()
   return {
+    notables: state.notablePlayerCalls.map(({ kind, player }) => {
+      const fields = { ...player }
+      delete fields.createdAt
+      return [kind, fields]
+    }),
     overlay: state.socketEmitCalls.map(({ args, event }) => [event, ...args]),
+    rated: state.updateMmrCalls.map((call) => [
+      call.currentMmr,
+      Number(call.newMmr),
+      call.steam32Id,
+      call.tellChat,
+      call.force ?? false,
+    ]),
     records: state.emitWLUpdateCalls,
     said: state.chatSayCalls.map((call) => [call.message, call.messageId !== undefined]),
     settings: state.upsertCalls.map(({ values }) => [values.key, values.value]),
     switched: state.commandDisableCalls.map((call) =>
       call.kind === 'disable' ? [call.kind, call.reason, call.metadata] : [call.kind]
     ),
-    user: state.updateCalls.map(({ values }) => {
+    updates: state.updateCalls.map(({ values, whereId }) => {
       const columns = { ...values }
       delete columns.updated_at
-      return columns
+      return [whereId, columns]
     }),
   }
 }

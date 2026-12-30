@@ -1,0 +1,17 @@
+/// Unguessable names.
+namespace common.random
+
+/// 20 characters that are safe in a URL.
+pub fn id() -> str needs { std.sys.Random } {
+    let bytes = std.sys.Random.bytes(15) ?? []
+    // Without randomness, sessions could be guessed. Better to stop.
+    assert bytes.len() == 15
+    std.enc.base64_str(bytes, .UrlNoPad)
+}
+
+/// Between half of `base` and all of it, so that many clients do not try again at the same moment.
+pub fn jitter(base: u64) -> u64 needs { std.sys.Random } {
+    let bytes = std.sys.Random.bytes(4) ?? [0, 0, 0, 0]
+    let share = std.bytes.load_u32_le(bytes, 0).to_f64() / 4_294_967_296.0
+    (base.to_f64() * (0.5 + share * 0.5) + 0.5).to_u64()
+}
