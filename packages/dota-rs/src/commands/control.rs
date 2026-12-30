@@ -257,6 +257,7 @@ mod tests {
                 steam_id: id(&account[0]).unwrap(),
                 mmr: account[1].as_f64().unwrap(),
                 leaderboard_rank: None,
+                has_name: true,
             };
             let parsed = parse(text).unwrap();
             let ask = Ask {

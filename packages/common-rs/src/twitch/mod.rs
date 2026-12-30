@@ -27,6 +27,7 @@ pub use request::{Answer, Limits};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+#[derive(Clone)]
 pub struct Config {
     pub client_id: String,
     pub client_secret: String,
