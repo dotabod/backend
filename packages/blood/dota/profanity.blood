@@ -106,7 +106,7 @@ priv fn Moderator.ask(moderator: Moderator, text: str) -> bool needs { http.Clie
     } catch {
         http.ClientError.Request { kind, .. } => "$kind",
         http.ClientError.Response { kind, .. } => "$kind",
-        _ => "invalid OpenAI key",
+        http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => "invalid OpenAI key",
     }
     common.log.warn("Error using OpenAI moderation API", common.json.object([("error", common.json.string(problem))]))
     false

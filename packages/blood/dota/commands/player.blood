@@ -93,6 +93,7 @@ priv fn Ask.watched_account(ask: Ask) -> Option<f64> {
     .None
 }
 
+@derive(Copy)
 priv struct Asked { index: u64, hero_id: Option<u32> }
 
 /// The place in the roster and the hero that the viewer typed: a slot, a color or a hero.
