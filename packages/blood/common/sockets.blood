@@ -28,7 +28,7 @@ pub enum Event {
     /// `ack` is set when the client waits for an answer, to pass to `Server.answer`.
     Message { socket: Socket, name: str, args: Vec<std.json.Value>, ack: Option<u64> },
     /// A client that had joined left.
-    Left { socket: Socket, reason: str },
+    Left { socket: Socket, id: str, reason: str },
 }
 
 @derive(Copy, Eq)
@@ -506,7 +506,7 @@ priv fn Server.leave(mut server: Server, slot: u64, reason: str) {
             if empty { let _ = server.rooms.remove(room) }
         }
     }
-    server.events.push_back(.Left { socket: server.socket(slot), reason: reason.clone() })
+    server.events.push_back(.Left { socket: server.socket(slot), id: server.sessions[slot].id.clone(), reason: reason.clone() })
 }
 
 priv fn Server.close_session(mut server: Server, mut hub: common.web.Hub, slot: u64, reason: str)

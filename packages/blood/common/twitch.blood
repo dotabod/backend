@@ -290,10 +290,10 @@ priv fn token_for(twitch: Twitch, who: As, rejected: str) -> str
 }
 
 /// The token for requests that no user has to allow. Fetched once an hour.
-pub fn Twitch.app_token(twitch: Twitch) -> str needs { http.Client, std.sys.Clock } fails { Error } {
+pub fn Twitch.app_token(twitch: Twitch, within_ms: u64 = REQUEST_MS) -> str needs { http.Client, std.sys.Clock } fails { Error } {
     // Locked during the request, so that callers at the same time share it.
     twitch.app.with { mut app =>
-        if app.value.len() == 0 || std.sys.Clock.now() - app.at >= APP_TOKEN_NS { twitch.fetch_app_token(mut app)? }
+        if app.value.len() == 0 || std.sys.Clock.now() - app.at >= APP_TOKEN_NS { twitch.fetch_app_token(mut app, within_ms)? }
         app.value.clone()
     }
 }
@@ -302,21 +302,21 @@ pub fn Twitch.app_token(twitch: Twitch) -> str needs { http.Client, std.sys.Cloc
 /// always replaces it.
 pub fn Twitch.renew_app_token(twitch: Twitch, rejected: str) -> str needs { http.Client, std.sys.Clock } fails { Error } {
     twitch.app.with { mut app =>
-        if rejected.len() == 0 || app.value == rejected { twitch.fetch_app_token(mut app)? }
+        if rejected.len() == 0 || app.value == rejected { twitch.fetch_app_token(mut app, REQUEST_MS)? }
         app.value.clone()
     }
 }
 
-priv fn Twitch.fetch_app_token(twitch: Twitch, mut app: Remembered) needs { http.Client, std.sys.Clock } fails { Error } {
-    let granted = twitch.grant([("grant_type", "client_credentials")])?
+priv fn Twitch.fetch_app_token(twitch: Twitch, mut app: Remembered, within_ms: u64) needs { http.Client, std.sys.Clock } fails { Error } {
+    let granted = twitch.grant([("grant_type", "client_credentials")], within_ms)?
     app.value = common.json.text(granted, "access_token")
     app.at = std.sys.Clock.now()
 }
 
-priv fn Twitch.grant(twitch: Twitch, query: [(str, str)]) -> std.json.Value needs { http.Client } fails { Error } {
+priv fn Twitch.grant(twitch: Twitch, query: [(str, str)], within_ms: u64) -> std.json.Value needs { http.Client } fails { Error } {
     let all: Vec<(str, str)> = [("client_id", twitch.config.client_id.clone()), ("client_secret", twitch.config.client_secret.clone())]
     for at in 0..query.len() { all.push(query[at].clone()) }
-    let answer = receive(http.ClientRequest.post("${twitch.config.auth_url}/token?${common.database.query_text(all)}"), REQUEST_MS)?
+    let answer = receive(http.ClientRequest.post("${twitch.config.auth_url}/token?${common.database.query_text(all)}"), within_ms)?
     if !answer.is_success() { fail refusal(answer) }
     let granted = std.json.Value.parse(answer.body) ?? .Null
     if common.json.text(granted, "access_token").len() == 0 { fail .Unreadable { path: "token" } }
@@ -404,7 +404,7 @@ priv fn Twitch.refresh(twitch: Twitch, user_id: str, stale: str)
     if current.rejected { fail .SignInRequired }
     if current.access != stale { return }
     let who = common.json.object([("twitchId", common.json.string(user_id))])
-    let granted = twitch.grant([("grant_type", "refresh_token"), ("refresh_token", current.refresh.clone())]) catch {
+    let granted = twitch.grant([("grant_type", "refresh_token"), ("refresh_token", current.refresh.clone())], REQUEST_MS) catch {
         error => {
             // Only these say something about this user. After an outage the token still works.
             if error.status() != 400 && error.status() != 401 { fail error }

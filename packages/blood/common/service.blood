@@ -1,12 +1,19 @@
 /// Starts and stops a service.
 namespace common.service
 
-/// Runs `work` until the process is asked to stop, which ends it with code 0. If `work` returns, it
-/// failed with the reason it returns, and the process ends with code 1.
+/// Ends the process with code 1, once the errors logged so far have been sent or after two seconds.
+pub fn crash(reason: str) needs { std.sys.Process, std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
+    common.log.error("Unhandled error occurred. Exiting...", common.json.object([("error", common.json.string(reason))]))
+    common.report.Reporter.close()
+    std.sys.Process.exit(1)
+}
+
+/// Runs `work` until the process is asked to stop, which ends it with code 0. `work` calls `crash`
+/// if it cannot go on.
 ///
 /// The main process of a container ignores SIGTERM unless it listens for it. It ends at once, as the
 /// Node services do, because every service recovers by itself.
-pub fn run(name: str, work: () -> str)
+pub fn run(name: str, work: () -> ())
     needs { std.sys.Signals, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, http.Client, common.report.Reporter }
 {
     // Before any other thread starts, so that they all leave the signals to this one.
@@ -20,12 +27,7 @@ pub fn run(name: str, work: () -> str)
     defer signals.close() ?? ()
     scope {
         let reports = fork { common.report.Reporter.deliver() }
-        let service = fork {
-            let reason = work()
-            common.log.error("Unhandled error occurred. Exiting...", common.json.object([("error", common.json.string(reason))]))
-            common.report.Reporter.close()
-            std.sys.Process.exit(1)
-        }
+        let service = fork { work() }
         while true {
             if (try std.sys.Signals.wait(signals, .None)) is .Ok(.Some(_)) { std.sys.Process.exit(0) }
         }

@@ -1,0 +1,75 @@
+/// The Socket.IO port that dota connects to. Port of `socket-manager.ts`.
+namespace twitch_chat
+
+priv const PORT: u16 = 5005
+priv const ROOM: str = "twitch-chat-messages"
+
+/// Serves until the process stops.
+pub fn serve(app: App, commit: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { std.sys.IoError } {
+    let hub = common.web.Hub.open(common.web.listen(PORT)?, app.waker, common.web.Options {})?
+    defer hub.close_all()
+    let sockets = common.sockets.Server.new(common.sockets.Options { ping_timeout_ms: 60_000 })?
+    while true {
+        let event = hub.next()?
+        if common.sockets.Server.wants(event) {
+            sockets.handle(mut hub, move event)
+        } else if event is .Request { conn, .. } {
+            hub.reply(conn, common.web.Reply { status: 404 })
+        }
+        while sockets.next() is .Some(next) { on_socket(app, mut hub, mut sockets, move next, commit) }
+        while app.outbox.try_recv() is .Ok(message) { sockets.emit_to(mut hub, ROOM, message.name, message.args) }
+    }
+}
+
+priv fn text_at(args: Vec<std.json.Value>, at: u64) -> str { if at < args.len() { args[at].as_str() ?? "" } else { "" } }
+
+priv fn on_socket(app: App, mut hub: common.web.Hub, mut sockets: common.sockets.Server, move event: common.sockets.Event, commit: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio }
+{
+    match move event {
+        .Joining { socket, .. } => {
+            sockets.accept(mut hub, socket)
+            common.log.info("Found a connection! Socket ID: ${sockets.id(socket)}", .Null)
+            sockets.join(socket, ROOM)
+            app.clients.store(sockets.len(), .Release)
+        },
+        .Left { id, reason, .. } => {
+            app.clients.store(sockets.len(), .Release)
+            common.log.info("Socket disconnected. Socket ID: $id. Reason: $reason", .Null)
+        },
+        .Message { socket, name, args, ack } => match name {
+            "getVersion" => if ack is .Some(waiting) { sockets.answer(mut hub, socket, waiting, [if commit.len() > 0 { commit.json() } else { .Null }]) },
+            "clear-disable-cache" => if args.len() > 0 { clear_disabled(app, common.json.text(args[0], "userId")) },
+            "say" => {
+                let text = text_at(args, 1)
+                let part: u64 = if args.len() > 4 { args[4].as_u64() ?? 0 } else { 0 }
+                enqueue(app, Say {
+                    broadcaster: text_at(args, 0),
+                    text: if text.len() > 0 { text } else { "I'm sorry, I can't do that" },
+                    reply_to: text_at(args, 2),
+                    command: text_at(args, 3),
+                    part,
+                })
+            },
+            "whisper" => app.pool.start(.Whisper { to: text_at(args, 0), text: text_at(args, 1) }),
+            _ => (),
+        },
+    }
+}
+
+/// Runs one piece of background work.
+pub fn run_job(app: App, move job: Job) needs { common.Work, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls } {
+    match move job {
+        .Deliver { queue } => work_off(app, queue),
+        .AnswerPing { say } => if app.twitch.bot_is_banned() { log_skipped("bot_banned") } else { let _ = send(app, say) },
+        .Whisper { to, text } => if (try app.twitch.whisper(to, text)) is .Err(error) {
+            common.log.error("could not whisper", common.json.object([("error", "$error".json())]))
+        },
+        .Online { event } => set_online(app, event),
+        .Offline { id } => set_offline(app, id),
+        .UpdateUser { event } => update_user(app, event),
+        .Initialize { reason } => initialize(app, reason),
+        .Listen { instance, counter, url } => listen(app, instance, counter, url),
+        .AssignShard { session, conduit } => assign_shard(app, session, conduit),
+    }
+}

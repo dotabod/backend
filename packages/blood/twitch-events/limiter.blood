@@ -22,25 +22,62 @@ impl std.Show for Failure {
 @derive(Copy)
 priv struct Bucket { limit: i64 = 800, remaining: i64 = 800, reset_ms: i64 }
 
+/// Who waits, in the order they came. A plain lock would let a repeated request overtake the others.
+priv struct Line { busy: bool = false, head: u64 = 0, waiting: Vec<Option<std.sync.Sink<()>>> }
+
 /// Runs one request at a time and waits when Twitch's rate limit is used up.
 pub struct Limiter {
-    priv turn: std.sync.Mutex<()>,
+    priv line: std.sync.Mutex<Line>,
     priv bucket: std.sync.Mutex<Bucket>,
     priv waiting: std.sync.Atomic<u64>,
 }
 
 pub fn Limiter.new() -> Limiter needs { std.sys.Clock } {
     Limiter {
-        turn: std.sync.Mutex.new<()>(()),
+        line: std.sync.Mutex.new<Line>(Line { waiting: Vec.new_linear<Option<std.sync.Sink<()>>>() }),
         bucket: std.sync.Mutex.new<Bucket>(Bucket { reset_ms: common.time.now_ms() + 60_000 }),
         waiting: std.sync.Atomic.new<u64>(0),
     }
 }
 
 pub fn Limiter.release(move limiter: Limiter) {
-    let Limiter { turn, bucket, .. } = move limiter
-    std.sync.Mutex.into_inner(move turn)
+    let Limiter { line, bucket, .. } = move limiter
+    let Line { waiting, .. } = std.sync.Mutex.into_inner(move line)
+    drop_line(move waiting)
     let _ = std.sync.Mutex.into_inner(move bucket)
+}
+
+priv fn drop_line(move waiting: Vec<Option<std.sync.Sink<()>>>) {
+    Vec.drain_with<Option<std.sync.Sink<()>>>(move waiting) { move held => if move held is .Some(sink) { sink.release() } }
+}
+
+/// Waits until everyone who came before is done.
+priv fn Limiter.enter(limiter: Limiter) {
+    let turn = std.sync.Channel.new<()>(1)
+    let free = limiter.line.with { mut line =>
+        let free = !line.busy
+        if free { line.busy = true } else { line.waiting.push_linear(.Some(turn.sink())) }
+        free
+    }
+    if !free { let _ = try turn.recv() }
+    turn.release()
+}
+
+priv fn Limiter.leave(limiter: Limiter) {
+    limiter.line.with { mut line =>
+        if line.head == line.waiting.len_linear() {
+            line.busy = false
+            line.head = 0
+            drop_line(std.mem.replace<Vec<Option<std.sync.Sink<()>>>>(mut line.waiting, Vec.new_linear<Option<std.sync.Sink<()>>>()))
+        } else {
+            let next = std.mem.replace<Option<std.sync.Sink<()>>>(mut line.waiting[line.head], .None)
+            line.head += 1
+            if move next is .Some(sink) {
+                let _ = sink.try_send(())
+                sink.release()
+            }
+        }
+    }
 }
 
 /// How many requests wait for their turn.
@@ -77,19 +114,19 @@ priv fn Limiter.wait(limiter: Limiter) needs { common.Work } {
 /// `task` must not call `run` again, because it would wait for itself.
 pub fn Limiter.run<R: std.Storable>(limiter: Limiter, task: () -> Result<R, Failure>) -> Result<R, Failure> needs { common.Work } {
     let _ = limiter.waiting.fetch_add(1, .Relaxed)
-    limiter.turn.with { mut _turn =>
-        let _ = limiter.waiting.fetch_sub(1, .Relaxed)
-        limiter.wait()
-        let result = task()
-        if result is .Err(error) {
-            common.log.warn("[RateLimiter] Task failed", common.json.object([("error", "$error".json())]))
-        } else {
-            limiter.bucket.with { mut bucket => bucket.remaining = std.num.max(0, bucket.remaining - 1) }
-        }
-        let waiting = limiter.len()
-        if waiting > 0 && waiting % 100 == 0 {
-            common.log.info("[RateLimiter] Queue status", common.json.object([("rateLimit", limiter.remaining().json()), ("remaining", waiting.json())]))
-        }
-        result
+    limiter.enter()
+    defer limiter.leave()
+    let _ = limiter.waiting.fetch_sub(1, .Relaxed)
+    limiter.wait()
+    let result = task()
+    if result is .Err(error) {
+        common.log.warn("[RateLimiter] Task failed", common.json.object([("error", "$error".json())]))
+    } else {
+        limiter.bucket.with { mut bucket => bucket.remaining = std.num.max(0, bucket.remaining - 1) }
     }
+    let waiting = limiter.len()
+    if waiting > 0 && waiting % 100 == 0 {
+        common.log.info("[RateLimiter] Queue status", common.json.object([("rateLimit", limiter.remaining().json()), ("remaining", waiting.json())]))
+    }
+    result
 }
