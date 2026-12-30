@@ -17,7 +17,6 @@ describe('extension token shared with the Rust services', () => {
   it.each([data.secret, data.urlSafeSecret])('is signed the same with %s', async (secret) => {
     const token = await createExternalJwt({
       additionalData: { channel_id: '40754777', pubsub_perms: { send: ['broadcast'] } },
-      clientId: 'client',
       ownerId: '843245458',
       secret,
     })

@@ -252,7 +252,7 @@ async fn an_overlay_waits_for_a_lookup_that_is_already_running() {
 #[tokio::test]
 async fn a_failed_lookup_blocks_a_user_only_briefly() {
     let bench = Bench::new().await;
-    bench.tables.lock().unwrap().failures.push((503, ""));
+    bench.tables.lock().unwrap().failures.push((500, ""));
     assert_eq!(bench.service.find(Who::Token("a")).await, None);
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(5 * 60)).await;
