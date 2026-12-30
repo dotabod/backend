@@ -17,7 +17,7 @@ use socketioxide::SocketIo;
 use tower_http::cors::{AllowHeaders, CorsLayer};
 
 use crate::accounts::Who;
-use crate::ingress::ALLOWED_ORIGINS;
+use crate::http::ALLOWED_ORIGINS;
 
 const MAX_STATS_DAYS: f64 = 365.0;
 
