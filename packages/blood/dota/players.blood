@@ -107,16 +107,12 @@ pub fn App.match_players(app: App, locale: str, match_id: Option<str>, players: 
 priv fn App.cards_of(app: App, players: Vec<Player>) -> Vec<Card> needs { std.sys.Clock } {
     let cards: Vec<Card> = []
     let has_place = false
-    let has_account = false
     for player in players {
         let leaderboard_rank = std.f64.max(player.rank ?? 0.0, 0.0).to_u32()
         has_place = has_place || leaderboard_rank != 0
-        has_account = has_account || player.account_id is .Some(_)
         cards.push(Card { account_id: player.account_id ?? 0, rank_tier: IMMORTAL_TIER, leaderboard_rank, lifetime_games: 0 })
     }
-    if has_place { return cards }
-    // Steam has nothing to say about players without an account.
-    if has_account { app.cards([card.account_id for card in cards]) } else { [] }
+    if has_place { cards } else { app.cards([card.account_id for card in cards]) }
 }
 
 /// Ranks and lifetime games from Steam, in the order of the accounts. Empty if it does not answer.
