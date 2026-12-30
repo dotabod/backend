@@ -6,7 +6,7 @@ use dotabod_dota::accounts::Who;
 use dotabod_dota::http::Reply;
 use serde_json::{json, Value};
 
-use crate::stage::{pass, Stage, POST_GAME, STEAM_ID, TOKEN};
+use crate::stage::{Stage, POST_GAME, STEAM_ID, TOKEN};
 
 const FIRST_STEAM_ID: u64 = 76_561_197_960_265_728;
 
@@ -110,7 +110,7 @@ async fn an_account_of_someone_else_stops_the_bot_until_it_is_free() {
     set_owner(&mut stage.tables.lock().unwrap());
     stage.send("1", steam_id(999)).await;
     assert!(stage.channel().view().multi_account);
-    pass(Duration::from_secs(30)).await;
+    stage.pass(Duration::from_secs(30)).await;
     // One packet both frees the streamer and is acted on.
     stage.send("1", steam_id(999)).await;
     let view = stage.channel().view();
@@ -192,7 +192,9 @@ async fn shows_nothing_once_dota_stops_sending() {
     stage.app.expire_packets();
     stage.settle().await;
     assert_eq!(stage.overlay("block").len(), 1);
-    pass(Duration::from_secs(76)).await;
+    // In two steps, so that the overlay can answer a ping in between.
+    stage.pass(Duration::from_secs(38)).await;
+    stage.pass(Duration::from_secs(38)).await;
     stage.app.expire_packets();
     stage.app.expire_packets();
     stage.settle().await;
@@ -220,9 +222,8 @@ async fn a_match_costs_few_redis_commands_per_packet() {
     for _ in 0..20 {
         stage.send("1", json!({})).await;
     }
-    // The match ID and the active accounts in one command. The rest are pings.
-    let used = count() - before;
-    assert!((20..=45).contains(&used), "{used} commands for 20 packets");
+    // Reads the match ID and the accounts in use together.
+    assert_eq!(count() - before, 20);
 }
 
 #[tokio::test]

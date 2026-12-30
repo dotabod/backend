@@ -9,6 +9,7 @@ use axum::body::{to_bytes, Body};
 use axum::extract::{Request, State};
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::serve::ListenerExt;
 use axum::Router;
 use dotabod_common::i18n::I18n;
 use dotabod_common::twitch;
@@ -28,6 +29,7 @@ use tokio::time::{sleep, timeout, Instant};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::database::{self, Shared};
+use crate::mongo::{self, Collections};
 use crate::redis::{FakeRedis, TIMING};
 use crate::wiring::{socket_server, Sent};
 
@@ -45,10 +47,14 @@ pub struct FakeTwitch {
     pub calls: Vec<String>,
     /// The status and message for the next attempts to open a prediction.
     pub refusals: Vec<(u16, &'static str)>,
+    /// The next answers of Vision about a match. Afterwards it knows nothing.
+    pub vision: Vec<(u16, Value)>,
+    requests: usize,
 }
 
 impl FakeTwitch {
     fn answer(&mut self, method: &Method, path: &str, body: &Value) -> (u16, Value) {
+        self.requests += 1;
         let data = |data: Value| (200, json!({ "data": data }));
         match (method, path) {
             (&Method::GET, "predictions") => data(json!(self.predictions)),
@@ -81,7 +87,14 @@ impl FakeTwitch {
                 data(json!([{ "id": format!("clip-{}", self.clips) }]))
             }
             (&Method::GET, "clips") => data(json!([{ "duration": 30, "id": "clip-1" }])),
-            (_, "match/7") => (200, json!({ "heroes": [], "match_id": "7" })),
+            (_, "extensions/pubsub") => (204, Value::Null),
+            (_, path) if path.starts_with("match/") => {
+                if self.vision.is_empty() {
+                    (404, Value::Null)
+                } else {
+                    self.vision.remove(0)
+                }
+            }
             (_, path) if path.starts_with("detect") => (200, json!({})),
             (_, "token") => (200, json!({ "access_token": "app", "expires_in": 5_000_000 })),
             other => panic!("unexpected request {other:?}"),
@@ -131,12 +144,26 @@ async fn steam_server(steam: &Arc<Mutex<FakeSteam>>) -> String {
             ack.send(&(Value::Null, json!({ "matches": [answer] }))).unwrap();
         };
         socket.on("getMatchMinimalDetails", details);
+        socket.on("getCards", async |Data(accounts): Data<Vec<u32>>, ack: AckSender| {
+            let card = |id: &u32| json!({ "account_id": id, "leaderboard_rank": 0, "rank_tier": 53 });
+            let cards: Vec<_> = accounts.iter().map(card).collect();
+            ack.send(&(Value::Null, cards)).unwrap();
+        });
+        socket.on("getPlayerSummaries", async |Data(accounts): Data<Vec<u32>>, ack: AckSender| {
+            let summary = |id: &u32| {
+                json!({ "account_id": id, "country_code": "SE", "persona_name": format!("Steam {id}") })
+            };
+            let summaries: Vec<_> = accounts.iter().map(summary).collect();
+            ack.send(&(Value::Null, summaries)).unwrap();
+        });
         socket.on("getCard", async |ack: AckSender| {
             ack.send(&(Value::Null, json!({ "leaderboard_rank": 42 }))).unwrap();
         });
     });
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("ws://{}", listener.local_addr().unwrap());
+    // Otherwise a second answer waits 40 ms for the first one.
+    let listener = listener.tap_io(|socket| socket.set_nodelay(true).unwrap());
     tokio::spawn(async move { axum::serve(listener, Router::new().layer(layer)).await });
     address
 }
@@ -145,6 +172,7 @@ pub struct Stage {
     pub app: Arc<App>,
     pub redis: Arc<FakeRedis>,
     pub tables: Shared,
+    pub mongo: Collections,
     pub twitch: Arc<Mutex<FakeTwitch>>,
     pub steam: Arc<Mutex<FakeSteam>>,
     /// Lines for twitch-chat.
@@ -159,6 +187,7 @@ pub struct Stage {
 
 #[derive(Clone)]
 struct Addresses {
+    mongo: String,
     redis: String,
     database: String,
     steam: String,
@@ -175,7 +204,7 @@ impl Addresses {
             database_secret: "secret".to_owned(),
             redis_url: self.redis.clone(),
             redis_timing: TIMING,
-            mongo_url: "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=50".to_owned(),
+            mongo_url: self.mongo.clone(),
             steam_url: self.steam.clone(),
             chat_url: self.chat.clone(),
             events_url: self.chat.clone(),
@@ -222,6 +251,7 @@ impl Stage {
     pub async fn with(changes: Value) -> Self {
         let (redis, redis_url) = FakeRedis::listen().await;
         let (tables, database_url) = database::listen().await;
+        let (mongo, mongo_url) = mongo::listen().await;
         let mut user = json!({
             "Account": { "providerAccountId": "7", "requires_refresh": false,
                 "scope": "channel:bot" },
@@ -259,6 +289,7 @@ impl Stage {
         tokio::spawn(async move { axum::serve(listener, web).await });
         let sent = Sent::default();
         let addresses = Addresses {
+            mongo: mongo_url,
             redis: redis_url,
             database: database_url,
             steam: steam_server(&steam).await,
@@ -271,6 +302,7 @@ impl Stage {
             app,
             redis,
             tables,
+            mongo,
             twitch,
             steam,
             sent,
@@ -325,9 +357,35 @@ impl Stage {
         self.settle().await;
     }
 
-    /// Long enough for every local request that a packet causes.
+    /// Waits until nothing asks another service anymore.
     pub async fn settle(&self) {
-        sleep(Duration::from_millis(40)).await;
+        let requests = || {
+            let tables = self.tables.lock().unwrap();
+            let database = tables.reads + tables.writes.len();
+            let steam = self.steam.lock().unwrap().asked.len();
+            let redis = self.redis.commands.load(Ordering::Relaxed);
+            let mongo = self.mongo.lock().unwrap().requests;
+            database + steam + redis + mongo + self.twitch.lock().unwrap().requests
+        };
+        let (mut before, mut quiet) = (requests(), 0);
+        while quiet < 3 {
+            sleep(Duration::from_millis(8)).await;
+            let now = requests();
+            quiet = if now == before { quiet + 1 } else { 0 };
+            before = now;
+        }
+    }
+
+    /// Moves the clock forward, which can end connections.
+    pub async fn pass(&self, time: Duration) {
+        tokio::time::pause();
+        tokio::time::advance(time).await;
+        tokio::time::resume();
+        let app = &self.app;
+        while !app.store.is_ready() || !app.steam.is_connected() || !app.chat.is_connected() {
+            sleep(Duration::from_millis(5)).await;
+        }
+        self.settle().await;
     }
 
     /// Runs everything that waits for a delay, also what that adds.
@@ -381,6 +439,21 @@ impl Stage {
         lines.iter().filter_map(text).collect()
     }
 
+    /// Like `overlay`, but waits for the first event. The first lookup in MongoDB takes longer than
+    /// `settle` waits, because the client has to find the server.
+    pub async fn next_overlay(&self, name: &str) -> Vec<Value> {
+        let arrives = async {
+            loop {
+                let events = self.overlay(name);
+                if !events.is_empty() {
+                    return events;
+                }
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        timeout(Duration::from_secs(5), arrives).await.expect("an event for the overlay")
+    }
+
     /// What an overlay received under this name since the last call.
     pub fn overlay(&self, name: &str) -> Vec<Value> {
         let mut events = self.overlay.lock().unwrap();
@@ -391,13 +464,6 @@ impl Stage {
         events.retain(|event| !event.starts_with(&format!("{name} ")));
         found
     }
-}
-
-/// Moves the clock forward.
-pub async fn pass(time: Duration) {
-    tokio::time::pause();
-    tokio::time::advance(time).await;
-    tokio::time::resume();
 }
 
 fn merge(into: &mut Value, changes: Value) {
@@ -428,6 +494,8 @@ async fn watch_overlay(app: &Arc<App>, server: overlay_socket::Server) -> Sent {
             if text.starts_with('0') {
                 let hello = format!(r#"40{{"token":"{TOKEN}"}}"#);
                 socket.send(Message::text(hello)).await.unwrap();
+            } else if text == "2" {
+                socket.send(Message::text("3")).await.unwrap();
             } else if text.starts_with("40") {
                 ready.notify_one();
             } else if let Some(event) = text.strip_prefix("42") {
@@ -439,6 +507,8 @@ async fn watch_overlay(app: &Arc<App>, server: overlay_socket::Server) -> Sent {
         }
     });
     timeout(Duration::from_secs(5), connected.notified()).await.expect("an open overlay");
+    // What every new overlay gets is of no interest to the tests.
     sleep(Duration::from_millis(40)).await;
+    events.lock().unwrap().clear();
     events
 }

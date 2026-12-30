@@ -6,6 +6,8 @@ mod commands;
 mod database;
 mod events;
 mod intake;
+mod mongo;
+mod players;
 mod redis;
 mod server;
 mod stage;

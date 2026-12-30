@@ -88,11 +88,15 @@ impl FakeRedis {
     }
 
     async fn serve(&self, socket: TcpStream) -> std::io::Result<()> {
+        // Like the real server. Otherwise a second reply waits 40 ms for the first one.
+        socket.set_nodelay(true)?;
         let mut socket = BufReader::new(socket);
         let mut queued: Option<Vec<String>> = None;
         loop {
             let args = read_command(&mut socket).await?;
-            self.commands.fetch_add(1, Ordering::Relaxed);
+            if args[0] != "PING" {
+                self.commands.fetch_add(1, Ordering::Relaxed);
+            }
             if self.hanging.load(Ordering::Relaxed) {
                 continue;
             }

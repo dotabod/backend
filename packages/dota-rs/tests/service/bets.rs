@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::stage::{pass, Stage, PLAYING, POST_GAME, STEAM_ID, TOKEN};
+use crate::stage::{Stage, PLAYING, POST_GAME, STEAM_ID, TOKEN};
 
 const OPEN: &str = "open prediction-1 Will we win with Anti-Mage";
 const NOTHING: [&str; 0] = [];
@@ -145,6 +145,19 @@ async fn does_not_close_a_match_again_when_its_cleanup_failed() {
 }
 
 #[tokio::test]
+async fn closes_a_match_later_if_redis_fails_halfway() {
+    let stage = Stage::new().await;
+    stage.play("127", json!({})).await;
+    stage.redis.rejected.lock().unwrap().push("a:playingTeam");
+    stage.win("127", "radiant").await;
+    assert_eq!(stage.row("127")["won"], Value::Null);
+    stage.redis.rejected.lock().unwrap().clear();
+    stage.play("127", json!({ "map": { "game_state": POST_GAME, "win_team": "radiant" } })).await;
+    assert_eq!(stage.twitch_calls(), [OPEN, "end prediction-1 won"]);
+    assert_eq!(stage.mmr(), 3025);
+}
+
+#[tokio::test]
 async fn does_not_give_a_missed_match_the_result_of_the_next_one() {
     let stage = Stage::new().await;
     stage.play("105", json!({})).await;
@@ -188,10 +201,12 @@ async fn finds_the_bet_of_a_match_that_redis_forgot() {
 #[tokio::test]
 async fn waits_with_a_bet_until_the_database_says_there_is_none() {
     let stage = Stage::new().await;
-    stage.send("110", menu()).await;
-    // The first query of the match is the one for an existing bet.
-    stage.tables.lock().unwrap().failures.push((503, ""));
-    stage.send("110", json!({ "items": null })).await;
+    for _ in 0..2 {
+        stage.send("110", json!({ "hero": { "name": "" } })).await;
+    }
+    // With a hero, the next query is the one for an existing bet.
+    stage.tables.lock().unwrap().failures.push((500, ""));
+    stage.send("110", json!({})).await;
     assert_eq!(stage.redis.get("a:matchId"), None);
     stage.play("110", json!({})).await;
     assert_eq!(stage.twitch_calls(), [OPEN]);
@@ -224,7 +239,7 @@ async fn a_reset_cancels_a_bet_that_is_not_open_yet() {
 #[tokio::test]
 async fn keeps_the_match_when_twitch_opens_no_prediction() {
     for (status, message, error_is_told) in [
-        (500, "try later", false),
+        (403, "not allowed", false),
         (400, "prediction event already active, only one allowed at a time", false),
     ] {
         let stage = Stage::new().await;
@@ -314,7 +329,7 @@ async fn asks_steam_again_until_it_knows_the_winner() {
     let row = stage.row("119");
     assert_eq!((&row["won"], &row["kda"]["kills"]), (&Value::Null, &json!(9)));
     assert_eq!(stage.steam.lock().unwrap().asked, ["match 119"]);
-    pass(Duration::from_secs(30)).await;
+    stage.pass(Duration::from_secs(30)).await;
     stage.run_delayed().await;
     assert_eq!(stage.steam.lock().unwrap().asked.len(), 2);
     assert_eq!(stage.twitch_calls(), [OPEN, "end prediction-1 won"]);
@@ -328,7 +343,7 @@ async fn a_streamer_who_comes_back_keeps_the_bet_and_may_leave_again() {
     stage.steam.lock().unwrap().matches = vec![Value::Null];
     stage.send("120", json!({ "map": { "game_state": POST_GAME } })).await;
     stage.send("120", json!({ "map": { "game_state": PLAYING } })).await;
-    pass(Duration::from_secs(30)).await;
+    stage.pass(Duration::from_secs(30)).await;
     stage.settle().await;
     assert_eq!(stage.steam.lock().unwrap().asked.len(), 1);
     stage.steam.lock().unwrap().matches = vec![valve(3)];
