@@ -6,9 +6,13 @@ use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use dotabod_common::log;
 use redis::aio::MultiplexedConnection;
-use redis::{cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, RedisResult};
-use serde_json::Value;
+use redis::io::tcp::TcpSettings;
+use redis::{
+    cmd, pipe, AsyncConnectionConfig, Client, Cmd, FromRedisValue, IntoConnectionInfo, RedisResult,
+};
+use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
 
@@ -37,16 +41,25 @@ pub struct Store {
 }
 
 impl Store {
-    /// Fails if Redis cannot be reached now. Later outages are retried until it returns.
+    /// Returns once the first attempt to connect is over. Outages, including one at the start,
+    /// are retried until Redis returns. Fails only if `url` is invalid.
     pub async fn connect(url: &str, timing: Timing) -> RedisResult<Arc<Self>> {
+        // Otherwise the system holds each command back until the last one is confirmed, which
+        // takes 40 ms.
+        let address = url.into_connection_info()?;
+        let address = address.set_tcp_settings(TcpSettings::default().set_nodelay(true));
         let store = Arc::new(Self {
-            client: Client::open(url)?,
+            client: Client::open(address)?,
             connection: Mutex::default(),
             suspect: Notify::new(),
             timing,
         });
-        let connection = store.open().await?;
-        *store.connection() = Some(connection);
+        match store.open().await {
+            Ok(connection) => *store.connection() = Some(connection),
+            Err(error) => {
+                log::error("REDIS CONNECT ERR", json!({ "error": error.to_string() }));
+            }
+        }
         let supervisor = Arc::downgrade(&store);
         tokio::spawn(async move {
             while let Some(store) = supervisor.upgrade() {
@@ -76,6 +89,10 @@ impl Store {
         self.run(cmd("SETEX").arg(key).arg(seconds).arg(value)).await
     }
 
+    pub async fn expire(&self, key: &str, seconds: u64) -> RedisResult<()> {
+        self.run(cmd("EXPIRE").arg(key).arg(seconds)).await
+    }
+
     pub async fn get_json(&self, key: &str) -> RedisResult<Option<Value>> {
         let text: Option<String> = self.run(cmd("JSON.GET").arg(key)).await?;
         Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
@@ -83,6 +100,36 @@ impl Store {
 
     pub async fn set_json(&self, key: &str, value: &Value) -> RedisResult<()> {
         self.run(cmd("JSON.SET").arg(key).arg("$").arg(value.to_string())).await
+    }
+
+    /// Reads both at the same moment.
+    pub async fn get_two(&self, keys: &[String; 2]) -> RedisResult<[Option<String>; 2]> {
+        self.run(cmd("MGET").arg(keys)).await
+    }
+
+    /// Stores all of the values or none of them.
+    pub async fn set_all(&self, values: &[(String, impl AsRef<str>)]) -> RedisResult<()> {
+        let mut transaction = pipe();
+        transaction.atomic();
+        for (key, value) in values {
+            transaction.set(key, value.as_ref()).ignore();
+        }
+        let mut connection = self.current()?;
+        self.watch(transaction.query_async(&mut connection).await)
+    }
+
+    /// Adds a member to a set that is sorted by time.
+    pub async fn add_timed(&self, key: &str, member: &str, at: i64) -> RedisResult<()> {
+        self.run(cmd("ZADD").arg(key).arg(at).arg(member)).await
+    }
+
+    /// Returns whether the member was there.
+    pub async fn remove_timed(&self, key: &str, member: &str) -> RedisResult<bool> {
+        self.run(cmd("ZREM").arg(key).arg(member)).await
+    }
+
+    pub async fn timed(&self, key: &str) -> RedisResult<Vec<String>> {
+        self.run(cmd("ZRANGEBYSCORE").arg(key).arg("-inf").arg("+inf")).await
     }
 
     /// Deletes all of the keys or none of them.
@@ -94,6 +141,21 @@ impl Store {
         }
         let mut connection = self.current()?;
         self.watch(transaction.query_async(&mut connection).await)
+    }
+
+    /// Calls `found` for every key that matches `pattern`.
+    pub async fn scan(&self, pattern: &str, mut found: impl FnMut(&str)) -> RedisResult<()> {
+        let mut cursor = 0_u64;
+        loop {
+            let mut scan = cmd("SCAN");
+            scan.arg(cursor).arg("MATCH").arg(pattern).arg("COUNT").arg(500);
+            let (next, keys): (u64, Vec<String>) = self.run(&scan).await?;
+            keys.iter().for_each(|key| found(key));
+            if next == 0 {
+                return Ok(());
+            }
+            cursor = next;
+        }
     }
 
     async fn run<T: FromRedisValue>(&self, command: &Cmd) -> RedisResult<T> {
@@ -130,14 +192,17 @@ impl Store {
     }
 
     async fn check(&self) {
-        // Either way it is time to ping.
-        let _ = timeout(self.timing.ping_every, self.suspect.notified()).await;
-        let Err(error) = self.run::<()>(&cmd("PING")).await else {
-            return;
-        };
-        *self.connection() = None;
-        // Logged once per outage, not once per retry.
-        eprintln!("Redis connection lost: {error}");
+        if self.is_ready() {
+            // Either way it is time to ping.
+            let _ = timeout(self.timing.ping_every, self.suspect.notified()).await;
+            let Err(error) = self.run::<()>(&cmd("PING")).await else {
+                return;
+            };
+            *self.connection() = None;
+            // Logged once per outage, not once per retry.
+            let fields = json!({ "connection": "client", "error": error.to_string() });
+            log::error("Redis connection lost", fields);
+        }
         let connection = loop {
             sleep(self.timing.retry_after).await;
             if let Ok(connection) = self.open().await {
@@ -145,6 +210,6 @@ impl Store {
             }
         };
         *self.connection() = Some(connection);
-        println!("Redis connection restored");
+        log::info("Redis connection restored", json!({ "connection": "client" }));
     }
 }

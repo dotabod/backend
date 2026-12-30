@@ -9,7 +9,7 @@ pub fn iso(at: Timestamp) -> String {
     at.strftime("%Y-%m-%dT%H:%M:%S.%3fZ").to_string()
 }
 
-/// Reads a time from the database. Columns without a time zone hold UTC.
+/// Reads a time or a day. Columns without a time zone hold UTC.
 pub fn parse(text: &str) -> Option<Timestamp> {
     let without_zone = || Offset::UTC.to_timestamp(text.parse::<DateTime>().ok()?).ok();
     text.parse().ok().or_else(without_zone)
@@ -26,6 +26,7 @@ mod tests {
         {
             assert_eq!(parse(text).map(iso).as_deref(), Some("2026-05-20T01:02:03.400Z"), "{text}");
         }
+        assert_eq!(parse("2026-05-20").map(iso).as_deref(), Some("2026-05-20T00:00:00.000Z"));
         assert_eq!(parse("yesterday"), None);
     }
 }

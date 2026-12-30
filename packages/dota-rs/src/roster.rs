@@ -105,6 +105,13 @@ impl Roster {
         (!players.is_empty()).then_some(Self { players, source, heroes_status: None })
     }
 
+    /// Everyone in a stored `delayedGames` document.
+    pub fn of_game(game: &Value) -> Self {
+        let mut roster = from_game(game).unwrap_or_default();
+        roster.players.retain(Player::is_known);
+        roster
+    }
+
     fn lacks_names(&self) -> bool {
         self.players.iter().any(|player| player.hero_id.is_some() && !player.has_name())
     }

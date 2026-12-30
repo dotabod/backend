@@ -62,6 +62,11 @@ impl Settings {
         self.0.insert(key.to_owned(), value);
     }
 
+    /// The stored value as it is, for keys that are not settings of the dashboard.
+    pub fn stored(&self, key: &str) -> Option<&Value> {
+        self.0.get(key)
+    }
+
     /// The stored value, or the default when it is missing or has the wrong type.
     pub fn raw(&self, key: &str) -> Value {
         let default = CATALOG.defaults.get(key).unwrap_or(&Value::Null);

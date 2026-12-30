@@ -42,6 +42,11 @@ pub fn by_id(id: u32) -> Option<&'static Hero> {
     HEROES.iter().find(|hero| hero.id == id)
 }
 
+/// The ID for an internal name such as `npc_dota_hero_lion`.
+pub fn id_by_key(key: &str) -> Option<u32> {
+    HEROES.iter().find(|hero| hero.key == key).map(|hero| hero.id)
+}
+
 /// The hero's name, or the color of `slot` when the hero is unknown.
 pub fn name_or_color(id: u32, slot: Option<usize>) -> Option<&'static str> {
     match (by_id(id), slot) {

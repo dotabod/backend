@@ -2,9 +2,11 @@
 //! compared against.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::Value;
+
+use tokio::time::Instant;
 
 use crate::changes::{fill_missing_changes, section_events, Event, EventIndex, KillSnapshot};
 use crate::packet::Object;
@@ -44,8 +46,22 @@ impl Session {
         self.current.as_ref().map(|received| &received.packet)
     }
 
+    /// When the current packet arrived.
+    pub fn received_at(&self) -> Option<Instant> {
+        self.current.as_ref().map(|received| received.at)
+    }
+
+    /// When the packet held for the next stream arrived.
+    pub fn pending_since(&self) -> Option<Instant> {
+        self.pending.as_ref().map(|received| received.at)
+    }
+
     pub fn has_pending(&self) -> bool {
         self.pending.is_some()
+    }
+
+    pub fn is_online(&self) -> bool {
+        self.online
     }
 
     /// `None` while the stream is offline. The packet is kept for when it starts.

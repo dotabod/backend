@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
+use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_RANGE};
 use reqwest::{Client, Method, RequestBuilder, Response};
 use serde_json::Value;
 use tokio::time::sleep;
@@ -80,6 +80,21 @@ impl Database {
             retries += 1;
         };
         rows(read(response).await?)
+    }
+
+    /// Counts the rows without fetching them.
+    pub async fn count(&self, table: &str, query: &Query<'_>) -> Result<u64, Error> {
+        let request = self.request(Method::HEAD, table).query(query);
+        let response = request.header("Prefer", "count=exact").send().await?;
+        // A HEAD reply has no body to explain a failure.
+        let fail = |message: String| Error { code: None, message };
+        if !response.status().is_success() {
+            return Err(fail(response.status().to_string()));
+        }
+        // Looks like `0-24/3573`, or `*/0` without rows.
+        let range = response.headers().get(CONTENT_RANGE).and_then(|range| range.to_str().ok());
+        let total = range.and_then(|range| range.rsplit_once('/')?.1.parse().ok());
+        total.ok_or_else(|| fail("the answer has no count".to_owned()))
     }
 
     pub async fn insert(&self, table: &str, row: &Value) -> Result<(), Error> {
