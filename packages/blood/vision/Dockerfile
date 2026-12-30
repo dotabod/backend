@@ -42,7 +42,7 @@ RUN mkdir /src/ffmpeg && tar -xf /src/ffmpeg.tar.xz -C /src/ffmpeg --strip-compo
 # Tesseract gets pixels from memory, so Leptonica needs no image formats.
 RUN mkdir /src/leptonica && tar -xf /src/leptonica.tar.gz -C /src/leptonica --strip-components=1 \
     && cd /src/leptonica \
-    && ./configure --disable-static --disable-programs --without-zlib --without-libpng \
+    && ./configure CFLAGS="-O2 -DNO_CONSOLE_IO" --disable-static --disable-programs --without-zlib --without-libpng \
         --without-jpeg --without-giflib --without-libtiff --without-libwebp \
         --without-libwebpmux --without-libopenjpeg \
     && make -j4 && make install
