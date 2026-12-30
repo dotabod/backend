@@ -36,7 +36,7 @@ pub fn run_base_job(app: App, move job: BaseJob) needs { dota.Work } {
 }
 
 /// The answer to a packet.
-@derive(Copy, Eq)
+@derive(Copy, Eq, Show)
 pub enum PacketReply { Ok, Offline, Invalid, Missing, Pending }
 
 priv fn App.find_for_resubscribe(app: App, conn: common.web.Conn, token: str) needs { dota.Work } {

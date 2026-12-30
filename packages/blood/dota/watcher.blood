@@ -278,7 +278,7 @@ priv fn App.gift_received(app: App, gift: std.json.Value) needs { dota.Work } {
 }
 
 /// Thanks for a gift, with its length and message if there are any.
-priv fn App.gift_text(app: App, streamer: Streamer, gift: std.json.Value) -> str needs { std.sys.Clock, std.sys.Stdio } {
+pub fn App.gift_text(app: App, streamer: Streamer, gift: std.json.Value) -> str needs { std.sys.Clock, std.sys.Stdio } {
     let sender = common.json.text(gift, "senderName")
     let parts: Vec<str> = [if sender.len() == 0 { app.t(streamer, "giftSubAnonymous", .Null) } else { app.t(streamer, "giftSub", common.json.object([("senderName", sender.json())])) }]
     let sent = gift.get("giftQuantity") ?? .Null

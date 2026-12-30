@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Builds one Blood service into a small image. The build context is packages/blood:
 #   docker build --build-arg SERVICE=twitch-chat packages/blood
+# The dota service also needs its translations, which are outside of that folder:
+#   docker build --build-arg SERVICE=dota --build-context locales=packages/dota/locales packages/blood
 #
 # Each platform builds with its own toolchain instead of cross-compiling, because Blood ignores
 # BLOOD_CPU when it builds for another architecture.
@@ -37,6 +39,9 @@ RUN set -eu; \
     blood build "$(echo "$SERVICE" | tr - _).main" -o /service; \
     ldd /service
 
+# Empty, unless the build names a folder for it.
+FROM scratch AS locales
+
 FROM gcr.io/distroless/base-debian13 AS prod
 
 ARG SERVICE
@@ -50,4 +55,5 @@ ENV COMMIT_HASH=$COMMIT_HASH
 # Names the service in error reports, like the Node images.
 ENV SERVICE_CONTEXT=packages/$SERVICE
 COPY --from=builder /service /service
+COPY --from=locales / /locales/
 CMD ["/service"]

@@ -29,6 +29,9 @@ pub struct Options {
 @derive(Copy, Eq, Show, Hash)
 pub struct Conn { priv slot: u32, priv gen: u32 }
 
+/// Names no connection, so an answer to it is dropped.
+pub fn Conn.none() -> Conn { Conn { slot: std.u32.MAX, gen: 0 } }
+
 pub enum Event {
     /// Answer with `Hub.reply` or `Hub.upgrade`. Nothing more is read from it until then.
     Request { conn: Conn, request: Request },

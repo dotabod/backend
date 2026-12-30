@@ -1,0 +1,244 @@
+namespace dota
+
+/// The parts of the machine that these tests use for real. Redis is away.
+priv bundle Bench = {
+    std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off, std.sys.Net.Live, std.sys.Dns.Live,
+    std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, std.sys.SystemFs,
+}
+
+/// An app that knows each user in `tokens`, with the Twitch ID `tw-<token>`, Steam account 777 and
+/// 5000 MMR.
+priv fn open(tokens: [str], online: bool) -> App needs { dota.Work } fails { CannotStart, regex.Refused } {
+    let app = App.new(Parts {
+        config: Config { redis_url: "redis://127.0.0.1:1", database_url: "http://db", database_secret: "key", steam_host: "none", chat_host: "none", events_host: "none" },
+        twitch: common.twitch.Config { client_id: "id", client_secret: "secret", bot_id: "9", api_url: "http://twitch/helix", auth_url: "http://auth/oauth2" },
+        moderator: Moderator.new(ModeratorConfig { key: "", url: "" })?,
+        translator: Translator.new(TranslatorConfig { key: "", url: "" }),
+        commands: dota.commands.Commands.new(dota.commands.Config {}),
+        translations: common.i18n.I18n.new(json(r#"{"en":{"giftSub":"{{senderName}} gifted Pro","giftSubAnonymous":"Someone gifted Pro"}}"#)),
+    })?
+    for token in tokens {
+        let account = SteamAccount { steam_id: 777, mmr: 5000.0, leaderboard_rank: .None, has_name: true }
+        let streamer = Streamer { token: token.clone(), twitch_id: "tw-$token", name: "Name-$token", locale: "en", mmr: 5000.0, steam_id: .Some(777), accounts: [account] }
+        app.channels.with { mut channels => channels.add(Channel.new(Loaded { streamer: streamer.clone(), online })) }
+    }
+    app
+}
+
+priv fn fire(app: App, kind: common.realtime.Kind, table: str, new: str, old: str) needs { dota.Work } {
+    app.on_change(common.realtime.Change { kind, table: table.clone(), new: json(new), old: json(old) })
+}
+
+/// The names of the users that cannot use the bot.
+priv fn blocked(app: App, ids: [str]) -> str needs { std.sys.Clock } {
+    std.text.join([id.clone() for id in ids if app.blocked.contains(id, std.sys.Clock.now())], " ")
+}
+
+priv fn streamer(app: App, token: str) -> Streamer { if app.view(token) is .Some(view) { view.streamer.clone() } else { Streamer {} } }
+
+/// What overlays were sent since the last call.
+priv fn sent(app: App) -> str {
+    let out: Vec<str> = []
+    while app.overlays.outbox.try_recv() is .Ok(message) {
+        if message is .Room { message: one } { out.push("${one.room} ${common.sockets.event_content(one.name, one.args)}") }
+    }
+    std.text.join(out, "\n")
+}
+
+test "a ban drops the streamer and blocks both IDs, and an unban lets them back in" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a"], true)?
+        fire(app, .Update, "users", r#"{"id":"a","banned_at":"2026-05-24"}"#, r#"{"banned_at":null}"#)
+        assert app.view("a") is .None && blocked(app, ["a", "tw-a"]) == "a tw-a"
+        fire(app, .Update, "users", r#"{"id":"cold","banned_at":"2026-05-24"}"#, r#"{"banned_at":null}"#)
+        assert blocked(app, ["cold"]) == "cold"
+        fire(app, .Update, "users", r#"{"id":"cold","banned_at":null}"#, r#"{"banned_at":"2026-05-24"}"#)
+        assert blocked(app, ["cold", "a"]) == "a"
+        app.release()
+    }
+}
+
+test "a deleted user may sign up again" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a"], true)?
+        app.block("tw-a")
+        fire(app, .Delete, "users", "{}", r#"{"id":"a"}"#)
+        assert app.view("a") is .None && blocked(app, ["a", "tw-a"]) == ""
+        app.release()
+    }
+}
+
+test "follows the stream and the profile" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/ScheduledMessage", 200, "[]")
+        let app = open(["a"], false)?
+        let live = r#"{"id":"a","name":"Anna","locale":"de","mmr":5100,"stream_online":true,"stream_start_date":"2026-09-04T12:00:00"}"#
+        let offline = r#"{"id":"a","name":"Anna","locale":"de","mmr":5000,"stream_online":false,"stream_start_date":null}"#
+        fire(app, .Update, "users", live, offline)
+        let .Some(view) = app.view("a") else { assert false; return }
+        assert view.online && !view.disabled && view.streamer.name == "Anna" && view.streamer.locale == "de" && view.streamer.mmr == 5100.0
+        assert (if view.streamer.stream_started is .Some(at) { common.time.iso(at) } else { "" }) == "2026-09-04T12:00:00.000Z"
+        assert sent(app).contains(r#"a ["refresh-settings","mutate"]"#)
+        fire(app, .Update, "users", offline.replace("5000", "0"), live)
+        let .Some(after) = app.view("a") else { assert false; return }
+        // Zero means that the rating is unknown.
+        assert !after.online && after.disabled && after.streamer.mmr == 5100.0
+        app.release()
+    }
+}
+
+test "follows Twitch sign-ins" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, r#"[{"access_token":"x","refresh_token":"y","expires_in":9,"scope":"channel:bot"}]"#)
+        let app = open(["a"], true)?
+        let renewed = r#"{"userId":"a","providerAccountId":"tw-a","requires_refresh":false,"scope":"channel:bot","access_token":"new"}"#
+        fire(app, .Update, "accounts", renewed, renewed.replace("new", "old"))
+        assert streamer(app, "a").can_chat
+        let ended = renewed.replace("false", "true")
+        fire(app, .Update, "accounts", ended, renewed)
+        assert app.view("a") is .None && blocked(app, ["a", "tw-a"]) == "a tw-a"
+        fire(app, .Update, "accounts", renewed, ended)
+        assert blocked(app, ["a", "tw-a"]) == ""
+        app.release()
+    }
+}
+
+test "applies settings but not setup signals" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a"], false)?
+        for key in SIGNAL_KEYS { fire(app, .Update, "settings", "{\"userId\":\"a\",\"key\":\"$key\",\"value\":true}", "{}") }
+        assert sent(app) == ""
+        fire(app, .Update, "settings", r#"{"userId":"a","key":"wlStatsDays","value":30}"#, "{}")
+        assert sent(app).contains(r#"a ["refresh-settings","wlStatsDays"]"#)
+        assert streamer(app, "a").settings.raw("wlStatsDays") == json("30")
+        fire(app, .Update, "settings", r#"{"userId":"a","key":"commandDisable","value":false}"#, "{}")
+        let .Some(view) = app.view("a") else { assert false; return }
+        assert !view.disabled
+        app.release()
+    }
+}
+
+test "looks users up again when a Steam account changes hands" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a", "b", "c"], false)?
+        app.block("tw-b")
+        let shared = r#"{"userId":"a","connectedUserIds":["b","c"],"steam32Id":777,"mmr":5000,"name":"x","leaderboard_rank":123}"#
+        fire(app, .Update, "steam_accounts", shared.replace("\"b\",", "").replace("5000", "5200"), shared)
+        assert app.view("b") is .None && blocked(app, ["b", "tw-b"]) == ""
+        let owner = streamer(app, "a")
+        assert owner.mmr == 5200.0 && owner.accounts.len() == 1 && owner.accounts[0].leaderboard_rank == .Some(123)
+        fire(app, .Delete, "steam_accounts", "{}", shared)
+        assert app.view("a") is .None && app.view("c") is .None
+        app.release()
+    }
+}
+
+priv fn current(app: App) -> str { if streamer(app, "a").subscription is .Some(one) { one.id.clone() } else { "none" } }
+
+test "keeps the subscription that is active" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/subscriptions", 200, r#"[{"id":"two","isGift":false,"status":"TRIALING","tier":"PRO"}]"#)
+        let app = open(["a"], true)?
+        let one = r#"{"id":"one","isGift":false,"status":"ACTIVE","tier":"PRO","userId":"a"}"#
+        fire(app, .Insert, "subscriptions", one.replace("ACTIVE", "CANCELED"), "{}")
+        assert current(app) == "none"
+        fire(app, .Insert, "subscriptions", one, "{}")
+        fire(app, .Update, "subscriptions", one.replace("\"one\"", "\"other\"").replace("ACTIVE", "CANCELED"), "{}")
+        assert current(app) == "one"
+        fire(app, .Update, "subscriptions", one.replace("ACTIVE", "CANCELED"), "{}")
+        assert current(app) == "two"
+        app.release()
+    }
+}
+
+test "words the thanks for a gift" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a"], true)?
+        let who = streamer(app, "a")
+        assert app.gift_text(who, json(r#"{"giftMessage":" gl ","giftQuantity":3,"giftType":"monthly","senderName":"Ben"}"#)) == "Ben gifted Pro (3 months) \"gl\""
+        assert app.gift_text(who, json("{}")) == "Someone gifted Pro"
+        assert app.gift_text(who, json(r#"{"giftQuantity":1,"giftType":"annual"}"#)) == "Someone gifted Pro (1 year)"
+        assert app.gift_text(who, json(r#"{"giftQuantity":"2","giftType":"lifetime"}"#)) == "Someone gifted Pro (Lifetime)"
+        app.release()
+    }
+}
+
+priv fn answer(app: App, packet: str) -> str needs { std.sys.Clock } {
+        if receive(app, common.web.Conn.none(), packet.clone()) is .Some(reply) { "$reply" } else { "waits" }
+}
+
+test "checks the token of a packet" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["live"], true)?
+        app.block("bad")
+        assert answer(app, r#"{"auth":{"token":"live"}}"#) == "PacketReply.Ok"
+        for invalid in ["{}", r#"{"auth":{}}"#, r#"{"auth":{"token":null}}"#, r#"{"auth":{"token":""}}"#, r#"{"auth":{"token":0}}"#, r#"{"auth":{"token":"bad"}}"#] {
+            assert answer(app, invalid) == "PacketReply.Invalid"
+        }
+        assert answer(app, r#"{"auth":{"token":7}}"#) == "PacketReply.Missing"
+        assert answer(app, r#"{"auth":{"token":"new"}}"#) == "waits"
+        assert app.health.total_posts() == 9
+        app.release()
+    }
+}
+
+test "keeps the packet of an offline streamer until the stream starts" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/ScheduledMessage", 200, "[]")
+        let app = open(["a"], false)?
+        assert answer(app, r#"{"auth":{"token":"a"},"map":{"matchid":"7"}}"#) == "PacketReply.Offline"
+        assert app.view("a") is .Some(before) && before.read().match_id() is .None
+        fire(app, .Update, "users", r#"{"id":"a","name":"a","stream_online":true}"#, r#"{"stream_online":false}"#)
+        assert app.view("a") is .Some(after) && after.read().match_id() == .Some("7")
+        app.release()
+    }
+}
+
+test "blocks an unknown user for longer than a failed lookup" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/users", 200, "[]")
+        let app = open([], true)?
+        assert app.find(.Token { token: "nobody" }) is .None
+        let now = std.sys.Clock.now()
+        let hour: u64 = 3_600_000_000_000
+        assert app.blocked.contains("nobody", now + 23 * hour) && !app.blocked.contains("nobody", now + 25 * hour)
+        app.blocked.block_briefly("outage", now)
+        assert app.blocked.contains("outage", now + hour / 13) && !app.blocked.contains("outage", now + hour / 11)
+        app.release()
+    }
+}
+
+test "writes setup signals in batches" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/rest/v1/settings", 201, "")
+        let app = open([], true)?
+        for _ in 0..5 { app.seen("a", .Gsi) }
+        app.seen("a", .Overlay)
+        app.seen("b", .Gsi)
+        app.write_signals()
+        app.write_signals()
+        let requests = http.ClientStubCtrl.requests()
+        assert requests.len() == 1 && requests[0].url.contains("on_conflict=userId%2Ckey")
+        app.release()
+    }
+}
+
+test "sends chat lines in the order in which they are due" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a", "b"], true)?
+        let slow = streamer(app, "a")
+        slow.subscription = .Some(Subscription { id: "s", is_gift: false, status: "ACTIVE", tier: "PRO" })
+        slow.settings.set("streamDelay", common.json.number(5000))
+        app.say(slow, .None, "late")
+        app.say(streamer(app, "b"), .None, "first")
+        app.say(streamer(app, "b"), .None, "second")
+        assert app.lines.with { mut lines => std.text.join([line.text.clone() for line in lines], " ") } == "first second late"
+        app.release()
+    }
+}
+
+test "splits whispers at line breaks and at the limit" {
+    let long = ""
+    for _ in 0..10_001 { long.push("ä") }
+    assert [part.len() for part in split_whisper("a\n\n$long")] == [1, 20_000, 2]
+}
