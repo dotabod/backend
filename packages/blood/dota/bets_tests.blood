@@ -315,3 +315,62 @@ test "another hero gets a new bet, or none, but always its name" {
         }
     }
 }
+
+priv const POST_GAME: str = "DOTA_GAMERULES_STATE_POST_GAME"
+
+priv fn in_state(state: str) -> str { IN_GAME.replace("DOTA_GAMERULES_STATE_GAME_IN_PROGRESS", state) }
+
+/// How often the database was asked for matches without a result, which is how the check of a match
+/// that ended without a winner begins.
+priv fn exit_checks() -> u64 needs { http.ClientStubCtrl } {
+    let count: u64 = 0
+    for sent in http.ClientStubCtrl.requests() { if sent.url.contains("won=is.null") { count += 1 } }
+    count
+}
+
+test "a match that is over clears the overlay and gets its result looked up" {
+    for (state, kind, checks) in [(POST_GAME, "null", 1u64), ("DOTA_GAMERULES_STATE_INIT", "null", 1u64), ("DOTA_GAMERULES_STATE_STRATEGY_TIME", "\"empty\"", 0u64)] {
+        provide { Bench, http.Client.Stub(.empty()) } {
+            let seen = play_out(RUNNING) { app, _ =>
+                let _ = answer(app, in_state(state))
+                wait_for() { checks > 0 && exit_checks() > 0 }
+                let shown: Vec<str> = []
+                for line in sent(app).split("\n") { if line.contains("\"block\"") { shown.push(line.clone()) } }
+                shown.push("${exit_checks()}")
+                shown
+            }?
+            assert seen == ["a [\"block\",{\"matchId\":\"7001\",\"state\":\"$state\",\"team\":\"dire\",\"type\":$kind}]", "$checks"]
+        }
+    }
+}
+
+test "takes the winner from a later packet if the first one was lost" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/rest/v1/matches", 200, r#"[{"id":"row","predictionId":null}]"#)
+        let seen = play_out(RUNNING) { app, _ =>
+            let _ = answer(app, in_state(POST_GAME).replace(r#""win_team":"none""#, r#""win_team":"dire""#))
+            wait_for() { written("PATCH", "/matches").len() > 0 }
+            [columns(written("PATCH", "/matches"), ["won"]), "${exit_checks()}"]
+        }?
+        assert seen == ["true", "0"]
+    }
+}
+
+test "only a match that goes on counts as joined again" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let seen = play_out(RUNNING) { app, _ =>
+            let checked: Vec<str> = []
+            for packet in [IN_GAME.clone(), IN_GAME.clone(), in_state(POST_GAME)] {
+                hold(app, packet)
+                let checking = false
+                let _ = app.edit("a") { mut channel => channel.game.checking_exit = true }
+                app.ask_for_result("a", Unresolved { match_id: "7001", row: .Null }, 0)
+                let _ = app.edit("a") { mut channel => checking = channel.game.checking_exit }
+                checked.push("${exit_checks()} $checking")
+            }
+            checked
+        }?
+        // The next exit is checked again.
+        assert seen == ["0 false", "0 false", "1 false"]
+    }
+}
