@@ -1,0 +1,343 @@
+/// Frames of a live stream: what streamlink and `stream_utils.py` do.
+namespace vision.live
+
+const CLIENT_ID: str = "kimne78kx3ncx6brgo4mv6wki5h1ko"
+const USER_AGENT: str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:157.0) Gecko/20100101 Firefox/157.0"
+const PLAYER: str = "https://player.twitch.tv"
+const TOKEN_QUERY: str = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
+const WANTED: str = "1080p60"
+const SKIPPED_FRAMES: u64 = 5
+const RETRIES: u64 = 5
+const READS: u64 = 10
+/// Two seconds at the five frames a second that the capture reads.
+const FRAMES_BETWEEN: u64 = 10
+
+pub struct Source {
+    pub gql_url: str,
+    pub usher_url: str,
+    /// Frames are written to `frames/` in it.
+    pub temp: str,
+}
+
+/// One rendition of the master playlist, named as streamlink names it.
+pub struct Rendition {
+    pub name: str,
+    pub url: str,
+}
+
+fn timed(move request: http.ClientRequest) -> http.ClientRequest {
+    request.with_timeout(http.ClientTimeout { connect_ms: 20_000, headers_ms: 20_000, total_ms: 40_000, idle_ms: 20_000 })
+}
+
+/// `None` if the channel does not exist or Twitch refuses.
+fn access_token(source: Source, channel: str) -> Option<(str, str)>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio }
+{
+    let body = common.json.object([
+        ("operationName", common.json.string("PlaybackAccessToken")),
+        ("extensions", common.json.object([
+            ("persistedQuery", common.json.object([
+                ("version", common.json.number(1)),
+                ("sha256Hash", common.json.string(TOKEN_QUERY)),
+            ])),
+        ])),
+        ("variables", common.json.object([
+            ("isLive", common.json.boolean(true)),
+            ("login", common.json.string(channel)),
+            ("isVod", common.json.boolean(false)),
+            ("vodID", common.json.string("")),
+            ("playerType", common.json.string("embed")),
+            ("platform", common.json.string("site")),
+        ])),
+    ]).encode()
+    let .Ok(request) = try {
+        http.ClientRequest.post(source.gql_url)
+            .with_header("Client-ID", CLIENT_ID)?
+            .with_header("User-Agent", USER_AGENT)?
+            .with_header("Referer", PLAYER)?
+            .with_header("Origin", PLAYER)?
+            .with_json_body(body)
+    } else { return .None }
+    let .Ok(response) = try http.Client.execute(timed(move request)) else {
+        vision.log.warn("stream_utils", "Could not ask Twitch for a playback token")
+        return .None
+    }
+    let status = response.status
+    if status != 200 && status != 400 && status != 401 && status != 403 {
+        vision.log.warn("stream_utils", "Twitch answered the token request with ${response.status}")
+        return .None
+    }
+    let .Ok(data) = try std.json.Value.parse(std.text.from_utf8_lossy(response.body)) else { return .None }
+    let token = vision.pyjson.get(vision.pyjson.get(data, "data"), "streamPlaybackAccessToken")
+    let .Some(signature) = vision.pyjson.get(token, "signature").as_str() else { return .None }
+    let .Some(value) = vision.pyjson.get(token, "value").as_str() else { return .None }
+    .Some((signature.clone(), value.clone()))
+}
+
+fn fetch_text(url: str) -> Option<str> needs { http.Client } {
+    let .Ok(request) = try http.ClientRequest.get(url).with_header("User-Agent", USER_AGENT) else { return .None }
+    let .Ok(response) = try http.Client.execute(timed(move request)) else { return .None }
+    if response.status >= 400 { return .None }
+    .Some(std.text.from_utf8_lossy(response.body))
+}
+
+/// The value of `name` in an attribute list, without its quotes.
+fn attribute(list: str, name: str) -> str {
+    let bytes = std.bytes.of_str(list)
+    let start: u64 = 0
+    let quoted = false
+    for at in 0..bytes.len() + 1 {
+        if at < bytes.len() && bytes[at] == '"' { quoted = !quoted }
+        if at < bytes.len() && (bytes[at] != ',' || quoted) { continue }
+        let pair = list[start..at].clone()
+        start = at + 1
+        if !pair.starts_with("$name=") { continue }
+        let value = pair[name.len() + 1..pair.len()].clone()
+        if value.len() >= 2 && value.starts_with("\"") && value.ends_with("\"") {
+            return value[1..value.len() - 1].clone()
+        }
+        return value
+    }
+    ""
+}
+
+/// `uri` as an address, from the playlist at `base`.
+fn resolve(base: str, uri: str) -> str {
+    if uri.starts_with("http://") || uri.starts_with("https://") { return uri.clone() }
+    let path = base.split("?")[0].clone()
+    let parts = path.split("/")
+    if uri.starts_with("/") { return "${parts[0]}//${parts[2]}$uri" }
+    "${path[0..path.len() - parts[parts.len() - 1].len()]}$uri"
+}
+
+fn lower(text: str) -> str {
+    let out: Vec<u8> = []
+    for byte in std.bytes.of_str(text) {
+        out.push(if byte >= 'A' && byte <= 'Z' { byte + 32 } else { byte })
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+fn rendition_name(info: str) -> str {
+    let resolution = attribute(info, "RESOLUTION").split("x")
+    let height = if resolution.len() == 2 { (try std.num.parse_u64(resolution[1])).ok() ?? 0 } else { 0 }
+    let rate: Option<f64> = try std.num.parse_f64(attribute(info, "FRAME-RATE"))
+    let id = lower(attribute(info, "STABLE-VARIANT-ID"))
+    let whole_rate = if rate is .Some(value) { std.f64.ceil(value).to_u64() } else { 0 }
+    if height > 0 && lower(attribute(info, "IVS-GROUPS")) == "portrait" {
+        return if rate is .Some(_) { "${height}p${whole_rate}_portrait" } else { "${height}p_portrait" }
+    }
+    if id.starts_with("audio") { return "audio_only" }
+    if id.len() > 0 { return id }
+    if height == 0 {
+        let bandwidth = (try std.num.parse_u64(attribute(info, "BANDWIDTH"))).ok() ?? 0
+        return if bandwidth >= 1000 { "${bandwidth / 1000}k" } else { "" }
+    }
+    if rate is .Some(value) && value > 30.0 { "${height}p$whole_rate" } else { "${height}p" }
+}
+
+/// The renditions of a master playlist. A name that is taken gets `_alt`, up to twice.
+pub fn renditions(base: str, playlist: str) -> Vec<Rendition> {
+    let found: Vec<Rendition> = []
+    let info: Option<str> = .None
+    for raw in playlist.split("\n") {
+        let line = raw.trim()
+        if line.starts_with("#EXT-X-STREAM-INF:") {
+            info = .Some(line["#EXT-X-STREAM-INF:".len()..line.len()].clone())
+            continue
+        }
+        if line.len() == 0 || line.starts_with("#") { continue }
+        let .Some(attributes) = info.take() else { continue }
+        let name = rendition_name(attributes)
+        if name.len() == 0 { continue }
+        let taken = false
+        for other in found { if other.name == name { taken = true } }
+        if taken {
+            name = "${name}_alt"
+            let others: u64 = 0
+            for other in found { if other.name.starts_with(name) { others += 1 } }
+            if others >= 2 { continue }
+            if others > 0 { name = "$name${others + 1}" }
+        }
+        found.push(Rendition { name, url: resolve(base, line) })
+    }
+    found
+}
+
+/// The digits at `at`, moving past them.
+fn number(text: [u8], mut at: u64) -> Option<f64> {
+    let value: f64 = 0.0
+    let start = at
+    while at < text.len() && text[at] >= '0' && text[at] <= '9' {
+        value = value * 10.0 + (text[at] - '0').to_f64()
+        at += 1
+    }
+    if at == start { .None } else { .Some(value) }
+}
+
+/// `stream_weight`: how good the rendition of that name is. Zero is for names that say nothing,
+/// which are never "best".
+pub fn weight(name: str) -> f64 {
+    let portrait = name.ends_with("_portrait")
+    let plain = if portrait { name[0..name.len() - "_portrait".len()].clone() } else { name.clone() }
+    let text = std.bytes.of_str(plain)
+    let at: u64 = 0
+    let .Some(first) = number(text, mut at) else { return 0.0 }
+    let kind: u8 = 0
+    if at < text.len() && (text[at] == 'k' || text[at] == 'p') {
+        kind = text[at]
+        at += 1
+    }
+    let rate = number(text, mut at) ?? 0.0
+    let plus = at < text.len() && text[at] == '+'
+    if plus { at += 1 }
+    let bitrate: f64 = 0.0
+    if at < text.len() && (text[at] == 'a' || text[at] == '_') {
+        let after = at + 1
+        if number(text, mut after) is .Some(value) && after < text.len() && text[after] == 'k' {
+            bitrate = value
+            at = after + 1
+        }
+    }
+    let penalty: f64 = 0.0
+    if plain[at..plain.len()].starts_with("_alt") {
+        at += 4
+        let which = number(text, mut at) ?? 1.0
+        penalty = 0.01 * which
+    }
+    if at != text.len() { return 0.0 }
+    let base = if kind == 'k' {
+        first / 2.8
+    } else if kind == 'p' {
+        first + rate + (if plus { 1.0 } else { 0.0 }) + bitrate / 2.8
+    } else {
+        return 0.0
+    }
+    base - penalty
+}
+
+/// The renditions to try, best first: the wanted one and then those that can be "best".
+pub fn preferred(move found: Vec<Rendition>) -> Vec<Rendition> {
+    let alone = found.len() == 1
+    let ranked: Vec<(f64, u64)> = []
+    for i in 0..found.len() {
+        let score = if found[i].name.starts_with("audio") { 0.0 } else { weight(found[i].name) }
+        let portrait = found[i].name.ends_with("_portrait")
+        let score = if score == 0.0 && alone { 1.0 } else { score }
+        if score == 0.0 { continue }
+        // Upright pictures are the last resort.
+        ranked.push((if portrait { score } else { 1_000_000.0 + score }, i))
+    }
+    // Of equals, the later one is preferred.
+    ranked.sort_by { a, b => b.0.to_bits().cmp(a.0.to_bits()).then(b.1.cmp(a.1)) }
+    let order: Vec<Rendition> = []
+    for i in 0..found.len() {
+        if found[i].name == WANTED { order.push(Rendition { name: found[i].name.clone(), url: found[i].url.clone() }) }
+    }
+    for entry in ranked {
+        if found[entry.1].name != WANTED {
+            order.push(Rendition { name: found[entry.1].name.clone(), url: found[entry.1].url.clone() })
+        }
+    }
+    order
+}
+
+/// The address of the channel's picture, or `None` if it is not live.
+fn stream_url(source: Source, username: str) -> Option<str>
+    needs { http.Client, std.sys.Clock, std.sys.Random, std.sys.Stdio }
+{
+    for byte in std.bytes.of_str(username) {
+        if byte == '/' || byte == '?' || byte == '#' { return .None }
+    }
+    let channel = lower(username)
+    vision.log.info("stream_utils", "Getting stream URL for: https://www.twitch.tv/$username")
+    let .Some((signature, token)) = access_token(source, channel) else { return .None }
+    let random = std.sys.Random.bytes(4) ?? [0, 0, 0, 0]
+    let p = std.bytes.load_u32_le(random, 0).to_u64() % 999_999
+    let master = "${source.usher_url}/api/v2/channel/hls/${vision.clips.quote(channel)}.m3u8?platform=web&p=$p&allow_source=true&allow_audio_only=true&playlist_include_framerate=true&multigroup_video=true&supported_codecs=h264&sig=${vision.clips.quote(signature)}&token=${vision.clips.quote(token)}&fast_bread=true"
+    let .Some(playlist) = fetch_text(master) else {
+        vision.log.warn("stream_utils", "No streams available for $username")
+        return .None
+    }
+    // Twitch can list a channel that has just gone offline, so ask for the picture itself.
+    for rendition in preferred(renditions(master, playlist)) {
+        if fetch_text(rendition.url) is .Some(_) { return .Some(rendition.url.clone()) }
+    }
+    vision.log.warn("stream_utils", "No streams available for $username")
+    .None
+}
+
+fn pause(ms: i64) needs { std.tasks.Tasks } {
+    // Cancelled only while shutting down, where not waiting is right.
+    let _ = try std.tasks.sleep(std.time.millis(ms))
+}
+
+/// Up to `count` pictures of the channel, two seconds apart, past adverts and loading screens.
+pub fn capture(source: Source, username: str, count: u64) -> Vec<str>
+    needs {
+        http.Client, vision.media.Media, vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Random,
+        std.sys.Stdio, std.tasks.Tasks, common.report.Reporter,
+    }
+{
+    let session = std.sys.Clock.wall().ns / 1_000_000_000
+    let frames = "${source.temp}/frames"
+    if (try std.sys.Fs.make_dir_all(frames)) is .Err(_) {
+        vision.log.error("stream_utils", "Error capturing frames", "could not create $frames")
+        return []
+    }
+    let .Some(url) = stream_url(source, username) else {
+        vision.log.error("stream_utils", "Could not get stream URL", username)
+        return []
+    }
+    let .Some(video) = vision.media.Video.open(url) else {
+        vision.log.error("stream_utils", "Failed to open stream", username)
+        return []
+    }
+    vision.log.info("stream_utils", "Skipping $SKIPPED_FRAMES initial frames to avoid ads")
+    for _ in 0..SKIPPED_FRAMES {
+        let _ = video.read()
+        pause(200)
+    }
+
+    let paths: Vec<str> = []
+    let retries = RETRIES
+    for i in 0..count {
+        while retries > 0 && paths.len() == i {
+            let read = false
+            for _ in 0..READS {
+                let .Some(frame) = video.read() else {
+                    pause(200)
+                    continue
+                }
+                read = true
+                if vision.recognition.is_preparing_screen(frame) {
+                    vision.log.warn("stream_utils", "Frame ${i + 1} appears to be a 'preparing' screen, retrying...")
+                    retries -= 1
+                    pause(500)
+                } else {
+                    let path = "$frames/${username}_${session}_frame_$i.jpg"
+                    if vision.media.write_jpeg(path, frame) {
+                        vision.log.info("stream_utils", "Frame ${i + 1}/$count captured and saved to $path")
+                        paths.push(path)
+                        retries = RETRIES
+                    } else {
+                        retries -= 1
+                    }
+                }
+                break
+            }
+            // A stream that ended gives no frames, and must not hold the worker for good.
+            if !read { retries -= 1 }
+        }
+        if paths.len() == i { vision.log.error("stream_utils", "Failed to capture a valid frame after all retries", "") }
+        if i + 1 < count && paths.len() == i + 1 {
+            for _ in 0..FRAMES_BETWEEN {
+                let _ = video.read()
+                pause(200)
+            }
+        }
+    }
+    video.close()
+    if paths.len() == 0 { vision.log.error("stream_utils", "Failed to capture any frames", "") }
+    paths
+}
