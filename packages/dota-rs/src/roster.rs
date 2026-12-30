@@ -124,13 +124,18 @@ impl Roster {
         }
     }
 
+    /// The place in the roster of a player in a game event, or the event's own ID.
+    pub fn event_index(&self, player_id: usize) -> usize {
+        self.players.iter().position(|player| player.slot == Some(player_id)).unwrap_or(player_id)
+    }
+
     /// The hero, or slot color, to name in chat for a player in a game event. Dota shuffles
     /// these IDs in high-MMR games, so there only a player found by slot is named.
     pub fn event_hero(&self, player_id: usize, high_mmr: bool) -> Option<&'static str> {
-        let found = self.players.iter().position(|player| player.slot == Some(player_id));
-        let index = found.unwrap_or(player_id);
+        let found = self.players.iter().any(|player| player.slot == Some(player_id));
+        let index = self.event_index(player_id);
         let hero_id = self.players.get(index).and_then(|player| player.hero_id);
-        if high_mmr && (found.is_none() || hero_id.is_none()) {
+        if high_mmr && (!found || hero_id.is_none()) {
             return None;
         }
         name_or_color(hero_id.unwrap_or_default(), Some(index))

@@ -10,6 +10,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 fixed_decimal = "0.7"
 icu_locale_core = "2"
 icu_plurals = "2"
+jiff = { version = "0.2", default-features = false, features = ["std"] }
 redis = { version = "1", default-features = false, features = ["tokio-comp"] }
 # Inventory lookups depend on the order Dota sends the slots in.
 serde_json = { version = "1", features = ["preserve_order"] }
