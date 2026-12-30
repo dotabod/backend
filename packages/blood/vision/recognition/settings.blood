@@ -1,0 +1,119 @@
+/// The knobs of recognition, named like the environment variables of the Python service.
+namespace vision.recognition
+
+/// A row of name or rank boxes on the All Pick top bar, in pixels of a 1920x1080 frame.
+@derive(Copy)
+pub struct Band {
+    pub y_start: i64,
+    pub y_end: i64,
+}
+
+pub struct Settings {
+    /// `HERO_CONFIDENCE_THRESHOLD`: a weaker portrait match is read again from other frames.
+    pub hero_threshold: f64,
+    /// `IN_GAME_CONFIDENCE_THRESHOLD`: the same for the small icons of the live bar.
+    pub in_game_threshold: f64,
+    /// `MIN_VALID_SLOTS`: fewer strong slots than this is not a Dota match.
+    pub min_valid_slots: u64,
+    /// `MIN_PICK_SCREEN_SLOTS`: how many names make an All Pick screen a roster.
+    pub min_pick_screen_slots: u64,
+    /// `DRAFT_BASE_WIDTH` and `DRAFT_BASE_HEIGHT`: the frame size that the boxes are given for.
+    pub base_width: i64,
+    pub base_height: i64,
+    /// `DRAFT_Y_START`, `DRAFT_Y_END`, `DRAFT_X_START_1`, `DRAFT_GAP`, `DRAFT_NUM_NAMES` and
+    /// `DRAFT_NAME_WIDTH`: the names on the player cards of a draft.
+    pub card_names: Band,
+    pub card_x_start: i64,
+    pub card_gap: i64,
+    pub card_count: u64,
+    pub card_width: i64,
+    /// `TOPBAR_Y_START` and `TOPBAR_Y_END`.
+    pub top_names: Band,
+    /// `TOPBAR_RANK_Y_START` and `TOPBAR_RANK_Y_END`.
+    pub top_ranks: Band,
+    /// `TOPBAR_X_LEFT`, `TOPBAR_X_RIGHT`, `TOPBAR_PITCH` and `TOPBAR_NAME_WIDTH`.
+    pub top_x_left: i64,
+    pub top_x_right: i64,
+    pub top_pitch: i64,
+    pub top_width: i64,
+    /// `TOPBAR_RANK_X_INSET_LEFT` and `TOPBAR_RANK_X_INSET_RIGHT`.
+    pub rank_inset_left: i64,
+    pub rank_inset_right: i64,
+    /// `TOPBAR_RANK_MIN_CONF`: a less certain OCR read of a rank is dropped.
+    pub rank_min_confidence: f64,
+    /// `TOPBAR_RANK_FONT_SIZE`: the pixel size of the rank text in the game.
+    pub rank_font_size: u64,
+}
+
+pub fn Settings.default() -> Settings {
+    Settings {
+        hero_threshold: 0.75,
+        in_game_threshold: 0.3,
+        min_valid_slots: 8,
+        min_pick_screen_slots: 8,
+        base_width: 1920,
+        base_height: 1080,
+        card_names: Band { y_start: 480, y_end: 515 },
+        card_x_start: 125,
+        card_gap: 10,
+        card_count: 8,
+        card_width: 200,
+        top_names: Band { y_start: 82, y_end: 108 },
+        top_ranks: Band { y_start: 50, y_end: 72 },
+        top_x_left: 196,
+        top_x_right: 1090,
+        top_pitch: 125,
+        top_width: 124,
+        rank_inset_left: 20,
+        rank_inset_right: 24,
+        rank_min_confidence: 10.0,
+        rank_font_size: 13,
+    }
+}
+
+/// An environment variable holds something else than the number it should.
+pub struct BadSetting { pub name: str }
+
+pub fn Settings.from_env() -> Settings needs { std.sys.Env } fails { BadSetting } {
+    let s = Settings.default()
+    s.hero_threshold = decimal("HERO_CONFIDENCE_THRESHOLD", s.hero_threshold)?
+    s.in_game_threshold = decimal("IN_GAME_CONFIDENCE_THRESHOLD", s.in_game_threshold)?
+    s.min_valid_slots = count("MIN_VALID_SLOTS", s.min_valid_slots)?
+    s.min_pick_screen_slots = count("MIN_PICK_SCREEN_SLOTS", s.min_pick_screen_slots)?
+    s.base_width = number("DRAFT_BASE_WIDTH", s.base_width)?
+    s.base_height = number("DRAFT_BASE_HEIGHT", s.base_height)?
+    s.card_names.y_start = number("DRAFT_Y_START", s.card_names.y_start)?
+    s.card_names.y_end = number("DRAFT_Y_END", s.card_names.y_end)?
+    s.card_x_start = number("DRAFT_X_START_1", s.card_x_start)?
+    s.card_gap = number("DRAFT_GAP", s.card_gap)?
+    s.card_count = count("DRAFT_NUM_NAMES", s.card_count)?
+    s.card_width = number("DRAFT_NAME_WIDTH", s.card_width)?
+    s.top_names.y_start = number("TOPBAR_Y_START", s.top_names.y_start)?
+    s.top_names.y_end = number("TOPBAR_Y_END", s.top_names.y_end)?
+    s.top_ranks.y_start = number("TOPBAR_RANK_Y_START", s.top_ranks.y_start)?
+    s.top_ranks.y_end = number("TOPBAR_RANK_Y_END", s.top_ranks.y_end)?
+    s.top_x_left = number("TOPBAR_X_LEFT", s.top_x_left)?
+    s.top_x_right = number("TOPBAR_X_RIGHT", s.top_x_right)?
+    s.top_pitch = number("TOPBAR_PITCH", s.top_pitch)?
+    s.top_width = number("TOPBAR_NAME_WIDTH", s.top_width)?
+    s.rank_inset_left = number("TOPBAR_RANK_X_INSET_LEFT", s.rank_inset_left)?
+    s.rank_inset_right = number("TOPBAR_RANK_X_INSET_RIGHT", s.rank_inset_right)?
+    s.rank_min_confidence = decimal("TOPBAR_RANK_MIN_CONF", s.rank_min_confidence)?
+    s.rank_font_size = count("TOPBAR_RANK_FONT_SIZE", s.rank_font_size)?
+    s
+}
+
+priv fn number(name: str, fallback: i64) -> i64 needs { std.sys.Env } fails { BadSetting } {
+    let .Some(text) = std.sys.Env.var(name) else { return fallback }
+    std.num.parse_i64(text.trim()) catch { _ => fail BadSetting { name: name.clone() } }
+}
+
+priv fn count(name: str, fallback: u64) -> u64 needs { std.sys.Env } fails { BadSetting } {
+    let .Some(text) = std.sys.Env.var(name) else { return fallback }
+    std.num.parse_u64(text.trim()) catch { _ => fail BadSetting { name: name.clone() } }
+}
+
+priv fn decimal(name: str, fallback: f64) -> f64 needs { std.sys.Env } fails { BadSetting } {
+    let .Some(text) = std.sys.Env.var(name) else { return fallback }
+    std.num.parse_f64(text.trim()) catch { _ => fail BadSetting { name: name.clone() } }
+}

@@ -1,0 +1,17 @@
+/// Pictures in memory, and the image operations of OpenCV that recognition needs.
+namespace vision.recognition
+
+/// A picture of 8-bit pixels in blue, green, red order, row after row without gaps. It is what a
+/// decoder hands to recognition.
+pub struct Image {
+    pub width: u64,
+    pub height: u64,
+    /// `width * height * 3` bytes.
+    pub data: Vec<u8>,
+}
+
+pub fn Image.new(width: u64, height: u64, move data: Vec<u8>) -> Image
+    requires data.len() == width * height * 3
+{
+    Image { width, height, data }
+}

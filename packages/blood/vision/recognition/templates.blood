@@ -1,0 +1,36 @@
+/// The hero portraits that frames are compared with, made ready once.
+namespace vision.recognition
+
+pub struct Templates {
+    priv heroes: Vec<HeroName>,
+}
+
+priv struct HeroName {
+    id: u64,
+    name: str,
+    localized_name: str,
+}
+
+pub fn Templates.new() -> Templates { Templates { heroes: [] } }
+
+/// Heroes are added in the order of the hero list. Ties between scores are decided by it.
+/// Portraits are added to the hero that was added last.
+pub fn Templates.add_hero(mut templates: Templates, id: u64, name: str, localized_name: str) {
+    templates.heroes.push(HeroName { id, name: name.clone(), localized_name: localized_name.clone() })
+}
+
+/// A portrait variant of the hero list ("base" or an alternate), decoded from its file like
+/// `cv2.imread` with `IMREAD_COLOR`. Only what matching needs is kept.
+pub fn Templates.add_variant(mut templates: Templates, variant: str, portrait: Image)
+    requires templates.hero_count() > 0
+{
+}
+
+/// A portrait file of the hero for the live bar. Python takes every `<id>_*.png` of the asset
+/// folder, sorted by file name.
+pub fn Templates.add_portrait(mut templates: Templates, portrait: Image)
+    requires templates.hero_count() > 0
+{
+}
+
+pub fn Templates.hero_count(templates: Templates) -> u64 { templates.heroes.len() }

@@ -1,0 +1,90 @@
+/// Reads one decoded frame at a time. Nothing here opens a file, a socket or the database, apart
+/// from the font and the Tesseract models.
+///
+/// Port of the parts of `dota_hero_detection.py` that work on a frame. `process_media` stays with
+/// the service, which decodes the frames and calls these functions in the order Python does.
+namespace vision.recognition
+
+pub struct Recognizer {
+    pub settings: Settings,
+    priv templates: Templates,
+}
+
+/// The font could not be read.
+@derive(Show)
+pub struct BadFont { pub path: str }
+
+/// `font_path` is `radiance-regular.otf`, the font of the rank badges.
+pub fn Recognizer.new(font_path: str, settings: Settings, move templates: Templates) -> Recognizer
+    needs { Native }
+    fails { BadFont }
+{
+    Recognizer { settings, templates }
+}
+
+/// The team colour bars of a frame (`detect_hero_color_bars`). Missing if the frame is too small
+/// for the top bar, which scores 0.
+pub fn color_bars(frame: Image) -> Option<ColorBars> {
+    .None
+}
+
+/// The share of the ten bars that have the colour of their slot, 0 to 1.
+pub fn ColorBars.score(bars: ColorBars) -> f64 {
+    0.0
+}
+
+/// A slot that a rescan may improve, and the score to beat.
+@derive(Copy)
+pub struct WeakSlot {
+    pub team: Team,
+    pub position: u64,
+    pub score: f64,
+}
+
+/// The ten portraits with their names and ranks (`process_frame_for_heroes`), Radiant first.
+/// Empty if the frame is too small. `debug` is the `debug=1` of a request, which reads ranks in
+/// another order. With `improve_over` only slots that beat their score are returned.
+pub fn Recognizer.heroes(r: Recognizer, frame: Image, improve_over: [WeakSlot], debug: bool) -> Vec<Hero>
+    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+{
+    []
+}
+
+/// Takes better reads of the weak slots from one more frame of the clip
+/// (`redetect_low_confidence_slots`). `true` when no slot is weak any more, so that the service can
+/// stop before it decodes the next frame.
+pub fn Recognizer.rescan(r: Recognizer, mut heroes: Vec<Hero>, frame: Image, debug: bool) -> bool
+    needs { Native, std.tasks.Tasks, std.sys.Clock, std.sys.Stdio }
+{
+    true
+}
+
+/// The names of the first player of each team (`extract_team_captains_from_frame`). Missing if the
+/// frame is too small, which replies `{}`.
+pub fn Recognizer.captains(r: Recognizer, frame: Image) -> Option<Captains>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    .None
+}
+
+/// Names and ranks of an All Pick screen, where no hero is picked yet (`_read_pick_screen_roster`).
+/// Missing if the frame is not such a screen.
+pub fn Recognizer.pick_screen(r: Recognizer, frame: Image) -> Option<Vec<Hero>>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    .None
+}
+
+/// The heroes of the live top bar (`process_frame_for_in_game_heroes`), Radiant first.
+pub fn Recognizer.in_game_heroes(r: Recognizer, frame: Image) -> Vec<Hero>
+    needs { std.tasks.Tasks }
+{
+    []
+}
+
+/// A draft screen (`isFrameDraft` and `processDraft`). Missing if the frame is not one.
+pub fn Recognizer.draft(r: Recognizer, frame: Image) -> Option<Draft>
+    needs { Native, std.sys.Clock, std.sys.Stdio }
+{
+    .None
+}

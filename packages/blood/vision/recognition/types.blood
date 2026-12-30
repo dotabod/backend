@@ -1,0 +1,172 @@
+/// What recognition returns, and the JSON that the Python service makes of it.
+namespace vision.recognition
+
+@derive(Copy, Eq)
+pub enum Team { Radiant, Dire }
+
+pub fn Team.label(team: Team) -> str {
+    match team {
+        .Radiant => "Radiant",
+        .Dire => "Dire",
+    }
+}
+
+/// One of the ten slots of the top bar.
+pub struct Hero {
+    pub team: Team,
+    /// 0 to 4, left to right.
+    pub position: u64,
+    /// 0 on an All Pick screen, where no hero is picked yet.
+    pub hero_id: u64,
+    /// Missing on an All Pick screen.
+    pub hero_name: Option<str>,
+    pub hero_localized_name: Option<str>,
+    /// The portrait that matched: "base" or an alternate. Empty for the live bar, and missing on
+    /// an All Pick screen.
+    pub variant: Option<str>,
+    pub match_score: f64,
+    pub player_name: Option<str>,
+    /// Height and width of the part of the picture that the rank was read from.
+    pub rank_banner_shape: Option<(u64, u64)>,
+    pub rank: Option<u64>,
+    pub rank_text: Option<str>,
+    pub low_confidence: bool,
+    /// The name and rank come from an All Pick screen.
+    pub pick_screen: bool,
+}
+
+/// The entry of `heroes` in a reply.
+pub fn Hero.json(hero: Hero) -> std.json.Value {
+    let out = std.json.object()
+    if hero.pick_screen {
+        out.push("team", common.json.string(hero.team.label()))
+        out.push("position", common.json.number(hero.position))
+        out.push("hero_id", common.json.number(hero.hero_id))
+        out.push("hero_name", .Null)
+        out.push("hero_localized_name", .Null)
+        out.push("match_score", std.json.Value.from_f64(hero.match_score))
+        out.push("detection_source", common.json.string("pick_screen"))
+    } else {
+        out.push("hero_id", common.json.number(hero.hero_id))
+        out.push("hero_name", optional_text(hero.hero_name))
+        out.push("hero_localized_name", optional_text(hero.hero_localized_name))
+        out.push("variant", optional_text(hero.variant))
+        out.push("match_score", std.json.Value.from_f64(hero.match_score))
+        out.push("team", common.json.string(hero.team.label()))
+        out.push("position", common.json.number(hero.position))
+    }
+    if hero.player_name is .Some(name) { out.push("player_name", common.json.string(name)) }
+    if hero.rank_banner_shape is .Some((height, width)) {
+        out.push("rank_banner_shape", common.json.list([common.json.number(height), common.json.number(width)]))
+    }
+    if hero.rank is .Some(rank) { out.push("rank", common.json.number(rank)) }
+    if hero.rank_text is .Some(text) { out.push("rank_text", common.json.string(text)) }
+    if hero.low_confidence { out.push("low_confidence", common.json.boolean(true)) }
+    out.finish()
+}
+
+/// The `players` view of a reply. Positions count from 1 there.
+pub fn players_json(heroes: [Hero]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for at in 0..heroes.len() {
+        let hero = heroes[at]
+        let player = std.json.object()
+        player.push("position", common.json.number(hero.position + 1))
+        player.push("team", common.json.string(hero.team.label()))
+        player.push("hero", optional_text(hero.hero_localized_name))
+        player.push("hero_id", common.json.number(hero.hero_id))
+        if hero.rank is .Some(rank) { player.push("rank", common.json.number(rank)) }
+        if hero.player_name is .Some(name) { player.push("player_name", common.json.string(name)) }
+        if hero.low_confidence { player.push("low_confidence", common.json.boolean(true)) }
+        out.push(player.finish())
+    }
+    common.json.list(out)
+}
+
+priv fn optional_text(value: Option<str>) -> std.json.Value {
+    if value is .Some(text) { common.json.string(text) } else { .Null }
+}
+
+/// The names of the first player of each team.
+pub struct Captains {
+    pub radiant: Option<str>,
+    pub dire: Option<str>,
+}
+
+pub fn Captains.json(captains: Captains) -> std.json.Value {
+    common.json.object([("Radiant", optional_text(captains.radiant)), ("Dire", optional_text(captains.dire))])
+}
+
+/// Which row of names a draft screen was read from.
+@derive(Copy, Eq)
+pub enum Layout {
+    /// The ten names under the portraits of the All Pick screen, in slot order.
+    TopBar,
+    /// The player cards of a team draft, in no particular order.
+    Cards,
+}
+
+pub struct DraftNames {
+    pub layout: Layout,
+    /// One entry for each box of the row, missing where nothing like a name was read.
+    pub lane_names: Vec<Option<str>>,
+    /// Always ten entries.
+    pub player_order: Vec<Option<str>>,
+}
+
+pub struct Draft {
+    pub captains: Captains,
+    /// Missing if the frame is too small for the top bar.
+    pub names: Option<DraftNames>,
+}
+
+/// `is_draft`, `captains` and the draft fields of a reply to `/detect_draft`.
+pub fn Draft.json(draft: Draft) -> std.json.Value {
+    let out = std.json.object()
+    out.push("is_draft", common.json.boolean(true))
+    out.push("captains", draft.captains.json())
+    if draft.names is .Some(names) {
+        out.push("draft_lane_names", optional_texts(names.lane_names))
+        out.push("draft_name_layout", common.json.string(if names.layout == .TopBar { "top_bar" } else { "cards" }))
+        out.push("draft_player_order", optional_texts(names.player_order))
+    }
+    out.finish()
+}
+
+priv fn optional_texts(values: [Option<str>]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for at in 0..values.len() { out.push(optional_text(values[at])) }
+    common.json.list(out)
+}
+
+/// How well the team colour bars above the ten portraits match.
+pub struct ColorBars {
+    /// The mean colour of each bar as red, green and blue. Radiant first, then Dire.
+    pub colors: Vec<(u64, u64, u64)>,
+    /// The closeness of each bar to the colour of its slot, from 0 to 1.
+    pub similarities: Vec<f64>,
+}
+
+/// The `detected_colors` of a reply with `debug=1`.
+pub fn ColorBars.json(bars: ColorBars) -> std.json.Value {
+    let radiant = std.json.object()
+    let dire = std.json.object()
+    for slot in 0..bars.colors.len() {
+        let (red, green, blue) = bars.colors[slot]
+        let color = common.json.list([common.json.number(red), common.json.number(green), common.json.number(blue)])
+        if slot < 5 { radiant.push("$slot", color) } else { dire.push("${slot - 5}", color) }
+    }
+    let similarities = std.json.object()
+    let total: f64 = 0.0
+    for at in 0..bars.similarities.len() {
+        similarities.push("$at", std.json.Value.from_f64(bars.similarities[at]))
+        total += bars.similarities[at]
+    }
+    let average = if bars.similarities.is_empty() { 0.0 } else { total / bars.similarities.len().to_f64() }
+    common.json.object([
+        ("Radiant", radiant.finish()),
+        ("Dire", dire.finish()),
+        ("color_similarities", similarities.finish()),
+        ("average_similarity", std.json.Value.from_f64(average)),
+    ])
+}

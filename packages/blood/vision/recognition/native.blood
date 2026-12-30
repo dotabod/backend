@@ -1,0 +1,7 @@
+/// The C functions of recognition, over FreeType and Tesseract. A service provides this in `main`,
+/// and a test in itself: `provide { vision.recognition.Native } { ... }`.
+namespace vision.recognition
+
+pub shareable extern service Native {
+    fn version() -> u32 = "vr_version"
+}

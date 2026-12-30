@@ -1,0 +1,15 @@
+/// Reads Dota rosters from Twitch clips: heroes, player names, ranks and captains.
+Package {
+    name: "vision"
+    deps: [
+        Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+    ffi: Ffi {
+        symbols: ["vr_*"]
+        common: Link {
+            c_sources: ["recognition/native.c"]
+            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra", "-I/usr/include/freetype2"]
+            libs: ["freetype", "tesseract", "lept"]
+        }
+    }
+}
