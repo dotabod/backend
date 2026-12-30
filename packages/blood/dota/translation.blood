@@ -88,9 +88,15 @@ pub fn Translator.prepare(translator: Translator, streamer: Streamer, text: str,
 pub fn Translator.translate(translator: Translator, messages: [ChatMessage], hero_names: [str], target: Target, moderator: Moderator) -> Vec<Translation>
     needs { common.Work, std.sys.Random }
 {
-    let found = std.tasks.par_map(messages, { message => translator.translate_one(message, hero_names, target.language, moderator) })
     let list: Vec<Translation> = []
-    for one in move found { if move one is .Some(translation) { list.push(translation) } }
+    // With one CPU `par_map` would send each request only after the answer to the one before.
+    scope {
+        let waiting = Vec.new_linear<std.tasks.Task<Option<Translation>, std.tasks.NoError>>()
+        for at in 0..messages.len() { waiting.push_linear(fork { translator.translate_one(messages[at], hero_names, target.language, moderator) }) }
+        Vec.drain_with<std.tasks.Task<Option<Translation>, std.tasks.NoError>>(move waiting) { move task =>
+            if task.join_ok() is .Some(translation) { list.push(translation) }
+        }
+    }
     list
 }
 
