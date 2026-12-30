@@ -135,7 +135,7 @@ priv fn save_game(app: App, match_id: str, game: std.json.Value) needs { steam.W
         ("$$set", common.json.object([("teams", game.get("teams") ?? .Null)])),
         ("$$setOnInsert", common.json.object([("createdAt", common.bson.date(common.time.now_ms())), ("match", game.get("match") ?? .Null)])),
     ])
-    app.mongo.update("delayedGames", [common.mongo.Update { filter: by_match_id(match_id), change, upsert: true }])?
+    app.saving.with { mut _held => app.mongo.update("delayedGames", [common.mongo.Update { filter: by_match_id(match_id), change, upsert: true }])? }
 }
 
 priv fn failed(error: str) -> Fetched needs { steam.Work } {

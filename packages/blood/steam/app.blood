@@ -40,9 +40,11 @@ pub struct App {
     pub pool: common.work.Pool<Job>,
     pub outbox: std.sync.Channel<Outgoing>,
     pub waker: common.web.Waker,
-    pub cards: std.sync.Mutex<Recent<std.json.Value>>,
+    pub cards: std.sync.Mutex<Cards>,
     pub summaries: std.sync.Mutex<Summaries>,
     pub matches: std.sync.Mutex<Matches>,
+    /// Held while a match is saved. Two at once would both insert it.
+    pub saving: std.sync.Mutex<()>,
 }
 
 pub fn App.new(settings: Settings) -> App needs { std.sys.Clock } {
@@ -53,22 +55,24 @@ pub fn App.new(settings: Settings) -> App needs { std.sys.Clock } {
         pool: common.work.Pool.new<Job>(256),
         outbox: std.sync.Channel.unbounded<Outgoing>(),
         waker: common.web.Waker.new(),
-        cards: std.sync.Mutex.new<Recent<std.json.Value>>(Recent.new<std.json.Value>()),
+        cards: std.sync.Mutex.new<Cards>(Cards.new()),
         summaries: std.sync.Mutex.new<Summaries>(Summaries.new(std.sys.Clock.now())),
         matches: std.sync.Mutex.new<Matches>(Matches {}),
+        saving: std.sync.Mutex.new<()>(()),
     }
 }
 
 pub fn App.release(move app: App) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
-    let App { steam, mongo, pool, outbox, waker, cards, summaries, matches, .. } = move app
+    let App { steam, mongo, pool, outbox, waker, cards, summaries, matches, saving, .. } = move app
     steam.release()
     mongo.release()
     pool.release()
     outbox.release()
     waker.release()
-    let _ = std.sync.Mutex.into_inner(move cards)
+    std.sync.Mutex.into_inner(move cards).drop()
     let _ = std.sync.Mutex.into_inner(move summaries)
     let _ = std.sync.Mutex.into_inner(move matches)
+    std.sync.Mutex.into_inner(move saving)
 }
 
 pub fn App.tell(app: App, move message: Outgoing) {

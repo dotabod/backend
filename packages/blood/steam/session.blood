@@ -222,9 +222,6 @@ pub fn Session.wait_on(mut session: Session, app: App, mut connection: Connectio
     }
 }
 
-/// Someone who waits for the answer to a job. Several can wait for the same one.
-priv linear struct Question { job: u64, body: Vec<u8>, asked: Asked }
-
 priv struct Coordinator {
     ready: bool = false,
     /// The first hello after a launch, and the ones that repeat. Set until it answers.
@@ -232,21 +229,19 @@ priv struct Coordinator {
     next_hello: Option<u64> = .None,
     hellos: u64 = 0,
     last_job: u64 = 0,
-    jobs: Vec<Question>,
+    jobs: Vec<(u64, Asked)>,
     lookups: Vec<Lookup>,
     /// The job that renews the token.
     renewal: Option<u64> = .None,
 }
 
-priv fn Coordinator.new() -> Coordinator { Coordinator { jobs: Vec.new_linear<Question>(), lookups: Vec.new_linear<Lookup>() } }
+priv fn Coordinator.new() -> Coordinator { Coordinator { jobs: Vec.new_linear<(u64, Asked)>(), lookups: Vec.new_linear<Lookup>() } }
 
 priv fn Coordinator.drop(move coordinator: Coordinator) {
     let Coordinator { jobs, lookups, .. } = move coordinator
-    Vec.drain_with<Question>(move jobs) { move question => question.drop() }
+    Vec.drain_with<(u64, Asked)>(move jobs) { move entry => let (_, asked) = move entry; asked.drop() }
     Vec.drain_with<Lookup>(move lookups) { move lookup => lookup.drop() }
 }
-
-priv fn Question.drop(move question: Question) { let Question { asked, .. } = move question; asked.drop() }
 
 /// Runs a connection that is logged on. Only returns by failing.
 priv fn Session.serve(mut session: Session, app: App, mut connection: Connection, mut gc: Coordinator, heartbeat_ns: u64) needs { steam.Work } fails { End } {
@@ -320,12 +315,9 @@ priv fn Session.on_command(mut session: Session, mut connection: Connection, mut
                 // Without a session the answer is dropped, which the caller notices.
                 if !gc.ready { waiting.drop(); return }
                 let _ = gc.settle_jobs(NO_JOB, [], now)
-                let running: Option<u64> = if kind == GC_GET_PROFILE_CARD { gc.job_for(body) } else { .None }
-                if running is .None { gc.last_job += 1 }
-                job = running ?? gc.last_job
-                gc.jobs.push_linear(Question { job, body: if kind == GC_GET_PROFILE_CARD { body.clone() } else { [] }, asked: move waiting })
-                // Players of the same match are asked for by several streamers at once.
-                if running is .Some(_) { return }
+                gc.last_job += 1
+                job = gc.last_job
+                gc.jobs.push_linear((job, move waiting))
             }
             if gc.ready { session.send_to_gc(mut connection, kind, job, body) }
         },
@@ -344,27 +336,21 @@ priv fn Session.on_command(mut session: Session, mut connection: Connection, mut
     }
 }
 
-/// The job that asks for the same card already.
-priv fn Coordinator.job_for(gc: Coordinator, body: [u8]) -> Option<u64> {
-    let questions = gc.jobs.view_linear()
-    for at in 0..questions.len() { if std.bytes.eq(questions[at].body, body) { return .Some(questions[at].job) } }
-    .None
-}
-
-/// Answers the job `done` with `body`, and forgets questions whose askers have given up. Returns whether
+/// Answers the job `done` with `body`, and forgets jobs whose callers have given up. Returns whether
 /// someone waited for `done`.
 priv fn Coordinator.settle_jobs(mut gc: Coordinator, done: u64, body: [u8], now: u64) -> bool {
     let found = false
-    let before = std.mem.replace<Vec<Question>>(mut gc.jobs, Vec.new_linear<Question>())
-    Vec.drain_with<Question>(move before) { move question =>
-        if question.job == done {
+    let before = std.mem.replace<Vec<(u64, Asked)>>(mut gc.jobs, Vec.new_linear<(u64, Asked)>())
+    Vec.drain_with<(u64, Asked)>(move before) { move entry =>
+        let (job, asked) = move entry
+        if job == done {
             found = true
-            let _ = question.asked.sink.try_send(body.to_vec())
-            question.drop()
-        } else if question.asked.until <= now {
-            question.drop()
+            let _ = asked.sink.try_send(body.to_vec())
+            asked.drop()
+        } else if asked.until <= now {
+            asked.drop()
         } else {
-            gc.jobs.push_linear(move question)
+            gc.jobs.push_linear((job, move asked))
         }
     }
     found

@@ -7,34 +7,78 @@ priv const RETRIES: u64 = 10
 priv const RETRY_MS: i64 = 1_000
 priv const FRESH_MS: i64 = 600_000
 
+/// The cards that arrived lately, and the lookups that are running.
+pub struct Cards {
+    priv recent: Recent<std.json.Value>,
+    priv asking: Set<u32> = Set.new(),
+    /// Requests that wait for the lookup of another one.
+    priv waiting: Vec<Follower>,
+}
+
+priv linear struct Follower { account: u32, sink: std.sync.Sink<std.json.Value> }
+
+pub fn Cards.new() -> Cards { Cards { recent: Recent.new<std.json.Value>(), waiting: Vec.new_linear<Follower>() } }
+
+pub fn Cards.drop(move cards: Cards) {
+    let Cards { waiting, .. } = move cards
+    Vec.drain_with<Follower>(move waiting) { move one => let Follower { sink, .. } = move one; sink.release() }
+}
+
+/// Ends a lookup. Whoever waited for it gets the card, or notices that there is none.
+priv fn Cards.settle(mut cards: Cards, account: u32, loaded: Option<std.json.Value>, now: u64) {
+    let _ = cards.asking.remove(account)
+    let _ = cards.recent.remove_expired(now)
+    if loaded is .Some(card) { cards.recent.insert(account, card.clone(), now) }
+    let _ = cards.recent.enforce_capacity()
+    let before = std.mem.replace<Vec<Follower>>(mut cards.waiting, Vec.new_linear<Follower>())
+    Vec.drain_with<Follower>(move before) { move one =>
+        if one.account == account {
+            if loaded is .Some(card) { let _ = one.sink.try_send(card.clone()) }
+            let Follower { sink, .. } = move one
+            sink.release()
+        } else { cards.waiting.push_linear(move one) }
+    }
+}
+
 /// Asks the Game Coordinator, unless it answered for this account lately.
 pub fn card(app: App, account: u32) -> Option<std.json.Value> needs { steam.Work } { load_cards(app, [account])[0].clone() }
 
-/// Asks for several cards at once, in their order. Returns `None` for each that did not come.
+/// Asks for several different cards at once, in their order. Returns `None` for each that did not come.
 priv fn load_cards(app: App, accounts: [u32]) -> Vec<Option<std.json.Value>> needs { steam.Work } {
     let now = std.sys.Clock.now()
     let until = now + CARD_NS
     let found: Map<u32, std.json.Value> = Map.new()
-    app.cards.with { mut recent =>
-        for at in 0..accounts.len() { if recent.get(accounts[at], now) is .Some(known) { found.insert(accounts[at], known) } }
-    }
-    let asked = Vec.new_linear<(u32, std.sync.Channel<Vec<u8>>)>()
-    for at in 0..accounts.len() {
-        if !found.contains(accounts[at]) { asked.push_linear((accounts[at], app.steam.begin(GC_GET_PROFILE_CARD, get_profile_card(accounts[at]), until))) }
-    }
-    Vec.drain_with<(u32, std.sync.Channel<Vec<u8>>)>(move asked) { move entry =>
-        let (account, answers) = move entry
-        if answer_of(move answers, until) is .Some(bytes) {
-            if (try steam.schema.decode(.Card, bytes)) is .Ok(loaded) {
-                let arrived = std.sys.Clock.now()
-                app.cards.with { mut recent =>
-                    let _ = recent.remove_expired(arrived)
-                    recent.insert(account, loaded.clone(), arrived)
-                    let _ = recent.enforce_capacity()
-                }
-                found.insert(account, loaded)
+    let own: Vec<u32> = []
+    let others = Vec.new_linear<(u32, std.sync.Channel<std.json.Value>)>()
+    app.cards.with { mut cards =>
+        for at in 0..accounts.len() {
+            let account = accounts[at]
+            if cards.recent.get(account, now) is .Some(known) {
+                found.insert(account, known)
+            } else if cards.asking.insert(account) {
+                own.push(account)
+            } else {
+                let answers = std.sync.Channel.new<std.json.Value>(1)
+                cards.waiting.push_linear(Follower { account, sink: answers.sink() })
+                others.push_linear((account, move answers))
             }
         }
+    }
+    let asked = Vec.new_linear<(u32, std.sync.Channel<Vec<u8>>)>()
+    for account in own { asked.push_linear((account, app.steam.begin(GC_GET_PROFILE_CARD, get_profile_card(account), until))) }
+    Vec.drain_with<(u32, std.sync.Channel<Vec<u8>>)>(move asked) { move entry =>
+        let (account, answers) = move entry
+        let bytes = answer_of(move answers, until)
+        let loaded: Option<std.json.Value> = if bytes is .Some(data) { (try steam.schema.decode(.Card, data)).ok() } else { .None }
+        let arrived = std.sys.Clock.now()
+        app.cards.with { mut cards => cards.settle(account, loaded, arrived) }
+        if loaded is .Some(card) { found.insert(account, card) }
+    }
+    // Their lookups always end, because nobody waits for others before their own are done.
+    Vec.drain_with<(u32, std.sync.Channel<std.json.Value>)>(move others) { move entry =>
+        let (account, answers) = move entry
+        if (try answers.recv()) is .Ok(card) { found.insert(account, card) }
+        answers.release()
     }
     let out: Vec<Option<std.json.Value>> = []
     for at in 0..accounts.len() { out.push(found.lookup(accounts[at])) }
