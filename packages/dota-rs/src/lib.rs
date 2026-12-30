@@ -3,6 +3,8 @@
 
 pub mod accounts;
 pub mod changes;
+pub mod commands;
+pub mod game_data;
 pub mod game_events;
 pub mod heroes;
 pub mod ingress;
