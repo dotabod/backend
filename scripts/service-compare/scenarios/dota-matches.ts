@@ -272,6 +272,14 @@ const results: Scenario[] = [
       },
     }
   ),
+  playing(
+    'bet title that moderation flags',
+    async (stage, game, send) => {
+      stage.fakes.upstreams.flagged.add('zebracorn')
+      await enter(stage, game, send)
+    },
+    { settings: { betsInfo: { duration: 90, no: 'No', title: 'Zoo zebracorn day', yes: 'Yes' } } }
+  ),
   playing('prediction refused', async (stage, game, send) => {
     const { id } = channelOf(stage.owner)
     const message = 'channel points not enabled'

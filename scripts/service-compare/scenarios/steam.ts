@@ -213,6 +213,33 @@ const withSteam: Scenario[] = [
       await ask(stage, client, 'getUserSteamServer', 11)
     })
   }),
+  {
+    alone: true,
+    name: 'coordinator away',
+    run: async (stage) => {
+      const client = await connectDota(stage)
+      await stage.step(
+        'logged in to Steam only',
+        async () => {
+          await ask(stage, client, 'getCard', 41)
+        },
+        { isTimed: false, wait: 5000 }
+      )
+      await stage.step(
+        'coordinator back',
+        async () => {
+          stage.fakes.steamNetwork.setCoordinator(true)
+          await waitForSteam(stage, client)
+          await ask(stage, client, 'getCard', 41)
+        },
+        { isTimed: false }
+      )
+    },
+    seed: (fakes, owner) => {
+      seedSteam(fakes, owner)
+      fakes.steamNetwork.setCoordinator(false)
+    },
+  },
   connected('lost connection', async (stage, client) => {
     await stage.step(
       'closed by Steam',
