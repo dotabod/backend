@@ -17,6 +17,12 @@ pub struct Settings {
     pub min_valid_slots: u64,
     /// `MIN_PICK_SCREEN_SLOTS`: how many names make an All Pick screen a roster.
     pub min_pick_screen_slots: u64,
+    /// `RESCAN_FRAME_COUNT` and `SAMPLE_FRAME_COUNT`: how many frames of a clip the service
+    /// decodes.
+    pub rescan_frame_count: u64,
+    pub sample_frame_count: u64,
+    /// `COLOR_CORRECTION`: sends frames and portraits through Lab and back, as `load_image` does.
+    pub color_correction: bool,
     /// `DRAFT_BASE_WIDTH` and `DRAFT_BASE_HEIGHT`: the frame size that the boxes are given for.
     pub base_width: i64,
     pub base_height: i64,
@@ -51,6 +57,9 @@ pub fn Settings.default() -> Settings {
         in_game_threshold: 0.3,
         min_valid_slots: 8,
         min_pick_screen_slots: 8,
+        rescan_frame_count: 3,
+        sample_frame_count: 8,
+        color_correction: false,
         base_width: 1920,
         base_height: 1080,
         card_names: Band { y_start: 480, y_end: 515 },
@@ -80,6 +89,12 @@ pub fn Settings.from_env() -> Settings needs { std.sys.Env } fails { BadSetting 
     s.in_game_threshold = decimal("IN_GAME_CONFIDENCE_THRESHOLD", s.in_game_threshold)?
     s.min_valid_slots = count("MIN_VALID_SLOTS", s.min_valid_slots)?
     s.min_pick_screen_slots = count("MIN_PICK_SCREEN_SLOTS", s.min_pick_screen_slots)?
+    s.rescan_frame_count = count("RESCAN_FRAME_COUNT", s.rescan_frame_count)?
+    s.sample_frame_count = count("SAMPLE_FRAME_COUNT", s.sample_frame_count)?
+    if std.sys.Env.var("COLOR_CORRECTION") is .Some(text) {
+        let value = std.text.ascii_lower_str(text)
+        s.color_correction = value == "1" || value == "true" || value == "yes"
+    }
     s.base_width = number("DRAFT_BASE_WIDTH", s.base_width)?
     s.base_height = number("DRAFT_BASE_HEIGHT", s.base_height)?
     s.card_names.y_start = number("DRAFT_Y_START", s.card_names.y_start)?

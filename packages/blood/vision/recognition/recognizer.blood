@@ -15,7 +15,7 @@ pub struct Recognizer {
 pub struct BadFont { pub path: str }
 
 /// `font_path` is `radiance-regular.otf`, the font of the rank badges.
-pub fn Recognizer.new(font_path: str, settings: Settings, move templates: Templates) -> Recognizer
+pub fn Recognizer.new(font_path: str, move settings: Settings, move templates: Templates) -> Recognizer
     needs { Native }
     fails { BadFont }
 {
@@ -24,7 +24,7 @@ pub fn Recognizer.new(font_path: str, settings: Settings, move templates: Templa
 
 /// The team colour bars of a frame (`detect_hero_color_bars`). Missing if the frame is too small
 /// for the top bar, which scores 0.
-pub fn color_bars(frame: Image) -> Option<ColorBars> {
+pub fn Recognizer.color_bars(r: Recognizer, frame: Image) -> Option<ColorBars> {
     .None
 }
 

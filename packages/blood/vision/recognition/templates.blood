@@ -2,6 +2,7 @@
 namespace vision.recognition
 
 pub struct Templates {
+    priv color_correction: bool,
     priv heroes: Vec<HeroName>,
 }
 
@@ -11,7 +12,9 @@ priv struct HeroName {
     localized_name: str,
 }
 
-pub fn Templates.new() -> Templates { Templates { heroes: [] } }
+pub fn Templates.new(settings: Settings) -> Templates {
+    Templates { color_correction: settings.color_correction, heroes: [] }
+}
 
 /// Heroes are added in the order of the hero list. Ties between scores are decided by it.
 /// Portraits are added to the hero that was added last.
