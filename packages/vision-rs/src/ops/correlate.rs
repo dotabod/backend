@@ -2,9 +2,10 @@
 //! hero portraits have: a 128x72 picture moved over another one that has a black border of
 //! 20 pixels. Only the best score is wanted.
 //!
-//! The correlation goes through the frequency domain. Spectra of the portraits are computed
+//! The correlation goes through the frequency domain. The spectrum of a portrait is computed
 //! once per frame and used for all its slots, and the three colour channels are added up
-//! there, so each pair needs a single transform back.
+//! there, so each pair needs a single transform back. Keeping the spectra between frames would
+//! save a fifth of the matching but hold 190 KB for each of some 350 portraits.
 
 use std::sync::Arc;
 

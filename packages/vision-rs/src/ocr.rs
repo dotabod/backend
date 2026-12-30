@@ -1,8 +1,8 @@
 //! Tesseract as `pytesseract` runs it.
 //!
 //! Python starts a process for each list of images. Here one engine per language is opened
-//! when first needed and kept: opening one costs more CPU than most reads, a kept engine
-//! reads what a new one does, and its memory would stay with the process anyway.
+//! when first needed and kept, because opening one costs more CPU than most reads. A kept
+//! engine reads what a new one does, and the three hold about 20 MB while idle.
 //!
 //! An image carries no resolution here, as in the files that Python writes, so Tesseract
 //! assumes 70 dpi and then estimates one from the text.

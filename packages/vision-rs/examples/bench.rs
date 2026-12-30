@@ -103,7 +103,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     measure("strategy panel", || recognizer.heroes(&strategy, false));
     measure("matching, in game", || recognizer.in_game(&in_game));
-    measure("draft", || assert!(recognizer.draft(&draft, false).is_some()));
+    measure("draft", || assert!(recognizer.draft(&draft).is_some()));
     measure("all pick screen", || assert!(recognizer.pick_screen(&all_pick).is_some()));
     measure("preparing check", || recognizer.is_preparing_screen(&in_game));
     memory("after reading");
