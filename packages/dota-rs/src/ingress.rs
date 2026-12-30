@@ -248,7 +248,8 @@ mod tests {
 
     #[tokio::test]
     async fn enforces_the_size_limit() {
-        let body = format!("{:<BODY_LIMIT$}", r#"{"auth":{"token":"live"}}"#);
+        let packet = r#"{"auth":{"token":"live"}}"#;
+        let body = packet.to_owned() + &" ".repeat(BODY_LIMIT - packet.len());
         assert_eq!(send(&gateway(), body.clone()).await.0, 200);
         assert_eq!(send(&gateway(), body + " ").await.0, 413);
     }
