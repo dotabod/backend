@@ -144,7 +144,9 @@ impl<S: Streamers> Watcher<S> {
 
     async fn user_deleted(&self, token: &str) {
         log::info("Removing user", json!({ "old": { "id": token } }));
-        if let Some(twitch_id) = self.twitch_id(token) {
+        let loaded = |streamer: &mut Streamer| (streamer.name.clone(), streamer.twitch_id.clone());
+        if let Some((name, twitch_id)) = self.streamers.edit(token, loaded) {
+            log::info("[WATCHER USER] Deleting user", json!({ "name": name }));
             self.streamers.forget(token).await;
             // They may sign up again.
             self.blocked.unblock(token);
@@ -408,8 +410,15 @@ fn gift_text(i18n: &I18n, locale: &str, gift: &Object) -> String {
             "monthly" => parts.push(count("month")),
             "annual" => parts.push(count("year")),
             "lifetime" => parts.push("(Lifetime)".to_owned()),
+            "" => {
+                let fields = json!({ "giftId": gift.get("id"), "giftQuantity": quantity });
+                log::warn("Gift type missing, cannot determine duration string", fields);
+            }
             _ => {}
         }
+    } else if let Some(quantity) = gift.get("giftQuantity").filter(|value| !value.is_null()) {
+        let fields = json!({ "giftId": gift.get("id"), "giftQuantity": quantity });
+        log::warn("Gift quantity is invalid or not positive", fields);
     }
     let message = text(gift, "giftMessage").trim();
     if !message.is_empty() {

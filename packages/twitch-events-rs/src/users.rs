@@ -172,7 +172,8 @@ impl Events {
         let [mut critical_failed, mut critical_success, mut failed, mut success] = [0_u32; 4];
         // `REQUIRED` starts with the critical ones.
         for event in &missing {
-            let count = if self.subscribe_patiently(&conduit_id, twitch_id, *event).await {
+            let result = self.subscribe_patiently(&conduit_id, twitch_id, *event).await;
+            let count = if result.is_ok() {
                 critical_success += u32::from(event.is_critical());
                 &mut success
             } else {
@@ -180,6 +181,10 @@ impl Events {
                 &mut failed
             };
             *count += 1;
+            // The streamer is about to lose all subscriptions. One created after that would stay.
+            if matches!(result, Err(Error::MissingAuthorization(_))) {
+                break;
+            }
         }
         let message = if is_new {
             "[TWITCHEVENTS] Initial subscription setup"
@@ -201,13 +206,13 @@ impl Events {
         critical_failed == 0
     }
 
-    /// Tries critical subscriptions again after hitting the rate limit.
+    /// Tries critical subscriptions again after hitting the rate limit. An error is already logged.
     async fn subscribe_patiently(
         self: &Arc<Self>,
         conduit_id: &str,
         twitch_id: &str,
         event: Event,
-    ) -> bool {
+    ) -> Result<(), Error> {
         let mut attempt = 1;
         let error = loop {
             match self.subscribe(conduit_id, twitch_id, event, attempt > 1).await {
@@ -222,7 +227,7 @@ impl Events {
                             }),
                         );
                     }
-                    return true;
+                    return Ok(());
                 }
                 Err(Error::RateLimited) if event.is_critical() && attempt < CRITICAL_ATTEMPTS => {
                     self.wait(Duration::from_secs(1) * attempt).await;
@@ -235,14 +240,14 @@ impl Events {
             "error": error.to_string(), "providerAccountId": twitch_id, "type": event.name()
         });
         let critical = "[TWITCHEVENTS] Failed to create critical subscription after retries";
-        match error {
+        match &error {
             _ if !event.is_critical() => {
                 log::warn("[TWITCHEVENTS] Failed to create non-critical subscription", fields);
             }
             Error::MissingAuthorization(_) => log::info(critical, fields),
             _ => log::error(critical, fields),
         }
-        false
+        Err(error)
     }
 
     async fn make_bot_moderator(&self, twitch_id: &str) -> Moderator {

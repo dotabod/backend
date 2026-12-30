@@ -89,12 +89,12 @@ async fn admins(database: &Database) -> Vec<String> {
 
 impl<M: Moderator + Send + 'static> Commands<M> {
     /// Loads the bot's admins, and frees ended cooldowns from time to time.
-    pub async fn start(app: Arc<App>, moderator: M) -> Result<Arc<Self>, reqwest::Error> {
+    pub async fn start(app: Arc<App>, moderator: M) -> Arc<Self> {
         let admins = admins(&app.database).await;
         let commands = Arc::new(Self {
+            last_fm: LastFm::from_env(app.http.clone()),
             app,
             moderator,
-            last_fm: LastFm::from_env()?,
             rooms: Rooms::default(),
             gate: Mutex::new(Gate::new(admins)),
             alt_accounts: Mutex::default(),
@@ -108,7 +108,7 @@ impl<M: Moderator + Send + 'static> Commands<M> {
                 commands.gate().clean(Instant::now());
             }
         });
-        Ok(commands)
+        commands
     }
 
     /// Handles a `msg` event from twitch-chat. Give each message its own task, so that a slow

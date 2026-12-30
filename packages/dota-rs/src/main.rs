@@ -51,7 +51,7 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
     app.blocked.load(&app.database).await;
 
     let moderator = Moderator::from_env(app.http.clone());
-    let commands = Commands::start(Arc::clone(&app), moderator).await?;
+    let commands = Commands::start(Arc::clone(&app), moderator).await;
     inputs::listen(&app, commands, steam, chat, events, matches);
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     log::info(&format!("[GSI] Dota 2 GSI listening on *:{PORT}"), json!({}));

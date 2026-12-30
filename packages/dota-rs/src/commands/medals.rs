@@ -136,7 +136,8 @@ fn sort_like_node<T>(items: &mut Vec<T>, compare: impl Fn(&T, &T) -> Ordering) {
 #[cfg(test)]
 mod tests {
     use super::super::current::Current;
-    use super::super::testing::{english, pro};
+    use super::super::table::{find, Action};
+    use super::super::testing::{all_languages, english, pro, replay};
     use super::*;
     use crate::roster::{Player, Roster, Source};
     use crate::streamer::Streamer;
@@ -175,27 +176,55 @@ mod tests {
         assert!(!note(9000.0, true, &[(1, 14), (0, 5)]));
     }
 
-    #[test]
-    fn groups_and_sorts_medals() {
-        let names: Vec<_> = [(0, UNCALIBRATED), (11, "Herald☆1"), (77, "Divine☆7"), (80, IMMORTAL)]
-            .iter()
-            .map(|(tier, name)| json!({ "name": name, "rank_tier": tier }))
-            .collect();
-        let cards: Vec<_> = [(80, 7), (80, 0), (11, 0), (0, 0), (80, 400), (11, 0), (50, 0)]
-            .iter()
-            .map(|(rank_tier, leaderboard_rank)| Card {
-                account_id: 0,
-                rank_tier: *rank_tier,
-                leaderboard_rank: *leaderboard_rank,
-                lifetime_games: 0,
-            })
-            .collect();
-        let players = roster(&[(1, 1), (2, 2), (3, 3), (4, 0), (5, 5), (6, 6), (7, 7), (8, 8)]);
-        let text = with_ask(&pro(&[]), &players, |ask| list(ask, &cards, &names, "4000"));
-        assert_eq!(
-            text,
-            "[4000 avg] Yellow: Uncalibrated · Bane, Drow Ranger: Herald☆1 · Axe: Immortal · \
-             Crystal Maiden: #400 · Anti-Mage: #7 · Earthshaker: Unknown · Juggernaut: undefined"
-        );
+    /// A Vitest test checks the same cases against Node.
+    #[tokio::test]
+    async fn matches_node() {
+        let i18n = all_languages();
+        let names: Vec<Value> =
+            serde_json::from_str(include_str!("../../data/medals.json")).unwrap();
+        let mut checked = 0;
+        for case in replay() {
+            let loaded = case.load().await;
+            let action = find(&loaded.parsed.command).expect("a command").action;
+            if !matches!(action, Action::Avg | Action::Gm | Action::Np) {
+                continue;
+            }
+            let number = |value: &Value| value.as_u64().unwrap().try_into().unwrap();
+            let cards: Vec<_> = loaded
+                .realtime
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|card| Card {
+                    account_id: 0,
+                    rank_tier: number(&card["rank_tier"]),
+                    leaderboard_rank: number(&card["leaderboard_rank"]),
+                    lifetime_games: 0,
+                })
+                .collect();
+            for (locale, replies) in case.replies() {
+                let ask = Ask {
+                    i18n: &i18n,
+                    streamer: &Streamer { locale: locale.clone(), ..loaded.streamer.clone() },
+                    current: Current { packet: loaded.packet.as_ref(), fresh: true, is_dev: false },
+                    roster: &loaded.roster,
+                    used: &loaded.parsed.command,
+                    args: &loaded.parsed.args,
+                    multi_account: loaded.multi_account,
+                };
+                let expected = replies[0][0].as_str().unwrap();
+                let text = match check_match(&ask) {
+                    Err(text) => text,
+                    Ok(()) => clipping_note(&ask).unwrap_or_else(|| {
+                        // The average has its own tests.
+                        let average = expected.split_once(" avg]").expect("a list").0;
+                        list(&ask, &cards, &names, &average[1..])
+                    }),
+                };
+                assert_eq!(text, expected, "{} {locale}", case.text());
+                checked += 1;
+            }
+        }
+        assert!(checked > 100, "only {checked} answers were checked");
     }
 }

@@ -94,6 +94,8 @@ fn matches(row: &Value, query: &[(String, String)]) -> bool {
             let (operator, expected) = condition.split_once('.').unwrap();
             let actual = row[key].as_str().map_or_else(|| row[key].to_string(), str::to_owned);
             match operator {
+                "not" => expected != format!("is.{actual}"),
+                "ilike" => actual.to_lowercase() == expected.to_lowercase(),
                 "eq" | "is" => actual == expected,
                 "neq" => actual != expected,
                 "gte" => *actual >= *expected,

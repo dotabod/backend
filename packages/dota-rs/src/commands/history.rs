@@ -11,12 +11,12 @@ use super::player::Found;
 use super::table::Action;
 use crate::chat_text::{fit, split};
 use crate::heroes::{by_id, by_name, display_name, name_or_color, COLORS};
+use crate::record::RANKED;
 use crate::unresolved;
 
 const HERO_DAYS: i64 = 30;
 /// How far back a stream goes when its start is not known.
 const SESSION: SignedDuration = SignedDuration::from_hours(12);
-const RANKED: u64 = 7;
 
 /// What has been played since when.
 #[derive(Clone, Copy)]
@@ -315,7 +315,7 @@ async fn last_score(ask: &Ask<'_>, database: &Database) -> String {
     if last["is_doubledown"] == true {
         parts.push(t("double"));
     }
-    if last["lobby_type"].as_u64() != Some(RANKED) {
+    if last["lobby_type"].as_i64() != Some(RANKED) {
         parts.push(t("unranked"));
     }
     parts.extend(matches_url(&ask.streamer.name));
@@ -374,7 +374,7 @@ async fn steam_account(
     Ok(database.select("steam_accounts", &query).await?.into_iter().next())
 }
 
-pub fn profile_url(name: &str) -> Option<String> {
+fn profile_url(name: &str) -> Option<String> {
     let name = name.strip_prefix('#').unwrap_or(name).trim().to_lowercase();
     (!name.is_empty()).then(|| format!("dotabod.com/{name}"))
 }

@@ -201,6 +201,11 @@ interface NotablePlayerFixture {
   name?: string
 }
 
+interface MedalFixture {
+  name: string
+  rank_tier: number
+}
+
 interface TwitchHarnessState {
   sessionMatch: SessionMatchRow | null
   olderMatch: { id: string } | null
@@ -260,6 +265,7 @@ interface TwitchHarnessState {
   delayedGame: DelayedGameFixture | null
   // What the mocked `delayedGames` find returns, newest first.
   gameHistory: DelayedGameFixture[]
+  medals: MedalFixture[]
   notablePlayers: { account_id: number; name: string; country_code: string }[]
   // Writes to the mocked `notablePlayers` collection. Only account 7 can be removed.
   notablePlayerCalls: { kind: 'remove' | 'save'; player: NotablePlayerFixture }[]
@@ -334,6 +340,7 @@ export const state: TwitchHarnessState = {
   gteCalls: [],
   loggerErrorCalls: [],
   loggerInfoCalls: [],
+  medals: [],
   moderateTextOverride: null,
   notablePlayerCalls: [],
   notablePlayers: [],
@@ -603,9 +610,14 @@ reinstallSharedUtilsMock()
 
 const realRanks = await import('../../../dota/lib/ranks')
 
+type StoredFixture =
+  | DelayedGameFixture
+  | (MedalFixture | TwitchHarnessState['notablePlayers'][number])
+
 const createMongoCursorFixture = function createMongoCursorFixture(collectionName: string) {
-  const documents = new Map<string, DelayedGameFixture[] | TwitchHarnessState['notablePlayers']>([
+  const documents = new Map<string, StoredFixture[]>([
     ['delayedGames', state.gameHistory],
+    ['medals', state.medals],
     ['notablePlayers', state.notablePlayers],
   ])
   const cursor = {
@@ -883,6 +895,7 @@ export const resetState = function resetState() {
   state.chatSettingsUpdates = []
   state.delayedGame = null
   state.gameHistory = []
+  state.medals = []
   state.notablePlayerCalls = []
   state.notablePlayers = []
   state.moderateTextOverride = null

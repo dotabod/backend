@@ -28,7 +28,7 @@ use tokio::time::{sleep, timeout};
 use crate::database::{self, Shared};
 use crate::redis::{FakeRedis, TIMING};
 
-type Sent = Arc<Mutex<Vec<String>>>;
+pub type Sent = Arc<Mutex<Vec<String>>>;
 
 struct Unfiltered;
 
@@ -73,14 +73,16 @@ impl<'de> Deserialize<'de> for Arguments {
 }
 
 /// Records what a service was sent as `name arguments`.
-async fn socket_server(sent: &Sent) -> (String, SocketIo) {
+pub async fn socket_server(sent: &Sent) -> (String, SocketIo) {
     let (layer, io) = SocketIo::new_layer();
     let sent = Arc::clone(sent);
     io.ns("/", async move |socket: SocketRef| {
-        let lines = Arc::clone(&sent);
-        socket.on("say", async move |Data(Arguments(args)): Data<Arguments>| {
-            lines.lock().unwrap().push(format!("say {}", json!(args)));
-        });
+        for name in ["say", "whisper"] {
+            let lines = Arc::clone(&sent);
+            socket.on(name, async move |Data(Arguments(args)): Data<Arguments>| {
+                lines.lock().unwrap().push(format!("{name} {}", json!(args)));
+            });
+        }
         socket.on_fallback(async move |Event(name): Event, Data(argument): Data<Value>| {
             sent.lock().unwrap().push(format!("{name} {argument}"));
         });
@@ -144,7 +146,7 @@ impl Bench {
         } });
         let (app, inputs) =
             App::start(config, I18n::new(english.as_object().unwrap())).await.unwrap();
-        let commands = Commands::start(Arc::clone(&app), Unfiltered).await.unwrap();
+        let commands = Commands::start(Arc::clone(&app), Unfiltered).await;
         let Inputs { steam, chat: messages, events, matches, .. } = inputs;
         inputs::listen(&app, commands, steam, messages, events, matches);
         tables.lock().unwrap().insert("users", [user("a", false)]);
@@ -252,7 +254,7 @@ async fn an_overlay_waits_for_a_lookup_that_is_already_running() {
 #[tokio::test]
 async fn a_failed_lookup_blocks_a_user_only_briefly() {
     let bench = Bench::new().await;
-    bench.tables.lock().unwrap().failures.push((503, ""));
+    bench.tables.lock().unwrap().failures.push((500, ""));
     assert_eq!(bench.service.find(Who::Token("a")).await, None);
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(5 * 60)).await;
