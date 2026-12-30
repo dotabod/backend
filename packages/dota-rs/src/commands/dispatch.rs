@@ -302,7 +302,7 @@ impl<M: Moderator + Send + 'static> Commands<M> {
                         current: rating.current,
                         new: rating.new,
                         force: rating.force,
-                        tell_chat: rating.tell_chat,
+                        tell_chat: rating.tell_chat.then(|| answers.unthreaded()),
                     };
                     // The match is still corrected, like in Node.
                     if let Err(error) = app.update_mmr(change).await {
