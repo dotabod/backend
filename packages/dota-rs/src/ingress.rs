@@ -1,6 +1,7 @@
 //! Receives GSI packets over HTTP. Port of `gsi-ingress.ts` and `validate-token.ts`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -22,6 +23,11 @@ pub const BODY_LIMIT: usize = 1024 * 1024;
 /// packets slows those clients down. Stay under the 5 second timeout every shipped cfg uses.
 pub const DISCARDED_REPLY_DELAY: Duration = Duration::from_secs(3);
 
+/// Unknown and banned users.
+const INVALID_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+/// A failed lookup says nothing about the token, so try again soon.
+const UNAVAILABLE_FOR: Duration = Duration::from_secs(5 * 60);
+
 const ALLOWED_ORIGINS: [&str; 5] = [
     "http://localhost:3000",
     "http://localhost:3001",
@@ -37,8 +43,16 @@ const MISSING: &str = r#"{"error":"Invalid request! No token provided."}"#;
 const PENDING: &str = r#"{"error":"Still validating token, skipping requests until auth"}"#;
 const MALFORMED: &str = r#"{"message":"Body Parser failed to parse request --> invalid JSON"}"#;
 
+pub enum Lookup {
+    Found { online: bool },
+    Invalid,
+    Unavailable,
+}
+
 /// What the service does with a live packet. Changes arrive before the packet itself.
 pub trait Handler: Send + Sync + 'static {
+    /// Called for the first packet of a token.
+    fn load(&self, token: &str) -> impl Future<Output = Lookup> + Send;
     fn change(&self, token: &str, event: &Event<'_>);
     fn packet(&self, token: &str, packet: &Arc<Object>);
 }
@@ -48,12 +62,32 @@ pub struct Gateway<H> {
     index: EventIndex,
     invalid_until: Mutex<HashMap<String, Instant>>,
     is_dev: bool,
+    loading: Mutex<HashSet<String>>,
     sessions: Mutex<HashMap<String, Session>>,
+}
+
+/// Ends the lookup even if the client disconnects while it runs.
+struct Loading<'a> {
+    loading: &'a Mutex<HashSet<String>>,
+    token: &'a str,
+}
+
+impl Drop for Loading<'_> {
+    fn drop(&mut self) {
+        self.loading.lock().unwrap_or_else(PoisonError::into_inner).remove(self.token);
+    }
 }
 
 impl<H: Handler> Gateway<H> {
     pub fn new(handler: H, index: EventIndex, is_dev: bool) -> Self {
-        Self { handler, index, invalid_until: Mutex::default(), is_dev, sessions: Mutex::default() }
+        Self {
+            handler,
+            index,
+            invalid_until: Mutex::default(),
+            is_dev,
+            loading: Mutex::default(),
+            sessions: Mutex::default(),
+        }
     }
 
     pub fn sessions(&self) -> MutexGuard<'_, HashMap<String, Session>> {
@@ -80,8 +114,33 @@ impl<H: Handler> Gateway<H> {
         }
     }
 
+    /// Makes sure the token has a session. Otherwise returns the reply, like `accept`.
+    async fn find_session(&self, token: &str) -> Result<(), (&'static str, bool)> {
+        if self.sessions().contains_key(token) {
+            return Ok(());
+        }
+        let is_first = {
+            let mut loading = self.loading.lock().unwrap_or_else(PoisonError::into_inner);
+            loading.insert(token.to_owned())
+        };
+        if !is_first {
+            return Err((PENDING, false));
+        }
+        let _loading = Loading { loading: &self.loading, token };
+        let blocked_for = match self.handler.load(token).await {
+            Lookup::Found { online } => {
+                self.sessions().entry(token.to_owned()).or_insert_with(|| Session::new(online));
+                return Ok(());
+            }
+            Lookup::Invalid => INVALID_FOR,
+            Lookup::Unavailable => UNAVAILABLE_FOR,
+        };
+        self.block(token, blocked_for);
+        Err((INVALID, true))
+    }
+
     /// Returns the reply body, and whether to hold it back.
-    fn accept(&self, packet: Object) -> (&'static str, bool) {
+    async fn accept(&self, packet: Object) -> (&'static str, bool) {
         let token = match get(&packet, &["auth", "token"]) {
             None | Some(Value::Null) => return (INVALID, true),
             Some(Value::Number(number)) if number.as_f64() == Some(0.0) => return (INVALID, true),
@@ -89,14 +148,19 @@ impl<H: Handler> Gateway<H> {
             Some(Value::String(token)) => token.clone(),
             Some(_) => return (MISSING, false),
         };
-        let now = Instant::now();
-        if self.is_blocked(&token, now) {
+        if self.is_blocked(&token, Instant::now()) {
             return (INVALID, true);
         }
-        let tick = match self.sessions().get_mut(&token) {
-            Some(session) => session.receive(packet, now, self.is_dev),
-            // Looking a new token up in the database is not ported yet.
-            None => return (PENDING, false),
+        if let Err(reply) = self.find_session(&token).await {
+            return reply;
+        }
+        let tick = {
+            let mut sessions = self.sessions();
+            // Removed since the lookup, for example by a ban.
+            let Some(session) = sessions.get_mut(&token) else {
+                return (INVALID, true);
+            };
+            session.receive(packet, Instant::now(), self.is_dev)
         };
         let Some(tick) = tick else {
             return (OFFLINE, true);
@@ -130,7 +194,7 @@ async fn receive<H: Handler>(
     };
     // The reply can wait for seconds. Free the raw packet first.
     drop(body);
-    let (message, hold) = gateway.accept(packet);
+    let (message, hold) = gateway.accept(packet).await;
     if hold {
         tokio::time::sleep(DISCARDED_REPLY_DELAY).await;
     }
@@ -174,6 +238,16 @@ mod tests {
     struct Recorder(Mutex<Vec<String>>);
 
     impl Handler for Recorder {
+        async fn load(&self, token: &str) -> Lookup {
+            self.0.lock().unwrap().push(format!("{token} load"));
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            match token {
+                "new" => Lookup::Found { online: true },
+                "down" => Lookup::Unavailable,
+                _ => Lookup::Invalid,
+            }
+        }
+
         fn change(&self, token: &str, event: &Event<'_>) {
             self.0.lock().unwrap().push(format!("{token} {} {}", event.name, event.data));
         }
@@ -226,6 +300,38 @@ mod tests {
             assert_eq!(send(&gateway(), body).await, (200, expected.to_owned()));
             assert!(started.elapsed() >= DISCARDED_REPLY_DELAY, "{body}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn looks_a_new_token_up_once() {
+        let gateway = gateway();
+        let body = r#"{"auth":{"token":"new"}}"#;
+        let (first, second) = tokio::join!(send(&gateway, body), send(&gateway, body));
+        assert_eq!((first.1.as_str(), second.1.as_str()), (OK, PENDING));
+        assert_eq!(send(&gateway, body).await.1, OK);
+        let seen = gateway.handler.0.lock().unwrap();
+        assert_eq!(*seen, ["new load", "new packet null", "new packet null"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn blocks_a_token_that_was_not_found() {
+        for token in ["unknown", "down"] {
+            let gateway = gateway();
+            let body = format!(r#"{{"auth":{{"token":"{token}"}}}}"#);
+            for _ in 0..2 {
+                assert_eq!(send(&gateway, body.clone()).await.1, INVALID);
+            }
+            assert_eq!(gateway.handler.0.lock().unwrap().len(), 1);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn recovers_from_a_client_that_leaves_during_the_lookup() {
+        let gateway = gateway();
+        let body = r#"{"auth":{"token":"new"}}"#;
+        let limit = Duration::from_millis(500);
+        assert!(tokio::time::timeout(limit, send(&gateway, body)).await.is_err());
+        assert_eq!(send(&gateway, body).await.1, OK);
     }
 
     #[tokio::test]

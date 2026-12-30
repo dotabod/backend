@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use axum::routing::get;
 use dotabod_dota::changes::{Event, EventIndex};
-use dotabod_dota::ingress::{router, Gateway, Handler};
+use dotabod_dota::ingress::{router, Gateway, Handler, Lookup};
 use dotabod_dota::packet::Object;
 use dotabod_dota::session::Session;
 use serde_json::json;
@@ -22,6 +22,10 @@ struct Counter {
 }
 
 impl Handler for Counter {
+    async fn load(&self, token: &str) -> Lookup {
+        panic!("unexpected lookup of {token}")
+    }
+
     fn change(&self, _token: &str, _event: &Event<'_>) {
         self.changes.fetch_add(1, Ordering::Relaxed);
     }

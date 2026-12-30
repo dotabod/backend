@@ -20,6 +20,7 @@ pub struct SteamAccount {
 #[derive(Clone, Debug, Default)]
 pub struct Streamer {
     pub token: String,
+    pub twitch_id: String,
     pub name: String,
     pub locale: String,
     pub mmr: f64,
