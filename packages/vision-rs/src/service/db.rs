@@ -7,9 +7,12 @@ use std::time::Duration;
 
 use jiff::civil::DateTime;
 use jiff::{SignedDuration, Zoned};
+use openssl::error::ErrorStack;
+use openssl::ssl::{SslConnector, SslMethod, SslVerifyMode};
+use postgres_openssl::MakeTlsConnector;
 use serde_json::{json, Map, Value};
 use tokio::sync::{Semaphore, SemaphorePermit};
-use tokio_postgres::{Client, Config, NoTls, Row};
+use tokio_postgres::{Client, Config, Row};
 use uuid::Uuid;
 
 use super::json::{float_repr, truthy};
@@ -279,7 +282,8 @@ impl Database {
     async fn open(&self) -> Result<Client, String> {
         let config = self.config.as_ref().map_err(Clone::clone)?;
         let limit = config.get_connect_timeout().copied().unwrap_or(CONNECT_TIMEOUT);
-        let (client, connection) = tokio::time::timeout(limit, config.connect(NoTls))
+        let encryption = encryption().map_err(|error| error.to_string())?;
+        let (client, connection) = tokio::time::timeout(limit, config.connect(encryption))
             .await
             .map_err(|_| "connection to server timed out".to_owned())?
             .map_err(|error| describe(&error))?;
@@ -832,6 +836,13 @@ async fn insert(
     let row = QueueRow::read(&row)?;
     transaction.commit().await?;
     Ok((row, false))
+}
+
+/// Encrypts when the server offers it, without asking who it is, as libpq does by default.
+fn encryption() -> Result<MakeTlsConnector, ErrorStack> {
+    let mut connector = SslConnector::builder(SslMethod::tls_client())?;
+    connector.set_verify(SslVerifyMode::NONE);
+    Ok(MakeTlsConnector::new(connector.build()))
 }
 
 /// What can be logged about a database error: the server's message, not the statement.

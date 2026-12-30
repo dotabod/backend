@@ -21,8 +21,10 @@ futures-util.workspace = true
 jiff = { workspace = true, features = ["tz-system"] }
 # Writes and reads the same JPEG files as the libjpeg-turbo of OpenCV.
 mozjpeg = "0.10"
+openssl = "0.10"
 percent-encoding = "2"
 png = "0.18"
+postgres-openssl = "0.5"
 realfft = "3"
 regex = "1"
 reqwest.workspace = true
