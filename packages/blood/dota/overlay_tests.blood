@@ -1,0 +1,33 @@
+namespace dota
+
+priv fn scene(state: str, rest: str) -> Scene {
+    packet_of("{\"map\":{\"game_state\":\"DOTA_GAMERULES_STATE_$state\"}$rest}").read().scene()
+}
+
+test "hides a pick until the enemy can see it" {
+    assert scene("HERO_SELECTION", r#","hero":{"id":-1,"name":""}"#) == .Hides(.Picks)
+    assert scene("HERO_SELECTION", r#","hero":{"id":5,"name":""}"#) == .Hides(.Strategy)
+    let visible = r#","hero":{"id":5,"name":"npc_dota_hero_crystal_maiden"}"#
+    assert scene("HERO_SELECTION", visible) == .Hides(.Strategy2)
+    assert scene("STRATEGY_TIME", visible) == .Hides(.Empty)
+}
+
+test "follows the match" {
+    assert scene("PLAYER_DRAFT", "") == .Hides(.Draft)
+    assert scene("GAME_IN_PROGRESS", "") == .Hides(.Playing)
+    assert scene("POST_GAME", "") == .Open
+    assert scene("DISCONNECT", "") == .LeftMatch
+    assert packet_of("{}").read().scene() == .LeftMatch
+}
+
+test "puts spectating and custom games first" {
+    assert scene("GAME_IN_PROGRESS", r#","player":{"team_name":"spectator"}"#) == .Hides(.Spectator)
+    let arcade = packet_of(r#"{"map":{"game_state":"DOTA_GAMERULES_STATE_GAME_IN_PROGRESS","customgamename":"hero_demo"}}"#)
+    assert arcade.read().scene() == .Hides(.Arcade)
+}
+
+test "tells the minimap overlay who is playing" {
+    let own = packet_of(r#"{"map":{"game_state":"DOTA_GAMERULES_STATE_PRE_GAME","paused":false},"player":{"steamid":"1","team_name":"dire"},"hero":{"name":"npc_dota_hero_axe"},"minimap":{}}"#)
+    assert minimap_status(own.read()).encode() == r#"{"active":true,"hero":"npc_dota_hero_axe","paused":false,"playing":true,"team":"dire"}"#
+    assert minimap_status(packet_of("{}").read()).encode() == r#"{"active":false}"#
+}
