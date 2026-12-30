@@ -43,7 +43,11 @@ impl Service {
         let mut toggled = self.toggled.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
         toggled.retain(|_, (at, _)| now - *at < TOGGLE_ONCE_PER);
-        toggled.insert(token.to_owned(), (now, disabled)).is_some_and(|(_, last)| last == disabled)
+        if toggled.get(token).is_some_and(|(_, last)| *last == disabled) {
+            return true;
+        }
+        toggled.insert(token.to_owned(), (now, disabled));
+        false
     }
 }
 

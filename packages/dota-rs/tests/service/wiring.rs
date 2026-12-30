@@ -1,0 +1,193 @@
+//! The whole application state with every other service replaced by a local one.
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::Router;
+use dotabod_common::i18n::I18n;
+use dotabod_common::{time, twitch};
+use dotabod_dota::accounts::Who;
+use dotabod_dota::app::App;
+use dotabod_dota::config::Config;
+use dotabod_dota::http::Site;
+use dotabod_dota::jobs;
+use dotabod_dota::overlay_socket::{Client, Service as _};
+use dotabod_dota::service::Service;
+use dotabod_dota::watcher::Streamers;
+use jiff::{SignedDuration, Timestamp};
+use serde_json::{json, Value};
+use socketioxide::extract::{Data, Event, SocketRef};
+use socketioxide::SocketIo;
+use tokio::time::{sleep, timeout};
+
+use crate::database::{self, Shared};
+use crate::redis::{FakeRedis, TIMING};
+
+type Sent = Arc<Mutex<Vec<String>>>;
+
+struct Bench {
+    app: Arc<App>,
+    service: Arc<Service>,
+    tables: Shared,
+    sent: Sent,
+    _redis: Arc<FakeRedis>,
+}
+
+/// Records what a service was sent as `name arguments`.
+async fn socket_server(sent: &Sent) -> String {
+    let (layer, io) = SocketIo::new_layer();
+    let sent = Arc::clone(sent);
+    io.ns("/", async move |socket: SocketRef| {
+        let lines = Arc::clone(&sent);
+        socket.on("say", async move |Data(args): Data<(Value, Value, Value)>| {
+            lines.lock().unwrap().push(format!("say {}", json!(args)));
+        });
+        socket.on_fallback(async move |Event(name): Event, Data(argument): Data<Value>| {
+            sent.lock().unwrap().push(format!("{name} {argument}"));
+        });
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("ws://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, Router::new().layer(layer)).await });
+    address
+}
+
+fn user(token: &str, online: bool) -> Value {
+    json!({
+        "Account": { "providerAccountId": "7", "requires_refresh": false, "scope": "channel:bot" },
+        "SteamAccount": [], "banned_at": null, "beta_tester": false, "id": token, "locale": "en",
+        "mmr": 5000, "name": "Anna", "settings": [], "steam32Id": 777, "stream_online": online,
+        "stream_start_date": null,
+        "subscriptions": [{ "id": "s", "isGift": false, "status": "ACTIVE", "tier": "PRO" }]
+    })
+}
+
+impl Bench {
+    async fn new() -> Self {
+        let (redis, redis_url) = FakeRedis::listen().await;
+        let (tables, database_url) = database::listen().await;
+        let sent = Sent::default();
+        let nowhere = "http://127.0.0.1:1".to_owned();
+        let config = Config {
+            is_dev: true,
+            database_url,
+            database_secret: "secret".to_owned(),
+            redis_url,
+            redis_timing: TIMING,
+            mongo_url: "mongodb://127.0.0.1:1".to_owned(),
+            steam_url: socket_server(&sent).await,
+            chat_url: socket_server(&sent).await,
+            events_url: socket_server(&sent).await,
+            vision: None,
+            patch_url: Some(nowhere.clone()),
+            reads_game_clips: false,
+            locales: "unused".into(),
+            twitch: twitch::Config {
+                client_id: "client".to_owned(),
+                client_secret: "secret".to_owned(),
+                bot_id: "1".to_owned(),
+                conduit_id: None,
+                extension_client_id: String::new(),
+                extension_secret: String::new(),
+                api_url: nowhere.clone(),
+                auth_url: nowhere.clone(),
+                gql_url: nowhere,
+            },
+        };
+        let english = json!({ "en": {
+            "bets": { "unresolvedReminder": "Resolve {{count}}: {{- matchList}}" },
+            "dotapatch": { "newPatch": "Patch {{version}}" },
+            "toggle_disabled": "Off", "toggle_enabled": "On"
+        } });
+        let (app, _inputs) =
+            App::start(config, I18n::new(english.as_object().unwrap())).await.unwrap();
+        tables.lock().unwrap().insert("users", [user("a", false)]);
+        let accounts = [json!({ "provider": "twitch", "providerAccountId": "7", "userId": "a" })];
+        tables.lock().unwrap().insert("accounts", accounts);
+        let service = Service::new(Arc::clone(&app));
+        Self { app, service, tables, sent, _redis: redis }
+    }
+
+    /// Loads the streamer and has their stream start.
+    async fn go_live(&self) {
+        let channel = self.app.find(Who::Token("a")).await.unwrap();
+        channel.update(|state| state.set_online(true, Instant::now()));
+    }
+
+    /// Waits for this many messages to the other services, and checks that no more follow.
+    async fn sent(&self, count: usize) -> Vec<String> {
+        let enough = async {
+            while self.sent.lock().unwrap().len() < count {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        timeout(Duration::from_secs(5), enough).await.expect("enough messages");
+        sleep(Duration::from_millis(50)).await;
+        let mut sent = std::mem::take(&mut *self.sent.lock().unwrap());
+        sent.sort();
+        sent
+    }
+}
+
+#[tokio::test]
+async fn turns_the_bot_off_and_on_for_a_user_who_is_not_loaded() {
+    let bench = Bench::new().await;
+    bench.service.toggle("a", true).await;
+    bench.service.toggle("a", true).await;
+    assert_eq!(bench.sent(1).await, [r#"say ["7","Off",null]"#]);
+    assert!(bench.app.channels.get(Who::Token("a")).unwrap().view().disabled);
+    bench.service.toggle("a", false).await;
+    assert_eq!(bench.sent(2).await, [r#"enable "7""#, r#"say ["7","On",null]"#]);
+    bench.service.toggle("nobody", true).await;
+    assert!(bench.sent(0).await.is_empty());
+}
+
+#[tokio::test]
+async fn finds_users_for_overlays_and_routes() {
+    let bench = Bench::new().await;
+    let expected = Some(Client { token: "a".to_owned(), twitch_id: "7".to_owned() });
+    assert_eq!(bench.service.find(Who::Token("a")).await, expected);
+    assert_eq!(bench.service.find(Who::TwitchId("7")).await, expected);
+    assert_eq!(bench.service.find(Who::Token("b")).await, None);
+    assert_eq!(bench.service.twitch_id("a").await.as_deref(), Some("7"));
+    assert_eq!(bench.service.twitch_id("b").await, None);
+    assert_eq!(bench.service.tooltips("7").await, None);
+    bench.service.resubscribe("7");
+    assert_eq!(bench.sent(1).await, [r#"resubscribe "7""#]);
+}
+
+#[tokio::test]
+async fn announces_a_patch_in_live_channels_only() {
+    let bench = Bench::new().await;
+    bench.app.find(Who::Token("a")).await.unwrap();
+    jobs::announce_patch(&bench.app, "7.41");
+    sleep(Duration::from_millis(1100)).await;
+    assert!(bench.sent(0).await.is_empty());
+    bench.go_live().await;
+    jobs::announce_patch(&bench.app, "7.41");
+    assert_eq!(bench.sent(1).await, [r#"say ["7","Patch 7.41",null]"#]);
+}
+
+#[tokio::test]
+async fn reminds_moderators_once_and_only_if_they_can_read_it() {
+    let bench = Bench::new().await;
+    let at = |minutes| time::iso(Timestamp::now() - SignedDuration::from_mins(minutes));
+    bench.tables.lock().unwrap().insert(
+        "matches",
+        [json!({
+            "created_at": at(60), "hero_name": "npc_dota_hero_lion", "id": "m", "matchId": "5",
+            "updated_at": at(20), "userId": "a", "won": null
+        })],
+    );
+    bench.go_live().await;
+    let mute = |muted: bool| {
+        bench.service.edit("a", |streamer| streamer.update_setting("chatter", json!(!muted)));
+    };
+    mute(true);
+    jobs::remind(&bench.app).await;
+    assert!(bench.sent(0).await.is_empty());
+    mute(false);
+    jobs::remind(&bench.app).await;
+    jobs::remind(&bench.app).await;
+    assert_eq!(bench.sent(1).await, [r#"say ["7","Resolve 1: 5 (Lion, ~20m ago)",null]"#]);
+}
