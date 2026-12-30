@@ -95,6 +95,39 @@ impl Store {
         self.run(cmd("JSON.SET").arg(key).arg("$").arg(value.to_string())).await
     }
 
+    /// Reads both at the same moment.
+    pub async fn get_two(&self, keys: &[String; 2]) -> RedisResult<[Option<String>; 2]> {
+        self.run(cmd("MGET").arg(keys)).await
+    }
+
+    /// Stores all of the values or none of them.
+    pub async fn set_all(
+        &self,
+        values: &[(String, impl AsRef<str>)],
+    ) -> RedisResult<()> {
+        let mut transaction = pipe();
+        transaction.atomic();
+        for (key, value) in values {
+            transaction.set(key, value.as_ref()).ignore();
+        }
+        let mut connection = self.current()?;
+        self.watch(transaction.query_async(&mut connection).await)
+    }
+
+    /// Adds a member to a set that is sorted by time.
+    pub async fn add_timed(&self, key: &str, member: &str, at: i64) -> RedisResult<()> {
+        self.run(cmd("ZADD").arg(key).arg(at).arg(member)).await
+    }
+
+    /// Returns whether the member was there.
+    pub async fn remove_timed(&self, key: &str, member: &str) -> RedisResult<bool> {
+        self.run(cmd("ZREM").arg(key).arg(member)).await
+    }
+
+    pub async fn timed(&self, key: &str) -> RedisResult<Vec<String>> {
+        self.run(cmd("ZRANGEBYSCORE").arg(key).arg("-inf").arg("+inf")).await
+    }
+
     /// Deletes all of the keys or none of them.
     pub async fn delete(&self, keys: &[String]) -> RedisResult<()> {
         let mut transaction = pipe();

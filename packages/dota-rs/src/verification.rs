@@ -113,7 +113,7 @@ fn read_answer(answer: &Value, match_id: &str) -> Option<ValveMatch> {
 }
 
 /// The Steam service may send the two signed halves of the number.
-fn read_match_id(id: &Value) -> Option<String> {
+pub(crate) fn read_match_id(id: &Value) -> Option<String> {
     let half = |key: &str| Some(id[key].as_i64()? as u32);
     match id {
         Value::String(id) => Some(id.clone()),

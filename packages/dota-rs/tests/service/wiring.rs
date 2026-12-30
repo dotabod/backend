@@ -145,8 +145,8 @@ impl Bench {
         let (app, inputs) =
             App::start(config, I18n::new(english.as_object().unwrap())).await.unwrap();
         let commands = Commands::start(Arc::clone(&app), Unfiltered).await.unwrap();
-        let Inputs { steam, chat: messages, events, .. } = inputs;
-        inputs::listen(&app, commands, steam, messages, events);
+        let Inputs { steam, chat: messages, events, matches, .. } = inputs;
+        inputs::listen(&app, commands, steam, messages, events, matches);
         tables.lock().unwrap().insert("users", [user("a", false)]);
         let accounts = [json!({ "provider": "twitch", "providerAccountId": "7", "userId": "a" })];
         tables.lock().unwrap().insert("accounts", accounts);

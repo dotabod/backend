@@ -4,9 +4,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
+use serde_json::Value;
+
 use crate::accounts::{Loaded, Who};
 use crate::game::Game;
-use crate::packet::{get_str, Object};
+use crate::packet::{get, get_str, is_playing_match, Object};
 use crate::session::Session;
 use crate::streamer::Streamer;
 
@@ -40,9 +42,28 @@ pub struct View {
 }
 
 impl View {
+    /// Part of the latest packet.
+    pub fn get(&self, path: &[&str]) -> Option<&Value> {
+        get(self.packet.as_ref()?, path)
+    }
+
+    /// Like `get`, for texts that are not empty.
+    pub fn text(&self, path: &[&str]) -> Option<&str> {
+        get_str(self.packet.as_ref()?, path).filter(|text| !text.is_empty())
+    }
+
     /// The match ID in the latest packet. "0" in menus and custom games.
     pub fn match_id(&self) -> Option<&str> {
-        get_str(self.packet.as_ref()?, &["map", "matchid"]).filter(|id| !id.is_empty())
+        self.text(&["map", "matchid"])
+    }
+
+    pub fn hero_id(&self) -> Option<u32> {
+        let id = self.get(&["hero", "id"])?.as_u64()?;
+        u32::try_from(id).ok().filter(|id| *id != 0)
+    }
+
+    pub fn is_playing(&self, is_dev: bool) -> bool {
+        self.packet.as_ref().is_some_and(|packet| is_playing_match(packet, true, is_dev))
     }
 }
 
@@ -62,6 +83,11 @@ impl Channel {
 
     pub fn view(&self) -> View {
         self.state().view()
+    }
+
+    /// The name of something in Redis that belongs to the streamer.
+    pub fn key(&self, name: &str) -> String {
+        format!("{}:{name}", self.token)
     }
 
     /// Changes the state while nothing else can see it. Keep it short, and do not call other

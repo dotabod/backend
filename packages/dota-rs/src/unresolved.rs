@@ -49,6 +49,11 @@ pub async fn load(
 }
 
 impl Unresolved {
+    /// `row` holds the columns of the match.
+    pub fn new(match_id: &str, row: Value) -> Self {
+        Self { match_id: match_id.to_owned(), row }
+    }
+
     fn ended_at(&self) -> Option<Timestamp> {
         let text = |key: &str| self.row[key].as_str().filter(|text| !text.is_empty());
         time::parse(text("updated_at").or_else(|| text("created_at"))?)

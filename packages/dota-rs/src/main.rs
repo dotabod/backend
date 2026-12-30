@@ -32,7 +32,7 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
         .ok();
     let translations =
         locales.as_ref().map_or_else(|| I18n::new(&Object::new()), Locales::translations);
-    let (app, Inputs { overlays, steam, chat, events }) = App::start(config, translations).await?;
+    let (app, Inputs { overlays, steam, chat, events, matches }) = App::start(config, translations).await?;
     start_heartbeats(&app);
 
     let service = Service::new(Arc::clone(&app));
@@ -52,7 +52,7 @@ async fn run(started: Instant) -> Result<(), Box<dyn Error>> {
 
     let moderator = Moderator::from_env(app.http.clone());
     let commands = Commands::start(Arc::clone(&app), moderator).await?;
-    inputs::listen(&app, commands, steam, chat, events);
+    inputs::listen(&app, commands, steam, chat, events, matches);
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     log::info(&format!("[GSI] Dota 2 GSI listening on *:{PORT}"), json!({}));
     jobs::start(&app, &service, locales, started);
