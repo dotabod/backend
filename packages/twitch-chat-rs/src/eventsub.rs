@@ -238,11 +238,13 @@ impl Session {
         let mut silent_at = Instant::now() + self.patience;
         loop {
             let Ok(message) = timeout_at(silent_at, socket.next()).await else {
+                self.say_goodbye(socket).await;
                 return Ended::Silent;
             };
             let text = match message {
                 Some(Ok(Message::Text(text))) => text,
                 Some(Ok(Message::Close(frame))) => {
+                    self.say_goodbye(socket).await;
                     return Ended::Lost(frame.map_or(ABNORMAL, |frame| frame.code.into()));
                 }
                 // Pings do not prove that events still arrive.
@@ -263,6 +265,13 @@ impl Session {
             }
             silent_at = Instant::now() + self.patience;
         }
+    }
+
+    /// Closes a connection, or answers that Twitch did. To Twitch it would otherwise look broken.
+    async fn say_goodbye(&self, mut socket: Socket) {
+        // The method `close` of the socket itself would not send an answer. This fails only if the
+        // connection is already gone.
+        let _ = self.chat.in_time(SinkExt::close(&mut socket)).await;
     }
 
     async fn welcome(&mut self, Welcome { id, keepalive_timeout_seconds }: Welcome) {

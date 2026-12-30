@@ -133,15 +133,14 @@ impl Connection {
 
     pub async fn close(mut self, code: u16) {
         let frame = CloseFrame { code: code.into(), reason: "".into() };
-        // The client may be gone already.
-        let _ = self.socket.close(Some(frame)).await;
-        while let Some(Ok(_)) = self.socket.next().await {}
+        self.socket.close(Some(frame)).await.unwrap();
+        self.closed().await;
     }
 
-    /// Waits until the client closes it. It must not send anything before.
+    /// Waits until the client says goodbye. It must not send anything before.
     pub async fn closed(mut self) {
         let end = timeout(PATIENCE, self.socket.next()).await.expect("it is closed in time");
-        assert!(matches!(end, None | Some(Ok(Message::Close(_)) | Err(_))), "{end:?}");
+        assert!(matches!(end, Some(Ok(Message::Close(_)))), "{end:?}");
     }
 
     pub async fn is_open_for(&mut self, time: Duration) -> bool {
