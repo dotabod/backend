@@ -6,13 +6,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use dotabod_common::disable::{disable, Reason};
-use dotabod_common::{log, time};
+use dotabod_common::{database, log, time};
 use jiff::Timestamp;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::event::Event;
 use crate::subscribe::Error;
-use crate::{accounts, Events};
+use crate::Events;
 
 /// A new row can reach the database we read from a little later.
 const LOOK_AGAIN_AFTER: Duration = Duration::from_secs(1);
@@ -99,9 +99,8 @@ impl Events {
             changes["stream_start_date"] = time::iso(stream.started_at).into();
         }
         if changes.as_object().is_some_and(|changes| !changes.is_empty()) {
-            let query = [("id", format!("eq.{user_id}"))];
-            let query = query.each_ref().map(|(key, value)| (*key, value.as_str()));
-            let updated = self.database.update("users", &query, &changes).await;
+            let id = format!("eq.{user_id}");
+            let updated = self.database.update("users", &[("id", &id)], &changes).await;
             updated.map_err(|error| text(&error))?;
         }
         Ok(false)
@@ -279,9 +278,9 @@ impl Events {
     async fn record_ban(&self, twitch_id: &str) {
         let look_up = async {
             let Some(user_id) = self.user_id(twitch_id).await? else { return Ok(None) };
-            let reason: Option<Value> = self.disabled(&user_id).await?;
-            let recorded = accounts::is(reason.as_ref(), Reason::BotBanned);
-            Ok::<_, dotabod_common::database::Error>((!recorded).then_some(user_id))
+            let reason = self.disabled(&user_id).await?;
+            let is_new = reason.as_deref() != Some(Reason::BotBanned.as_str());
+            Ok::<_, database::Error>(is_new.then_some(user_id))
         };
         match look_up.await {
             Ok(None) => {}

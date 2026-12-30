@@ -36,7 +36,7 @@ impl Subscriptions {
         let Some(Channel { ids, others }) = self.0.get_mut(channel_id) else { return };
         ids.retain(|(other, _)| *other != event);
         others.retain(|(other, _)| *other != event);
-        // Growing by one instead of doubling keeps a third of the memory free.
+        // Doubling would make room for 16, and a channel has 11.
         if let Some(id) = compact(id) {
             ids.reserve_exact(1);
             ids.push((event, id));

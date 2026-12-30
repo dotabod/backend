@@ -93,10 +93,11 @@ jobs:
         run: git diff --exit-code Cargo.lock
       - uses: ./.github/actions/setup
       - name: Test sockets against the JavaScript Socket.IO client and server
-        run: pnpm exec vitest run rust-overlay rust-socket-client
+        run: pnpm exec vitest run rust-overlay rust-socket-client rust-events-server
         env:
           # Built by cargo test.
           RUST_OVERLAY_SERVER: ${{ github.workspace }}/target/debug/examples/overlay_server
+          RUST_EVENTS_SERVER: ${{ github.workspace }}/target/debug/examples/events_server
           RUST_SOCKET_PROBE: ${{ github.workspace }}/target/debug/examples/socket_probe
 
   dota-rust-resources:

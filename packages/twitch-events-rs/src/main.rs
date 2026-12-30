@@ -1,7 +1,7 @@
 use std::net::Ipv6Addr;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{env, io};
+use std::{env, io, process};
 
 use axum::Router;
 use dotabod_common::database::Database;
@@ -22,6 +22,8 @@ async fn main() {
         log::error("Error during startup", json!({ "error": error }));
         report::exit_after_reporting(1);
     }
+    // Returning would wait for name lookups that are still running.
+    process::exit(0);
 }
 
 async fn run() -> Result<(), String> {

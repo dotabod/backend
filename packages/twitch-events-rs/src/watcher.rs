@@ -7,7 +7,7 @@ use dotabod_common::realtime::{Change, Kind, Subscription};
 use dotabod_common::{log, Object};
 use serde_json::json;
 
-use crate::{accounts, Events};
+use crate::Events;
 
 /// The changes that `handle_change` wants.
 pub const CHANGES: [Subscription<'static>; 4] =
@@ -80,12 +80,12 @@ impl Events {
     /// Turned off for any other reason, it stays off.
     async fn lift_revoked(&self, user_id: &str) {
         let saved = self.disabled(user_id).await.unwrap_or_default();
-        if accounts::is(saved.as_ref(), Reason::TokenRevoked) {
+        if saved.as_deref() == Some(Reason::TokenRevoked.as_str()) {
             log::info(
                 "[WATCHER] Reauthorized, lifting TOKEN_REVOKED disable",
                 json!({ "userId": user_id }),
             );
-            enable(self.database(), user_id, Some(Reason::TokenRevoked), true).await;
+            enable(&self.database, user_id, Some(Reason::TokenRevoked), true).await;
         }
     }
 

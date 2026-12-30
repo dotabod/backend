@@ -12,7 +12,7 @@ pub enum Error {
     /// Twitch just rejected the user's refresh token, such as with "Invalid refresh token". The
     /// account is already marked with `requires_refresh`.
     RefreshRejected { status: u16, message: String },
-    /// The refresh token was rejected earlier and no new tokens have been loaded since.
+    /// Refreshing the tokens failed earlier and no new ones have been loaded since.
     SignInRequired,
     /// The database has no tokens for the user, or did not answer.
     NoTokens,
