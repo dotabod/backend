@@ -39,6 +39,27 @@ pub struct Hero {
     pub detection_source: Option<&'static str>,
 }
 
+impl Hero {
+    /// A slot with no hero in it, as a pick screen has.
+    pub(crate) fn unknown(team: Team, position: u8) -> Self {
+        Self {
+            team,
+            position,
+            hero_id: 0,
+            hero_name: None,
+            hero_localized_name: None,
+            variant: None,
+            match_score: 0.0,
+            player_name: None,
+            rank_banner_shape: None,
+            rank: None,
+            rank_text: None,
+            low_confidence: false,
+            detection_source: None,
+        }
+    }
+}
+
 /// An entry of `players` in the reply.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Player {
