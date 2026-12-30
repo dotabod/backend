@@ -81,10 +81,29 @@ jobs:
 
   rust:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # Vision links the C libraries of Debian 12, and what it reads changes with other versions.
+    container: rust:1.100-bookworm
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
+      - name: Install what Vision links and reads with
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends clang libavcodec-dev libavformat-dev \
+            libavutil-dev libclang-dev libfreetype-dev libleptonica-dev libswscale-dev \
+            libtesseract-dev nasm tesseract-ocr-eng tesseract-ocr-rus
+          rustup component add clippy rustfmt
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Test
+        env:
+          POSTGRES_TEST_URL: postgresql://postgres:postgres@postgres:5432/postgres
         # With --all-targets, cargo would not build the example servers that the socket tests start.
         run: cargo test --workspace
       - name: Lint
@@ -98,15 +117,16 @@ jobs:
         run: git diff --exit-code Cargo.lock
       - uses: ./.github/actions/setup
       - name: Test sockets against the JavaScript Socket.IO client and server
+        # In a container, `github.workspace` names the folder of the host.
         run: |
+          debug="$GITHUB_WORKSPACE/target/debug"
+          export RUST_CHAT_SERVICE="$debug/dotabod-twitch-chat"
+          export RUST_OVERLAY_SERVER="$debug/examples/overlay_server"
+          export RUST_EVENTS_SERVER="$debug/examples/events_server"
+          export RUST_SOCKET_PROBE="$debug/examples/socket_probe"
+          export RUST_STEAM_SERVER="$debug/examples/steam_server"
           pnpm exec vitest run rust-overlay rust-socket-client rust-events-server \
             rust-chat-service rust-steam-server
-        env:
-          RUST_CHAT_SERVICE: ${{ github.workspace }}/target/debug/dotabod-twitch-chat
-          RUST_OVERLAY_SERVER: ${{ github.workspace }}/target/debug/examples/overlay_server
-          RUST_EVENTS_SERVER: ${{ github.workspace }}/target/debug/examples/events_server
-          RUST_SOCKET_PROBE: ${{ github.workspace }}/target/debug/examples/socket_probe
-          RUST_STEAM_SERVER: ${{ github.workspace }}/target/debug/examples/steam_server
 
   # Only checks that the images build. Nothing is published or deployed.
   rust-images:
@@ -120,7 +140,10 @@ jobs:
           for package in packages/*-rs; do
             service=$(basename "$package" -rs)
             [ "$service" = common ] && continue
-            docker build -f packages/Dockerfile.rust --build-arg "SERVICE=$service" .
+            # Vision needs C libraries, so it has a file of its own.
+            dockerfile="$package/Dockerfile"
+            [ -f "$dockerfile" ] || dockerfile=packages/Dockerfile.rust
+            docker build -f "$dockerfile" --build-arg "SERVICE=$service" .
           done
 
   dota-rust-resources:
