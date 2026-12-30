@@ -168,8 +168,8 @@ priv fn cubic_column(rows: [i32], slots: [u64], weights: [i32], mut line: [u8], 
     let b2 = weights[2].to_f32() * scale
     let b3 = weights[3].to_f32() * scale
     for x in 0..count {
-        let sum = std.f32.fma(rows[slots[0] + x].to_f32(), b0, std.f32.fma(rows[slots[1] + x].to_f32(), b1,
-            std.f32.fma(rows[slots[2] + x].to_f32(), b2, rows[slots[3] + x].to_f32() * b3)))
+        let sum = rows[slots[0] + x].to_f32() * b0 + (rows[slots[1] + x].to_f32() * b1
+            + (rows[slots[2] + x].to_f32() * b2 + rows[slots[3] + x].to_f32() * b3))
         line[x] = byte(std.f64.round_ties_even(sum.to_f64()).to_i64().to_i32())
     }
 }
