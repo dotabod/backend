@@ -57,28 +57,22 @@ priv fn App.is_due(app: App, row: StoredMatch, now: i64) -> bool {
 
 /// Returns what came of it, or an empty text if nothing was written.
 priv fn App.verify(app: App, row: StoredMatch, now: i64) -> str needs { dota.Work } {
-    let request = common.json.object([("match_id", common.json.number(std.num.parse_u64(row.match_id) ?? 0))])
-    let answer = app.steam.request("getMatchMinimalDetails", [request], VERIFY_ANSWER_MS) catch {
-        error => {
-            common.log.info("[VERIFY] Valve match request failed", common.json.object([("error", "$error".json()), ("matchId", row.match_id.json())]))
-            return "unavailable"
-        },
-    }
+    let answer = ask_valve(app.steam, row.match_id) ?? return "unavailable"
     let .Some(valve) = ValveMatch.read(answer, row.match_id) else {
         // Valve has every scored match within minutes of its end.
         let gives_up = age_of(row.created_at, now) >= 6 * HOUR_MS
         app.core.memory.with { mut memory => if gives_up { let _ = memory.missing.remove(row.id) } else { memory.missing.insert(row.id.clone(), now) } }
         if !gives_up { return "" }
-        app.mark_verified(row.id, "not_found")
+        mark_verified(app.database, row.id, "not_found")
         return "not_found"
     }
     let result = match decide(row, valve) {
         .Mark { verification } => {
-            app.mark_verified(row.id, verification)
+            mark_verified(app.database, row.id, verification)
             verification
         },
         .Write { correction } => {
-            if !app.write_result(row, correction) { return "" }
+            if !write_result(app.database, row, correction) { return "" }
             app.apply_result(row, correction)
             correction.verification
         },
@@ -87,22 +81,33 @@ priv fn App.verify(app: App, row: StoredMatch, now: i64) -> str needs { dota.Wor
     result
 }
 
+/// Asks for Valve's summary of a match, for `ValveMatch.read`.
+pub fn ask_valve(steam: common.socket_client.Client, match_id: str) -> std.json.Value needs { std.sys.Clock, std.sys.Stdio } fails { common.socket_client.RequestError } {
+    let request = common.json.object([("match_id", common.json.number(std.num.parse_u64(match_id) ?? 0))])
+    steam.request("getMatchMinimalDetails", [request], VERIFY_ANSWER_MS) catch {
+        error => {
+            common.log.info("[VERIFY] Valve match request failed", common.json.object([("error", "$error".json()), ("matchId", match_id.json())]))
+            fail error
+        },
+    }
+}
+
 /// If this fails, the match is checked again on the next run.
-priv fn App.mark_verified(app: App, id: str, verification: str) needs { dota.Work } {
+pub fn mark_verified(database: common.database.Database, id: str, verification: str) needs { http.Client, std.sys.Clock, std.tasks.Tasks } {
     let changes = common.json.object([("verification", verification.json()), ("verified_at", common.time.now_iso().json())])
-    let _ = app.database.update("matches", [("id", "eq.$id"), ("select", "id")], changes) ?? []
+    let _ = database.update("matches", [("id", "eq.$id"), ("select", "id")], changes) ?? []
 }
 
 /// Returns whether the result was written. That only happens while the row still holds the value it
 /// was decided from, so a moderator's `!won` in the meantime counts.
-priv fn App.write_result(app: App, row: StoredMatch, correction: Correction) -> bool needs { dota.Work } {
+pub fn write_result(database: common.database.Database, row: StoredMatch, correction: Correction) -> bool needs { dota.Work } {
     let now = common.time.now_iso().json()
     let changes = common.json.object([
         ("dire_score", correction.dire_score.json()), ("game_mode", correction.game_mode.json()), ("lobby_type", correction.lobby_type.json()), ("radiant_score", correction.radiant_score.json()),
         ("updated_at", now.clone()), ("verification", correction.verification.json()), ("verified_at", now), ("won", correction.won.json()),
     ])
     let unchanged = if row.won is .Some(won) { "eq.$won" } else { "is.null" }
-    if (app.database.update("matches", [("id", "eq.${row.id}"), ("won", unchanged), ("select", "id")], changes) ?? []).len() == 0 { return false }
+    if (database.update("matches", [("id", "eq.${row.id}"), ("won", unchanged), ("select", "id")], changes) ?? []).len() == 0 { return false }
     let fields = common.json.object([
         ("matchId", row.match_id.json()), ("previousWon", if row.won is .Some(won) { won.json() } else { .Null }), ("userId", row.user_id.json()),
         ("verification", correction.verification.json()), ("won", correction.won.json()),

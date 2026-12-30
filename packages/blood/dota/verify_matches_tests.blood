@@ -1,0 +1,122 @@
+/// The cases of `verification-backfill.test.ts`.
+namespace dota.verify_matches
+
+priv bundle Desk = {
+    std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off, std.sys.Net.Live, std.sys.Dns.Live,
+    std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Live, tls.Unaudited, std.sys.MemFs,
+}
+
+priv const SINCE: str = "2026-10-01T00:00:00.000Z"
+/// Dire won with Lion, who is hero 26.
+priv const ANSWER: str = r#"{"matches":[{"dire_score":41,"game_mode":22,"lobby_type":7,"match_id":"9053165578","match_outcome":3,"radiant_score":30,"players":[{"account_id":0,"hero_id":26,"team_number":1}]}]}"#
+
+priv fn quick(apply: bool) -> Options { Options { since: SINCE.clone(), until: "2026-10-21T00:00:00.000Z", apply, log: "/log", spacing_ms: 0, retry_ms: 0 } }
+
+/// A row of Lion on dire, created on this day of October.
+priv fn row(id: str, day: str, match_id: str, won: str) -> str {
+    "{\"id\":\"$id\",\"matchId\":\"$match_id\",\"userId\":\"user-1\",\"myTeam\":\"dire\",\"hero_name\":\"npc_dota_hero_lion\",\"won\":$won,\"created_at\":\"2026-10-${day}T00:00:00.000Z\"}"
+}
+
+/// Has the database answer the page that starts at `since` with these rows, and every other one
+/// with none.
+priv fn stock(since: str, rows: Vec<str>) needs { http.ClientStubCtrl } {
+    let query = common.database.query_text([
+        ("select", dota.STORED_MATCH_COLUMNS.clone()), ("verified_at", "is.null"), ("created_at", "gte.$since"), ("created_at", "lt.2026-10-21T00:00:00.000Z"),
+        ("order", "created_at.asc,id.asc"), ("limit", "500"),
+    ])
+    let reply: http.StubReply = .Ok { status: 200, headers: http.ClientHeaders.new(), body: std.bytes.of_str("[${std.text.join(rows, ",")}]") }
+    http.ClientStubCtrl.add_route(http.StubRoute { method: .Some(.Get), matcher: .Target { target: "/rest/v1/matches?$query" }, reply })
+    http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, headers: http.ClientHeaders.new(), body: std.bytes.of_str("[]") }))
+}
+
+/// The counts in the order of their names, or why it stopped.
+priv fn outcome(options: Options, ask: (str) -> Option<std.json.Value>) -> str needs { dota.Work, std.sys.Fs } {
+    let counts = check_range(common.database.Database.new("http://db", "key"), options, ask) catch { stopped => return stopped.why.clone() }
+    let lines: Vec<str> = []
+    counts.for_each { name, count => lines.push("$name $count") }
+    lines.sort()
+    std.text.join(lines, ", ")
+}
+
+priv fn valve(match_id: str) -> Option<std.json.Value> { .Some(if match_id == "9053165578" { std.json.Value.parse(ANSWER) ?? .Null } else { .Null }) }
+
+/// The verification and result that were written to each row.
+priv fn writes() -> str needs { http.ClientStubCtrl } {
+    let out: Vec<str> = []
+    for sent in http.ClientStubCtrl.requests() {
+        if sent.method is .Patch && sent.body is .Json { data } {
+            let changes = std.json.Value.parse(data) ?? .Null
+            let won = if dota.bool_at(changes, "won") is .Some(value) { " $value" } else { "" }
+            out.push("${sent.url.split("id=eq.")[1].split("&")[0]} ${common.json.text(changes, "verification")}$won")
+        }
+    }
+    std.text.join(out, ", ")
+}
+
+test "a dry run reports what it would change without writing" {
+    provide { Desk, http.Client.Stub(.empty()) } {
+        stock(SINCE, [row("unresolved", "02", "9053165578", "null"), row("recorded", "03", "9053165578", "true"), row("missing", "04", "2", "null")])
+        assert outcome(quick(false), valve) == "checked 3, confirmed 1, not_found 1, resolved 1"
+        assert writes() == ""
+        let log = std.sys.Fs.read_text("/log")?
+        assert log.split("\n")[0] == r#"{"id":"unresolved","matchId":"9053165578","previousWon":null,"userId":"user-1","verification":"resolved","won":true}"#
+        assert log.split("\n").len() == 4
+    }
+}
+
+test "applying writes results and marks every checked match" {
+    provide { Desk, http.Client.Stub(.empty()) } {
+        stock(SINCE, [row("unresolved", "02", "9053165578", "null"), row("recorded", "03", "9053165578", "true"), row("missing", "04", "2", "null")])
+        http.ClientStubCtrl.on_patch("/rest/v1/matches", 200, r#"[{"id":"x"}]"#)
+        assert outcome(quick(true), valve) == "checked 3, confirmed 1, not_found 1, resolved 1"
+        assert writes() == "unresolved resolved true, recorded confirmed, missing not_found"
+    }
+}
+
+test "a result that changed meanwhile is not overwritten" {
+    provide { Desk, http.Client.Stub(.empty()) } {
+        stock(SINCE, [row("a", "02", "9053165578", "false")])
+        http.ClientStubCtrl.on_patch("/rest/v1/matches", 200, "[]")
+        assert outcome(quick(true), valve) == "checked 1, corrected 1, skipped: changed while running 1"
+    }
+}
+
+test "reads page after page and checks every match once" {
+    provide { Desk, http.Client.Stub(.empty()) } {
+        let (first, second, third) = (row("a", "02", "2", "null"), row("b", "03", "2", "null"), row("c", "04", "2", "null"))
+        stock(SINCE, [first, second.clone()])
+        stock("2026-10-03T00:00:00.000Z", [second, third.clone()])
+        stock("2026-10-04T00:00:00.000Z", [third])
+        assert outcome(quick(false), valve) == "checked 3, not_found 3"
+    }
+}
+
+test "asks again after Valve fails, and gives up in the end" {
+    provide { Desk, http.Client.Stub(.empty()) } {
+        stock(SINCE, [row("a", "02", "9053165578", "null")])
+        let calls = std.sync.Atomic.new<u64>(0)
+        let flaky = outcome(quick(false)) { match_id => if calls.fetch_add(1, .AcqRel) < 2 { .None } else { valve(match_id) } }
+        assert flaky == "checked 1, resolved 1"
+        assert calls.load(.Acquire) == 3
+        calls.store(0, .Release)
+        let down = outcome(quick(true)) { _ => let _ = calls.fetch_add(1, .AcqRel); .None }
+        assert down == "Valve requests keep failing; stopping. Rerun to resume."
+        assert calls.load(.Acquire) == 10
+        assert writes() == ""
+    }
+}
+
+priv fn read_or_why(args: [str]) -> str {
+    let options = read_options(args) catch { stopped => return stopped.why.clone() }
+    "${options.since} ${options.until} ${options.apply} ${options.unresolved_only} ${options.log} ${options.spacing_ms}"
+}
+
+test "reads its options" {
+    assert read_or_why(["--since", "2026-09-02", "--until=2026-10-21T10:00:00+02:00"]) == "2026-09-02T00:00:00.000Z 2026-10-21T08:00:00.000Z false false  500"
+    assert read_or_why(["--since=2026-09-02", "--until", "2026-10-21", "--apply", "--unresolved-only", "--log", "/a=b", "--spacing-ms=20"])
+        == "2026-09-02T00:00:00.000Z 2026-10-21T00:00:00.000Z true true /a=b 20"
+    assert read_or_why(["--since", "2026-09-02"]) == "Pass --since and --until (ISO dates)"
+    assert read_or_why(["--since", "soon"]) == "Invalid date soon"
+    assert read_or_why(["--since"]) == "--since needs a value"
+    assert read_or_why(["--sinse", "x"]) == "Unknown option --sinse"
+}
