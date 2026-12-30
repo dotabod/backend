@@ -5,6 +5,7 @@
 
 #include <leptonica/allheaders.h>
 #include <malloc.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,13 +96,66 @@ int32_t vr_text_render(const uint8_t *path, size_t path_len, int32_t size, const
 /* One engine reads the images of one batch, as one run of the `tesseract` program does. */
 struct engine {
     TessBaseAPI *api;
+    char *language;
     char *result;
+    int failed;
+    struct engine *next;
 };
+
+/* Engines that are not in use, at most one for each language. Loading the models costs more than
+ * most reads, and a kept engine reads what a new one does. */
+static struct engine *idle;
+static pthread_mutex_t idle_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void release(struct engine *engine) {
     if (engine->result) TessDeleteText(engine->result);
     if (engine->api) TessBaseAPIDelete(engine->api);
+    free(engine->language);
     free(engine);
+}
+
+/* Takes the idle engine of a language, if there is one. */
+static struct engine *take_idle(const uint8_t *language, size_t len) {
+    pthread_mutex_lock(&idle_lock);
+    struct engine **at = &idle;
+    while (*at && (strlen((*at)->language) != len || memcmp((*at)->language, language, len))) {
+        at = &(*at)->next;
+    }
+    struct engine *found = *at;
+    if (found) *at = found->next;
+    pthread_mutex_unlock(&idle_lock);
+    return found;
+}
+
+/* Drops the warnings that the program writes to its own error output, which the service drops too.
+ * The setting belongs to the whole process, so two threads must not write it at once. */
+static void silence(TessBaseAPI *api) {
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    static int done;
+    pthread_mutex_lock(&lock);
+    if (!done) done = TessBaseAPISetVariable(api, "debug_file", "/dev/null");
+    pthread_mutex_unlock(&lock);
+}
+
+static struct engine *load(const uint8_t *language, size_t len) {
+    struct engine *engine = calloc(1, sizeof *engine);
+    if (!engine) return NULL;
+    engine->language = terminated(language, len);
+    engine->api = TessBaseAPICreate();
+    if (!engine->language || !engine->api ||
+        TessBaseAPIInit2(engine->api, NULL, engine->language, OEM_DEFAULT)) {
+        release(engine);
+        return NULL;
+    }
+    silence(engine->api);
+    return engine;
+}
+
+static int set_list(struct engine *engine, const char *name, const uint8_t *text, size_t len) {
+    char *list = terminated(text, len);
+    int set = list && TessBaseAPISetVariable(engine->api, name, list);
+    free(list);
+    return set;
 }
 
 /* Returns 0 if the models cannot be loaded. */
@@ -109,27 +163,14 @@ uint64_t vr_ocr_open(const uint8_t *language, size_t language_len, const uint8_t
                      size_t allowed_len, const uint8_t *refused, size_t refused_len,
                      int32_t page_mode) {
     setMsgSeverity(L_SEVERITY_ERROR);
-    struct engine *engine = calloc(1, sizeof *engine);
+    struct engine *engine = take_idle(language, language_len);
+    if (!engine) engine = load(language, language_len);
     if (!engine) return 0;
-    engine->api = TessBaseAPICreate();
-    char *name = terminated(language, language_len);
-    int ready = engine->api && name && !TessBaseAPIInit2(engine->api, NULL, name, OEM_DEFAULT);
-    free(name);
-    if (!ready) {
+    /* An engine that was used before still has the lists of that time, so empty ones are set too. */
+    if (!set_list(engine, "tessedit_char_whitelist", allowed, allowed_len) ||
+        !set_list(engine, "tessedit_char_blacklist", refused, refused_len)) {
         release(engine);
         return 0;
-    }
-    /* The program writes these warnings to its own error output, which the service drops. */
-    TessBaseAPISetVariable(engine->api, "debug_file", "/dev/null");
-    if (allowed_len) {
-        char *list = terminated(allowed, allowed_len);
-        TessBaseAPISetVariable(engine->api, "tessedit_char_whitelist", list);
-        free(list);
-    }
-    if (refused_len) {
-        char *list = terminated(refused, refused_len);
-        TessBaseAPISetVariable(engine->api, "tessedit_char_blacklist", list);
-        free(list);
     }
     TessBaseAPISetPageSegMode(engine->api, (TessPageSegMode)page_mode);
     return (uint64_t)(uintptr_t)engine;
@@ -144,9 +185,11 @@ int64_t vr_ocr_read(uint64_t handle, const uint8_t *pixels, size_t len, int32_t 
     engine->result = NULL;
     if (width <= 0 || height <= 0 || len != (size_t)width * (size_t)height) return -1;
     TessBaseAPISetImage(engine->api, pixels, width, height, 1, width);
-    if (TessBaseAPIRecognize(engine->api, NULL)) return -1;
-    engine->result = table ? TessBaseAPIGetTsvText(engine->api, 0)
-                           : TessBaseAPIGetUTF8Text(engine->api);
+    if (!TessBaseAPIRecognize(engine->api, NULL)) {
+        engine->result = table ? TessBaseAPIGetTsvText(engine->api, 0)
+                               : TessBaseAPIGetUTF8Text(engine->api);
+    }
+    engine->failed = !engine->result;
     return engine->result ? (int64_t)strlen(engine->result) : -1;
 }
 
@@ -155,8 +198,23 @@ void vr_ocr_take(uint64_t handle, uint8_t *out, size_t cap) {
     if (engine->result && cap) memcpy(out, engine->result, cap);
 }
 
+/* Keeps the engine for the next batch in its language. One that failed is closed, and so is a
+ * second one, which was opened while the first was in use. */
 void vr_ocr_close(uint64_t handle) {
-    release((struct engine *)(uintptr_t)handle);
-    /* The models are large, and the next read may be minutes away. */
+    struct engine *engine = (struct engine *)(uintptr_t)handle;
+    if (engine->result) TessDeleteText(engine->result);
+    engine->result = NULL;
+    TessBaseAPIClear(engine->api);
+    pthread_mutex_lock(&idle_lock);
+    struct engine *held = idle;
+    while (held && strcmp(held->language, engine->language)) held = held->next;
+    int keep = !held && !engine->failed;
+    if (keep) {
+        engine->next = idle;
+        idle = engine;
+    }
+    pthread_mutex_unlock(&idle_lock);
+    if (!keep) release(engine);
+    /* The next read may be minutes away. */
     malloc_trim(0);
 }

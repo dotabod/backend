@@ -55,7 +55,6 @@ priv fn squared(a: u64, b: u64) -> u64 {
     difference * difference
 }
 
-/// The best portraits for the face in a slot.
 /// The best portraits for each of `slots`, put into `candidates`.
 priv fn match_slots(r: Recognizer, frame: Image, center: u64, slots: [u64], mut candidates: Vec<Vec<Candidate>>)
     needs { std.tasks.Tasks }
