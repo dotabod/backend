@@ -1,0 +1,102 @@
+/// Loads a streamer from the database. Port of `get-db-user.ts`.
+namespace dota
+
+priv const COLUMNS: str = "id,name,mmr,steam32Id,stream_online,stream_start_date,beta_tester,locale,banned_at,subscriptions(id,tier,status,isGift),Account:accounts(providerAccountId,requires_refresh,scope),SteamAccount:steam_accounts(mmr,steam32Id,leaderboard_rank,name),settings(key,value)"
+
+/// How a streamer is looked up.
+pub enum Who { Token { token: str }, TwitchId { id: str } }
+
+/// The text to look for.
+pub fn Who.key(who: Who) -> str { match who { .Token { token: key } | .TwitchId { id: key } => key.clone() } }
+
+pub struct Loaded { pub streamer: Streamer, pub online: bool }
+
+/// `None` is a confirmed answer: there is no such user, or they are banned or have to sign in
+/// again. An error says nothing about the user.
+pub fn load_streamer(db: common.database.Database, who: Who) -> Option<Loaded>
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { common.database.Error }
+{
+    let token = match who {
+        .Token { token } => token.clone(),
+        .TwitchId { id } => {
+            let query = [("select", "userId"), ("provider", "eq.twitch"), ("providerAccountId", "eq.$id")]
+            if db.first("accounts", query)? is .Some(account) { common.json.text(account, "userId") } else { "" }
+        },
+    }
+    if token.len() == 0 { return .None }
+    let .Some(user) = db.first("users", [("select", COLUMNS.clone()), ("id", "eq.$token")])? else { return .None }
+    read_user(user)
+}
+
+/// Whether the scopes a streamer granted let the bot write in their channel.
+pub fn may_chat(scope: str) -> bool { scope.contains("channel:bot") }
+
+pub fn read_subscription(row: std.json.Value) -> Subscription {
+    Subscription {
+        id: common.json.text(row, "id"),
+        is_gift: common.json.is_true(row, "isGift"),
+        status: common.json.text(row, "status"),
+        tier: common.json.text(row, "tier"),
+    }
+}
+
+/// `None` without a Steam ID.
+pub fn read_steam_account(row: std.json.Value) -> Option<SteamAccount> {
+    let steam_id = steam_id_of(row) ?? return .None
+    .Some(SteamAccount {
+        steam_id,
+        mmr: number_of(row, "mmr") ?? 0.0,
+        leaderboard_rank: if row.get_view("leaderboard_rank") is .Some(rank) { rank.as_u64() } else { .None },
+        has_name: common.json.text(row, "name").len() > 0,
+    })
+}
+
+pub fn number_of(row: std.json.Value, key: str) -> Option<f64> {
+    if row.get_view(key) is .Some(value) { value.as_f64() } else { .None }
+}
+
+priv fn steam_id_of(row: std.json.Value) -> Option<u64> {
+    let .Some(value) = row.get_view("steam32Id") else { return .None }
+    let id = value.as_u64() ?? return .None
+    if id > 0 && id <= 0xffff_ffff { .Some(id) } else { .None }
+}
+
+priv fn read_user(user: std.json.Value) -> Option<Loaded> {
+    // The relation comes back as an object or as a list, depending on the constraint.
+    let relation = user.get("Account") ?? .Null
+    let account = relation.at(0) ?? relation
+    if common.json.text(user, "banned_at").len() > 0 || !account.is_object() || common.json.is_true(account, "requires_refresh") { return .None }
+    let accounts: Vec<SteamAccount> = []
+    for row in common.json.items(user.get("SteamAccount") ?? .Null) { if read_steam_account(row) is .Some(one) { accounts.push(one) } }
+    let subscription: Option<Subscription> = .None
+    for row in common.json.items(user.get("subscriptions") ?? .Null) {
+        let one = read_subscription(row)
+        let is_active = one.is_active()
+        if is_active || subscription is .None { subscription = .Some(one) }
+        if is_active { break }
+    }
+    let settings = Settings {}
+    for row in common.json.items(user.get("settings") ?? .Null) { settings.set(common.json.text(row, "key"), row.get("value") ?? .Null) }
+    let mmr = number_of(user, "mmr") ?? 0.0
+    let steam_id = steam_id_of(user)
+    // Set on the user only until their first Steam account is linked.
+    if mmr == 0.0 && accounts.len() > 0 { mmr = accounts[0].mmr }
+    if steam_id is .None && accounts.len() > 0 { steam_id = .Some(accounts[0].steam_id) }
+    .Some(Loaded {
+        online: common.json.is_true(user, "stream_online"),
+        streamer: Streamer {
+            token: common.json.text(user, "id"),
+            twitch_id: common.json.text(account, "providerAccountId"),
+            name: common.json.text(user, "name"),
+            locale: common.json.text(user, "locale"),
+            can_chat: may_chat(common.json.text(account, "scope")),
+            beta_tester: common.json.is_true(user, "beta_tester"),
+            stream_started: common.time.parse(common.json.text(user, "stream_start_date")),
+            mmr,
+            steam_id,
+            accounts,
+            settings,
+            subscription,
+        },
+    })
+}

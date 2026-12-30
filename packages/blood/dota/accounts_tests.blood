@@ -1,0 +1,34 @@
+namespace dota
+
+priv fn user(extra: str) -> std.json.Value {
+    let changes = std.json.Value.parse(extra) ?? .Null
+    let base = std.json.Value.parse(r#"{
+        "Account": { "providerAccountId": "77", "requires_refresh": false, "scope": "a channel:bot" },
+        "SteamAccount": [{ "leaderboard_rank": null, "mmr": 4000, "steam32Id": 11 }, { "leaderboard_rank": 90, "mmr": 9000, "steam32Id": 12 }],
+        "banned_at": null, "id": "token", "locale": "en", "mmr": 0, "name": "Streamer",
+        "settings": [{ "key": "chatter", "value": false }], "steam32Id": null, "stream_online": true,
+        "subscriptions": [{ "id": "old", "isGift": false, "status": "CANCELED", "tier": "PRO" }, { "id": "new", "isGift": false, "status": "ACTIVE", "tier": "PRO" }]
+    }"#) ?? .Null
+    merged(base, changes)
+}
+
+test "reads a streamer" {
+    let .Some(loaded) = read_user(user("{}")) else { assert false; return }
+    let streamer = loaded.streamer
+    assert loaded.online && streamer.token == "token" && streamer.twitch_id == "77"
+    assert streamer.mmr == 4000.0 && streamer.steam_id == .Some(11)
+    assert streamer.accounts[0].leaderboard_rank == .None && streamer.accounts[1].leaderboard_rank == .Some(90)
+    assert (if streamer.subscription is .Some(one) { one.id.clone() } else { "" }) == "new"
+    assert streamer.can_chat && !streamer.is_on("chatter")
+}
+
+test "prefers values set on the user" {
+    let .Some(loaded) = read_user(user(r#"{"mmr":5000,"steam32Id":12}"#)) else { assert false; return }
+    assert loaded.streamer.mmr == 5000.0 && loaded.streamer.steam_id == .Some(12)
+}
+
+test "rejects users who cannot use the bot" {
+    for change in [r#"{"banned_at":"2026-01-01T00:00:00Z"}"#, r#"{"Account":null}"#, r#"{"Account":[]}"#, r#"{"Account":[{"providerAccountId":"77","requires_refresh":true}]}"#] {
+        assert read_user(user(change)) is .None
+    }
+}
