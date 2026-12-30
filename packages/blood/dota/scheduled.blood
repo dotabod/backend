@@ -1,0 +1,41 @@
+/// Announcements that wait until a streamer goes live. Port of `handle-scheduled-messages.ts`.
+namespace dota
+
+/// Sends the messages that are due and were not delivered to this streamer yet.
+pub fn App.deliver_scheduled(app: App, token: str, name: str) needs { dota.Work } {
+    let due = "lte.${common.time.now_iso()}"
+    let messages = try {
+        let own = app.database.select("ScheduledMessage", [("select", "*"), ("userId", "eq.$token"), ("sendAt", due.clone()), ("status", "eq.PENDING")])?
+        own.append_move(app.database.select("ScheduledMessage", [("select", "*"), ("isForAllUsers", "eq.true"), ("sendAt", due), ("status", "eq.PENDING")])?)
+        own
+    } catch {
+        error => return common.log.error("Error fetching scheduled messages:", common.json.object([("error", error.json())])),
+    }
+    for message in messages {
+        // One failure must not keep the others back.
+        if (try app.deliver_one(token, name, message)) is .Err(error) {
+            common.log.error("Error handling scheduled messages:", common.json.object([("error", error.json())]))
+        }
+    }
+}
+
+priv fn App.deliver_one(app: App, token: str, name: str, message: std.json.Value) needs { dota.Work } fails { common.database.Error } {
+    let id = common.json.text(message, "id")
+    let delivered = app.database.select("MessageDelivery", [("select", "id"), ("scheduledMessageId", "eq.$id"), ("userId", "eq.$token")])?
+    if delivered.len() > 0 { return }
+    let text = common.json.text(message, "message").replace("{username}", name)
+    if app.view(token) is .Some(view) { app.send(view.streamer, text) }
+    common.log.info("Sent scheduled message to $name: $text", .Null)
+    let now = common.time.now_iso()
+    app.database.insert("MessageDelivery", common.json.object([
+        ("createdAt", now.json()), ("deliveredAt", now.json()), ("scheduledMessageId", id.json()), ("status", "DELIVERED".json()),
+        ("updatedAt", now.json()), ("userId", token.json()),
+    ]))?
+    if common.json.is_true(message, "isForAllUsers") {
+        let users = app.database.count("users", [("select", "id")])?
+        let received = app.database.count("MessageDelivery", [("select", "id"), ("scheduledMessageId", "eq.$id"), ("status", "eq.DELIVERED")])?
+        if users == 0 || received < users { return }
+    }
+    let changes = common.json.object([("status", "DELIVERED".json()), ("updatedAt", common.time.now_iso().json())])
+    let _ = app.database.update("ScheduledMessage", [("id", "eq.$id"), ("select", "id")], changes)?
+}

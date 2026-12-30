@@ -1,0 +1,508 @@
+[
+  {
+    "name": "health",
+    "method": "GET",
+    "path": "/",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "health with a query",
+    "method": "GET",
+    "path": "/?a=1",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "health headers only",
+    "method": "HEAD",
+    "path": "/",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    }
+  },
+  {
+    "name": "unchanged",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "if-none-match": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\""
+    },
+    "status": 304,
+    "reply": {
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": ""
+  },
+  {
+    "name": "changed",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "if-none-match": "W/\"1-a\""
+    },
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "unchanged but not wanted from a cache",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "cache-control": "no-cache",
+      "if-none-match": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\""
+    },
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "known site",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "origin": "https://dotabod.com"
+    },
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin",
+      "access-control-allow-origin": "https://dotabod.com"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "unknown site",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+      "origin": "https://example.com"
+    },
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "preflight",
+    "method": "OPTIONS",
+    "path": "/resubscribe",
+    "headers": {
+      "origin": "https://dotabod.com",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type"
+    },
+    "status": 204,
+    "reply": {
+      "access-control-allow-headers": "content-type",
+      "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+      "access-control-allow-origin": "https://dotabod.com",
+      "content-length": "0",
+      "vary": "Origin, Access-Control-Request-Headers"
+    },
+    "text": ""
+  },
+  {
+    "name": "options",
+    "method": "OPTIONS",
+    "path": "/nope",
+    "headers": {},
+    "status": 204,
+    "reply": {
+      "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+      "content-length": "0",
+      "vary": "Origin, Access-Control-Request-Headers"
+    },
+    "text": ""
+  },
+  {
+    "name": "unknown path",
+    "method": "GET",
+    "path": "/a'b&c%20?x=1",
+    "headers": {},
+    "status": 404,
+    "reply": {
+      "content-length": "155",
+      "content-security-policy": "default-src 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "vary": "Origin",
+      "x-content-type-options": "nosniff"
+    },
+    "text": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /a&#39;b&amp;c%20</pre>\n</body>\n</html>\n"
+  },
+  {
+    "name": "unknown path headers only",
+    "method": "HEAD",
+    "path": "/nope",
+    "headers": {},
+    "status": 404,
+    "reply": {
+      "content-length": "144",
+      "content-security-policy": "default-src 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "vary": "Origin",
+      "x-content-type-options": "nosniff"
+    }
+  },
+  {
+    "name": "two slashes",
+    "method": "GET",
+    "path": "//",
+    "headers": {},
+    "status": 404,
+    "reply": {
+      "content-length": "140",
+      "content-security-policy": "default-src 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "vary": "Origin",
+      "x-content-type-options": "nosniff"
+    },
+    "text": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET //</pre>\n</body>\n</html>\n"
+  },
+  {
+    "name": "unknown method",
+    "method": "DELETE",
+    "path": "/",
+    "headers": {},
+    "status": 404,
+    "reply": {
+      "content-length": "142",
+      "content-security-policy": "default-src 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "vary": "Origin",
+      "x-content-type-options": "nosniff"
+    },
+    "text": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot DELETE /</pre>\n</body>\n</html>\n"
+  },
+  {
+    "name": "tooltips of an unknown channel",
+    "method": "GET",
+    "path": "/tooltips/8",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "tooltips with other letters and a slash",
+    "method": "GET",
+    "path": "/TOOLTIPS/8/",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "tooltips without a number",
+    "method": "GET",
+    "path": "/tooltips/name",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "tooltips without a channel",
+    "method": "GET",
+    "path": "/tooltips",
+    "headers": {},
+    "status": 404,
+    "reply": {
+      "content-length": "147",
+      "content-security-policy": "default-src 'none'",
+      "content-type": "text/html; charset=utf-8",
+      "vary": "Origin",
+      "x-content-type-options": "nosniff"
+    },
+    "text": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /tooltips</pre>\n</body>\n</html>\n"
+  },
+  {
+    "name": "payload",
+    "method": "GET",
+    "path": "/diagnostics/payload",
+    "headers": {},
+    "status": 200,
+    "reply": {
+      "cache-control": "no-store",
+      "content-length": "65536",
+      "content-type": "text/plain; charset=utf-8",
+      "etag": "W/\"10000-ze33tAVoCP4ejOhZvJ0KRwuHZng\"",
+      "vary": "Origin"
+    }
+  },
+  {
+    "name": "packet",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"auth\":{\"token\":\"live\"}}",
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "packet from a site",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json",
+      "origin": "https://dotabod.com"
+    },
+    "body": "{\"auth\":{\"token\":\"live\"}}",
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "vary": "Origin",
+      "access-control-allow-origin": "https://dotabod.com"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "packet as a form",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded"
+    },
+    "body": "auth[token]=live",
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "broken packet",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"a\":",
+    "status": 400,
+    "reply": {
+      "content-length": "66",
+      "content-type": "application/json; charset=utf-8",
+      "vary": "Origin"
+    },
+    "text": "{\"message\":\"Body Parser failed to parse request --> invalid JSON\"}"
+  },
+  {
+    "name": "packet over the limit",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": " ",
+    "times": 1048577,
+    "status": 413,
+    "reply": {
+      "content-length": "78",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"4e-775OvnaTWsYe8m8pGOYlPmNfMs0\"",
+      "vary": "Origin"
+    },
+    "text": "{\"message\":\"Body Parser failed to parse request --> request entity too large\"}"
+  },
+  {
+    "name": "unpacked packet over the limit",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json",
+      "content-encoding": "gzip"
+    },
+    "base64": "H4sIAAAAAAACCu3BMQEAAADCoCrrn9IQvkABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJwGDPovoQEAEAA=",
+    "status": 413,
+    "reply": {
+      "content-length": "78",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"4e-775OvnaTWsYe8m8pGOYlPmNfMs0\"",
+      "vary": "Origin"
+    },
+    "text": "{\"message\":\"Body Parser failed to parse request --> request entity too large\"}"
+  },
+  {
+    "name": "other text encoding",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json; charset=latin1"
+    },
+    "body": "{}",
+    "status": 415,
+    "reply": {
+      "content-length": "84",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"54-ZrtHDfCG/6b5t56+QI8EPod0/oE\"",
+      "vary": "Origin"
+    },
+    "text": "{\"message\":\"Body Parser failed to parse request --> unsupported charset \\\"LATIN1\\\"\"}"
+  },
+  {
+    "name": "other compression",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/json",
+      "content-encoding": "br"
+    },
+    "body": "{}",
+    "status": 415,
+    "reply": {
+      "content-length": "89",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"59-1Hpz8ANAI/MNRCAPV019Mgg9bUQ\"",
+      "vary": "Origin"
+    },
+    "text": "{\"message\":\"Body Parser failed to parse request --> unsupported content encoding \\\"br\\\"\"}"
+  },
+  {
+    "name": "form with too many fields",
+    "method": "POST",
+    "path": "/",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded"
+    },
+    "body": "a=1&",
+    "times": 1000,
+    "status": 413,
+    "reply": {
+      "content-length": "73",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"49-5GChdb4dvO1GYZqvsgJ7JxjUn5A\"",
+      "vary": "Origin"
+    },
+    "text": "{\"message\":\"Body Parser failed to parse request --> too many parameters\"}"
+  },
+  {
+    "name": "new subscription without a user",
+    "method": "POST",
+    "path": "/resubscribe",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{}",
+    "status": 404,
+    "reply": {
+      "content-length": "22",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"16-zHLWC6WZc+aZ/LLONPhrCAan8us\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"not found\"}"
+  },
+  {
+    "name": "new subscription for an unknown user",
+    "method": "POST",
+    "path": "/resubscribe",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"token\":\"unknown\"}",
+    "status": 404,
+    "reply": {
+      "content-length": "22",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"16-zHLWC6WZc+aZ/LLONPhrCAan8us\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"not found\"}"
+  },
+  {
+    "name": "new subscription",
+    "method": "POST",
+    "path": "/resubscribe",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"token\":\"known\"}",
+    "status": 200,
+    "reply": {
+      "content-length": "15",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+      "vary": "Origin"
+    },
+    "text": "{\"status\":\"ok\"}"
+  },
+  {
+    "name": "new subscription too soon",
+    "method": "POST",
+    "path": "/resubscribe",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded"
+    },
+    "body": "token=known",
+    "status": 429,
+    "reply": {
+      "content-length": "47",
+      "content-type": "application/json; charset=utf-8",
+      "etag": "W/\"2f-s56e3eMC2V3w+zDpW0W1oasC1p0\"",
+      "vary": "Origin"
+    },
+    "text": "{\"retryAfter\":300,\"status\":\"too many requests\"}"
+  }
+]

@@ -10,15 +10,18 @@ priv enum Outgoing {
     /// The result of a lookup for a packet that waits for its answer.
     Packet { conn: common.web.Conn, reply: PacketReply },
     Http { conn: common.web.Conn, reply: common.web.Reply },
+    /// The user of a request for new subscriptions was found.
+    Resubscribe { conn: common.web.Conn, token: str, twitch_id: str },
     /// The user was found, or not, for a socket that wants to join.
     Joined { socket: common.sockets.Socket, token: Option<str> },
     Answer { socket: common.sockets.Socket, ack: u64, value: std.json.Value },
 }
 
 pub struct Overlays {
-    priv outbox: std.sync.Channel<Outgoing>,
-    priv waker: common.web.Waker,
-    priv open: std.sync.Atomic<u64>,
+    pub outbox: std.sync.Channel<Outgoing>,
+    pub waker: common.web.Waker,
+    /// How many sockets have joined. See `count`.
+    pub open: std.sync.Atomic<u64>,
     priv number: std.sync.Atomic<u64>,
 }
 

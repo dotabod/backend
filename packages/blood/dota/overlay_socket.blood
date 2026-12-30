@@ -1,0 +1,141 @@
+/// The sockets of stream overlays, public profiles and the dashboard. Port of the socket half of
+/// `gsi-server.ts`.
+namespace dota
+
+priv const MAX_STATS_DAYS: f64 = 365.0
+
+/// A win/loss period picked in the dashboard. The outer `None` means it was left as saved, the inner
+/// one that it was cleared.
+pub struct Window { pub days: Option<Option<f64>> = .None, pub first_day: Option<Option<str>> = .None }
+
+pub fn Window.is_empty(window: Window) -> bool { window.days is .None && window.first_day is .None }
+
+@derive(Copy, Eq)
+priv enum Kind {
+    Overlay,
+    /// The setup wizard, checking that an overlay is listening.
+    Diagnostic,
+    /// The dashboard, which may try out other periods.
+    Preview,
+    /// A public profile page.
+    Profile,
+}
+
+/// A socket that wants to join, or has joined. `token` is empty until the user was found.
+pub struct Member { priv kind: Kind, priv token: str = "", priv twitch_id: str = "" }
+
+priv fn kind_of(auth: std.json.Value) -> Kind {
+    match common.json.text(auth, "client") {
+        "setup-diagnostic" => .Diagnostic,
+        "win-loss" => .Preview,
+        "profile-wl" => .Profile,
+        _ => .Overlay,
+    }
+}
+
+/// Whom a socket asks for. `None` if that makes no sense.
+priv fn wanted_by(auth: std.json.Value) -> Option<Who> {
+    for key in ["client", "token", "twitchId"] {
+        if auth.get_view(key) is .Some(field) { if !field.is_str() { return .None } }
+    }
+    // A Twitch ID is public, so it only opens the public record.
+    if kind_of(auth) == .Profile && auth.get_view("twitchId") is .Some(_) { return .Some(.TwitchId { id: common.json.text(auth, "twitchId") }) }
+    if auth.get_view("token") is .Some(_) { .Some(.Token { token: common.json.text(auth, "token") }) } else { .None }
+}
+
+/// What the thread that owns the sockets knows about them.
+pub struct Members { priv all: Map<common.sockets.Socket, Member> = Map.new() }
+
+/// Handles an event of `sockets`. Everything that has to wait becomes a job.
+pub fn on_socket(app: App, mut members: Members, mut hub: common.web.Hub, mut sockets: common.sockets.Server, move event: common.sockets.Event)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random }
+{
+    match move event {
+        .Joining { socket, auth } => {
+            let .Some(who) = wanted_by(auth) else { return sockets.refuse(mut hub, socket, "Invalid token") }
+            members.all.insert(socket, Member { kind: kind_of(auth) })
+            match app.known(who) {
+                .Some(.Found { token }) => admit(app, mut members, mut hub, mut sockets, socket, .Some(token)),
+                .Some(_) => admit(app, mut members, mut hub, mut sockets, socket, .None),
+                .None => app.start(.Base { job: .FindMember { socket, who } }),
+            }
+        },
+        .Left { socket, .. } => {
+            let _ = members.all.remove(socket)
+            app.overlays.open.store(sockets.len(), .Release)
+        },
+        .Message { socket, name, args, ack } => {
+            let member = members.all.lookup(socket) ?? return
+            if name == "diagnostic-heartbeat" && member.kind == .Overlay { app.seen(member.token, .Overlay) }
+            if name == "request-wl" && (member.kind == .Preview || member.kind == .Profile) && ack is .Some(id) {
+                let request = args.get_cloned(0) ?? .Null
+                app.start(.Base { job: .AnswerRecord { socket, ack: id, token: member.token.clone(), request, may_preview: member.kind == .Preview } })
+            }
+        },
+    }
+}
+
+/// Lets a socket in, or turns it away without a `token`.
+pub fn admit(app: App, mut members: Members, mut hub: common.web.Hub, mut sockets: common.sockets.Server, socket: common.sockets.Socket, token: Option<str>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random }
+{
+    // It may have left during the lookup.
+    let member = members.all.lookup(socket) ?? return
+    let view: Option<View> = if token is .Some(found) { app.view(found) } else { .None }
+    let .Some(found) = view else {
+        let _ = members.all.remove(socket)
+        return sockets.refuse(mut hub, socket, "Invalid token")
+    }
+    let own = found.streamer.token.clone()
+    members.all.insert(socket, Member { kind: member.kind, token: own.clone(), twitch_id: found.streamer.twitch_id.clone() })
+    sockets.accept(mut hub, socket)
+    app.overlays.open.store(sockets.len(), .Release)
+    match member.kind {
+        .Diagnostic => {
+            sockets.emit_to(mut hub, own, "diagnostic-overlay-probe", [])
+            sockets.emit(mut hub, socket, "diagnostic-ready", [common.json.object([("status", "ok".json())])])
+        },
+        .Preview | .Profile => sockets.join(socket, record_room(found.streamer.twitch_id)),
+        .Overlay => {
+            sockets.join(socket, own)
+            app.seen(own, .Overlay)
+            app.start(.Base { job: .GreetOverlay { token: own } })
+        },
+    }
+}
+
+/// Answers `request-wl`.
+pub fn App.answer_record(app: App, socket: common.sockets.Socket, ack: u64, token: str, request: std.json.Value, may_preview: bool) needs { dota.Work } {
+    let answer = try { app.record_for(token, request, may_preview)? } catch { problem => common.json.object([("error", problem.why.json())]) }
+    app.overlays.push(.Answer { socket, ack, value: answer })
+}
+
+priv struct NoRecord { why: str }
+
+priv fn App.record_for(app: App, token: str, request: std.json.Value, may_preview: bool) -> std.json.Value needs { dota.Work } fails { NoRecord } {
+    let window = read_window(request)?
+    if !window.is_empty() && !may_preview { fail NoRecord { why: "Stats window overrides are only available in settings" } }
+    let failed = "Unable to load win/loss record"
+    let own = app.find(.Token { token: token.clone() }) ?? fail NoRecord { why: failed }
+    let view = app.view(own) ?? fail NoRecord { why: failed }
+    let record = app.record(view.streamer, RecordOptions { window })
+    common.json.object([("records", record.lines), ("statsDays", days_json(record.days)), ("statsDaysTotal", days_json(record.days_total))])
+}
+
+priv fn days_json(days: Option<i64>) -> std.json.Value { if days is .Some(count) { count.json() } else { .Null } }
+
+priv fn read_window(request: std.json.Value) -> Window fails { NoRecord } {
+    let invalid = "Invalid stats window"
+    if !request.is_object() && !request.is_null() { fail NoRecord { why: invalid } }
+    let window = Window {}
+    if request.get_view("statsDays") is .Some(days) {
+        let count = days.as_f64() ?? 0.0
+        if !days.is_null() && (count.trunc() != count || count < 1.0 || count > MAX_STATS_DAYS) { fail NoRecord { why: invalid } }
+        window.days = .Some(if days.is_null() { .None } else { .Some(count) })
+    }
+    if request.get_view("statsStartDate") is .Some(start) {
+        if !start.is_null() && first_day(start.as_str() ?? "") is .None { fail NoRecord { why: "Invalid stats start date" } }
+        window.first_day = .Some(start.as_str())
+    }
+    window
+}
