@@ -1,0 +1,531 @@
+/// An HTTP/1.1 and websocket server that runs on one thread.
+///
+/// `serve` owns every connection and calls one function for each event. That function answers
+/// through the `Hub` it gets, at once or during a later event, so thousands of delayed replies
+/// cost no threads. It must not block. Other threads queue their answers and call `Waker.wake`,
+/// which arrives as `Event.Woken`.
+namespace common.web
+
+priv const READ_BYTES: u64 = 16_384
+/// Listeners are registered with tokens of this size and up, and connections with their slot.
+priv const LISTENER: u64 = 0xffff_0000
+/// The limits of Node's parser, which clients and proxies are known to fit in.
+priv const MAX_HEAD: u64 = 16_384
+priv const MAX_HEADERS: u64 = 200
+
+@derive(Copy, Eq, Show)
+pub struct Options {
+    pub max_body: u64 = 1_048_576,
+    /// How long an unused connection stays open.
+    pub keep_alive_ms: u64 = 5_000,
+    /// How long a request may take to arrive.
+    pub request_ms: u64 = 60_000,
+}
+
+/// One connection. The name stays unique after the connection closes, so late answers are dropped.
+@derive(Copy, Eq, Show, Hash)
+pub struct Conn { priv slot: u32, priv gen: u32 }
+
+pub enum Event {
+    /// Answer with `Hub.reply` or `Hub.upgrade`. Nothing more is read from it until then.
+    Request { conn: Conn, request: Request },
+    /// A text message on a websocket.
+    Message { conn: Conn, text: str },
+    /// A websocket closed, or a client left before its answer.
+    Closed { conn: Conn },
+    /// A deadline that `Hub.set_timer` set has passed.
+    Timer { key: u64 },
+    Woken,
+}
+
+pub struct Request {
+    priv bytes: std.bytes.Bytes,
+    priv head: http.RequestHead,
+    priv body_at: u64,
+}
+
+pub fn Request.method(r: Request) -> http.Method { r.head.method }
+/// The path without the query.
+pub fn Request.path(r: Request) -> str { http.path(r.bytes.view_of(), r.head) }
+/// The raw text after `?`.
+pub fn Request.query(r: Request) -> str { http.query_text(r.bytes.view_of(), r.head) }
+pub fn Request.body(r: Request) -> [u8] from { r } { r.bytes.view_range(r.body_at, r.bytes.len()) }
+
+pub fn Request.header(r: Request, name: str) -> Option<str> {
+    try {
+        let span = http.header(r.bytes.view_of(), r.head, name)?
+        let from = span.off.to_u64()
+        .Some(r.bytes.to_str_range(from, from + span.len.to_u64())?)
+    } catch { std.NotFound {} | std.Malformed { .. } => .None }
+}
+
+/// The decoded value of the first query parameter called `name`.
+pub fn Request.param(r: Request, name: str) -> Option<str> {
+    let query = r.query()
+    for pair in query.split("&") {
+        let cut = pair.find("=") ?? pair.len()
+        if pair[0..cut] == name {
+            let value = ""
+            if cut < pair.len() { std.enc.push_percent_decode_form_lossy(mut value, pair[cut + 1..]) }
+            return .Some(value)
+        }
+    }
+    .None
+}
+
+pub struct Reply {
+    pub status: u16 = 200,
+    pub headers: Vec<(str, str)> = [],
+    pub body: str = "",
+}
+
+@derive(Copy, Eq)
+priv enum Mode {
+    /// Waiting for a request, or for the rest of one.
+    Reading,
+    /// The request has not been answered yet.
+    Answering { keep_alive: bool, head_only: bool },
+    WebSocket,
+}
+
+priv struct Link {
+    gen: u32,
+    mode: Mode = .Reading,
+    rx: std.bytes.Bytes = std.bytes.Bytes.new(),
+    /// Where the search for the end of the head continues.
+    scan: u64 = 0,
+    tx: std.bytes.Bytes = std.bytes.Bytes.new(),
+    sent: u64 = 0,
+    /// Close once `tx` is out.
+    ending: bool = false,
+    watches_write: bool = false,
+    continued: bool = false,
+    /// The parts of a websocket message received so far.
+    parts: Vec<u8> = [],
+    in_parts: bool = false,
+}
+
+pub struct Hub {
+    priv poller: std.sys.Poller,
+    priv timers: std.sys.TimerHeap,
+    priv fds: Vec<Option<std.os.Fd>>,
+    priv links: Vec<Link>,
+    priv free: Vec<u64>,
+    /// What to tell the caller next.
+    priv events: std.VecDeque<Event>,
+    priv dates: http.DateCache,
+    priv options: Options,
+    priv stopped: bool = false,
+}
+
+pub fn Hub.stop(mut hub: Hub) { hub.stopped = true }
+
+/// The number of open connections.
+pub fn Hub.len(hub: Hub) -> u64 { hub.links.len() - hub.free.len() }
+
+/// Sends `Event.Timer` with `key` at `due`, a time of `std.sys.Clock.now`. A key has one deadline,
+/// and `None` clears it. Use small keys.
+pub fn Hub.set_timer(mut hub: Hub, key: u64, due: Option<u64>) { hub.timers.set(key * 2 + 1, due) }
+
+/// Whether `conn` is still open.
+pub fn Hub.is_open(hub: Hub, conn: Conn) -> bool {
+    let slot = conn.slot.to_u64()
+    slot < hub.links.len() && hub.links[slot].gen == conn.gen && hub.fds[slot] is .Some(_)
+}
+
+/// Answers the request on `conn`. Does nothing if the client has left.
+pub fn Hub.reply(mut hub: Hub, conn: Conn, reply: Reply) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    if !hub.is_open(conn) { return }
+    let slot = conn.slot.to_u64()
+    let .Answering { keep_alive, head_only } = hub.links[slot].mode else { return }
+    let now = hub.dates.header(std.sys.Clock.wall())
+    let seconds = hub.options.keep_alive_ms / 1000
+    hub.links[slot].write_reply(reply, now, keep_alive, head_only, seconds)
+    hub.links[slot].mode = .Reading
+    hub.links[slot].ending = !keep_alive
+    hub.set_deadline(slot, hub.options.keep_alive_ms)
+    hub.flush(slot)
+    // The client may have sent its next request already.
+    if hub.is_open(conn) && keep_alive { hub.read_requests(slot) }
+}
+
+priv fn Link.write_reply(mut link: Link, reply: Reply, date: [u8], keep_alive: bool, head_only: bool, seconds: u64) {
+    let writer = http.begin_response(mut link.tx, reply.status, date)
+    for (name, value) in reply.headers { let _ = writer.header(mut link.tx, name, value) }
+    if keep_alive {
+        let _ = writer.header(mut link.tx, "Connection", "keep-alive")
+        let _ = writer.header(mut link.tx, "Keep-Alive", "timeout=$seconds")
+    } else {
+        let _ = writer.header(mut link.tx, "Connection", "close")
+    }
+    if head_only {
+        let _ = writer.header(mut link.tx, "Content-Length", "${reply.body.len()}")
+        writer.finish_headers(mut link.tx)
+    } else {
+        let body = writer.begin_body_sized(mut link.tx, reply.body.len())
+        link.tx.push_str(reply.body)
+        body.finish(mut link.tx)
+    }
+}
+
+/// Turns the request on `conn` into a websocket. Returns false, and answers 400, if it did not
+/// ask for one.
+pub fn Hub.upgrade(mut hub: Hub, conn: Conn, request: Request) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    if !hub.is_open(conn) { return false }
+    let slot = conn.slot.to_u64()
+    let key = request.header("Sec-WebSocket-Key") ?? ""
+    let now = hub.dates.header(std.sys.Clock.wall())
+    if !request.is_websocket() || !http.write_websocket_upgrade(mut hub.links[slot].tx, key, "", now) {
+        hub.reply(conn, Reply { status: 400 })
+        return false
+    }
+    hub.links[slot].mode = .WebSocket
+    hub.timers.set(slot * 2, .None)
+    hub.flush(slot)
+    hub.read_frames(slot)
+    true
+}
+
+pub fn Request.is_websocket(r: Request) -> bool {
+    let wanted = r.head.upgrade_protocol(r.bytes.view_of()) ?? ""
+    wanted.eq_ignore_ascii_case("websocket")
+}
+
+pub fn Hub.send(mut hub: Hub, conn: Conn, text: str) needs { std.sys.Net, std.sys.Poll } {
+    hub.send_frame(conn, http.ws_encode_frame(true, http.WS_OPCODE_TEXT, text, .None).view_of())
+}
+
+/// Sends a frame that is already encoded, so one message for many clients is encoded once.
+pub fn Hub.send_frame(mut hub: Hub, conn: Conn, frame: [u8]) needs { std.sys.Net, std.sys.Poll } {
+    if !hub.is_open(conn) { return }
+    let slot = conn.slot.to_u64()
+    if !(hub.links[slot].mode is .WebSocket) || hub.links[slot].ending { return }
+    hub.links[slot].tx.push_bytes(frame)
+    hub.flush(slot)
+}
+
+/// Closes a websocket with `code`, once everything before it has been sent. No `Event.Closed`
+/// follows for it.
+pub fn Hub.close(mut hub: Hub, conn: Conn, code: u16) needs { std.sys.Net, std.sys.Poll } {
+    if !hub.is_open(conn) { return }
+    let slot = conn.slot.to_u64()
+    if hub.links[slot].mode is .WebSocket && !hub.links[slot].ending {
+        let payload: Vec<u8> = []
+        payload.push_u16_be(code)
+        http.ws_encode_frame_into(mut hub.links[slot].tx, true, http.WS_OPCODE_CLOSE, payload, .None)
+    }
+    hub.links[slot].mode = .Reading
+    hub.links[slot].ending = true
+    hub.flush(slot)
+}
+
+priv fn Hub.conn(hub: Hub, slot: u64) -> Conn { Conn { slot: slot.to_u32(), gen: hub.links[slot].gen } }
+
+priv fn Hub.set_deadline(mut hub: Hub, slot: u64, ms: u64) needs { std.sys.Clock } {
+    hub.timers.set(slot * 2, .Some(std.sys.Clock.now() + ms * 1_000_000))
+}
+
+/// Closes the socket. Tells the caller if it was still waiting on it.
+priv fn Hub.drop(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll } {
+    let held = std.mem.replace<Option<std.os.Fd>>(mut hub.fds[slot], .None)
+    if move held is .Some(fd) {
+        if !(hub.links[slot].mode is .Reading) { hub.events.push_back(.Closed { conn: hub.conn(slot) }) }
+        std.sys.Poll.deregister_fd(mut hub.poller, fd.borrow()) ?? ()
+        std.sys.Net.close_quiet(move fd)
+        hub.timers.set(slot * 2, .None)
+        hub.links[slot] = Link { gen: hub.links[slot].gen.wrapping_add(1) }
+        hub.free.push(slot)
+    }
+}
+
+/// Sends what the socket takes now. The rest follows when it is writable again.
+priv fn Hub.flush(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll } {
+    let failed = false
+    if hub.fds[slot] is .Some(fd) {
+        while hub.links[slot].sent < hub.links[slot].tx.len() {
+            match (try std.sys.Net.send_from(fd, hub.links[slot].tx, hub.links[slot].sent)) {
+                .Ok(count) => { hub.links[slot].sent += count },
+                .Err(error) => {
+                    failed = !(error.kind is .WouldBlock) && !error.is_interrupted()
+                    break
+                },
+            }
+        }
+    }
+    let done = hub.links[slot].sent == hub.links[slot].tx.len()
+    if failed || (done && hub.links[slot].ending) {
+        hub.drop(slot)
+        return
+    }
+    if done {
+        hub.links[slot].tx.clear()
+        hub.links[slot].sent = 0
+    }
+    if hub.links[slot].watches_write == done {
+        hub.links[slot].watches_write = !done
+        let interest = std.sys.Interest.of(.Readable)
+        if hub.fds[slot] is .Some(fd) {
+            let wanted = if done { interest } else { interest.with(.Writable) }
+            std.sys.Poll.modify_fd(mut hub.poller, fd.borrow(), std.sys.Token { raw: slot }, wanted) ?? ()
+        }
+    }
+}
+
+priv fn Hub.accept(mut hub: Hub, listener: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    while true {
+        let accepted = try std.sys.Net.accept_nonblocking(listener)
+        let fd = match move accepted {
+            .Ok(peer) => move peer,
+            // A client that already left, or no more clients.
+            .Err(_) => return,
+        }
+        let slot = hub.free.pop() ?? hub.links.len()
+        if slot == hub.links.len() {
+            hub.links.push(Link { gen: 1 })
+            hub.fds.push_linear(.None)
+        }
+        let registered = try std.sys.Poll.register_fd(mut hub.poller, fd.borrow(), std.sys.Token { raw: slot }, std.sys.Interest.of(.Readable))
+        let before = std.mem.replace<Option<std.os.Fd>>(mut hub.fds[slot], .Some(move fd))
+        if move before is .Some(stale) { std.sys.Net.close_quiet(move stale) }
+        if registered is .Err(_) { hub.drop(slot) } else { hub.set_deadline(slot, hub.options.request_ms) }
+    }
+}
+
+priv fn Hub.receive(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let got: Result<u64, std.sys.IoError> = if hub.fds[slot] is .Some(fd) {
+        try std.sys.Net.recv_upto(fd, mut hub.links[slot].rx, READ_BYTES)
+    } else { return }
+    match got {
+        .Ok(count) => if count == 0 { hub.drop(slot); return },
+        .Err(error) => {
+            if !(error.kind is .WouldBlock) && !error.is_interrupted() { hub.drop(slot) }
+            return
+        },
+    }
+    if hub.links[slot].ending { hub.links[slot].rx.clear(); return }
+    match hub.links[slot].mode {
+        .Reading => hub.read_requests(slot),
+        .WebSocket => hub.read_frames(slot),
+        // The next request waits for this answer, but not without a limit.
+        .Answering { .. } => if hub.links[slot].rx.len() > MAX_HEAD + hub.options.max_body { hub.drop(slot) },
+    }
+}
+
+priv enum Found { More, Continue, Refused { status: u16 }, Whole { head: http.RequestHead, body_at: u64, end: u64 }, Unpacked { request: Request, end: u64 } }
+
+priv fn Link.next_request(mut link: Link, max_body: u64) -> Found {
+    let limits = http.ConnLimits { max_head: MAX_HEAD, max_headers: MAX_HEADERS, max_body }
+    let step = http.next_head(link.rx.view_of(), mut link.scan, limits)
+    match step {
+        .More => .More,
+        .Refused { status, .. } => .Refused { status },
+        .Whole { head, end } => {
+            let waits = if head.expect_continue && !link.continued { Found.Continue } else { Found.More }
+            if head.chunked {
+                let body = std.bytes.Bytes.new()
+                let decoder = http.ChunkedDecoder.new()
+                let used = decoder.feed_bounded(link.rx.view_range(end, link.rx.len()), mut body, max_body) catch {
+                    http.BadReply { .. } => return .Refused { status: 400 },
+                    http.BodyTooLarge { .. } => return .Refused { status: 413 },
+                }
+                if !decoder.is_done() { return waits }
+                let bytes = std.bytes.Bytes.with_capacity(end + body.len())
+                bytes.push_bytes(link.rx.view_range(0, end))
+                bytes.push_bytes(body)
+                return .Unpacked { request: Request { bytes, head, body_at: end }, end: end + used }
+            }
+            if head.content_length > max_body { return .Refused { status: 413 } }
+            let last = end + head.content_length
+            if link.rx.len() < last { return waits }
+            .Whole { head, body_at: end, end: last }
+        },
+    }
+}
+
+/// Takes the first `end` bytes, usually without copying them.
+priv fn Link.take(mut link: Link, end: u64) -> std.bytes.Bytes {
+    if link.rx.len() == end { return std.mem.replace(mut link.rx, std.bytes.Bytes.new()) }
+    let taken = std.bytes.Bytes.with_capacity(end)
+    taken.push_bytes(link.rx.view_range(0, end))
+    link.rx.consume(end)
+    taken
+}
+
+priv fn Hub.read_requests(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    if hub.links[slot].rx.len() == 0 { return }
+    let request = match move hub.links[slot].next_request(hub.options.max_body) {
+        .More => {
+            if hub.links[slot].scan == 0 { hub.set_deadline(slot, hub.options.request_ms) }
+            return
+        },
+        .Continue => {
+            hub.links[slot].continued = true
+            hub.links[slot].tx.push_str("HTTP/1.1 100 Continue\r\n\r\n")
+            hub.flush(slot)
+            return
+        },
+        .Refused { status } => {
+            hub.links[slot].mode = .Answering { keep_alive: false, head_only: false }
+            hub.reply(hub.conn(slot), Reply { status })
+            return
+        },
+        .Whole { head, body_at, end } => Request { bytes: hub.links[slot].take(end), head, body_at },
+        .Unpacked { request, end } => {
+            hub.links[slot].rx.consume(end)
+            request
+        },
+    }
+    hub.links[slot].scan = 0
+    hub.links[slot].continued = false
+    let head_only = request.head.method is .Head
+    hub.links[slot].mode = .Answering { keep_alive: request.head.keep_alive, head_only }
+    hub.timers.set(slot * 2, .None)
+    hub.events.push_back(.Request { conn: hub.conn(slot), request })
+}
+
+priv fn Hub.read_frames(mut hub: Hub, slot: u64) needs { std.sys.Net, std.sys.Poll } {
+    let conn = hub.conn(slot)
+    let at: u64 = 0
+    let max = hub.options.max_body
+    while hub.is_open(conn) && hub.links[slot].mode is .WebSocket {
+        let decoded = http.ws_decode_frame(hub.links[slot].rx.view_range(at, hub.links[slot].rx.len()), max)
+        match move decoded {
+            .Incomplete => break,
+            .TooLarge { .. } => { hub.fail_socket(slot, http.WS_CLOSE_MESSAGE_TOO_BIG); return },
+            .Malformed => { hub.fail_socket(slot, http.WS_CLOSE_PROTOCOL_ERROR); return },
+            .Frame { frame, consumed } => {
+                at += consumed
+                if !hub.read_frame(slot, move frame) { return }
+            },
+        }
+    }
+    if at > 0 && hub.is_open(conn) { hub.links[slot].rx.consume(at) }
+}
+
+/// Returns false once the websocket is closed.
+priv fn Hub.read_frame(mut hub: Hub, slot: u64, move frame: http.WsFrame) -> bool needs { std.sys.Net, std.sys.Poll } {
+    let http.WsFrame { fin, opcode, payload, masked } = move frame
+    if !masked {
+        hub.fail_socket(slot, http.WS_CLOSE_PROTOCOL_ERROR)
+        return false
+    }
+    if opcode == http.WS_OPCODE_CLOSE {
+        let code: u16 = if payload.len() >= 2 { (payload[0].to_u16() << 8) | payload[1].to_u16() } else { http.WS_CLOSE_NORMAL }
+        hub.fail_socket(slot, code)
+        return false
+    }
+    if opcode == http.WS_OPCODE_PING {
+        http.ws_encode_frame_into(mut hub.links[slot].tx, true, http.WS_OPCODE_PONG, payload, .None)
+        let conn = hub.conn(slot)
+        hub.flush(slot)
+        return hub.is_open(conn)
+    }
+    if opcode == http.WS_OPCODE_PONG { return true }
+    // Every protocol here is text, and a continuation needs a start.
+    if opcode == http.WS_OPCODE_BINARY || (opcode == http.WS_OPCODE_CONTINUATION) != hub.links[slot].in_parts {
+        hub.fail_socket(slot, http.WS_CLOSE_UNSUPPORTED_DATA)
+        return false
+    }
+    if hub.links[slot].parts.len() + payload.len() > hub.options.max_body {
+        hub.fail_socket(slot, http.WS_CLOSE_MESSAGE_TOO_BIG)
+        return false
+    }
+    hub.links[slot].in_parts = !fin
+    if hub.links[slot].parts.len() > 0 || !fin {
+        hub.links[slot].parts.push_bytes(payload)
+        if !fin { return true }
+        payload = std.mem.replace(mut hub.links[slot].parts, [])
+    }
+    let text = std.text.from_utf8(payload) catch {
+        std.Malformed { .. } => { hub.fail_socket(slot, http.WS_CLOSE_INVALID_PAYLOAD); return false },
+    }
+    hub.events.push_back(.Message { conn: hub.conn(slot), text })
+    true
+}
+
+/// Closes a websocket that the caller did not ask to close.
+priv fn Hub.fail_socket(mut hub: Hub, slot: u64, code: u16) needs { std.sys.Net, std.sys.Poll } {
+    let conn = hub.conn(slot)
+    hub.events.push_back(.Closed { conn })
+    hub.close(conn, code)
+}
+
+/// Lets other threads wake a running `serve`. Orders queued before it runs are not lost, because
+/// it starts with one `Event.Woken`.
+pub struct Waker { priv inner: std.sync.Mutex<Option<std.sys.Waker>> }
+
+pub fn Waker.new() -> Waker { Waker { inner: std.sync.Mutex.new<Option<std.sys.Waker>>(.None) } }
+
+pub fn Waker.wake(waker: Waker) {
+    waker.inner.with { mut held => if held is .Some(inner) { inner.wake() } }
+}
+
+priv fn Waker.set(waker: Waker, move next: Option<std.sys.Waker>) {
+    let before = waker.inner.with { mut held => std.mem.replace<Option<std.sys.Waker>>(mut held, move next) }
+    if move before is .Some(old) { old.release() }
+}
+
+pub fn Waker.release(move waker: Waker) {
+    let Waker { inner } = move waker
+    let held = std.sync.Mutex.into_inner(move inner)
+    if move held is .Some(old) { old.release() }
+}
+
+/// Opens a port on every address of the machine. Port 0 picks a free one, which
+/// `std.sys.Net.local_port` reads.
+pub fn listen(port: u16) -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoError } {
+    let any = std.sys.SocketAddr.V4 { ip: std.sys.Ipv4Addr.from_octets([0u8, 0u8, 0u8, 0u8]), port }
+    let listener = std.sys.Net.listen(any, std.sys.ListenOptions { backlog: 511 })?
+    errdefer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    listener
+}
+
+/// Serves `listener` until `Hub.stop`.
+pub fn serve(listener: std.os.Fd, waker: Waker, options: Options, on: (mut Hub, move Event) -> ())
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError }
+{
+    let hub = Hub {
+        poller: std.sys.Poll.open()?,
+        timers: std.sys.TimerHeap.new(),
+        fds: Vec.new_linear<Option<std.os.Fd>>(),
+        links: [],
+        free: [],
+        events: std.VecDeque.new(),
+        dates: http.DateCache.new(),
+        options,
+    }
+    defer hub.shut()
+    waker.set(.Some(hub.poller.waker(std.sys.WAKE_TOKEN)?))
+    defer waker.set(.None)
+    std.sys.Poll.register_fd(mut hub.poller, listener.borrow(), std.sys.Token { raw: LISTENER }, std.sys.Interest.of(.Readable))?
+    let ready: Vec<std.sys.PollEvent> = []
+    hub.events.push_back(.Woken)
+    while !hub.stopped {
+        while hub.events.pop_front() is .Some(event) { on(mut hub, move event) }
+        if hub.stopped { break }
+        let _ = std.sys.Poll.wait_timers(mut hub.poller, mut hub.timers, mut ready, .None)?
+        for event in ready {
+            if event.token.timer_slot() is .Some(slot) {
+                if !hub.timers.take_fired(slot) { continue }
+                if slot % 2 == 1 { hub.events.push_back(.Timer { key: slot / 2 }) } else { hub.drop(slot / 2) }
+            } else if event.token == std.sys.WAKE_TOKEN {
+                hub.events.push_back(.Woken)
+            } else if event.token.raw == LISTENER {
+                hub.accept(listener)?
+            } else {
+                let slot = event.token.raw
+                if event.writable { hub.flush(slot) }
+                if event.readable || event.hangup { hub.receive(slot) }
+            }
+        }
+    }
+}
+
+priv fn Hub.shut(move hub: Hub) needs { std.sys.Net, std.sys.Poll } {
+    let Hub { poller, fds, .. } = move hub
+    Vec.drain_with<Option<std.os.Fd>>(move fds) { move held =>
+        if move held is .Some(fd) { std.sys.Net.close_quiet(move fd) }
+    }
+    std.sys.Poll.close(mut poller) ?? ()
+}

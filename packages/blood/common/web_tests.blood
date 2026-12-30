@@ -1,0 +1,102 @@
+namespace common.web
+
+/// Answers `/slow` 100 ms later, echoes websocket messages, and stops at `/stop`.
+fn serve_echo(listener: std.os.Fd, waker: Waker) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let slow: Vec<Conn> = []
+    serve(listener, waker, Options { max_body: 1000 }, { mut hub, move event =>
+        match move event {
+            .Request { conn, request } => {
+                let path = request.path()
+                if path == "/slow" {
+                    slow.push(conn)
+                    hub.set_timer(slow.len(), .Some(std.sys.Clock.now() + 100_000_000))
+                } else if path == "/socket" {
+                    let _ = hub.upgrade(conn, request)
+                } else if path == "/stop" {
+                    hub.stop()
+                } else {
+                    let body = std.bytes.to_str(request.body()) ?? "?"
+                    hub.reply(conn, Reply { body: "$path ${request.param("q") ?? "-"} $body" })
+                }
+            },
+            .Timer { key } => hub.reply(slow[key - 1], Reply { status: 201, body: "slow" }),
+            .Message { conn, text } => hub.send(conn, "echo $text"),
+            .Closed { .. } | .Woken => (),
+        }
+    }) ?? ()
+}
+
+/// Sends `text` on a new connection and reads until `ends` appears or the server closes.
+fn talk(port: u16, text: [u8], ends: str) -> str needs { std.sys.Net } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None) ?? return "no connection"
+    defer std.sys.Net.close_quiet(move fd)
+    let got = std.bytes.Bytes.new()
+    std.sys.Net.send(fd, text) ?? ()
+    while std.bytes.find(got.view_of(), 0, got.len(), ends) == got.len() {
+        if (std.sys.Net.recv_upto(fd, mut got, 4096) ?? 0) == 0 { break }
+    }
+    std.text.from_utf8_lossy(got)
+}
+
+/// Runs `body` with the port of a running server and returns the answers it collected.
+fn with_server(body: u16 -> Vec<str>) -> Vec<str>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } fails { std.sys.IoError }
+{
+    let listener = listen(0)?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    let waker = Waker.new()
+    defer waker.release()
+    scope {
+        let server = fork { serve_echo(listener, waker) }
+        let answers = body(port)
+        let _ = talk(port, "GET /stop HTTP/1.1\r\nHost: a\r\n\r\n", "never")
+        server.join_ok()
+        answers
+    }
+}
+
+priv bundle Machine = { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.tasks.PoolTasks }
+
+test "answers requests on one connection in order" {
+    let two = "GET /a?q=x%20y+z HTTP/1.1\r\nHost: a\r\n\r\nPOST /b HTTP/1.1\r\nHost: a\r\nConnection: close\r\nContent-Length: 5\r\n\r\nhello"
+    let got = provide { Machine } { with_server({ port => [talk(port, two, "never")] })? }
+    assert got[0].contains("/a x y z ")
+    assert got[0].contains("Keep-Alive: timeout=5")
+    assert got[0].ends_with("/b - hello")
+}
+
+test "reads chunked bodies and refuses large ones" {
+    let chunked = "POST /c HTTP/1.1\r\nHost: a\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"
+    let large = "POST /c HTTP/1.1\r\nHost: a\r\nContent-Length: 1001\r\n\r\n"
+    let got = provide { Machine } {
+        with_server({ port => [talk(port, chunked, "never"), talk(port, large, "never")] })?
+    }
+    assert got[0].ends_with("/c - abcde")
+    assert got[1].starts_with("HTTP/1.1 413")
+}
+
+test "many delayed answers wait at the same time" {
+    let began = std.perf.now_ns()
+    let got = provide { Machine } {
+        with_server({ port =>
+            let clients = [n for n in 0u64..64u64]
+            std.tasks.par_map(clients, { _ => talk(port, "GET /slow HTTP/1.1\r\nHost: a\r\n\r\n", "slow") })
+        })?
+    }
+    assert got.len() == 64
+    for answer in got { assert answer.starts_with("HTTP/1.1 201") }
+    // One after another would take over six seconds.
+    assert std.perf.now_ns() - began < 3_000_000_000
+}
+
+test "joins the parts of a websocket message" {
+    let sent = std.bytes.Bytes.new()
+    sent.push_str("GET /socket HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+    let key: Option<[u8; 4]> = .Some([1u8, 2u8, 3u8, 4u8])
+    http.ws_encode_frame_into(mut sent, false, http.WS_OPCODE_TEXT, "Бо", key)
+    http.ws_encode_frame_into(mut sent, true, http.WS_OPCODE_CONTINUATION, "рис", key)
+    let got = provide { Machine } { with_server({ port => [talk(port, sent.view_of(), "Борис")] })? }
+    assert got[0].contains("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+    assert got[0].ends_with("echo Борис")
+}
