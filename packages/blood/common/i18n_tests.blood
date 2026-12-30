@@ -1,0 +1,43 @@
+namespace common.i18n
+
+/// `packages/dota` checks the same file against i18next.
+test "matches i18next" {
+    let text = provide { std.sys.Host } { std.sys.Fs.read_text("../common-rs/data/translations.json")? }
+    let data = std.json.Value.parse(text)?
+    let i18n = I18n.new(data.get("resources")?)
+    let cases = data.get("cases")?
+    assert cases.len() > 20
+    let wrong: Vec<str> = []
+    for at in 0..cases.len() {
+        let one = cases.at(at)?
+        let language = one.get("lng")?.as_str() ?? ""
+        let key = one.get("key")?.as_str() ?? ""
+        let options = one.get("options")?
+        let expected = one.get("expected")?.as_str() ?? ""
+        let actual = i18n.t(language, key, options)
+        if actual != expected { wrong.push("$language $key ${options.encode()}: want $expected, got $actual") }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+/// `plurals.json` holds what `Intl.PluralRules` selects in Node.
+test "picks the plural that Node picks" {
+    let text = provide { std.sys.Host } { std.sys.Fs.read_text("common/data/plurals.json")? }
+    let data = std.json.Value.parse(text)?
+    let counts = data.get("counts")?
+    let wrong: Vec<str> = []
+    let checked: u64 = 0
+    if data.get("languages")? is .Object { keys, values } {
+        for at in 0..keys.len() {
+            for of in 0..counts.len() {
+                let count = counts.at(of)?.as_f64() ?? -1.0
+                let expected = values.get(at).at(of)?.as_str() ?? ""
+                let actual = plural(keys.get(at), count)
+                if actual != expected { wrong.push("${keys.get(at)} $count: want $expected, got $actual") }
+                checked += 1
+            }
+        }
+    }
+    assert checked > 4000
+    assert std.text.join(wrong, "\n") == ""
+}

@@ -1,0 +1,230 @@
+/// Chat translations. Follows the i18next rules that the locale files rely on: plurals, contexts,
+/// `{{name}}` and `{{- name}}` variables, and `$t(key)` nesting.
+namespace common.i18n
+
+priv const FALLBACK: str = "en"
+/// A translation that nests itself must not overflow the stack.
+priv const MAX_DEPTH: u64 = 8
+
+pub struct I18n { priv languages: Map<str, Map<str, str>> }
+
+/// `resources` maps each language to the contents of its `translation.json`.
+pub fn I18n.new(resources: std.json.Value) -> I18n {
+    let languages: Map<str, Map<str, str>> = Map.new()
+    if resources is .Object { keys, values } {
+        for at in 0..keys.len() {
+            let messages: Map<str, str> = Map.new()
+            flatten("", values.get(at), mut messages)
+            languages.insert(keys.get(at).clone(), messages)
+        }
+    }
+    I18n { languages }
+}
+
+/// Returns the key itself when no language has it. `options` may hold `count` and `context`
+/// besides the variables.
+pub fn I18n.t(i18n: I18n, language: str, key: str, options: std.json.Value) -> str {
+    i18n.translate(language, key, options, 0)
+}
+
+/// Empty strings are untranslated, so they are left out and the fallback is used.
+priv fn flatten(prefix: str, value: std.json.Value, mut messages: Map<str, str>) {
+    if value is .Object { keys, values } {
+        for at in 0..keys.len() {
+            let name = if prefix.len() == 0 { keys.get(at).clone() } else { "$prefix.${keys.get(at)}" }
+            flatten(name, values.get(at), mut messages)
+        }
+    } else if value is .Str { value: text } {
+        if text.len() > 0 { messages.insert(prefix.clone(), text.clone()) }
+    }
+}
+
+priv fn I18n.translate(i18n: I18n, language: str, key: str, options: std.json.Value, depth: u64) -> str {
+    let .Some(message) = i18n.find(language, key, options) else { return key.clone() }
+    let escape = true
+    if options.get_view("interpolation") is .Some(settings) {
+        if settings.get_view("escapeValue") is .Some(wanted) { escape = wanted.as_bool() ?? true }
+    }
+    let text = fill(fill(message, "{{-", options, false), "{{", options, escape)
+    // A variable that contains `$t(` came from a viewer, so leave it alone.
+    if count_of(text, "$$t(") > count_of(message, "$$t(") { return text }
+    i18n.nest(text, language, options, depth)
+}
+
+priv fn count_of(text: str, part: str) -> u64 { text.split(part).len() }
+
+priv fn I18n.find(i18n: I18n, language: str, key: str, options: std.json.Value) -> Option<str> {
+    let codes: Vec<str> = [language.clone()]
+    let base = language[0..language.find("-") ?? language.len()].clone()
+    if base != language { codes.push(base) }
+    if language != FALLBACK { codes.push(FALLBACK.clone()) }
+    for code in codes {
+        if i18n.languages.get_view(code) is .Some(messages) {
+            for name in candidates(code, key, options) {
+                if messages.get_view(name) is .Some(message) { return .Some(message.to_owned()) }
+            }
+        }
+    }
+    .None
+}
+
+/// Most specific first.
+priv fn candidates(code: str, key: str, options: std.json.Value) -> Vec<str> {
+    let count: Option<f64> = if options.get_view("count") is .Some(count) { count.as_f64() } else { .None }
+    let bases: Vec<str> = []
+    if options.get_view("context") is .Some(context) {
+        let text = to_text(context)
+        if text.len() > 0 { bases.push("${key}_$text") }
+    }
+    bases.push(key.clone())
+    let names: Vec<str> = []
+    for base in bases {
+        if count is .Some(number) {
+            if number == 0.0 { names.push("${base}_zero") }
+            names.push("${base}_${plural(code, number)}")
+        }
+        names.push(base.clone())
+    }
+    names
+}
+
+/// Replaces every variable that starts with `open`, leaving unknown ones as they are. Inserted
+/// text is not searched again.
+priv fn fill(text: str, open: str, options: std.json.Value, escape: bool) -> str {
+    let out = ""
+    let at: u64 = 0
+    while true {
+        let start = text.find_from(open, at) ?? break
+        let end = text.find_from("}}", start + open.len()) ?? break
+        out.push(text[at..start])
+        let name = text[start + open.len()..end].trim()
+        if options.get_view(name) is .Some(value) {
+            let filled = to_text(value)
+            out.push(if escape { escape_html(filled) } else { filled })
+        } else {
+            out.push(text[start..end + 2])
+        }
+        at = end + 2
+    }
+    out.push(text[at..])
+    out
+}
+
+priv fn I18n.nest(i18n: I18n, text: str, language: str, options: std.json.Value, depth: u64) -> str {
+    let out = ""
+    let at: u64 = 0
+    while depth < MAX_DEPTH {
+        let start = text.find_from("$$t(", at) ?? break
+        let end = text.find_from(")", start) ?? break
+        out.push(text[at..start])
+        let call = text[start + 3..end].clone()
+        let comma = call.find(",") ?? call.len()
+        let merged = options.clone()
+        if comma < call.len() {
+            // The last of two equal keys wins, so these replace the outer ones.
+            let own = std.json.Value.parse(call[comma + 1..]) ?? .Null
+            merged = with_all(merged, own)
+        }
+        out.push(i18n.translate(language, call[0..comma].trim(), merged, depth + 1))
+        at = end + 1
+    }
+    out.push(text[at..])
+    out
+}
+
+priv fn with_all(first: std.json.Value, second: std.json.Value) -> std.json.Value {
+    let out = std.json.object()
+    for source in [first.clone(), second.clone()] {
+        if source is .Object { keys, values } {
+            for at in 0..keys.len() { out.push(keys.get(at), values.get(at)) }
+        }
+    }
+    out.finish()
+}
+
+/// Text as JavaScript prints it, so 5.0 is "5".
+pub fn to_text(value: std.json.Value) -> str {
+    match value {
+        .Null => "",
+        .Str { value: text } => text.clone(),
+        .Number { .. } => number_text(value.as_f64() ?? 0.0),
+        .Bool { .. } | .List { .. } | .Object { .. } => value.encode(),
+    }
+}
+
+/// A number as JavaScript prints it.
+pub fn number_text(number: f64) -> str {
+    let text = "$number"
+    if text.ends_with(".0") { text[0..text.len() - 2].clone() } else { text }
+}
+
+priv fn escape_html(text: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    let bytes: [u8] = text
+    for byte in bytes {
+        match byte {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            '/' => out.push_str("&#x2F;"),
+            _ => out.push_byte(byte),
+        }
+    }
+    std.bytes.Bytes.into_str(move out) ?? ""
+}
+
+/// The Unicode plural category, for the languages that Dotabod has.
+pub fn plural(code: str, count: f64) -> str {
+    let digits = number_text(count.abs())
+    let dot = digits.find(".") ?? digits.len()
+    let whole = std.num.parse_u64(digits[0..dot]) ?? 0
+    let decimals = if dot < digits.len() { digits.len() - dot - 1 } else { 0 }
+    let fraction: u64 = if decimals > 0 { std.num.parse_u64(digits[dot + 1..]) ?? 0 } else { 0 }
+    let integer = decimals == 0
+    let tens = whole % 100
+    let ones = whole % 10
+    let teen = tens >= 11 && tens <= 14
+    let millions = integer && whole != 0 && whole % 1_000_000 == 0
+    let is_one = integer && whole == 1
+    let language = code[0..code.find("-") ?? code.len()].clone()
+    match language {
+        "ja" | "ko" | "th" | "vi" | "zh" => "other",
+        "ar" => if !integer { "other" }
+            else if whole == 0 { "zero" }
+            else if whole == 1 { "one" }
+            else if whole == 2 { "two" }
+            else if tens >= 3 && tens <= 10 { "few" }
+            else if tens >= 11 { "many" }
+            else { "other" },
+        "cs" => if is_one { "one" } else if integer && whole >= 2 && whole <= 4 { "few" } else if !integer { "many" } else { "other" },
+        "da" => if is_one || (!integer && whole <= 1) { "one" } else { "other" },
+        "fa" => if whole == 0 || is_one { "one" } else { "other" },
+        "fr" => if whole <= 1 { "one" } else if millions { "many" } else { "other" },
+        "pt" => if (code == "pt-PT" && is_one) || (code != "pt-PT" && whole <= 1) { "one" } else if millions { "many" } else { "other" },
+        "ca" | "es" | "it" => if is_one { "one" } else if millions { "many" } else { "other" },
+        "he" => if is_one || (whole == 0 && !integer) { "one" } else if integer && whole == 2 { "two" } else { "other" },
+        "pl" => if is_one { "one" }
+            else if !integer { "other" }
+            else if ones >= 2 && ones <= 4 && !teen { "few" }
+            else { "many" },
+        "ro" => if is_one { "one" } else if !integer || whole == 0 || (tens >= 1 && tens <= 19) { "few" } else { "other" },
+        "ru" | "uk" => if !integer { "other" }
+            else if ones == 1 && !teen { "one" }
+            else if ones >= 2 && ones <= 4 && !teen { "few" }
+            else { "many" },
+        "sr" => {
+            let last = if integer { whole } else { fraction }
+            let last_teen = last % 100 >= 11 && last % 100 <= 14
+            if last % 10 == 1 && !last_teen { "one" }
+            else if last % 10 >= 2 && last % 10 <= 4 && !last_teen { "few" }
+            else { "other" }
+        },
+        "tl" => {
+            let last = (if integer { whole } else { fraction }) % 10
+            if last == 4 || last == 6 || last == 9 { "other" } else { "one" }
+        },
+        _ => if is_one { "one" } else { "other" },
+    }
+}
