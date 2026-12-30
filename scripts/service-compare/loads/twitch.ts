@@ -1,4 +1,5 @@
 import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { Fakes } from '../fakes/index.js'
 import type { Row } from '../json.js'
@@ -77,7 +78,9 @@ const track = () => {
     send(next)
     await promise
   }
-  const take = (): Work => {
+  /** Fails if a unit is never finished, which would otherwise only show as a shorter list. */
+  const take = async (): Promise<Work> => {
+    await until(`the last ${started.size} units`, () => (started.size === 0 ? true : null))
     const work = { latencies, units: latencies.length }
     latencies = []
     return work
@@ -90,13 +93,14 @@ const track = () => {
         await pace(rate, seconds, () => {
           void begin(send)
         })
-        return take()
+        return await take()
       },
       saturate: async (seconds) => {
-        await keepBusy(AT_ONCE, seconds, async () => {
+        const working = keepBusy(AT_ONCE, seconds, async () => {
           await begin(send)
         })
-        return take()
+        await Promise.race([working, sleep(seconds * 1000)])
+        return await take()
       },
     }),
     finish: (id: number): void => {

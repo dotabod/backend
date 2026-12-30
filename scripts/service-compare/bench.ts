@@ -20,6 +20,8 @@ import type { World } from './world.js'
 const MIB = 2 ** 20
 const LIMITS = { cpus: 1, memoryMb: 1024 }
 const SECONDS = { afterLoad: 4, idle: 8, saturated: 8, settle: 4, usual: 20, warmUp: 8 }
+/** Far more than a round takes, even with Vision. */
+const ROUND_MINUTES = 20
 /** Enough work to compile the code that matters before anything is measured. */
 const WARM_UP_FACTOR = 4
 
@@ -136,6 +138,24 @@ const planOf = (service: Service): Plan | null => {
   return load === undefined ? null : planLoad(load)
 }
 
+/** Fails once the service has stopped or hangs. The clients would wait for its replies forever. */
+const watchService = async (
+  world: World,
+  signal: AbortSignal,
+  deadline = Date.now() + ROUND_MINUTES * 60_000
+): Promise<never> => {
+  await sleep(2000, null, { signal })
+  const { ExitCode, OOMKilled, Running } = await world.state()
+  if (!Running) {
+    const reason = OOMKilled ? 'ran out of memory' : `stopped with code ${ExitCode}`
+    throw new Error(`The service ${reason} while it was measured\n${await world.logs()}`)
+  }
+  if (Date.now() > deadline) {
+    throw new Error(`The round took over ${ROUND_MINUTES} minutes\n${await world.logs()}`)
+  }
+  return await watchService(world, signal, deadline)
+}
+
 const measureRound = async (
   service: Service,
   version: Version,
@@ -143,6 +163,7 @@ const measureRound = async (
   plan: Plan
 ): Promise<{ program: number | null; round: Round }> => {
   const world = await startWorld({ ...plan.limits, seed: plan.seed, service, version })
+  const watching = new AbortController()
   try {
     world.fakes.recorder.enabled = false
     await suite.prepare?.(world)
@@ -150,8 +171,11 @@ const measureRound = async (
     await until('the service to settle', () => (suite.isSettled(world.fakes) ? true : null))
     const program =
       version.binary === undefined ? null : await programSize(world.name, version.binary)
-    return { program, round: await plan.measure(world, startMs) }
+    const measuring = plan.measure(world, startMs)
+    const round = await Promise.race([measuring, watchService(world, watching.signal)])
+    return { program, round }
   } finally {
+    watching.abort()
     await world.close()
   }
 }

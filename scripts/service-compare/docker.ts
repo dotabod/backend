@@ -59,6 +59,7 @@ const networkSchema = z.object({
 const stateSchema = z.object({
   State: z.object({
     ExitCode: z.number(),
+    OOMKilled: z.boolean(),
     Pid: z.number(),
     Running: z.boolean(),
     StartedAt: z.string(),
