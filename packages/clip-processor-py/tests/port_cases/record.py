@@ -19,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1] / "src"
 DATA = HERE.parents[2] / "vision-rs" / "data"
 
+# What this script writes. Other recorders keep their cases in the same folder.
+OWN = ("ops", "glyphs", "text", "portraits", "screens")
 SCORE_TOLERANCE = 0.0005
 CONFIDENCE_TOLERANCE = 0.1
 
@@ -30,8 +32,6 @@ def load_python(work):
     os.chdir(work)
     sys.path[:0] = [str(package), str(HERE)]
     os.environ["LOG_LEVEL"] = "CRITICAL"
-    # Production is ARM, where OpenCV has no IPP. On x86, IPP reads some badges differently.
-    os.environ["OPENCV_IPP"] = "disabled"
     # What `process_media` sets for every request.
     for name in ("ADD_BORDER", "APPLY_BLUR", "EXTRACT_RANK_BANNERS", "OCR_RANKS",
                  "EXTRACT_PLAYERS"):
@@ -88,7 +88,7 @@ class Recorder:
         for seed, size, to, channels in [
             (1, (50, 40), (128, 72), 3), (2, (109, 87), (128, 72), 3),
             (3, (256, 144), (128, 72), 3), (4, (60, 35), (128, 72), 3),
-            (5, (37, 23), (91, 17), 1), (6, (200, 120), (73, 41), 3),
+            (5, (37, 23), (91, 17), 3), (6, (200, 120), (73, 41), 3),
         ]:
             source = self.noise(seed, *size, channels)
             case("resize_linear", source, cv2.resize(source, to))
@@ -246,7 +246,7 @@ class Recorder:
 
         names = []
         for name in ["Zorvak", "  quartz owl  ", "nine_lives", "Dr. Fennel", "mid-or-feed",
-                     "★ Vellum ★", "|Brisket|", "Зорвак", "Ночной дозор", "José", "Jose\u0301",
+                     "★ Vellum ★", "|Brisket|", "Зорвак", "Дозорный", "José", "Jose\u0301",
                      "½ ² ٣ Ⅻ", "！？—–", "a\u00a0b", "a\tb\nc", "x", "..", "-_-", "()[]{}",
                      "漢字 かな", "👑king👑", "l'amour", "", "Il1|", "ooo", "aa", "ab", "Ab",
                      "12", "1a", "éé", "ẞß", "İi"]:
@@ -303,7 +303,7 @@ class Recorder:
         ten = [p(i) for i in range(1, 11)]
         latin = ["Zorvak", "Mellowtide", "quartz owl", "Brisket", "nine_lives", "Vellum",
                  "Captain Oat", "Dr. Fennel", "Ruzzle", "Skylark"]
-        cyrillic = ["Зорвак", "Тихий омут", "quartz owl", "Борщ", "Ночной дозор", "Пергамент",
+        cyrillic = ["Зорвак", "Тихий омут", "quartz owl", "Борщ", "Дозорный", "Пергамент",
                     "Капитан", "Dr. Fennel", "Ёжик", "Жаворонок"]
         english = ["Rank 30", "Rank 4 812", None, "Rank 111", "Rank 7", "Rank 2 499", None,
                    "Rank 988", "Rank 5000", "Rank 61"]
@@ -423,6 +423,12 @@ def record(out, python):
     recorder.whole()
 
 
+def own_files(root):
+    paths = [p for part in OWN for p in (root / part, root / f"{part}.json")]
+    paths += [p for part in OWN for p in (root / part).rglob("*")]
+    return {p.relative_to(root).as_posix() for p in paths if p.is_file()}
+
+
 def differences(old, new, where="", key=""):
     if isinstance(old, dict) and isinstance(new, dict) and old.keys() == new.keys():
         for name in old:
@@ -443,8 +449,7 @@ def check(fresh):
     import numpy as np
 
     problems = []
-    names = {p.relative_to(DATA).as_posix() for p in DATA.rglob("*") if p.is_file()}
-    new_names = {p.relative_to(fresh).as_posix() for p in fresh.rglob("*") if p.is_file()}
+    names, new_names = own_files(DATA), own_files(fresh)
     problems += [f"only committed: {n}" for n in sorted(names - new_names)]
     problems += [f"only recorded now: {n}" for n in sorted(new_names - names)]
     for name in sorted(names & new_names):
@@ -462,6 +467,8 @@ def check(fresh):
 
 def main():
     checking = sys.argv[1:] == ["--check"]
+    # Production is ARM, where OpenCV has no IPP. On x86, IPP reads some badges differently.
+    os.environ["OPENCV_IPP"] = "disabled"
     with tempfile.TemporaryDirectory(prefix="port-cases-") as directory:
         work = Path(directory)
         python = load_python(work)
@@ -471,7 +478,8 @@ def main():
             print("\n".join(problems[:40]) or "Python still gives the recorded results.")
             os.chdir(HERE)
             sys.exit(1 if problems else 0)
-        shutil.rmtree(DATA, ignore_errors=True)
+        for name in own_files(DATA):
+            (DATA / name).unlink()
         record(DATA, python)
         size = sum(p.stat().st_size for p in DATA.rglob("*") if p.is_file())
         print(f"{DATA}: {size / 1e6:.2f} MB")

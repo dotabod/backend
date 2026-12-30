@@ -1,12 +1,22 @@
 use std::borrow::Cow;
 
+use dotabod_common::log;
+use serde_json::json;
+
 use crate::glyphs::RankReader;
+use crate::ocr::Engines;
 use crate::ops::color;
 use crate::ops::correlate::Correlator;
 use crate::strategy::{self, Bar};
 use crate::{
     is_low_confidence, screens, BestFrame, Captains, ColorBars, Draft, Hero, Image, Settings,
     Templates,
+};
+
+// The service shares one between its threads.
+const _: fn() = || {
+    fn shared<T: Send + Sync>() {}
+    shared::<Recognizer>();
 };
 
 /// Reads frames. A frame is a decoded BGR image as `cv2.imread` returns it, so a frame that
@@ -18,12 +28,19 @@ pub struct Recognizer {
     pub(crate) correlator: Correlator,
     /// `None` if FreeType cannot use the bundled font. Tesseract then reads the ranks.
     pub(crate) ranks: Option<RankReader>,
+    pub(crate) engines: Engines,
 }
 
 impl Recognizer {
     pub fn new(settings: Settings, templates: Templates) -> Self {
-        let ranks = RankReader::new(settings.rank_font_size).ok();
-        Self { settings, templates, correlator: Correlator::new(), ranks }
+        let ranks = RankReader::new(settings.rank_font_size)
+            .inspect_err(|error| {
+                let fields = json!({ "error": error.to_string() });
+                log::warn("Font-exact rank reader unavailable, using OCR only", fields);
+            })
+            .ok();
+        let engines = Engines::default();
+        Self { settings, templates, correlator: Correlator::new(), ranks, engines }
     }
 
     pub fn settings(&self) -> &Settings {
@@ -143,6 +160,6 @@ impl Recognizer {
 
     /// `is_preparing_screen` of `stream_utils.py`: an advert or a loading screen.
     pub fn is_preparing_screen(&self, frame: &Image) -> bool {
-        screens::is_preparing(frame)
+        screens::is_preparing(&self.engines, frame)
     }
 }
