@@ -326,7 +326,7 @@ priv fn Twitch.grant(twitch: Twitch, query: [(str, str)], within_ms: u64) -> std
 /// Loads the user's tokens from the database again, such as after a new sign-in. Keeps the ones in
 /// memory if that fails. Also ends `Error.SignInRequired`.
 pub fn Twitch.reload(twitch: Twitch, user_id: str)
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
 {
     let tokens = twitch.load(user_id)?
     twitch.users.with { mut users => users.insert(user_id.clone(), move tokens) }
@@ -368,7 +368,7 @@ priv fn UserTokens.check(tokens: UserTokens, scope: str) fails { Error } {
 }
 
 priv fn Twitch.load(twitch: Twitch, user_id: str) -> UserTokens
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
 {
     let columns = "access_token, refresh_token, expires_in, scope, obtainment_timestamp, requires_refresh"
     let row = twitch.account(user_id, columns) ?? fail .NoTokens
@@ -385,7 +385,7 @@ priv fn Twitch.load(twitch: Twitch, user_id: str) -> UserTokens
 }
 
 priv fn Twitch.account(twitch: Twitch, user_id: str, columns: str) -> Option<std.json.Value>
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     let query = [("select", columns.replace(" ", "")), ("providerAccountId", "eq.$user_id"), ("provider", "eq.twitch")]
     let problem = try {
@@ -398,7 +398,7 @@ priv fn Twitch.account(twitch: Twitch, user_id: str, columns: str) -> Option<std
 
 /// Does nothing if another caller already replaced `stale`.
 priv fn Twitch.refresh(twitch: Twitch, user_id: str, stale: str)
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } fails { Error }
 {
     let current = twitch.known(user_id) ?? fail .NoTokens
     if current.rejected { fail .SignInRequired }
@@ -440,7 +440,7 @@ priv fn Twitch.refresh(twitch: Twitch, user_id: str, stale: str)
 }
 
 priv fn Twitch.save(twitch: Twitch, user_id: str, fields: [(str, std.json.Value)])
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     let changes: Vec<(str, std.json.Value)> = [("updated_at", common.json.string(common.time.now_iso()))]
     for at in 0..fields.len() { changes.push(fields[at].clone()) }
@@ -453,7 +453,7 @@ priv fn Twitch.save(twitch: Twitch, user_id: str, fields: [(str, std.json.Value)
 
 /// Whether the bot's own account can be used. Asks the database at most once a minute and counts no
 /// answer as banned.
-pub fn Twitch.bot_is_banned(twitch: Twitch) -> bool needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } {
+pub fn Twitch.bot_is_banned(twitch: Twitch) -> bool needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter } {
     let now = std.sys.Clock.now()
     let known: Option<bool> = twitch.bot.with { mut bot =>
         if bot.checked is .Some(at) { if now - at < BOT_CHECK_NS { return .Some(bot.banned) } }

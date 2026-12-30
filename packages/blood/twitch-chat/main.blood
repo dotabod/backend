@@ -47,6 +47,7 @@ priv fn start(settings: Settings)
         serve(app, settings.commit) catch { error => common.service.crash("$error") },
         follow_events(app),
         watch(app),
+        watch_silence(app),
         check_bot(app),
         common.heartbeat.run("uptime heartbeat", settings.heartbeats[0], 0, { => common.heartbeat.Status { up: true, message: "OK" } }),
         common.heartbeat.run("eventsub heartbeat", settings.heartbeats[1], 90_000, { =>

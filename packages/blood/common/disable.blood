@@ -21,7 +21,7 @@ pub fn Reason.name(reason: Reason) -> str {
 
 /// Turns the bot off for a user. Returns false if that failed, which is already logged.
 pub fn disable(db: common.database.Database, user_id: str, reason: Reason, metadata: std.json.Value) -> bool
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     // The setting says whether commands are off, so here `true` turns something off.
     turn_off(db, user_id, BOT, true, reason, metadata)
@@ -30,14 +30,14 @@ pub fn disable(db: common.database.Database, user_id: str, reason: Reason, metad
 /// Turns off any other setting, such as `bets`. Returns false if that failed, which is already
 /// logged.
 pub fn disable_setting(db: common.database.Database, user_id: str, setting: str, reason: Reason, metadata: std.json.Value) -> bool
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     turn_off(db, user_id, setting, false, reason, metadata)
 }
 
 /// Tells the user about a problem with the bot without turning it off.
 pub fn notify(db: common.database.Database, user_id: str, reason: Reason, metadata: std.json.Value)
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     record(db, user_id, BOT, reason, metadata)
 }
@@ -45,7 +45,7 @@ pub fn notify(db: common.database.Database, user_id: str, reason: Reason, metada
 /// Turns the bot on again. With a reason, only notifications about that reason are resolved.
 /// `automatic` tells that the user did not ask for it.
 pub fn enable(db: common.database.Database, user_id: str, reason: Option<Reason>, automatic: bool)
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     let fields: Vec<(str, std.json.Value)> = [("autoResolved", common.json.boolean(automatic))]
     if reason is .Some(one) { fields.push(("reason", common.json.string(one.name()))) }
@@ -63,7 +63,7 @@ pub fn enable(db: common.database.Database, user_id: str, reason: Option<Reason>
 }
 
 priv fn turn_on(db: common.database.Database, user_id: str, reason: Option<Reason>, automatic: bool)
-    needs { http.Client, std.sys.Clock } fails { common.database.Error }
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { common.database.Error }
 {
     let now = common.json.string(common.time.now_iso())
     let changes = common.json.object([
@@ -77,7 +77,7 @@ priv fn turn_on(db: common.database.Database, user_id: str, reason: Option<Reaso
 }
 
 priv fn turn_off(db: common.database.Database, user_id: str, setting: str, value: bool, reason: Reason, metadata: std.json.Value) -> bool
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     let now = common.json.string(common.time.now_iso())
     let row = common.json.object([
@@ -103,7 +103,7 @@ priv fn turn_off(db: common.database.Database, user_id: str, setting: str, value
 
 /// Best effort, because its failure does not undo the setting.
 priv fn record(db: common.database.Database, user_id: str, setting: str, reason: Reason, metadata: std.json.Value)
-    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
 {
     let row = common.json.object([
         ("created_at", common.json.string(common.time.now_iso())),

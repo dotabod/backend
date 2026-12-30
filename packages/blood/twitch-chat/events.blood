@@ -190,7 +190,7 @@ pub fn on_revocation(app: App, payload: std.json.Value) needs { std.sys.Clock, s
 }
 
 /// The user of a Twitch account, or an empty text if there is none.
-priv fn user_of(app: App, id: str) -> str needs { http.Client } fails { common.database.Error } {
+priv fn user_of(app: App, id: str) -> str needs { common.Work } fails { common.database.Error } {
     if app.db.first("accounts", account_query(id))? is .Some(account) { common.json.text(account, "userId") } else { "" }
 }
 

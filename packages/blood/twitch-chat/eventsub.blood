@@ -116,7 +116,7 @@ pub fn listen(app: App, instance: u64, counter: u64, url: str)
             app.eventsub.with { mut held => if held.instance == instance { held.backoff = 0 } }
             common.log.info("[EVENTSUB] WebSocket open", common.json.object([("counter", counter.json()), ("url", app.eventsub_url.json())]))
             code = receive(app, instance, counter, mut socket)
-            socket.close(http.WsClose.normal(), 1000)
+            socket.close(http.WsClose.NoStatus, 1000)
         },
     }
     on_close(app, instance, counter, code, rate_limited)
@@ -128,15 +128,10 @@ priv fn receive(app: App, instance: u64, counter: u64, mut socket: http.WsConn) 
 {
     while true {
         let now = std.sys.Clock.now()
-        let (own, current, silent_at) = app.eventsub.with { mut held => (held.instance == instance, held.instance == instance && held.counter == counter, held.silent_at ?? std.u64.MAX) }
-        // Replaced by a new initialization.
-        if !own { return 1000 }
-        if current && now >= silent_at {
-            on_silence(app, counter)
-            return 1006
-        }
-        let deadline = std.num.min(now + CHECK_NS, std.num.max(silent_at, now + 1_000_000))
-        let event = socket.next_event(deadline) catch {
+        // Replaced by a new initialization, or told to stay down.
+        let ended = app.eventsub.with { mut held => held.instance != instance || !held.reconnects }
+        if ended { return 1005 }
+        let event = socket.next_event(now + CHECK_NS) catch {
             http.WsConnError.Transport(.Timeout) => continue,
             _ => return 1006,
         }
@@ -199,16 +194,28 @@ priv fn on_text(app: App, instance: u64, counter: u64, text: str) needs { std.sy
 }
 
 /// The initialization that follows owns the recovery, so this socket stays down.
-priv fn on_silence(app: App, counter: u64) needs { std.sys.Clock, std.sys.Stdio } {
+priv fn on_silence(app: App) needs { std.sys.Clock, std.sys.Stdio } {
     app.listening.store(false, .Release)
-    let seconds = app.eventsub.with { mut held =>
+    let (counter, seconds) = app.eventsub.with { mut held =>
         held.reconnects = false
         held.silent_at = .None
-        held.silence_s
+        (held.counter, held.silence_s)
     }
     common.log.warn("[EVENTSUB] session_silenced — no keepalive in window", common.json.object([("counter", counter.json()), ("silenceTimeSec", seconds.json()), ("willClose", true.json())]))
     common.log.warn("[TWITCHCHAT] session_silenced — re-initializing in 5s", .Null)
     let _ = app.pool.after(5_000, .Initialize { reason: "session_silenced" })
+}
+
+/// Notices when Twitch goes silent. The time also counts while a reconnect waits, so a long wait ends
+/// in a new initialization.
+pub fn watch_silence(app: App) needs { std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    while true {
+        let now = std.sys.Clock.now()
+        let silent_at = app.eventsub.with { mut held => held.silent_at ?? std.u64.MAX }
+        if now >= silent_at { on_silence(app) }
+        let left = if silent_at > now { silent_at - now } else { CHECK_NS }
+        std.tasks.sleep(std.time.nanos(std.num.min(left, CHECK_NS))) ?? return
+    }
 }
 
 priv fn close_text(code: u64) -> str {
@@ -251,7 +258,7 @@ priv fn on_close(app: App, instance: u64, counter: u64, code: u64, rate_limited:
     } else {
         common.log.info("[EVENTSUB] Scheduling reconnect", about)
     }
-    let next = app.eventsub.with { mut held => held.silent_at = .None; held.counter += 1; held.counter }
+    let next = app.eventsub.with { mut held => held.counter += 1; held.counter }
     let _ = app.pool.after(delay, .Listen { instance, counter: next, url: app.eventsub_url.clone() })
 }
 

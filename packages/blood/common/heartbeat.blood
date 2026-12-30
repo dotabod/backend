@@ -37,10 +37,10 @@ pub fn run(name: str, url: str, patience_ms: u64, check: () -> Status)
 }
 
 /// Reads one row, because a process can be alive without a route to the database.
-pub fn database_status(db: common.database.Database) -> Status needs { http.Client } {
+pub fn database_status(db: common.database.Database) -> Status needs { http.Client, std.sys.Clock, std.tasks.Tasks } {
     let reason = try {
         let _ = db.select_within("users", [("select", "id"), ("limit", "1")], HEALTH_MS)?
         return Status { up: true, message: "supabase reachable" }
-    } catch { error => if error.code is .Some(_) { "supabase error: ${error.message}" } else { "supabase unreachable: ${error.message}" } }
+    } catch { error => "supabase error: ${error.message}" }
     Status { up: false, message: reason }
 }

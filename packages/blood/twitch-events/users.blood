@@ -127,7 +127,7 @@ priv fn ensure_moderator(app: App, id: str) -> bool needs { common.Work } {
 }
 
 /// Whether the bot is already turned off for `reason`.
-priv fn is_disabled_for(app: App, user_id: str, reason: common.disable.Reason) -> bool needs { http.Client } fails { common.database.Error } {
+priv fn is_disabled_for(app: App, user_id: str, reason: common.disable.Reason) -> bool needs { common.Work } fails { common.database.Error } {
     for setting in app.db.select("settings", [("select", "value,disable_reason"), ("userId", "eq.$user_id"), ("key", "eq.commandDisable")])? {
         if common.json.is_true(setting, "value") && common.json.text(setting, "disable_reason") == reason.name() { return true }
     }
