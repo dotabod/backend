@@ -47,9 +47,10 @@ pub fn App.send_always(app: App, streamer: Streamer, text: str) { app.emit_line(
 /// Answers a viewer. Several lines arrive in order, and only the first one is a reply, so that the
 /// viewer is notified once.
 pub fn App.reply(app: App, streamer: Streamer, asked: Asked, lines: [str]) needs { std.sys.Clock } {
-    if streamer.is_on("commandDisable") { return }
+    if streamer.is_on("commandDisable") || lines.len() == 0 { return }
     let command_id = if asked.command_id.len() == 0 && lines.len() > 1 { "batch:${app.unique_id()}" } else { asked.command_id.clone() }
-    for at in 0..lines.len() { app.emit_line(streamer, lines[at], if at == 0 { asked.message_id.clone() } else { "" }, command_id, at) }
+    app.emit_line(streamer, lines[0], asked.message_id, command_id, 0)
+    for at in 1..lines.len() { app.emit_line(streamer, lines[at], "", command_id, at) }
 }
 
 /// Writes to one viewer. Long texts are split.
@@ -74,10 +75,11 @@ priv fn App.emit_line(app: App, streamer: Streamer, text: str, message_id: str, 
 pub fn App.send_due_lines(app: App) needs { std.sys.Clock } {
     let now = std.sys.Clock.now()
     let due = app.lines.with { mut lines =>
-        let count: u64 = 0
-        while count < lines.len() && lines[count].due <= now { count += 1 }
         let ready: Vec<Line> = []
-        for _ in 0..count { if (try lines.remove(0)) is .Ok(line) { ready.push(line) } }
+        if lines.len() == 0 || lines[0].due > now { return ready }
+        let later: Vec<Line> = []
+        for line in move std.mem.replace<Vec<Line>>(mut lines, []) { if line.due <= now { ready.push(line) } else { later.push(line) } }
+        lines = later
         ready
     }
     // The bot may have been turned off in the meantime.
