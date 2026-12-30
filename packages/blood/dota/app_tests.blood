@@ -194,6 +194,26 @@ test "keeps the packet of an offline streamer until the stream starts" {
     }
 }
 
+/// How many packets are handed on.
+priv fn waiting_packets(app: App) -> u64 {
+    let count: u64 = 0
+    for job in app.pool.take_waiting() { if job is .Core { job: .Packet { .. } } { count += 1 } }
+    count
+}
+
+test "ignores packets while the bot is off, unless the Steam account was someone else's" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = open(["a"], true)?
+        let packet = r#"{"auth":{"token":"a"}}"#
+        assert answer(app, packet) == "PacketReply.Ok" && waiting_packets(app) == 1
+        let _ = app.edit("a") { mut channel => channel.disabled = true }
+        assert answer(app, packet) == "PacketReply.Ok" && waiting_packets(app) == 0
+        let _ = app.edit("a") { mut channel => channel.game.multi_account = .Some(MultiAccount { steam_id: 2, checked_at: 0 }) }
+        assert answer(app, packet) == "PacketReply.Ok" && waiting_packets(app) == 1
+        app.release()
+    }
+}
+
 test "blocks an unknown user for longer than a failed lookup" {
     provide { Bench, http.Client.Stub(.empty()) } {
         http.ClientStubCtrl.on_get("/rest/v1/users", 200, "[]")
