@@ -133,7 +133,8 @@ impl Recognizer {
     }
 
     /// The draft screen: `None` when `isFrameDraft` says no, else the result of `processDraft`.
-    pub fn draft(&self, frame: &Image) -> Option<Draft> {
+    /// `debug` changes nothing but the pictures that Python saves.
+    pub fn draft(&self, frame: &Image, _debug: bool) -> Option<Draft> {
         self.read_draft(&self.corrected(frame))
     }
 

@@ -344,7 +344,7 @@ fn screens_are_read_as_python_reads_them() {
         let (names, layout) = recognizer.draft_names(&frame);
         let names = json!({ "names": names, "layout": layout });
         check(&case["draft_names"], &names, &format!("{name} draft_names"), &mut found);
-        let draft = recognizer.draft(&frame);
+        let draft = recognizer.draft(&frame, false);
         check(&case["draft"], &draft, &format!("{name} draft"), &mut found);
         let pick = recognizer.pick_screen(&frame);
         check(&case["pick_screen"], &pick, &format!("{name} pick_screen"), &mut found);
