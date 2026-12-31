@@ -293,7 +293,8 @@ class Guard:
         self.usage = {}
         self.traffic = deque()
         self.lines = [deque(maxlen=1000) for _ in TOO_MANY]
-        self.heard = {}
+        # The guard has not read what the services logged before it started.
+        self.heard = dict.fromkeys(range(len(TOO_QUIET)), host.now())
         self.told = set()
         self.not_before = 0
         self.log_read = None
@@ -434,7 +435,7 @@ class Guard:
             newest = self.newest(suspects)
             if newest is None:
                 continue
-            last = max(self.heard.get(index, 0), self.services[newest]['since'], self.not_before)
+            last = max(self.heard[index], self.services[newest]['since'], self.not_before)
             if now - last >= seconds:
                 yield suspects, f'no {what} for {seconds // MINUTE} minutes', True
 

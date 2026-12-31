@@ -351,6 +351,14 @@ class GuardTests(unittest.TestCase):
         self.play(guard.HOUR)
         self.assertIn('Coolify still has the Rust version set', self.host.told[-1])
 
+    def test_restart_of_the_guard_is_not_taken_for_silence_of_the_services(self):
+        self.release_rust(*APPS)
+        self.play(2 * guard.HOUR)
+        self.guard = Guard(self.host, json.loads(json.dumps(self.guard.services)))
+        self.assertIsNone(self.play(guard.HOUR))
+        silence = lambda: self.host.logs.update({'twitch-events': []})
+        self.assertAlmostEqual(self.play(guard.HOUR, silence), 12 * guard.MINUTE, delta=5 * guard.MINUTE)
+
     def test_state_survives_a_restart_of_the_guard(self):
         self.release_rust()
         self.play(guard.MINUTE)
