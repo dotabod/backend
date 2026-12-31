@@ -132,7 +132,6 @@ These steps worked from a throwaway script and are rewritten here; this form has
 
 - No Rust or Blood port has run in production.
 - Blood Steam has not logged in to real Steam. Rust Steam has, from a PC (below). Steam Guard and `getRealTimeStats`, which needs a Steam Web API key, were not tried.
-- Names that Vision reads on x86 are not always the ones production reads on ARM, for Python too. Compare versions on the same processor.
 
 ## Test against the real services
 
@@ -147,6 +146,8 @@ Ask the user first, and never put account names, tokens, clip links or player na
 Delete the volume afterwards, because it holds a login token. For the cutover, stop Node completely before starting the port. If the container has a volume, back it up first: both use the same token file. Without one, each start logs in with the password.
 
 **Vision.** `clip_results` in its database has recent clips with their kind, match and saved result. Read it with `SET default_transaction_read_only = on`. Send the same clips to Python and the port with `queue=false` and `include_image=false`, each with its own database. Clips of one match must stay in order, because the later ones use the draft. The first start takes one to three minutes while portraits are fetched, so wait up to ten for `/health`. Twitch deletes clips: a missing one takes about 90 s and ends in a 500 in both versions.
+
+Compare with the saved results only on ARM. On x86, Python and Rust agreed on all 78 clips, but about a fifth of the names differed from what production had saved, although the libraries were the same versions. With both images built for `linux/arm64` and run under emulation, all 200 names of 20 clips were equal. Three hero scores still differed by up to 0.04, the same in Python and Rust; the cause is unknown. The two builds took under ten minutes and the 20 clips about five.
 
 ## Pushing
 
