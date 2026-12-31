@@ -267,7 +267,8 @@ const results: Scenario[] = [
     },
     {
       settings: {
-        betsInfo: { duration: 90, no: 'Never', title: 'Can [heroname] do it?', yes: 'Sure' },
+        // The dashboard stores some durations as text.
+        betsInfo: { duration: '90', no: 'Never', title: 'Can [heroname] do it?', yes: 'Sure' },
         streamDelay: 3000,
       },
     }

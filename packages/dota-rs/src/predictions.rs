@@ -9,12 +9,13 @@ use jiff::Timestamp;
 use serde_json::{json, Value};
 
 use crate::app::App;
+use crate::commands::number::parse_number;
 use crate::settings::Settings;
 use crate::streamer::{Gate, Streamer};
 
 const TITLE_LIMIT: usize = 45;
 const OUTCOME_LIMIT: usize = 25;
-const DEFAULT_SECONDS: f64 = 240.0;
+const DEFAULT_SECONDS: u32 = 240;
 /// Far enough back to find the prediction of an earlier match.
 const HISTORY: u8 = 10;
 
@@ -44,11 +45,10 @@ impl App {
         };
         let title = text("title", TITLE_LIMIT).await;
         let (yes, no) = (text("yes", OUTCOME_LIMIT).await, text("no", OUTCOME_LIMIT).await);
-        let seconds = info["duration"].as_f64().filter(|n| (30.0..=1800.0).contains(n));
 
         let marker = format!("Predictions opened for {hero} on match {match_id}");
         self.mark_stream(id, &marker, "open").await;
-        let seconds = seconds.unwrap_or(DEFAULT_SECONDS) as u32;
+        let seconds = lock_after(&info["duration"]);
         match self.twitch.create_prediction(id, &title, [&yes, &no], seconds).await {
             Ok(prediction) => Ok(Some(prediction.id)),
             Err(Error::PredictionActive) => Err(Error::PredictionActive),
@@ -249,6 +249,12 @@ impl App {
     }
 }
 
+/// How many seconds a prediction is open. The dashboard stores this as a number or as text.
+fn lock_after(duration: &Value) -> u32 {
+    let seconds = duration.as_f64().or_else(|| parse_number(duration.as_str()?));
+    seconds.filter(|n| (30.0..=1800.0).contains(n)).map_or(DEFAULT_SECONDS, |n| n as u32)
+}
+
 /// Shortens a text to what Twitch accepts, counted like JavaScript does.
 fn cut(text: String, limit: usize) -> String {
     let mut units = 0;
@@ -262,7 +268,18 @@ fn cut(text: String, limit: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::cut;
+    use super::{cut, lock_after};
+    use serde_json::json;
+
+    #[test]
+    fn reads_how_long_a_prediction_is_open() {
+        assert_eq!(lock_after(&json!(90)), 90);
+        // The dashboard stores some of them as text.
+        assert_eq!(lock_after(&json!("120")), 120);
+        for unusable in [json!(29), json!("1801"), json!(""), json!("soon"), json!(null)] {
+            assert_eq!(lock_after(&unusable), 240, "{unusable}");
+        }
+    }
 
     #[test]
     fn cuts_between_characters() {
