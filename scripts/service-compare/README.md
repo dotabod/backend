@@ -78,7 +78,9 @@ bash run.sh 130 a:node b:node c:rust -- --from $(cat ~/.cache/dotabod-clone/from
 bash compare.sh a b c
 ```
 
-- `record.sh` only reads. It needs `ssh oracle`. Tokens, email addresses, payment IDs and passwords are replaced on the server, and the webhook triggers stay out. The rest is real: names, chat, and user IDs, which are also overlay tokens. Everything goes to `~/.cache/dotabod-clone` (`CLONE_DATA`), never into the repository. Delete it when you are done.
+- `record.sh` only reads. It needs `ssh oracle`. Tokens, email addresses, payment IDs and passwords are replaced on the server, and the webhook triggers stay out. The rest is real: names, chat, and user IDs, which are also overlay tokens. Everything goes to `~/.cache/dotabod-clone` (`CLONE_DATA`), never into the repository. Never share it.
+- Keep a recording: replaying the same packets shows what a change did. `record.sh` does not overwrite one. For another, set `CLONE_DATA` to a new folder and `CLONE_VOLUME` to a new name, also for `run.sh`.
+- If the Docker volume is gone, `bash load.sh` builds it again from the files in about a minute. The services come from `run.sh images` one folder up. Build those again after changing a service.
 - Run the original twice. What differs between those two runs is chance. A run can start dota later (`b:node:400`, in milliseconds), which shows what depends on the moment of a timer.
 - `a:node:0:rust@60` changes all services from Node to Rust after 60 seconds, as a release does.
 - The first number of `run.sh` is how many seconds later the packets begin. Three runs need about 100. It stops with an error if that was too short.

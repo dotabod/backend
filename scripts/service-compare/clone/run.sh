@@ -19,7 +19,7 @@ for run in "${runs[@]}"; do
   (
     docker volume rm -f "dotabod-clone-$name" >/dev/null
     trap 'docker volume rm -f "dotabod-clone-$name" >/dev/null' EXIT
-    docker run --rm --network none -v dotabod-clone-db:/from:ro -v "dotabod-clone-$name:/to" debian:bookworm-slim cp -a /from/. /to/
+    docker run --rm --network none -v "${CLONE_VOLUME:-dotabod-clone-db}:/from:ro" -v "dotabod-clone-$name:/to" debian:bookworm-slim cp -a /from/. /to/
     docker run --rm --name "dotabod-clone-$name-harness" --cpus 4 --memory 6g -v /var/run/docker.sock:/var/run/docker.sock \
       -v "$folder:/app/scripts/service-compare" -v "$data:/clone" dotabod-compare/harness \
       node --max-old-space-size=5000 --disable-warning=ExperimentalWarning --import tsx scripts/service-compare/clone/run.ts "$name" "$version" --start "$start" --late "${late:-0}" ${switch:+--switch "$switch"} "$@"

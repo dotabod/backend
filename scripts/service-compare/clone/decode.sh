@@ -5,6 +5,7 @@ export MSYS_NO_PATHCONV=1
 folder=$(cd "$(dirname "$0")/.." && pwd)
 data=${CLONE_DATA:-$HOME/.cache/dotabod-clone}
 command -v cygpath >/dev/null && data=$(cygpath -m "$data") && folder=$(cygpath -m "$folder")
+[ -s "$data/traffic.pcap.zst" ] && [ -s "$data/internal.pcap.zst" ] || { echo "No recorded traffic in $data" >&2; exit 1; }
 docker build -q -t dotabod-clone-tools - <"$folder/clone/tools.Dockerfile" >/dev/null
 tools() { docker run --rm -i --network none -v "$data:/clone" dotabod-clone-tools bash -c "$1"; }
 decode() {

@@ -8,6 +8,11 @@ export MSYS_NO_PATHCONV=1
 minutes=${1:?how many minutes}
 here=$(cd "$(dirname "$0")" && pwd)
 data=${CLONE_DATA:-$HOME/.cache/dotabod-clone}
+# A recording is worth keeping, because the same packets show whether a change made a difference.
+[ ! -e "$data/packets.jsonl.zst" ] || {
+  echo "$data already holds a recording. Set CLONE_DATA and CLONE_VOLUME to make another one." >&2
+  exit 1
+}
 mkdir -p "$data/snap" "$data/out"
 cd "$data"
 db=supabase-db-kk4wckkck0ogo0c8ookwsks0
