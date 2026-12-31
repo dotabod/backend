@@ -8,6 +8,7 @@ import type { Packet, SocketClient } from '../types'
 import { replyGsi } from './gsi-response.js'
 import type { GsiResponse } from './gsi-response.js'
 import { gsiHandlers, invalidTokens, lookingupToken, pendingCheckAuth } from './lib/consts'
+import { isFromAnotherGame } from './lib/is-from-another-game'
 import { recordGsiActivity } from './setup-signals'
 
 export interface AuthenticatedGsiPacket extends Packet {
@@ -52,6 +53,11 @@ const admitPacket = function admitPacket(
     client.pendingGsi = body
     client.pendingGsiUpdatedAt = Date.now()
     replyDiscarded(res, 'offline')
+    return false
+  }
+
+  if (isFromAnotherGame(client, body)) {
+    replyGsi(res, 'ok')
     return false
   }
 

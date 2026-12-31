@@ -25,6 +25,8 @@ import {
   watcherState,
 } from './watcher-mocks.ts'
 
+const { findUserByName } = await import('../../dota/lib/connected-streamers')
+
 beforeEach(() => {
   resetWatcherState()
   resetCaches()
@@ -162,6 +164,21 @@ describe('dota watcher: UPDATE:users banned_at unchanged', () => {
 
     expect(client.stream_start_date).toStrictEqual(new Date('2026-09-04T12:00:00.000Z'))
     expect(handler.emitWLUpdate).toHaveBeenCalledOnce()
+  })
+})
+
+describe('dota watcher: UPDATE:users name', () => {
+  it('finds the channel under its new name, so chat messages still reach it', async () => {
+    const { client } = seedClient({ name: 'oldname', providerAccountId: 'tw-r', userId: 'u-r' })
+
+    await fire('UPDATE', 'users', {
+      new: { banned_at: null, id: 'u-r', locale: 'en', mmr: 5000, name: 'NewName' },
+      old: { banned_at: null, id: 'u-r', locale: 'en', mmr: 5000, name: 'oldname' },
+    })
+
+    expect(findUserByName('newname')).toBe(client)
+    // Messages that wait for the stream delay were queued under the old name.
+    expect(findUserByName('oldname')).toBe(client)
   })
 })
 
