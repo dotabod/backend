@@ -225,8 +225,7 @@ export class Database {
     return row
   }
 
-  /** Rows with this text in a column. */
-  find(table: string, column: string, text: string): Row[] {
+  private lookUp(table: string, column: string, text: string): Set<Row> | undefined {
     const tableIndexes = this.indexes.get(table) ?? new Map<string, Map<string, Set<Row>>>()
     this.indexes.set(table, tableIndexes)
     let index = tableIndexes.get(column)
@@ -237,7 +236,17 @@ export class Database {
         addToIndex(index, row[column], row)
       }
     }
-    return [...(index.get(text) ?? [])]
+    return index.get(text)
+  }
+
+  /** Rows with this text in a column. */
+  find(table: string, column: string, text: string): Row[] {
+    return [...(this.lookUp(table, column, text) ?? [])]
+  }
+
+  /** How many rows have this text in a column. */
+  count(table: string, column: string, text: string): number {
+    return this.lookUp(table, column, text)?.size ?? 0
   }
 
   /** Returns null if the row breaks a unique constraint. */

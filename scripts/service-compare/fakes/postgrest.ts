@@ -135,11 +135,14 @@ const matches = (value: Json, filter: string): boolean => {
 
 const findRows = (database: Database, table: string, query: URLSearchParams): Row[] => {
   const filters = [...query].filter(([key]) => !OPTIONS.has(key))
-  const exact = filters.find(([, filter]) => filter.startsWith('eq.'))
+  // As in PostgreSQL, the order of the filters must not decide how much work a query is.
+  const [exact] = filters
+    .filter(([, filter]) => filter.startsWith('eq.'))
+    .map(([column, filter]) => ({ column, text: filter.slice(3) }))
+    .map((filter) => ({ ...filter, count: database.count(table, filter.column, filter.text) }))
+    .toSorted((left, right) => left.count - right.count)
   const candidates =
-    exact === undefined
-      ? [...database.rows(table)]
-      : database.find(table, exact[0], exact[1].slice(3))
+    exact === undefined ? [...database.rows(table)] : database.find(table, exact.column, exact.text)
   let rows = candidates.filter((row) =>
     filters.every(([column, filter]) => matches(row[column] ?? null, filter))
   )

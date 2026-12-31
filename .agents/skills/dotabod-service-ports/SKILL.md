@@ -66,6 +66,8 @@ No test or replay showed any of these:
 
 **Saturated rows are a check, not only a number.** CPU well below 100%, with memory after saturation far above memory at production load, means work is piling up inside the service. Do not take it to mean that the load was too small, even when the throughput says "at least". Rust dota did this: about 4,300 posts/s with half the CPU idle and memory at the 1 GiB limit, while Node did 13,500. With the bounded backlog, and before the allocator change below, it stayed near 71 MiB and used the whole CPU.
 
+**A service with idle CPU and little memory may be waiting for the harness.** Its fakes and clients share one Node process. Rust twitch-events stopped at 212 units/s with 9% CPU because the fake database scanned every account: it used the first `eq` filter of a query, and Rust sends `provider` before the ID. The fake now uses the filter that matches the fewest rows. To check the harness, run the `docker run` line of `run.sh bench` with `node --cpu-prof --cpu-prof-dir=/app/scripts/service-compare/results/prof` and one round. If it is busy all the time during saturation, look at which function takes the time, and compare with a version that is not held back.
+
 ### Profile a flooded Rust service
 
 Parsing dota packets spent over half its time allocating and copying. `mimalloc` cut CPU per post under load from about 70 to 40 µs for about 21 MiB more memory (A/B of one commit, x86, 3 rounds). Measure before adding it elsewhere.

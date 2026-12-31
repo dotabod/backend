@@ -80,7 +80,7 @@ const track = () => {
   }
   /** Fails if a unit is never finished, which would otherwise only show as a shorter list. */
   const take = async (): Promise<Work> => {
-    await until(`the last ${started.size} units`, () => (started.size === 0 ? true : null))
+    await until('every unit to be finished', () => (started.size === 0 ? true : null))
     const work = { latencies, units: latencies.length }
     latencies = []
     return work
@@ -164,9 +164,12 @@ const connectEvents: Load['connect'] = async ({ address, fakes }) => {
   const ids = new Map<string, number>()
   const { drive, finish } = track()
   const send = (id: number): void => {
-    const index = id % CHANNELS
-    const channel = String(100_001 + index)
-    ids.set(channel, id)
+    // A channel whose last unit is still open would hide that unit.
+    let index = id % CHANNELS
+    while (ids.has(String(100_001 + index))) {
+      index = (index + 1) % CHANNELS
+    }
+    ids.set(String(100_001 + index), id)
     const [row] = database.find('users', 'id', `user-load ${index}`)
     // Most changes of a user need no work. Every tenth is a new name, which is looked up.
     for (let count = 1; count < 10; count += 1) {
