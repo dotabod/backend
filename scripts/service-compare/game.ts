@@ -143,7 +143,7 @@ interface Changes {
 }
 
 /** The `previously` and `added` parts that Dota sends with every packet. */
-const describeChanges = (before: Row, after: Row): Changes => {
+export const describeChanges = (before: Row, after: Row): Changes => {
   const added: Row = {}
   const previously: Row = {}
   for (const [key, now] of Object.entries(after)) {

@@ -59,6 +59,10 @@ export class Twitch {
   private readonly recorder: Recorder
   conduits: Row[] = [{ id: 'conduit-000000000001', shard_count: 1 }]
   readonly live = new Map<string, string>()
+  /** Names that differ from `User<ID>`, by ID. */
+  readonly names = new Map<string, { displayName: string; login: string }>()
+  /** What a refreshed token may do, by refresh token. */
+  readonly scopes = new Map<string, string[]>()
   /** Called for every request, for example to measure how long a service takes. */
   onCall: ((route: string, channel: string) => void) | null = null
   pageSize = 100
@@ -74,6 +78,27 @@ export class Twitch {
     this.planned.set(`${route} ${channel}`, replies)
   }
 
+  /** Puts a prediction in place that was opened before the start. */
+  seedPrediction(channel: string, id: string, titles: string[]): void {
+    const outcomes = titles.map((title, index) => ({
+      channel_points: 100,
+      color: index === 0 ? 'BLUE' : 'PINK',
+      id: `${id}-${index}`,
+      title,
+      top_predictors: [],
+      users: 2,
+    }))
+    const times = { created_at: new Date().toISOString(), ended_at: null, locked_at: null }
+    const names = { broadcaster_id: channel, broadcaster_login: 'user', broadcaster_name: 'User' }
+    const state = {
+      prediction_window: 240,
+      status: 'LOCKED',
+      title: 'Win?',
+      winning_outcome_id: null,
+    }
+    this.predictions.set(channel, [{ ...names, ...times, ...state, id, outcomes }])
+  }
+
   answerAuth(call: Call): Reply {
     const values: Row = { ...Object.fromEntries(call.query), ...readBody(call) }
     const grant = asText(values.grant_type ?? '')
@@ -87,7 +112,8 @@ export class Twitch {
       return planned
     }
     const token = { access_token: 'app-token', expires_in: 5_000_000, token_type: 'bearer' }
-    const user = { ...token, access_token: `${refresh}-new`, refresh_token: refresh, scope: [] }
+    const scope = this.scopes.get(refresh) ?? []
+    const user = { ...token, access_token: `${refresh}-new`, refresh_token: refresh, scope }
     return { body: grant === 'refresh_token' ? user : token, status: 200 }
   }
 
@@ -186,17 +212,7 @@ export class Twitch {
         return accepted({ ...marker, description: body.description, id: `marker-${channel}` })
       }
       case 'GET users': {
-        return accepted({
-          broadcaster_type: 'partner',
-          created_at: '2016-12-14T20:32:28Z',
-          description: '',
-          display_name: `User${channel}`,
-          id: channel,
-          login: `user${channel}`,
-          offline_image_url: '',
-          profile_image_url: '',
-          type: '',
-        })
+        return accepted(this.describeUser(channel))
       }
       case 'POST moderation/bans': {
         return accepted({ broadcaster_id: channel, created_at: new Date().toISOString() })
@@ -211,6 +227,22 @@ export class Twitch {
           ? this.answerPrediction(route, channel, body, query)
           : this.answerEventSub(route, body, query)
       }
+    }
+  }
+
+  private describeUser(channel: string): Row {
+    const { displayName = `User${channel}`, login = `user${channel}` } =
+      this.names.get(channel) ?? {}
+    return {
+      broadcaster_type: 'partner',
+      created_at: '2016-12-14T20:32:28Z',
+      description: '',
+      display_name: displayName,
+      id: channel,
+      login,
+      offline_image_url: '',
+      profile_image_url: '',
+      type: '',
     }
   }
 

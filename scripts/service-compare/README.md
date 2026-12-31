@@ -67,6 +67,33 @@ A group of scenarios with differences runs a second time. Differences that come 
 
 Compare the original with itself to check a new scenario. It must report no differences.
 
+## Real traffic on a copy of production
+
+[clone/](clone) replays recorded packets into all four services together, with the databases of production in PostgreSQL, PostgREST, Realtime, Redis and MongoDB. Twitch, Steam, Vision, DeepL and OpenAI are still the fakes, and the network has no way out.
+
+```sh
+cd scripts/service-compare/clone
+bash record.sh 45                     # record and copy, on the machine that replays
+bash run.sh 130 a:node b:node c:rust -- --from $(cat ~/.cache/dotabod-clone/from.txt) --minutes 20 --internal internal.jsonl
+bash compare.sh a b c
+```
+
+- `record.sh` only reads. It needs `ssh oracle`. Tokens, email addresses, payment IDs and passwords are replaced on the server, and the webhook triggers stay out. The rest is real: names, chat, and user IDs, which are also overlay tokens. Everything goes to `~/.cache/dotabod-clone` (`CLONE_DATA`), never into the repository. Delete it when you are done.
+- Run the original twice. What differs between those two runs is chance. A run can start dota later (`b:node:400`, in milliseconds), which shows what depends on the moment of a timer.
+- `a:node:0:rust@60` changes all services from Node to Rust after 60 seconds, as a release does.
+- The first number of `run.sh` is how many seconds later the packets begin. Three runs need about 100. It stops with an error if that was too short.
+- Each run takes about 2 GB of memory and 1.3 GB of disk. Seven at once ran well on a PC with 24 threads.
+
+`make.sh` writes packets of its own. Pass their files to `run.sh` and `compare.sh`:
+
+```sh
+from=$(cat ~/.cache/dotabod-clone/from.txt)
+bash make.sh scenarios "$from"        # recorded matches, bent into 40 situations that are rare
+bash make.sh saved "$from"            # the matches in MongoDB's collection `dump`
+bash run.sh 100 a:node b:node c:rust -- --from "$from" --minutes 6 --packets scenarios.jsonl --acts scenarios-acts.jsonl
+bash compare.sh a b c --notes scenarios-notes.jsonl
+```
+
 ## Vision
 
 The clips are made from drawn screens with `ffmpeg` when the image `dotabod-compare/vision-media` is built ([vision/media.py](vision/media.py)), with made-up heroes, names and portraits. The screens come from the tests of the ports in `packages/clip-processor-py/tests/port_cases`, so no file of Valve or Twitch is needed.

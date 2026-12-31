@@ -10,6 +10,10 @@ type OnResponse = (response: IncomingMessage) => void
 
 const { env } = process
 const database = env.DB_URL ?? ''
+// The database can be a container of its own, beside the fakes.
+const hosts = new Set(
+  [database, env.TWITCH_API_URL ?? database].map((url) => new URL(url).hostname)
+)
 const targets = [
   ['https://api.twitch.tv/helix', env.TWITCH_API_URL],
   ['https://id.twitch.tv/oauth2', env.TWITCH_AUTH_URL],
@@ -25,7 +29,7 @@ const targets = [
 ] as const
 
 const redirect = (address: string): string => {
-  if (address.startsWith(database)) {
+  if (address.startsWith('http://') && hosts.has(new URL(address).hostname)) {
     return address
   }
   for (const [from, to] of targets) {
@@ -34,7 +38,7 @@ const redirect = (address: string): string => {
     }
   }
   const { host, hostname } = new URL(address)
-  if (hostname === new URL(database).hostname) {
+  if (hosts.has(hostname)) {
     return address.replace(/^https/u, 'http')
   }
   // The network has no way out either. This makes the attempt visible.

@@ -36,7 +36,7 @@ const PORTS = { dota: 5120, steam: 5035, 'twitch-chat': 5005, 'twitch-events': 5
 const HEARTBEATS = ['', '_EVENTSUB', '_GC', '_REDIS', '_STEAM', '_SUPABASE']
 
 // Every address is a container beside the service and every credential is made up.
-const ENVIRONMENT = {
+export const ENVIRONMENT = {
   COMMIT_HASH: 'compare',
   DB_SECRET: 'database-secret',
   DB_URL: FAKES,
@@ -111,7 +111,7 @@ const pythonRedirect = () => ({
   },
 })
 
-const redirectOptions = (): string => {
+export const redirectOptions = (): string => {
   const source = readFileSync(new URL('redirect.ts', import.meta.url), 'utf-8')
   const script = Buffer.from(stripTypeScriptTypes(source)).toString('base64')
   return `--import=data:text/javascript;base64,${script}`
@@ -138,7 +138,7 @@ export const until = async <T>(
   return await attempt()
 }
 
-const openWorlds = new Set<() => Promise<void>>()
+export const openWorlds = new Set<() => Promise<void>>()
 
 /** Removes the containers and networks of every world when the process stops early. */
 export const closeWorldsOnExit = (): void => {

@@ -13,6 +13,7 @@
       "entry": [
         "detect-circular-deps.ts",
         "scripts/service-compare/{bench,redirect,replay}.ts",
+        "scripts/service-compare/clone/{decode,diff,make,run,snapshot}.ts",
         "scripts/service-compare/loads/dota-worker.ts",
         "services/mongodb/src/init.js"
       ],

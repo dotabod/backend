@@ -22,8 +22,9 @@ Commands for replay and benchmark are in [scripts/service-compare/README.md](../
 1. All local CI jobs pass, including `blood`.
 2. Build the images: `bash scripts/service-compare/run.sh images <service> <node or python> rust blood`. `docker images` can show an old age for a rebuilt image. The date of the program's `COPY` layer in `docker history <image>` is reliable.
 3. Replay each version with `--slow` and read every difference.
-4. Read the code for what replays cannot see (below).
-5. Run `bench`, and check its saturated rows (below).
+4. Replay real traffic on a copy of production (below).
+5. Read the code for what replays cannot see (below).
+6. Run `bench`, and check its saturated rows (below).
 
 ## Reading replays
 
@@ -43,6 +44,7 @@ Commands for replay and benchmark are in [scripts/service-compare/README.md](../
 
 No test or replay showed any of these:
 
+- **Values that only production has.** Some stored `betsInfo.duration` values are text, such as `"120"`. Rust used its default for them, and every made-up test had a number. Count `jsonb_typeof(value)` for each setting in the real table before trusting a type.
 - **A missing time limit.** A download that stalled would have held its worker for good. Compare the limit of every network call with the original's.
 - **A backlog without a limit.** Work that goes on after the reply piles up when a client sends as fast as it is answered. Client libraries may queue without limit. See `packages/dota-rs/src/backlog.rs` for the bound: it holds the reply back while 100 packets are unfinished, for at most a second.
 - **A limit that drops work without a word.** The Rust Socket.IO server keeps 128 packets for each client and drops the rest; the only sign is an error from `ack.send` or `emit`, which the ports ignore. With 200 open calls, Rust Steam left 72 unanswered. Set `max_buffer_size(dotabod_common::MAX_WAITING)` on every server that answers many requests. Look up the queue limits of a library before ignoring its send errors.
@@ -51,6 +53,21 @@ No test or replay showed any of these:
 - **Unsafe use of a library from two threads**, such as writing a Tesseract setting that belongs to the whole process. ThreadSanitizer showed it.
 - **Wasteful defaults.** One FFmpeg decoder thread per processor took 171 MiB for a 1080p clip, one thread 62 MiB. One thread is slower when more cores are free.
 - **Unclean disconnects.** A test that accepts any disconnect misses a WebSocket closed without answering the server's close message.
+
+## Replay real traffic on a copy of production
+
+Ask the user first, because it copies real names, chat and overlay tokens. Commands are in [the README](../../../scripts/service-compare/README.md#real-traffic-on-a-copy-of-production). It covers what made-up scenarios miss: stored settings, leftover Redis state, several services at once, and the odd packets of real games.
+
+1. Record at least 45 minutes, so that whole matches fit. The copy is taken at the start. Only packets after it fit to its state.
+2. Run the original twice next to the port. In 21 minutes of traffic, two Node runs had 20 differences between them.
+3. Read `compare.sh` from the top: first the streamers with other matches, predictions or MMR, then the kinds of differences with 0 in the first column.
+4. For a difference in one match, compare the logs in `out/` first. Rust starts about a second faster, so its timers run at other moments than Node's. Start it later (`c:rust:300`) to see whether a difference moves with the start.
+5. Compare with what production itself stored in that time. Both versions stored the same matches and results as production, except for two streams. Why those two are missing was not looked into; streams are only checked once a minute, so they may have come online in between.
+6. Test the change of versions with `a:node:0:rust@60`, and back with `b:rust:0:node@60`.
+
+Packets saved in MongoDB's `dump` are from March 2025, one a minute, without a token or list of changes. `make.sh saved` adds both. Dota writes its list of `events` changes in its own way, so the made packets leave that part out; the services do not use it.
+
+Known differences that are intended or harmless: fewer `update-medal` events with the same last value, no payout of a prediction that the streamer opened by hand, answers after a rename, and no moderation of the name "Player 1" when that player is not shown.
 
 ## Benchmarks
 
