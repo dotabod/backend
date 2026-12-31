@@ -1,0 +1,19 @@
+# See "Rust versions and their guard" in .agents/skills/dotabod-coolify-deploy/SKILL.md.
+[Unit]
+Description=Put the Node version back when a Rust service of Dotabod misbehaves
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/dotabod-guard/guard.py watch
+# DISCORD_SERVER_WEBHOOK, where the alerts go. Only root may read it.
+EnvironmentFile=/etc/dotabod-guard.env
+# Docker reads its registry login from there.
+Environment=HOME=/root PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=5
+UMask=0077
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

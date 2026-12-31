@@ -64,7 +64,7 @@ Ask the user first, because it copies real names, chat and overlay tokens. Comma
 4. Heavy disk use beside a run stalls its database: requests fail with `PGRST003` and Realtime drops changes. Search the logs in `out/` for both before blaming a version.
 5. For a difference in one match, compare the logs in `out/` first. Rust starts about a second faster, so its timers run at other moments than Node's. Start it later (`c:rust:300`) to see whether a difference moves with the start.
 6. Compare with what production itself stored in that time. Both versions stored the same matches and results as production, except for two that neither stored. One streamer had turned the bot off: a fresh dota respects that, but one that has seen the stream start again does not (`enable()` in `handleStreamStatusTransition` ignores `commandDisable`; read in the code, not reproduced). The other's stream start was lost while the test database stalled.
-7. Test the change of versions with `a:node:0:rust@60`, and back with `b:rust:0:node@60`.
+7. Test the change of versions with `a:node:0:rust@60`, and back with `b:rust:0:node@60`. Compare them with a run that restarts the original, `c:node:0:node@60`: a restart alone adds a match and hundreds of overlay events, so against a run without one they look like faults of the port.
 
 Packets saved in MongoDB's `dump` are from March 2025, one a minute, without a token or list of changes. `make.sh saved` adds both. Dota writes its list of `events` changes in its own way, so the made packets leave that part out; the services do not use it.
 

@@ -1,7 +1,10 @@
+import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from coolify import APPS, ReleaseError, deploy, inspect_app, prepare, validate_manifest
+from coolify import (APPS, ReleaseError, deploy, inspect_app, prepare, previous_runtimes, read_runtimes,
+                     select_services, validate_manifest)
 
 REVISION = 'a' * 40
 DIGEST = 'sha256:' + 'b' * 64
@@ -191,6 +194,52 @@ class CoolifyReleaseTests(unittest.TestCase):
                 with self.assertRaises(ReleaseError):
                     deploy(api, 'vision', None, revision)
                 self.assertEqual(api.calls, [])
+
+
+class RuntimeTests(unittest.TestCase):
+    node = {'dota': 'node', 'steam': 'node', 'twitch-chat': 'node', 'twitch-events': 'node'}
+
+    def test_repository_file_is_valid(self):
+        read_runtimes((Path(__file__).parent / 'runtimes.json').read_text())
+
+    def test_incomplete_or_unknown_runtimes_are_rejected(self):
+        for bad in [{}, [], {**self.node, 'dota': 'blood'}, {**self.node, 'vision': 'rust'}]:
+            with self.subTest(runtimes=bad), self.assertRaises(ReleaseError):
+                read_runtimes(json.dumps(bad))
+
+    def test_only_changes_of_the_released_version_select_a_service(self):
+        rust = {**self.node, 'dota': 'rust'}
+        for changed, runtimes, previous, expected in [
+            (['dota-rust', 'steam-rust'], self.node, self.node, []),
+            (['dota', 'vision'], self.node, self.node, ['dota', 'vision']),
+            (['dota'], rust, rust, []),
+            (['dota-rust'], rust, rust, ['dota']),
+        ]:
+            with self.subTest(changed=changed, runtimes=runtimes):
+                self.assertEqual(select_services(changed, runtimes, previous), expected)
+
+    def test_changing_the_version_releases_the_service_in_both_directions(self):
+        rust = {**self.node, 'steam': 'rust'}
+        self.assertEqual(select_services([], rust, {}), ['steam'])
+        self.assertEqual(select_services([], rust, self.node), ['steam'])
+        self.assertEqual(select_services([], self.node, rust), ['steam'])
+
+    def test_first_push_of_a_branch_is_compared_with_master(self):
+        with patch('coolify.subprocess.run') as run:
+            run.return_value.returncode = 1
+            for before in ['', '0' * 40, None]:
+                self.assertEqual(previous_runtimes(before), {})
+                self.assertIn('origin/master:', run.call_args.args[0][2])
+            previous_runtimes(REVISION)
+            self.assertIn(REVISION + ':', run.call_args.args[0][2])
+
+    def test_release_records_the_version(self):
+        with patch('coolify.emit'):
+            old = deploy(CoolifyFake(), 'dota', manifest(), REVISION, wait=lambda _: None)
+            new = deploy(CoolifyFake(), 'dota', manifest(runtime='rust'), REVISION, wait=lambda _: None)
+        self.assertEqual((old['runtime'], new['runtime']), ('node', 'rust'))
+        with self.assertRaises(ReleaseError):
+            validate_manifest(manifest(runtime='blood'), 'dota', REVISION)
 
 
 class ReleaseSelectionTests(unittest.TestCase):

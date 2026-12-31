@@ -26,7 +26,8 @@ ARG COMMIT_HASH
 
 LABEL org.opencontainers.image.source="https://github.com/dotabod/backend" \
     org.opencontainers.image.description="Dotabod container: ${SERVICE} (Rust)" \
-    org.opencontainers.image.licenses="AGPL-3.0"
+    org.opencontainers.image.licenses="AGPL-3.0" \
+    com.dotabod.runtime="rust"
 
 WORKDIR /app
 COPY --link --from=build /app/bin/ ./bin/

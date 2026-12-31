@@ -39,7 +39,7 @@ This policy applies everywhere except the Windows PC above (`uname -s` in Git Ba
 ## Project Structure
 
 - Monorepo with packages in `packages/` and microservices in `services/`
-- `packages/*-rs` and `packages/blood` are Rust and Blood ports of the services. `builder.yml` and `deploy.yml` release only the Node services and the Python Vision service. A behavior change in one of those can fail the `rust-*.test.ts` files, which compare it with the case files that the ports are tested against.
+- `packages/*-rs` and `packages/blood` are Rust and Blood ports of the services. `scripts/deploy/runtimes.json` sets which version of each service is released. A guard on the production host puts Node back when a Rust version misbehaves, see [the Coolify skill](.agents/skills/dotabod-coolify-deploy/SKILL.md#rust-versions-and-their-guard). Vision is released in Python only. A behavior change in one of those can fail the `rust-*.test.ts` files, which compare it with the case files that the ports are tested against.
 - Avoid circular dependencies (see CIRCULAR-DEPS.md)
 - Docker Compose is used for development and production environments
 
