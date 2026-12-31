@@ -367,6 +367,16 @@ describe('redis outage', () => {
     expect(chatLines('Match data found')).toHaveLength(1)
   })
 
+  it('announces each match once when two games of a streamer take turns', async () => {
+    addStreamer('double')
+    await play('double', '111')
+    await play('double', '112')
+    await play('double', '111')
+    await play('double', '112')
+
+    expect(chatLines('Match data found')).toHaveLength(2)
+  })
+
   it('does not treat a running match as new', async () => {
     addStreamer('runner')
     await play('runner', '102')

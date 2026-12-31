@@ -119,6 +119,8 @@ export const twitchNameToToken = new Map<string, string>()
 export const pendingCheckAuth = new Map<string, boolean>()
 export const lookingupToken = new Map<string, boolean>()
 
+/** Keys are `matchId:token`, because two streamers can play the same match. */
+export const announcedMatches = new MatchIdMemory()
 export const draftStartByMatchId = new MatchIdMemory()
 export const draftClipByMatchId = new MatchIdMemory()
 export const gameInProgressClipByMatchId = new MatchIdMemory()
