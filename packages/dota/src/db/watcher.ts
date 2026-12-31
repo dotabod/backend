@@ -347,6 +347,9 @@ class SetupSupabase {
             return
           }
 
+          // Chat looks a channel up by name. The old one stays, because messages that wait
+          // for the stream delay were queued with it.
+          twitchNameToToken.set(newObj.name.toLowerCase(), client.token)
           client.name = newObj.name
           client.locale = newObj.locale
           client.beta_tester = newObj.beta_tester
