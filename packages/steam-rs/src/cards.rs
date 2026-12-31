@@ -27,12 +27,14 @@ pub struct Cards {
     store: Arc<Store>,
     recent: Arc<Mutex<TtlCache<Arc<ProfileCard>>>>,
     lookups: Lookups<u32, Option<Arc<ProfileCard>>>,
+    /// Without a unique index, MongoDB can add a card twice if it is saved twice at once.
+    saves: Lookups<u32, Result<Document, String>>,
 }
 
 impl Cards {
     pub fn new(steam: Steam, store: Arc<Store>) -> Self {
         let recent = Arc::new(Mutex::new(TtlCache::new(CAPACITY)));
-        Self { steam, store, recent, lookups: Lookups::default() }
+        Self { steam, store, recent, lookups: Lookups::default(), saves: Lookups::default() }
     }
 
     /// Asks the Game Coordinator, unless it answered for this account lately.
@@ -58,7 +60,11 @@ impl Cards {
     }
 
     /// Uses saved cards where possible, and saves the others.
-    pub async fn get_all(&self, accounts: &[Value], refresh: bool) -> Result<Vec<Bson>, String> {
+    pub async fn get_all(
+        self: &Arc<Self>,
+        accounts: &[Value],
+        refresh: bool,
+    ) -> Result<Vec<Bson>, String> {
         let ids: Vec<_> = accounts.iter().filter_map(account_id).collect();
         // Of several cards for one account the oldest counts, as in Node.
         let mut saved = HashMap::new();
@@ -76,7 +82,10 @@ impl Cards {
             async move {
                 match (saved, id) {
                     (Some(card), _) => Ok(js::from_database(Bson::Document(card))),
-                    (None, Some(id)) => self.fetch_and_save(id).await.map(Bson::Document),
+                    (None, Some(id)) => {
+                        let card = self.saves.run(id, Arc::clone(self).fetch_and_save(id)).await;
+                        Ok(card.unwrap_or_else(|| Ok(unknown(js::number(f64::from(id)))))?.into())
+                    }
                     (None, None) => Ok(unknown(js::from_json(account.clone())).into()),
                 }
             }
@@ -84,7 +93,7 @@ impl Cards {
         try_join_all(cards).await
     }
 
-    async fn fetch_and_save(&self, account: u32) -> Result<Document, String> {
+    async fn fetch_and_save(self: Arc<Self>, account: u32) -> Result<Document, String> {
         let account_number = js::number(f64::from(account));
         let Some(card) = self.get_with_retries(account).await else {
             return Ok(unknown(account_number));

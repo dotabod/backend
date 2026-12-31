@@ -47,6 +47,7 @@ No test or replay showed any of these:
 - **A backlog without a limit.** Work that goes on after the reply piles up when a client sends as fast as it is answered. Client libraries may queue without limit. See `packages/dota-rs/src/backlog.rs` for the bound: it holds the reply back while 100 packets are unfinished, for at most a second.
 - **A limit that drops work without a word.** The Rust Socket.IO server keeps 128 packets for each client and drops the rest; the only sign is an error from `ack.send` or `emit`, which the ports ignore. With 200 open calls, Rust Steam left 72 unanswered. Set `max_buffer_size(dotabod_common::MAX_WAITING)` on every server that answers many requests. Look up the queue limits of a library before ignoring its send errors.
 - **Memory errors in C.** A stream that changed resolution made the decoder read outside the smaller frame. Reading the code did not find it. Test C with mixed sizes and damaged files under sanitizers: use the image `dotabod-ci-rust` of the local CI (`docker images dotabod-ci-rust` shows its tag), which has GCC and the libraries, in a `--privileged` container, and start the program with `setarch -R`. Without it, AddressSanitizer can loop forever at startup.
+- **Two writes at once.** MongoDB has no unique index on `cards.account_id`, so two upserts at the same time add a card twice. Real Steam showed it with two `getCards` calls; the fake database hid it. Share a running save as `packages/steam-rs/src/cards.rs` does.
 - **Unsafe use of a library from two threads**, such as writing a Tesseract setting that belongs to the whole process. ThreadSanitizer showed it.
 - **Wasteful defaults.** One FFmpeg decoder thread per processor took 171 MiB for a 1080p clip, one thread 62 MiB. One thread is slower when more cores are free.
 - **Unclean disconnects.** A test that accepts any disconnect misses a WebSocket closed without answering the server's close message.
@@ -67,6 +68,8 @@ No test or replay showed any of these:
 **Saturated rows are a check, not only a number.** CPU well below 100%, with memory after saturation far above memory at production load, means work is piling up inside the service. Do not take it to mean that the load was too small, even when the throughput says "at least". Rust dota did this: about 4,300 posts/s with half the CPU idle and memory at the 1 GiB limit, while Node did 13,500. With the bounded backlog, and before the allocator change below, it stayed near 71 MiB and used the whole CPU.
 
 **A service with idle CPU and little memory may be waiting for the harness.** Its fakes and clients share one Node process. Rust twitch-events stopped at 212 units/s with 9% CPU because the fake database scanned every account: it used the first `eq` filter of a query, and Rust sends `provider` before the ID. The fake now uses the filter that matches the fewest rows. To check the harness, run the `docker run` line of `run.sh bench` with `node --cpu-prof --cpu-prof-dir=/app/scripts/service-compare/results/prof` and one round. If it is busy all the time during saturation, look at which function takes the time, and compare with a version that is not held back.
+
+**A few very slow requests at the start of saturation can come from the harness too.** Rust twitch-events had 0.2 to 0.4% of lookups between 0.3 and 5 s. In a packet capture every slow one was the first request on a new connection, and the handshakes were instant. A busy Node server accepts one waiting connection in each turn of its event loop, and `reqwest` opens a connection whenever none is idle, so hundreds of new ones queue up in the fake. It does not happen at production load. How the real servers handle such a burst has not been measured.
 
 ### Profile a flooded Rust service
 
@@ -128,8 +131,22 @@ These steps worked from a throwaway script and are rewritten here; this form has
 ## Not proven
 
 - No Rust or Blood port has run in production.
-- Neither Steam port has logged in to real Steam. Before a cutover, try it with a separate account that owns Dota 2, an empty volume and a local MongoDB: password with Steam Guard, restart with the saved token, dropped network, player cards and a live match. For the cutover, back up the volume and stop Node completely before starting the port on it; both use the same token file. Roll back in the reverse order.
-- Vision ports were compared on made-up screens only. Compare them with Python on real clips before use.
+- Blood Steam has not logged in to real Steam. Rust Steam has, from a PC (below). Steam Guard and `getRealTimeStats`, which needs a Steam Web API key, were not tried.
+- Names that Vision reads on x86 are not always the ones production reads on ARM, for Python too. Compare versions on the same processor.
+
+## Test against the real services
+
+Ask the user first, and never put account names, tokens, clip links or player names in Git or in logs.
+
+**Steam.** `STEAM_USER` and `STEAM_PASS` list several accounts, separated by `|`. The service uses the first one, so take another, and run one container at a time with it. Use a volume of its own at `/app/src/steam/volumes` and a local MongoDB. Start with `DOTABOD_ENV=test`, and use `production` only to see live matches arrive in `delayedGames`. Rust passed these, and gave the same replies as Node apart from `createdAt`:
+
+1. Log in with the password, then restart with the saved token. Each took about 3 s.
+2. Ask for cards, summaries and match details, some of them twice at once. Count the documents in `cards`.
+3. Take the network away with `docker network disconnect`. After 40 s the same connection goes on, so do not wait for a new login. After 200 s it had noticed the loss (at 2 minutes) and was back 3 s after the network.
+
+Delete the volume afterwards, because it holds a login token. For the cutover, stop Node completely before starting the port. If the container has a volume, back it up first: both use the same token file. Without one, each start logs in with the password.
+
+**Vision.** `clip_results` in its database has recent clips with their kind, match and saved result. Read it with `SET default_transaction_read_only = on`. Send the same clips to Python and the port with `queue=false` and `include_image=false`, each with its own database. Clips of one match must stay in order, because the later ones use the draft. The first start takes one to three minutes while portraits are fetched, so wait up to ten for `/health`. Twitch deletes clips: a missing one takes about 90 s and ends in a 500 in both versions.
 
 ## Pushing
 

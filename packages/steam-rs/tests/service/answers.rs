@@ -118,6 +118,19 @@ async fn reads_saved_cards_and_replaces_old_ones() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn saves_a_card_once_for_requests_at_the_same_time() {
+    let answers = [(gcmsg::GET_PROFILE_CARD, card(Some(80)))].into();
+    let service = start(Environment::Other, World { answers, ..World::default() }).await;
+    service.reach(Link::Ready).await;
+    let accounts = [json!([7]), json!(true)];
+    let (first, second) =
+        tokio::join!(service.ask("getCards", &accounts), service.ask("getCards", &accounts));
+    assert_eq!(first[1][0]["rank_tier"], json!(80));
+    assert_eq!(first, second);
+    assert_eq!(updates(&service).len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn remembers_names_and_countries_of_players() {
     let players = json!({ "response": { "players": [
         { "steamid": "76561197960265733", "personaname": "Web", "loccountrycode": "se" },
