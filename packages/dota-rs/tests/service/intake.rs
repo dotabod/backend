@@ -65,12 +65,40 @@ async fn follows_the_streamer_to_another_linked_account() {
     stage.overlay("update-medal");
     stage.send("1", json!({})).await;
     assert!(stage.overlay("update-medal").is_empty(), "nothing changed");
-    stage.send("1", steam_id(888)).await;
+    stage.win("1", "radiant").await;
+    stage.send("2", steam_id(888)).await;
     let streamer = stage.channel().view().streamer;
     assert_eq!((streamer.steam_id, streamer.mmr), (Some(888), 2000.0));
     assert_eq!(stage.overlay("update-medal")[0]["mmr"], 2000.0);
     // Both accounts are the streamer's, so nobody is sharing.
     assert!(stage.tables.lock().unwrap().all("disable_notifications").is_empty());
+}
+
+#[tokio::test]
+async fn follows_one_of_two_games_until_it_ends() {
+    let accounts = json!([
+        { "leaderboard_rank": null, "mmr": 3000, "name": "Main", "steam32Id": STEAM_ID },
+        { "leaderboard_rank": null, "mmr": 2000, "name": "Smurf", "steam32Id": 888 }
+    ]);
+    let stage = Stage::with(json!({ "SteamAccount": accounts })).await;
+    stage.play("101", json!({})).await;
+    for _ in 0..3 {
+        stage.send("102", steam_id(888)).await;
+        stage.send("101", json!({})).await;
+    }
+    stage.send("102", steam_id(888)).await;
+    let view = stage.channel().view();
+    assert_eq!((view.match_id(), view.streamer.steam_id), (Some("101"), Some(STEAM_ID)));
+    assert_eq!(stage.redis.get("a:matchId").as_deref(), Some("101"));
+
+    stage.win("101", "radiant").await;
+    stage.send("102", steam_id(888)).await;
+    let view = stage.channel().view();
+    assert_eq!((view.match_id(), view.streamer.steam_id), (Some("102"), Some(888)));
+    stage.run_delayed().await;
+    assert_eq!(stage.row("101")["won"], json!(true));
+    let calls = stage.twitch_calls();
+    assert_eq!(calls.iter().filter(|call| *call == "end prediction-1 won").count(), 1);
 }
 
 #[tokio::test]

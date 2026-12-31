@@ -61,6 +61,16 @@ async fn opens_one_bet_and_pays_it_out_once() {
 }
 
 #[tokio::test]
+async fn announces_each_match_once_when_two_games_take_turns() {
+    let stage = Stage::new().await;
+    for match_id in ["101", "102", "101", "102"] {
+        stage.play(match_id, json!({})).await;
+    }
+    let chat = stage.chat();
+    assert_eq!(chat.iter().filter(|line| line.starts_with("Match data found")).count(), 2);
+}
+
+#[tokio::test]
 async fn opens_one_bet_after_an_outage_for_a_match_that_starts_during_it() {
     let stage = Stage::new().await;
     stage.app.find(dotabod_dota::accounts::Who::Token(TOKEN)).await.unwrap();

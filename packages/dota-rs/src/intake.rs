@@ -60,12 +60,19 @@ impl App {
             Lookup::Running => return PENDING,
         };
         self.signals.gsi_seen(&token);
-        let (tick, was_blocked) = channel.update(|state| {
-            let tick = state.session.receive(packet, Instant::now(), self.config.is_dev);
-            (tick, state.game.multi_account.is_some())
+        let received = channel.update(|state| {
+            let (now, is_dev) = (Instant::now(), self.config.is_dev);
+            let was_blocked = state.game.multi_account.is_some();
+            // An account of another user must not hold back the streamer's own game.
+            if !was_blocked && state.session.is_from_another_game(&packet, now, is_dev) {
+                return Err(OK);
+            }
+            let tick = state.session.receive(packet, now, is_dev).ok_or(OFFLINE)?;
+            Ok((tick, was_blocked))
         });
-        let Some(tick) = tick else {
-            return OFFLINE;
+        let (tick, was_blocked) = match received {
+            Ok(received) => received,
+            Err(reply) => return reply,
         };
         // Before the events, or a match that ends in this packet would be missed.
         if was_blocked {
@@ -173,9 +180,18 @@ impl App {
             }
             is_first
         });
-        let streamer = channel.view().streamer;
+        let view = channel.view();
+        let streamer = &view.streamer;
         if !is_first || streamer.steam_id.is_none() {
             return Ok(());
+        }
+        // The state in Redis can be reset while a match is still running. Matches against bots all
+        // have the ID 0.
+        if let Some(match_id) = view.match_id().filter(|id| *id != "0") {
+            // Two streamers can play the same match.
+            if !self.announced_matches.insert(&channel.key(match_id)) {
+                return Ok(());
+            }
         }
         let commands: Vec<_> = MATCH_COMMANDS
             .iter()
@@ -184,8 +200,8 @@ impl App {
             .collect();
         if !commands.is_empty() {
             let options = json!({ "commandList": commands.join(" · ") });
-            let text = self.t(&streamer, "matchFound", options);
-            self.say_now(&streamer, Gate::Chatter("commandsReady"), &text);
+            let text = self.t(streamer, "matchFound", options);
+            self.say_now(streamer, Gate::Chatter("commandsReady"), &text);
         }
         // Only fails without the task that runs them, as in tests.
         let _ = self.started.send(Arc::clone(channel));

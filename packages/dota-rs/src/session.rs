@@ -9,13 +9,16 @@ use serde_json::Value;
 use tokio::time::Instant;
 
 use crate::changes::{fill_missing_changes, section_events, Event, EventIndex, KillSnapshot};
-use crate::packet::Object;
+use crate::packet::{get, get_str, is_playing_match, Object};
 
 /// Dota's own throttle and heartbeat keep packets seconds apart. Anything older belongs to
 /// another session, so comparing against it would invent changes.
 const MAX_BASELINE_AGE: Duration = Duration::from_secs(60);
 /// Two missed 30 second heartbeats plus jitter.
 pub const STALE_AFTER: Duration = Duration::from_secs(75);
+
+/// Dota sends something at least every 30 seconds, plus jitter. After this the match may be gone.
+pub const FOLLOW_MATCH_FOR: Duration = Duration::from_secs(45);
 
 struct Received {
     packet: Arc<Object>,
@@ -62,6 +65,29 @@ impl Session {
 
     pub fn is_online(&self) -> bool {
         self.online
+    }
+
+    /// Whether a packet comes from another PC than the match that is followed. Streamers use one
+    /// token on all their PCs, and two games that take turns would each reset the other's match.
+    pub fn is_from_another_game(&self, packet: &Object, now: Instant, is_dev: bool) -> bool {
+        let Some(Received { packet: current, at }) = &self.current else {
+            return false;
+        };
+        const STEAM_ID: [&str; 2] = ["player", "steamid"];
+        let Some(followed) = get_str(current, &STEAM_ID).filter(|id| !id.is_empty()) else {
+            return false;
+        };
+        // Without a player, the packet that leaves a match still lists the account it had before.
+        let sender = get_str(packet, &STEAM_ID)
+            .or_else(|| get_str(packet, &["previously", "player", "steamid"]));
+        let is_match = get_str(current, &["map", "matchid"])
+            .is_some_and(|id| id.parse::<u64>().is_ok_and(|id| id > 0));
+        let is_over = get(current, &["map", "win_team"]).is_some_and(|team| team != "none");
+        sender != Some(followed)
+            && is_match
+            && !is_over
+            && is_playing_match(current, true, is_dev)
+            && now.duration_since(*at) <= FOLLOW_MATCH_FOR
     }
 
     /// `None` while the stream is offline. The packet is kept for when it starts.
@@ -172,6 +198,38 @@ mod tests {
         session.receive(playing("PRE_GAME", "none"), start, false);
         session.set_online(true, start + STALE_AFTER + Duration::from_millis(1));
         assert!(session.current().is_none());
+    }
+
+    #[test]
+    fn follows_one_of_two_games() {
+        let game = |account: &str, winner: &str| {
+            let mut packet = playing("IN_PROGRESS", winner);
+            packet["player"]["steamid"] = json!(account);
+            packet
+        };
+        let leaving = |account: &str| {
+            let packet = json!({ "previously": { "player": { "steamid": account } } });
+            packet.as_object().expect("an object").clone()
+        };
+        let start = Instant::now();
+        let is_other = |followed: Object, packet: &Object, seconds: u64| {
+            let mut session = Session::new(true);
+            session.receive(followed, start, false);
+            session.is_from_another_game(packet, start + Duration::from_secs(seconds), false)
+        };
+        let running = || game("main", "none");
+        for other in [game("smurf", "none"), leaving("smurf"), Object::new()] {
+            assert!(is_other(running(), &other, 45), "{other:?}");
+            assert!(!is_other(running(), &other, 46), "its PC is silent");
+            assert!(!is_other(game("main", "radiant"), &other, 0), "the match is over");
+            assert!(!is_other(leaving("main"), &other, 0), "nothing to follow");
+        }
+        for own in [game("main", "none"), leaving("main")] {
+            assert!(!is_other(running(), &own, 0), "{own:?}");
+        }
+        let mut bots = running();
+        bots["map"]["matchid"] = json!("0");
+        assert!(!is_other(bots, &game("smurf", "none"), 0));
     }
 
     #[test]

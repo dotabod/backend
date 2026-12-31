@@ -65,6 +65,7 @@ pub struct App {
     pub blocked: Arc<BlockedTokens>,
     /// Matches whose draft was seen.
     pub draft_starts: MatchIds,
+    pub(crate) announced_matches: MatchIds,
     /// Matches with a clip of the draft.
     pub draft_clips: MatchIds,
     /// Matches with a clip from the middle of the game.
@@ -147,6 +148,7 @@ impl App {
             queue: Queue::default(),
             blocked: Arc::new(BlockedTokens::new(Arc::clone(&store))),
             draft_starts: MatchIds::default(),
+            announced_matches: MatchIds::default(),
             draft_clips: MatchIds::default(),
             game_clips: MatchIds::default(),
             moderator: Moderator::from_env(http.clone()),
