@@ -27,7 +27,7 @@ import type { GSIHandlerType } from '../../gsi-handler-types'
 import { checkPassiveMidas } from '../../lib/check-midas'
 import { checkPassiveTp } from '../../lib/check-passive-tp'
 import { calculateManaSaved } from '../../lib/check-tread-toggle'
-import { draftStartByMatchId } from '../../lib/consts'
+import { announcedMatches, draftStartByMatchId } from '../../lib/consts'
 import { DelayedCommands } from '../../lib/delayed-commands'
 import { getSpectatorPlayers } from '../../lib/get-spectator-players'
 import { isPlayingMatch } from '../../lib/is-playing-match'
@@ -642,6 +642,19 @@ const _maybeSendTooltipData = async (dotaClient: GSIHandlerType) => {
   await sendExtensionPubSubBroadcastMessageIfChanged(dotaClient, messageToSend)
 }
 
+// The state in Redis can be reset while a match is still running.
+const isFirstAnnouncement = function isFirstAnnouncement(client: SocketClient): boolean {
+  const matchId = client.gsi?.map?.matchid ?? ''
+  // Matches against bots all have the ID 0.
+  if (matchId === '' || matchId === '0') {
+    return true
+  }
+  const key = `${matchId}:${client.token}`
+  const isFirst = !announcedMatches.has(key)
+  announcedMatches.add(key)
+  return isFirst
+}
+
 const recordPlayingHeroSlot = async function recordPlayingHeroSlot(
   client: SocketClient,
   purchaser: number
@@ -657,7 +670,7 @@ const recordPlayingHeroSlot = async function recordPlayingHeroSlot(
   await Promise.all([
     saveMatchData(client),
     // The first inventory is a per-match signal, independent of MMR or spectating.
-    client.steam32Id !== null && client.steam32Id !== 0
+    client.steam32Id !== null && client.steam32Id !== 0 && isFirstAnnouncement(client)
       ? chatterMatchFound(client)
       : Promise.resolve(),
   ])

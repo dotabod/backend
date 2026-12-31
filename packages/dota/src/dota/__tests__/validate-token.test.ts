@@ -86,6 +86,26 @@ describe('validateToken cleanup', () => {
     pendingCheckAuth.clear()
   })
 
+  it('answers a second game of the streamer without using its packet', async () => {
+    const client = createSocketClientStub({ stream_online: true, token: 'token-1' })
+    gsiHandlers.set(client.token, createGsiHandlerStub(client))
+    const send = async (steamid: string, matchid: string) => {
+      const map = { customgamename: '', matchid, win_team: 'none' }
+      const packet = createPacketStub({ map, player: { activity: 'playing', steamid } })
+      const body = { ...packet, auth: { token: client.token } }
+      const { bodies, response } = makeResponse()
+      const admitted = await validateToken({ ...makeRequest(), body }, response)
+      return { admitted, bodies, body }
+    }
+
+    const first = await send('76561197960265729', '101')
+    const second = await send('76561197960265730', '102')
+
+    expect([first.admitted, second.admitted]).toStrictEqual([true, false])
+    expect(second.bodies).toStrictEqual(['{"status":"ok"}'])
+    expect(client.gsi).toBe(first.body)
+  })
+
   it('uses the cached client for both offline and live packets without a lookup', async () => {
     vi.useFakeTimers()
     try {
