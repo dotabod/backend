@@ -31,7 +31,7 @@
     "cors": "^2.8.5",
     "country-code-emoji": "^2.3.0",
     "deepl-node": "^1.19.1",
-    "dotaconstants": "github:dotabod/dotaconstants#bbe72dd57c1d422c088df74e2e8770c45d490bee",
+    "dotaconstants": "github:dotabod/dotaconstants#bbf3d9352781ec33708f79cfacc37a6a86054f41",
     "express": "^4.21.2",
     "franc": "^6.2.0",
     "i18next": "^26.4.2",
