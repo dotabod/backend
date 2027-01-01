@@ -121,8 +121,8 @@ importers:
         specifier: ^1.19.1
         version: 1.27.0
       dotaconstants:
-        specifier: github:dotabod/dotaconstants#bbe72dd57c1d422c088df74e2e8770c45d490bee
-        version: https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee
+        specifier: github:dotabod/dotaconstants#bbf3d9352781ec33708f79cfacc37a6a86054f41
+        version: https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbf3d9352781ec33708f79cfacc37a6a86054f41
       express:
         specifier: ^4.21.2
         version: 4.22.2
@@ -2232,9 +2232,9 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-iWo37QWJZXV7nfBKVe1D1OCs10ltkSR67GN2DTVz+PDH0+apWbXajSfEfuK5LYY6sU7U64/LomN+Yer15fo+Jw==, tarball: https://codeload.github.com/dotabod/node-dota2/tar.gz/4a1a09537d5bead430c36427b9a50b770abe56fc}
     version: 7.0.3
 
-  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee:
-    resolution: {gitHosted: true, integrity: sha512-iJniqD9ncgYPkLheSYuImpuT1OE0GkUKLCTiNkeCtlKp4DjmVWMaGsIfnEHKFZ1PALqvaFKFtgg+ZOSl9HEZqQ==, tarball: https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee}
-    version: 10.8.35
+  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbf3d9352781ec33708f79cfacc37a6a86054f41:
+    resolution: {gitHosted: true, integrity: sha512-kvzo1n8ZLAz+KBdAMLx4UcUBOokIOdQJB5AbTvLLGBiHKW/jpz3yiYHs3IaOVSD0WfVL9NKNk9WJJ1kUrZ6C5w==, tarball: https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbf3d9352781ec33708f79cfacc37a6a86054f41}
+    version: 10.8.36
 
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
@@ -3466,7 +3466,7 @@ packages:
     deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
   steam-resources@https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5:
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5}
+    resolution: {gitHosted: true, integrity: sha512-OFFTrhI32oz4zNyczou2Isk9fwshbWbk2M0YQf0g1RWDih9pn5nFRYGbrpPItBoRACVDc5LbIaHqRSt22bHFpg==, tarball: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5}
     version: 1.2.2
 
   steam-session@1.9.4:
@@ -3494,7 +3494,7 @@ packages:
       - steam-resources
 
   steam@https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb:
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb}
+    resolution: {gitHosted: true, integrity: sha512-0kny/0AfwRcRv4qghIkpFJ2MVCMC8gjVd/EakCRIIbC5WI9J4nl8N4NTT75HxGW6p/Gf/nxCiFLgUxvH5b2x2Q==, tarball: https://codeload.github.com/dotabod/node-steam/tar.gz/e9aa23d43a7a06090a2d96eb4e39aa889c7b8cbb}
     version: 1.4.1
     engines: {node: '>=4.1.1'}
 
@@ -5363,7 +5363,7 @@ snapshots:
       steam-resources: https://codeload.github.com/dotabod/node-steam-resources/tar.gz/c53785ab9bf73ae341c37e67ceae038c4dd25bc5(patch_hash=6f7e286a1ab9ee99348f9cdcf03a9786e0345119f37f95349905a5701cd80b11)
       winston: 3.19.0
 
-  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee: {}
+  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbf3d9352781ec33708f79cfacc37a6a86054f41: {}
 
   dts-resolver@3.0.0(oxc-resolver@11.24.2):
     optionalDependencies:
