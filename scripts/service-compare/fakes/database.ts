@@ -302,9 +302,9 @@ export class Database {
       owner,
       this.find(table, row.user_id === undefined ? 'userId' : 'user_id', asText(owner)).length,
     ]
-    const digest = createHash('sha1')
+    const digest = createHash('sha256')
       .update(JSON.stringify([table, identity]))
       .digest('hex')
-    return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-5${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`
+    return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`
   }
 }
