@@ -39,6 +39,9 @@ tokio-postgres = { version = "0.7", features = ["with-jiff-0_2", "with-serde_jso
 unicode-normalization = "0.1"
 uuid = { version = "1", features = ["v4"] }
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
 [[bin]]
 name = "dotabod-vision"
 path = "src/main.rs"

@@ -5,7 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
-use tokio::time::sleep;
+use tokio::sync::Semaphore;
+use tokio::time::{sleep, timeout};
 
 use super::app::{App, LOG};
 use super::db::QueueRow;
@@ -149,6 +150,22 @@ async fn finish(
     LOG.info(format!("[{name}] Completed request {id}"));
 }
 
+/// Waits before the next look at an empty queue, and returns how many looks in a row found it empty.
+/// Retries become due without a wake-up, so the wait also ends by itself.
+async fn rest(wakeups: &Semaphore, empty_checks: u64) -> u64 {
+    let empty_checks = empty_checks + 1;
+    let longest = Duration::from_secs((IDLE_STEP * empty_checks).min(LONGEST_IDLE));
+    match timeout(longest, wakeups.acquire()).await {
+        // A busy worker may have taken the entry already. What is left of its wake-up must not
+        // make the waits longer.
+        Ok(Ok(permit)) => {
+            permit.forget();
+            0
+        }
+        _ => empty_checks,
+    }
+}
+
 pub async fn run(app: Arc<App>, name: String) {
     LOG.info(format!("[{name}] Queue worker thread started"));
     let mut empty_checks = 0;
@@ -163,8 +180,7 @@ pub async fn run(app: Arc<App>, name: String) {
             request
         };
         let Some(request) = request else {
-            empty_checks += 1;
-            sleep(Duration::from_secs((IDLE_STEP * empty_checks).min(LONGEST_IDLE))).await;
+            empty_checks = rest(&app.wakeups, empty_checks).await;
             continue;
         };
         empty_checks = 0;
@@ -187,5 +203,48 @@ pub async fn run(app: Arc<App>, name: String) {
             }
         }
         sleep(BETWEEN_REQUESTS).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::time::Instant;
+
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn waits_longer_while_the_queue_stays_empty() {
+        let wakeups = Semaphore::new(0);
+        let (mut empty_checks, mut waits) = (0, Vec::new());
+        for _ in 0..13 {
+            let started = Instant::now();
+            empty_checks = rest(&wakeups, empty_checks).await;
+            waits.push(started.elapsed().as_secs());
+        }
+        assert_eq!(waits, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 60]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_new_request_wakes_one_idle_worker() {
+        let wakeups = Semaphore::new(0);
+        let started = Instant::now();
+        let request = async {
+            sleep(Duration::from_secs(1)).await;
+            wakeups.add_permits(2);
+        };
+        let workers = async { tokio::join!(rest(&wakeups, 3), rest(&wakeups, 3)) };
+        assert_eq!(tokio::join!(request, workers).1, (0, 0));
+        assert_eq!(started.elapsed().as_secs(), 1);
+        assert_eq!(wakeups.available_permits(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_request_that_came_before_the_wait_is_not_missed() {
+        let wakeups = Semaphore::new(1);
+        let started = Instant::now();
+        assert_eq!(rest(&wakeups, 5).await, 0);
+        assert_eq!(started.elapsed().as_secs(), 0);
+        assert_eq!(rest(&wakeups, 0).await, 1);
+        assert_eq!(started.elapsed().as_secs(), 5);
     }
 }

@@ -120,6 +120,8 @@ pub struct App {
     initializing: tokio::sync::Mutex<()>,
     /// Held while a worker takes a request and while it files the outcome.
     pub queue_lock: tokio::sync::Mutex<()>,
+    /// One permit per new queue entry, so that an idle worker takes it at once.
+    pub wakeups: Semaphore,
     workers: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -143,6 +145,7 @@ impl App {
             initialized: AtomicBool::new(false),
             initializing: tokio::sync::Mutex::new(()),
             queue_lock: tokio::sync::Mutex::new(()),
+            wakeups: Semaphore::new(0),
             workers: Mutex::default(),
             config,
         }))
@@ -227,6 +230,12 @@ impl App {
         self.initialized.store(true, Ordering::Release);
         LOG.info("Application initialization complete");
         true
+    }
+
+    /// A new request is in the queue.
+    pub fn wake_worker(self: &Arc<Self>) {
+        self.wakeups.add_permits(1);
+        self.start_workers();
     }
 
     /// Fills the empty worker slots and leaves the running ones to their requests.

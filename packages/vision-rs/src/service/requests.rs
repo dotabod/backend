@@ -235,7 +235,7 @@ impl App {
                 })
                 .await;
             if !queued.deduplicated {
-                self.start_workers();
+                self.wake_worker();
             }
             return Ok(queued_reply(&queued, "clip"));
         }
@@ -324,7 +324,7 @@ impl App {
                 })
                 .await;
             if !queued.deduplicated {
-                self.start_workers();
+                self.wake_worker();
             }
             return Ok(queued_reply(&queued, "stream"));
         }
