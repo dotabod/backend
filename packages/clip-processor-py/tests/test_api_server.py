@@ -8,7 +8,8 @@ These pin behavior before `process_queue_worker` (145 lines) and
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier, Event
+from contextlib import contextmanager
+from threading import Barrier, Event, Lock, Semaphore, Thread
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -717,3 +718,125 @@ def test_cleanup_old_temp_files_survives_file_removed_mid_pass(tmp_path):
          patch.object(api_server, "TEMP_FILE_TTL_S", 3600), \
          patch("pathlib.Path.unlink", side_effect=FileNotFoundError):
         assert api_server.cleanup_old_temp_files() == 0
+
+
+class _FakeQueue:
+    """In-memory queue. An empty check is recorded so a test can await an idle worker."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.pending = []
+        self.stopping = False
+        self.empty_checks = Semaphore(0)
+        self.picked = Semaphore(0)
+        self.before_empty_return = None
+
+    def get_next_pending_request(self):
+        with self.lock:
+            if self.stopping:
+                raise _StopLoop()
+            if self.pending:
+                self.picked.release()
+                return self.pending.pop(0)
+        if self.before_empty_return:
+            hook, self.before_empty_return = self.before_empty_return, None
+            hook()
+        self.empty_checks.release()
+        return None
+
+    def add_to_queue(self, **fields):
+        with self.lock:
+            request_id = f"req{len(self.pending)}"
+            self.pending.append({"request_id": request_id, "request_type": "unknown"})
+        return request_id, {}
+
+    def update_queue_status(self, *args, **kwargs):
+        pass
+
+
+@contextmanager
+def _idle_workers(monkeypatch, queue, count):
+    monkeypatch.delenv("RUN_LOCALLY", raising=False)
+    monkeypatch.setattr(api_server, "db_client", queue)
+    monkeypatch.setattr(api_server, "_queue_wakeups", Semaphore(0))
+    monkeypatch.setattr(api_server, "start_worker_thread", lambda: None)
+    monkeypatch.setattr(api_server, "_build_queue_response", lambda *args: {})
+    workers = [Thread(target=api_server.process_queue_worker, daemon=True) for _ in range(count)]
+    for worker in workers:
+        worker.start()
+    try:
+        for _ in workers:
+            assert queue.empty_checks.acquire(timeout=3)
+        yield
+    finally:
+        queue.stopping = True
+        api_server._queue_wakeups.release(count)
+        for worker in workers:
+            worker.join(timeout=3)
+        assert not any(worker.is_alive() for worker in workers)
+
+
+# An idle worker first waits five seconds, so a pickup within two proves the wake-up.
+def test_enqueue_wakes_one_idle_worker_per_request(monkeypatch):
+    queue = _FakeQueue()
+    with _idle_workers(monkeypatch, queue, 2):
+        api_server.process_stream_request("one")
+        api_server.process_stream_request("two")
+        assert queue.picked.acquire(timeout=2)
+        assert queue.picked.acquire(timeout=2)
+
+
+def test_enqueue_between_the_empty_check_and_the_wait_is_not_missed(monkeypatch):
+    queue = _FakeQueue()
+    queue.before_empty_return = lambda: api_server.process_stream_request("late")
+    with _idle_workers(monkeypatch, queue, 1):
+        assert queue.picked.acquire(timeout=2)
+
+
+def test_worker_without_a_wakeup_still_polls_with_backoff(monkeypatch):
+    waits = []
+
+    class Wakeups:
+        def acquire(self, timeout):
+            waits.append(timeout)
+            return False
+
+    queue = MagicMock()
+    queue.get_next_pending_request.side_effect = [None] * 13 + [_StopLoop()]
+    monkeypatch.setattr(api_server, "db_client", queue)
+    monkeypatch.setattr(api_server, "_queue_wakeups", Wakeups())
+    api_server.process_queue_worker()
+    assert waits == [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 60]
+
+
+def test_leftover_wakeups_do_not_lengthen_the_backoff(monkeypatch):
+    waits = []
+
+    class Wakeups:
+        def acquire(self, timeout):
+            waits.append(timeout)
+            return len(waits) <= 3
+
+    queue = MagicMock()
+    queue.get_next_pending_request.side_effect = [None] * 5 + [_StopLoop()]
+    monkeypatch.setattr(api_server, "db_client", queue)
+    monkeypatch.setattr(api_server, "_queue_wakeups", Wakeups())
+    api_server.process_queue_worker()
+    assert waits == [5, 5, 5, 5, 10]
+
+
+@pytest.mark.parametrize(("deduplicated", "wakeups"), [(False, 1), (True, 0)])
+def test_only_a_new_clip_request_wakes_a_worker(monkeypatch, deduplicated, wakeups):
+    monkeypatch.delenv("RUN_LOCALLY", raising=False)
+    queue = MagicMock()
+    queue.get_clip_result.return_value = None
+    queue.check_for_match_processing.return_value = None
+    queue.add_to_queue.return_value = ("req1", {"deduplicated": deduplicated})
+    signal = MagicMock()
+    monkeypatch.setattr(api_server, "db_client", queue)
+    monkeypatch.setattr(api_server, "_queue_wakeups", signal)
+    monkeypatch.setattr(api_server, "start_worker_thread", lambda: None)
+    monkeypatch.setattr(api_server, "_build_queue_response", lambda *args: {})
+    api_server.process_clip_request("https://clips.twitch.tv/abc", "abc")
+    queue.add_to_queue.assert_called_once()
+    assert signal.release.call_count == wakeups
