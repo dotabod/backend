@@ -115,6 +115,11 @@ jobs:
       - name: Check that the lockfile is current
         if: ${{ !cancelled() }}
         run: git diff --exit-code Cargo.lock
+      # The setup installs pnpm with npm, which this container does not have.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: ./.github/actions/setup
       - name: Test sockets against the JavaScript Socket.IO client and server
         # In a container, `github.workspace` names the folder of the host.

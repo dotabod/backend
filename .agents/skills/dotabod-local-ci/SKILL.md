@@ -24,6 +24,7 @@ All 13 jobs passed with it on a 24-thread PC. With the images built, they took a
 ## What a local pass does not show
 
 - The `rust` job of `ci.yml` runs on ARM. These containers use the processor of this machine.
+- The `rust` job of `ci.yml` runs its socket tests in the Rust container, which has no Node of its own. The `overlay` job here runs them in a Node image, so it cannot show that a setup step fails there.
 - The `rust-images` job is not covered. Build the images with `scripts/service-compare/run.sh images`.
 - GitHub CI does not run the Blood tests. Only the `blood` job here does.
 - `blood lint` findings do not fail the `blood` job. Read them in its log.
