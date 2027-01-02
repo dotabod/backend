@@ -3,8 +3,13 @@ pre-commit:
   commands:
     fmt:
       glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,md,yml,yaml,css}'
+      # Without the binary, CI formats the pull request. `pnpm exec` would install the workspace.
       run: |
-        pnpm exec oxfmt --config oxfmt.config.ts --no-error-on-unmatched-pattern {staged_files} \
+        if [ ! -f node_modules/.bin/oxfmt ]; then
+          echo 'oxfmt is not installed here, so CI will check the formatting'
+          exit 0
+        fi
+        node_modules/.bin/oxfmt --config oxfmt.config.ts --no-error-on-unmatched-pattern {staged_files} \
           && git add -f -- {staged_files}
     # Full lint, typecheck, tests, and builds are intentionally GitHub-only.
     # This checkout may share its host with production services.

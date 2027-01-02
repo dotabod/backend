@@ -85,6 +85,27 @@ expected revision, startup time, restart count and application traffic. For
 Dota, use the [production checks in AGENTS.md](../../../AGENTS.md#dota-cpu-and-memory-investigations).
 An old container can return HTTP 200 throughout a missed deployment.
 
+`gh api` can refuse a job's log because of terminal escape codes. Read it with
+`gh run view <run-id> --repo dotabod/backend --job <job-id> --log`.
+
+### Check health without SSH
+
+Where the `executor` CLI is signed in with New Relic, this reads the state of all five
+services, the logged errors of the four Node or Rust ones, and how many matches started
+and ended. It changes nothing and needs no SSH. Run it before merging, and after the
+release with the merge commit, so that a missed release shows:
+
+```sh
+python3 -I .agents/skills/dotabod-coolify-deploy/scripts/release_health.py \
+  --minutes 60 --revision "$merge_sha"
+```
+
+Exit code 0 means healthy, 1 means `problems` lists something and 2 means no usable
+answer, which is not a clean result. After a release, `--minutes` should reach back only
+to the restart, or older errors count too. Only changed services get the new revision, so
+leave `--revision` out when the release covered some of them. Vision's logs are not in New
+Relic, and the script does not test the public address. It does not say who is in a match.
+
 ### Check for logged errors
 
 A cutover removes the old container and its logs, so summarize the errors before
