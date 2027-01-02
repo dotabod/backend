@@ -1,0 +1,73 @@
+namespace dota
+
+priv fn pro() -> Subscription { Subscription { id: "s1", is_gift: false, status: "ACTIVE", tier: "PRO" } }
+
+priv fn json(text: str) -> std.json.Value { std.json.Value.parse(text) ?? .Null }
+
+priv fn stored(key: str, value: str) -> Settings {
+    let settings = Settings {}
+    settings.set(key, json(value))
+    settings
+}
+
+test "matches the defaults and free features of Node" {
+    let data = provide { std.sys.Host } { json(std.sys.Fs.read_text("../dota-rs/data/settings.json")?) }
+    let defaults = data.get("defaults")?
+    let count: u64 = 0
+    if defaults is .Object { keys, values } {
+        for at in 0..keys.len() {
+            let ours = default_setting(keys.get(at))
+            // The order of the chatters does not matter.
+            if keys.get(at) == "chatters" {
+                assert ours.len() == values.get(at).len()
+                if ours is .Object { keys: names, values: held } {
+                    for one in 0..names.len() { assert values.get(at).get(names.get(one))? == held.get(one) }
+                }
+            } else { assert ours == values.get(at) }
+            count += 1
+        }
+    }
+    assert count > 100
+    let free = common.json.items(data.get("freeFeatures")?)
+    assert free.len() == FREE.len()
+    for feature in free { assert can_access(feature.as_str() ?? "", .None) }
+}
+
+test "unlocks Pro features for active Pro subscriptions only" {
+    assert can_access("mmr", .None) && !can_access("bets", .None) && can_access("bets", .Some(pro()))
+    assert can_access("bets", .Some(Subscription { status: "TRIALING", ..pro() }))
+    assert !can_access("bets", .Some(Subscription { status: "CANCELED", ..pro() }))
+    assert !can_access("bets", .Some(Subscription { tier: "FREE", ..pro() }))
+    assert !can_access("bets", .Some(Subscription { is_gift: true, ..pro() }))
+    assert !can_access("not-a-real-feature", .None)
+}
+
+test "falls back to the default for missing or mistyped values" {
+    assert Settings {}.raw("streamDelay") == json("0")
+    assert stored("streamDelay", "\"soon\"").raw("streamDelay") == json("0")
+    assert stored("chatter", "null").raw("chatter") == json("true")
+    assert stored("wlStatsDays", "true").raw("wlStatsDays") == json("null")
+}
+
+test "reads values stored as JSON text" {
+    assert stored("streamDelay", "\"5000\"").raw("streamDelay") == json("5000")
+    assert stored("wlStatsStartDate", "\"2026-12-01\"").raw("wlStatsStartDate") == json("\"2026-12-01\"")
+}
+
+test "fills in the missing parts of an object" {
+    let bets = stored("betsInfo", "{\"title\":\"Win?\"}").raw("betsInfo")
+    assert common.json.text(bets, "title") == "Win?" && bets.get("duration")? == json("240")
+}
+
+test "switches off what the subscription does not include" {
+    let bets = stored("bets", "true")
+    assert !bets.is_on("bets", .None) && bets.is_on("bets", .Some(pro()))
+    assert !common.json.is_true(bets.get("betsInfo", .None), "enabled")
+    assert stored("streamDelay", "9000").get("streamDelay", .None) == json("0")
+}
+
+test "checks each chatter separately" {
+    let settings = stored("chatters", "{\"tip\":{\"enabled\":false}}")
+    assert !settings.chatter_is_on("tip", .None) && settings.chatter_is_on("pause", .None)
+    assert !settings.chatter_is_on("midas", .None) && settings.chatter_is_on("midas", .Some(pro()))
+}

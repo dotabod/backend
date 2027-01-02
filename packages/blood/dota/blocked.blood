@@ -1,0 +1,107 @@
+/// User IDs and Twitch IDs that cannot use the bot. Port of `invalid-tokens.ts`.
+///
+/// Dead cfg files keep sending for months, so the list is kept in Redis across restarts. The check
+/// on each packet only looks in memory.
+namespace dota
+
+priv const PREFIX: str = "dotabod:invalid_token:"
+/// Unknown, banned and signed-out users.
+priv const BLOCKED_SECONDS: u64 = 86_400
+/// A failed lookup says nothing about the user, so try again soon.
+priv const BRIEFLY_SECONDS: u64 = 300
+
+/// Until when each user is blocked, as `std.sys.Clock.now` counts. Anyone can send any token, so the
+/// table must not be slowed down by chosen ones.
+pub struct Blocked { priv until: std.sync.Mutex<std.SecureMap<str, u64>> }
+
+pub fn Blocked.new() -> Blocked needs { std.sys.Random } fails { std.sys.IoError } {
+    Blocked { until: std.sync.Mutex.new<std.SecureMap<str, u64>>(std.SecureMap.new()?) }
+}
+
+pub fn Blocked.release(move blocked: Blocked) {
+    let Blocked { until } = move blocked
+    let _ = std.sync.Mutex.into_inner(move until)
+}
+
+pub fn Blocked.contains(blocked: Blocked, key: str, now: u64) -> bool {
+    if key.len() == 0 { return true }
+    blocked.until.with { mut until =>
+        let end = until.get_cloned_str(key) ?? return false
+        if now >= end { let _ = until.remove(key) }
+        now < end
+    }
+}
+
+/// For a lookup that failed. Limits the retries during an outage, and ends by itself.
+pub fn Blocked.block_briefly(blocked: Blocked, key: str, now: u64) { blocked.remember(key, now, BRIEFLY_SECONDS) }
+
+pub fn Blocked.remember(blocked: Blocked, key: str, now: u64, seconds: u64) {
+    blocked.until.with { mut until => until.insert(key.clone(), now + seconds * 1_000_000_000) }
+}
+
+/// For a confirmed answer. Survives restarts.
+pub fn App.block(app: App, key: str) needs { std.sys.Clock } {
+    if key.len() == 0 { return }
+    app.blocked.remember(key, std.sys.Clock.now(), BLOCKED_SECONDS)
+    if app.store.is_ready() { app.start(.Base { job: .StoreBlock { key: key.clone(), blocked: true } }) }
+}
+
+pub fn App.unblock(app: App, key: str) {
+    if key.len() == 0 { return }
+    app.blocked.until.with { mut until => let _ = until.remove(key) }
+    if app.store.is_ready() { app.start(.Base { job: .StoreBlock { key: key.clone(), blocked: false } }) }
+}
+
+pub fn App.store_block(app: App, key: str, blocked: bool) needs { dota.Work } {
+    let name = "$PREFIX$key"
+    let result = if blocked { try app.store.set_for(name, BLOCKED_SECONDS, "1") } else { try app.store.delete([name]) }
+    if result is .Err(error) {
+        // A block left behind in Redis would return at the next restart.
+        let action = if blocked { "setEx" } else { "del" }
+        common.log.warn("[USER] invalidTokens redis $action failed", common.json.object([("error", "$error".json()), ("value", key.json())]))
+    }
+}
+
+/// Fills the list at startup, so a deployment does not look every dead token up again.
+pub fn App.load_blocked(app: App) needs { dota.Work } {
+    common.log.info("[USER] invalidTokens hydrated from Redis", common.json.object([("count", app.load_stored_blocks().json())]))
+    let query = [("select", "providerAccountId,userId"), ("provider", "eq.twitch"), ("requires_refresh", "eq.true")]
+    let accounts = app.database.select("accounts", query) catch {
+        error => {
+            common.log.error("[USER] invalidTokens DB hydrate failed", common.json.object([("error", "$error".json())]))
+            return
+        },
+    }
+    let count: u64 = 0
+    for account in accounts {
+        for id in [common.json.text(account, "providerAccountId"), common.json.text(account, "userId")] {
+            if app.blocked.contains(id, std.sys.Clock.now()) { continue }
+            app.block(id)
+            count += 1
+        }
+    }
+    common.log.info("[USER] invalidTokens hydrated from DB", common.json.object([("count", count.json())]))
+}
+
+priv fn App.load_stored_blocks(app: App) -> u64 needs { dota.Work } {
+    if !app.store.is_ready() {
+        common.log.error("[USER] invalidTokens hydrate skipped: redis not ready", .Null)
+        return 0
+    }
+    let count: u64 = 0
+    let now = std.sys.Clock.now()
+    let keys = app.store.scan("$PREFIX*") catch {
+        error => {
+            common.log.error("[USER] invalidTokens hydrate Redis scan failed", common.json.object([("error", "$error".json())]))
+            return 0
+        },
+    }
+    for name in keys {
+        let key = name[PREFIX.len()..].clone()
+        if app.blocked.contains(key, now) { continue }
+        // Not written back, which would extend the block on every restart.
+        app.blocked.remember(key, now, BLOCKED_SECONDS)
+        count += 1
+    }
+    count
+}

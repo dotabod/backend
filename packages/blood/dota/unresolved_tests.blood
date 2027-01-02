@@ -1,0 +1,35 @@
+namespace dota
+
+fn millis_of(text: str) -> i64 { if common.time.parse(text) is .Some(at) { at.ns / 1_000_000 } else { 0 } }
+
+/// Describes a match that differs from the usual one in the given fields.
+priv fn described(changes: str) -> str {
+    let row = std.json.object()
+    let usual = json_of(r#"{"created_at":"2026-05-22T11:00:00.000Z","dire_score":28,"hero_name":"npc_dota_hero_dark_seer","kda":{"assists":7,"deaths":2,"duration":2472,"kills":4},"radiant_score":32,"updated_at":"2026-05-22T11:45:00.000Z"}"#)
+    // The last of two equal keys counts.
+    for source in [usual, json_of(changes)] {
+        if source is .Object { keys, values } { for at in 0..keys.len() { row.push(keys.get(at), values.get(at)) } }
+    }
+    Unresolved { match_id: "8821007388", row: row.finish() }.describe(millis_of("2026-05-22T12:00:00Z"))
+}
+
+test "describes what is known about a match" {
+    let cases: Vec<(str, str)> = [
+        ("{}", "Dark Seer, 4/2/7, 32-28, 41:12, ~15m ago"),
+        (r#"{"kda":null}"#, "Dark Seer, 32-28, ~15m ago"),
+        (r#"{"radiant_score":null}"#, "Dark Seer, 4/2/7, 41:12, ~15m ago"),
+        (r#"{"kda":{"assists":7,"deaths":2,"kills":4}}"#, "Dark Seer, 4/2/7, 32-28, ~15m ago"),
+        (r#"{"updated_at":""}"#, "Dark Seer, 4/2/7, 32-28, 41:12, ~1h ago"),
+        (r#"{"hero_name":null,"kda":null}"#, "Unknown, 32-28, ~15m ago"),
+        (r#"{"kda":null,"updated_at":"garbage"}"#, "Dark Seer, 32-28"),
+    ]
+    for (changes, expected) in cases { assert described(changes) == "8821007388 ($expected)" }
+}
+
+test "rounds times down" {
+    let now = millis_of("2026-05-22T12:00:00Z")
+    assert time_ago(millis_of("2026-05-22T11:58:30Z"), now) == "1m ago"
+    assert time_ago(millis_of("2026-05-22T10:23:00Z"), now) == "1h 37m ago"
+    assert time_ago(millis_of("2026-05-22T10:00:00Z"), now) == "2h ago"
+    assert time_ago(millis_of("2026-05-22T12:05:00Z"), now) == "0m ago"
+}

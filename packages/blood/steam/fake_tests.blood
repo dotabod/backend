@@ -1,0 +1,326 @@
+/// Plays Steam on a local port: the list of servers, and a connection manager with the Game Coordinator
+/// behind it. It serves one connection after another, so a service that opened two at once would hang.
+namespace steam
+
+priv const BOT: u64 = 76_561_198_000_000_001
+/// Recorded from the Node service by the tests of the Rust port.
+priv const RECORDED: str = "../steam-rs/tests/service/node-frames.json"
+
+/// What this test program uses of the machine. Nothing leaves it.
+priv bundle Bench = {
+    std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off, std.sys.Net.Live, std.sys.Dns.Live,
+    std.sys.Poll.Live, std.sys.Random.Live, tls.Unaudited, std.sys.SystemFs, std.sys.SystemProcess, http.DnsLookup,
+}
+
+pub struct Received { name: str, header: Vec<u8>, body: Vec<u8> }
+
+pub struct Script {
+    /// The results of the next logons, where zero stands for no answer. Later ones work.
+    logons: Vec<i32> = [],
+    /// How many of the next requests for the server list fail.
+    broken_lists: u64 = 0,
+    asks_for_code: bool = false,
+    away: bool = false,
+    polls: u64 = 0,
+    connections: u64 = 0,
+    passwords: Vec<str> = [],
+    received: Vec<Received> = [],
+    /// Frames to send without being asked. An empty one closes the connection.
+    orders: Vec<Vec<u8>> = [],
+}
+
+pub struct Fake { listener: std.os.Fd, port: u16, script: std.sync.Mutex<Script>, stopped: std.sync.Atomic<bool>, recorded: std.json.Value }
+
+pub fn Fake.new(move script: Script) -> Fake needs { std.sys.Net, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let recorded = std.json.Value.parse(std.sys.Fs.read_text(RECORDED)?)?
+    let listener = common.web.listen(0)?
+    let port = std.sys.Net.local_port(listener) ?? 0
+    Fake { listener, port, script: std.sync.Mutex.new<Script>(script), stopped: std.sync.Atomic.new<bool>(false), recorded }
+}
+
+pub fn Fake.release(move fake: Fake) needs { std.sys.Net } {
+    let Fake { listener, script, .. } = move fake
+    std.sys.Net.close_quiet(move listener)
+    let _ = std.sync.Mutex.into_inner(move script)
+}
+
+pub fn Fake.token(fake: Fake, name: str) -> str { common.json.at(fake.recorded, ["tokens", name.clone()]).as_str() ?? "" }
+pub fn Fake.order(fake: Fake, frame: Vec<u8>) { fake.script.with { mut script => script.orders.push(frame.clone()) } }
+pub fn Fake.set_away(fake: Fake, away: bool) { fake.script.with { mut script => script.away = away } }
+pub fn Fake.passwords(fake: Fake) -> Vec<str> { fake.script.with { mut script => script.passwords.clone() } }
+
+pub fn Fake.count(fake: Fake, name: str) -> u64 {
+    fake.script.with { mut script =>
+        let count: u64 = 0
+        for one in script.received { if one.name == name { count += 1 } }
+        count
+    }
+}
+
+/// The header and the body of each message with this name that differs from the one before, as recorded.
+pub fn Fake.frames(fake: Fake, name: str) -> Vec<str> {
+    fake.script.with { mut script =>
+        let out: Vec<str> = []
+        for one in script.received {
+            if one.name != name { continue }
+            let frame = "${std.enc.hex_str(one.header)} ${std.enc.hex_str(one.body)}"
+            if out.len() == 0 || out[out.len() - 1] != frame { out.push(frame) }
+        }
+        out
+    }
+}
+
+pub fn Fake.expected(fake: Fake, scenario: str, name: str) -> Vec<str> {
+    [frame.as_str() ?? "" for frame in common.json.items(common.json.at(fake.recorded, [scenario.clone(), name.clone()]))]
+}
+
+/// Waits for something that happens in the background.
+priv fn until(is_done: () -> bool) -> bool needs { std.sys.Clock, std.tasks.Tasks } {
+    let deadline = std.sys.Clock.now() + 20_000_000_000
+    while !is_done() {
+        if std.sys.Clock.now() > deadline { return false }
+        std.tasks.sleep(std.time.millis(5)) ?? return false
+    }
+    true
+}
+
+pub fn Fake.accept(fake: Fake) -> Option<std.os.Fd> needs { std.sys.Net, std.tasks.Tasks } {
+    while !fake.stopped.load(.Acquire) {
+        if (try std.sys.Net.accept_nonblocking(fake.listener)) is .Ok(fd) { return .Some(move fd) }
+        std.tasks.sleep(std.time.millis(5)) ?? return .None
+    }
+    .None
+}
+
+/// The client left or broke the protocol. The fake then waits for the next one.
+@derive(Copy, Show)
+pub struct Gone { pub session: u64 = 0 }
+
+pub fn Fake.run(fake: Fake) needs { Bench } {
+    while fake.accept() is .Some(fd) {
+        let socket = http.Socket.from_fd(move fd) ?? continue
+        fake.serve(mut socket) ?? ()
+        socket.close()
+    }
+}
+
+/// The same behind TLS. The certificates and the key are PEM texts. Returns false if it cannot use them.
+pub fn Fake.run_secure(fake: Fake, chain: [u8], key: [u8]) -> bool needs { Bench } {
+    let identity = tls.ServerIdentity.from_pem(chain, key, ["localhost"]) ?? return false
+    let server = tls.Tls.open_server(tls.ServerConfig { identities: [identity] }) ?? return false
+    defer tls.Tls.close_server(move server)
+    while fake.accept() is .Some(fd) {
+        let hello = tls.io.Handshake.server_manual(server, move fd, [7u8; 32]) ?? continue
+        let socket = http.Socket.handshake(move hello, std.sys.Clock.now() + 5_000_000_000) ?? continue
+        fake.serve(mut socket) ?? ()
+        socket.close()
+    }
+    true
+}
+
+priv fn write_to(mut socket: http.Socket, bytes: [u8]) needs { Bench } fails { Gone } {
+    socket.write_all(bytes, std.sys.Clock.now() + 5_000_000_000) catch { _ => fail Gone {} }
+}
+
+pub fn Fake.serve(fake: Fake, mut socket: http.Socket) needs { Bench } fails { Gone } {
+    let far = std.sys.Clock.now() + 60_000_000_000
+    let path = ""
+    let key = ""
+    while true {
+        let line = (socket.read_line_str(8192, far) catch { _ => fail Gone {} }) ?? return
+        if line.len() == 0 { break }
+        if line.starts_with("GET ") { path = line.split(" ")[1].clone() }
+        if line.starts_with("Sec-WebSocket-Key: ") { key = line[19..].clone() }
+    }
+    if key.len() == 0 {
+        let fails = fake.script.with { mut script => let fails = script.broken_lists > 0; if fails { script.broken_lists -= 1 }; fails }
+        let list = "\"response\"\n{\n\"serverlist\"\n{\n\"0\"\n{\n\"endpoint\" \"127.0.0.1:${fake.port}\"\n\"type\" \"websockets\"\n\"realm\" \"steamglobal\"\n\"wtd_load\" \"1\"\n}\n}\n}"
+        let body = if fails || !path.starts_with("/ISteamDirectory/GetCMListForConnect/v0001/?format=vdf&cellid=") { "" } else { list }
+        let status = if body.len() > 0 { "200 OK" } else { "502 Bad Gateway" }
+        write_to(mut socket, "HTTP/1.1 $status\r\nConnection: close\r\nContent-Length: ${body.len()}\r\n\r\n$body")?
+        return
+    }
+    let hello = std.bytes.Bytes.new()
+    if path != "/cmsocket/" || !http.write_websocket_upgrade(mut hello, key, "", "Wed, 30 Dec 2026 00:00:00 GMT") { return }
+    write_to(mut socket, hello.view_of())?
+    let session = fake.script.with { mut script => script.connections += 1; script.polls = 0; script.connections }
+    let bytes = std.bytes.Bytes.new()
+    while !fake.stopped.load(.Acquire) {
+        let orders = fake.script.with { mut script => std.mem.replace(mut script.orders, []) }
+        for order in orders {
+            if order.len() == 0 { return }
+            write_to(mut socket, http.ws_encode_frame(true, http.WS_OPCODE_BINARY, order, .None).view_of())?
+        }
+        let got = socket.read(mut bytes, 65_536, std.sys.Clock.now() + 5_000_000) catch {
+            std.sys.IoError { kind, .. } => { if kind is .TimedOut { continue }; fail Gone { session } },
+            _ => fail Gone { session },
+        }
+        if got == 0 { return }
+        while true {
+            let decoded = http.ws_decode_frame(bytes.view_of(), 1_000_000)
+            let .Frame { frame, consumed } = move decoded else { break }
+            bytes.consume(consumed)
+            if frame.opcode == http.WS_OPCODE_CLOSE { return }
+            if frame.opcode != http.WS_OPCODE_BINARY { continue }
+            for answer in fake.receive(frame.payload, session) {
+                write_to(mut socket, http.ws_encode_frame(true, http.WS_OPCODE_BINARY, answer, .None).view_of())?
+            }
+        }
+    }
+}
+
+priv fn split(frame: [u8]) -> (u32, Vec<u8>, Vec<u8>) {
+    let end = 8 + std.bytes.load_u32_le(frame, 4).to_u64()
+    (std.bytes.load_u32_le(frame, 0) ^ PROTOBUF, frame[8..end].to_vec(), frame[end..].to_vec())
+}
+
+priv fn number_in(data: [u8], number: u32) -> u64 {
+    let out: u64 = 0
+    try {
+        let reader = proto.Reader.new(data, proto.Options {})?
+        while reader.next(data)? is .Some(field) {
+            if field.number() == number { out = if field.wire() is .Fixed64 { reader.fixed64(data, field)? } else { reader.uint64(data, field)? } }
+        }
+    } catch { proto.Error { .. } => return 0 }
+    out
+}
+
+/// All fields but one, still encoded.
+priv fn without_field(data: [u8], number: u32) -> str {
+    let out: Vec<u8> = []
+    try {
+        let reader = proto.Reader.new(data, proto.Options {})?
+        while reader.next(data)? is .Some(field) { if field.number() != number { out.push_bytes(field.raw(data)) } }
+    } catch { proto.Error { .. } => return "broken" }
+    std.enc.hex_str(out)
+}
+
+priv fn steam_frame(kind: u32, body: [u8], session: u64) -> Vec<u8> {
+    encode(kind, Header { steam_id: .Some(BOT), session_id: .Some(session.to_i32()) }, body)
+}
+
+priv fn gc_frame(app: u32, kind: u32, job: Option<u64>, body: [u8], session: u64) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.uint32(1, app)
+    w.uint32(2, kind | PROTOBUF)
+    w.bytes(3, encode(kind, Header { target_job: job }, body))
+    steam_frame(FROM_GC, w.view_of(), session)
+}
+
+priv fn number_message(field: proto.FieldNumber, value: u64) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_uint64(field, value)
+    w.finish()
+}
+
+/// Notes a message and returns the answers.
+pub fn Fake.receive(fake: Fake, frame: [u8], session: u64) -> Vec<Vec<u8>> {
+    let (kind, header, body) = split(frame)
+    match kind {
+        SERVICE_METHOD_CALL | SERVICE_METHOD_CALL_NON_AUTHED => {
+            let method = text_field(header, 12)
+            let (result, answer) = fake.authenticate(method, body)
+            fake.note(method, header, body)
+            let head = proto.Writer.new()
+            head.present_fixed64(11, number_in(header, 10))
+            head.int32(13, result)
+            let out: Vec<u8> = []
+            out.push_u32_le(SERVICE_METHOD_RESPONSE | PROTOBUF)
+            out.push_u32_le(head.len().to_u32())
+            out.push_bytes(head.view_of())
+            out.push_bytes(answer)
+            [out]
+        },
+        TO_GC => {
+            let payload: Vec<u8> = []
+            try {
+                let reader = proto.Reader.new(body, proto.Options {})?
+                while reader.next(body)? is .Some(field) { if field.number() == 3 { payload = reader.bytes(body, field)? } }
+            } catch { proto.Error { .. } => return [] }
+            let (inner, inner_header, _) = split(payload)
+            fake.note("gc $inner", header, body)
+            let away = fake.script.with { mut script => script.away }
+            if away { return [] }
+            let job = number_in(inner_header, 10)
+            match inner {
+                GC_HELLO => [gc_frame(DOTA, GC_WELCOME, .None, [], session)],
+                GC_GET_PROFILE_CARD => {
+                    let card = proto.Writer.new()
+                    card.uint32(1, 5)
+                    card.uint32(8, 80)
+                    card.uint32(25, 3)
+                    [gc_frame(DOTA, inner + 1, .Some(job), card.view_of(), session)]
+                },
+                GC_SPECTATE_FRIEND => {
+                    let server = proto.Writer.new()
+                    server.fixed64(4, 90_071_996_842_377_217)
+                    [gc_frame(DOTA, inner + 1, .Some(job), server.view_of(), session)]
+                },
+                GC_MATCHES_MINIMAL => [gc_frame(DOTA, inner + 1, .Some(job), number_message(2, 1), session)],
+                _ => [],
+            }
+        },
+        LOG_ON => {
+            fake.note("$kind", header, body)
+            let result = fake.script.with { mut script => script.logons.remove(0) ?? 1 }
+            if result == 0 { return [] }
+            let w = proto.Writer.new()
+            w.int32(1, result)
+            w.int32(3, 2)
+            w.uint32(7, 66)
+            w.uint64(27, 987_654_321_987)
+            [steam_frame(LOG_ON_RESPONSE, w.view_of(), session)]
+        },
+        REQUEST_FRIEND_DATA => {
+            fake.note("$kind", header, body)
+            let out: Vec<Vec<u8>> = []
+            // One message for each name, as Steam may send them.
+            for id in [5u64, 4_294_967_295] {
+                let persona = proto.Writer.new()
+                persona.present_fixed64(1, NO_ACCOUNT + id)
+                persona.string(15, "P")
+                let state = proto.Writer.new()
+                state.message(2, persona.view_of())
+                out.push(steam_frame(PERSONA_STATE, state.view_of(), session))
+            }
+            out
+        },
+        _ => { fake.note("$kind", header, body); [] },
+    }
+}
+
+pub fn Fake.note(fake: Fake, name: str, header: [u8], body: [u8]) {
+    fake.script.with { mut script => script.received.push(Received { name: name.clone(), header: header.to_vec(), body: body.to_vec() }) }
+}
+
+pub fn Fake.authenticate(fake: Fake, method: str, body: [u8]) -> (i32, Vec<u8>) {
+    let w = proto.Writer.new()
+    match method {
+        "Authentication.GetPasswordRSAPublicKey#1" => {
+            w.string(1, steam.rsa.MODULUS)
+            w.string(2, "010001")
+            w.uint64(3, 123_456_789_012_345)
+        },
+        "Authentication.BeginAuthSessionViaCredentials#1" => {
+            let password = steam.rsa.decrypt(text_field(body, 3))
+            let asks = fake.script.with { mut script => script.passwords.push(password.clone()); script.asks_for_code }
+            w.uint64(1, 0x1234_5678_9abc_def0)
+            w.bytes(2, [0u8, 255, 16])
+            w.float(3, 0.3)
+            // By a code or a confirmation in the app, or without either.
+            if asks { w.message(4, number_message(1, 3)); w.message(4, number_message(1, 4)) } else { w.message(4, number_message(1, 1)) }
+            w.uint64(5, BOT)
+        },
+        "Authentication.UpdateAuthSessionWithSteamGuardCode#1" => return (if text_field(body, 3) == "RIGHT" { 1 } else { 88 }, []),
+        "Authentication.PollAuthSessionStatus#1" => {
+            let polls = fake.script.with { mut script => script.polls += 1; script.polls }
+            if polls >= 3 {
+                w.string(3, fake.token("saved"))
+                w.string(7, fake.token("machine"))
+            }
+        },
+        "Authentication.GenerateAccessTokenForApp#1" => w.string(2, fake.token("renewed")),
+        _ => return (2, []),
+    }
+    (1, w.finish())
+}

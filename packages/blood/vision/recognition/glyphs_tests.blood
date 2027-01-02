@@ -1,0 +1,66 @@
+namespace vision.recognition
+
+const FONT: str = "../clip-processor-py/src/radiance-regular.otf"
+
+test "letters are drawn as Pillow draws them" {
+    provide { std.sys.Host, Native } { check_letters() }
+}
+
+fn drawn(text: str) -> Glyph needs { Native } {
+    draw(FONT, 13, text) ?? Glyph { width: 0, height: 0, pixels: [], dx: 0, dy: 0, advance: 0.0 }
+}
+
+fn check_letters() needs { std.sys.Fs, std.test.Asserts, Native } {
+    let cases = member(case_json("glyphs.json"), "templates")
+    assert cases.len() == 14
+    for index in 0..cases.len() {
+        let case = item(cases, index)
+        let text = text_of(member(case, "text"))
+        let glyph = drawn(text)
+        let want = case_gray(text_of(member(case, "patch")))
+        assert glyph.width == want.width && glyph.height == want.height
+        assert glyph.dx.to_f64() == number_of(member(case, "dx"))
+        assert glyph.dy.to_f64() == number_of(member(case, "dy"))
+        let wrong: u64 = 0
+        for at in 0..want.data.len() {
+            if std.f64.round_ties_even((glyph.pixels[at] * 255.0f32).to_f64()) != want.data[at].to_f64() { wrong += 1 }
+        }
+        assert wrong == 0
+        // The recorded advance of a label includes the space after it.
+        let spaced = if text.len() == 1 { text.clone() } else { "$text " }
+        assert drawn(spaced).advance == number_of(member(case, "advance"))
+    }
+    assert drawn(" ").advance == number_of(member(case_json("glyphs.json"), "space"))
+}
+
+test "ranks are read as Python reads them" {
+    provide { std.sys.Host, Native } { check_ranks() }
+}
+
+fn check_ranks() needs { std.sys.Fs, std.sys.Stdio, std.test.Asserts, Native } {
+    let .Some(font) = RankFont.load(FONT, 13) else {
+        assert false
+        return
+    }
+    let cases = member(case_json("glyphs.json"), "reads")
+    assert cases.len() > 25
+    let failed: u64 = 0
+    for index in 0..cases.len() {
+        let case = item(cases, index)
+        let frame = case_image(text_of(member(case, "image")))
+        let box = member(case, "box")
+        let got = font.read(frame, whole(item(box, 0)), whole(item(box, 1)), whole(item(box, 2)), whole(item(box, 3)))
+        let want = member(case, "rank").as_u64()
+        if got != want {
+            let _ = std.sys.Stdio.write_out("read $index: got $got want $want\n") ?? ()
+            failed += 1
+        }
+    }
+    assert failed == 0
+}
+
+fn whole(value: std.json.Value) -> i64 { value.as_i64() ?? 0 }
+
+test "a font that cannot be read loads nothing" {
+    provide { Native } { assert RankFont.load("no-such-font.otf", 13).is_none() }
+}

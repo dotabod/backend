@@ -1,0 +1,359 @@
+/// `cv2.matchTemplate` as the detector uses it: a 128 by 72 icon at every place in a portrait with
+/// a black border of 20 pixels, which is 41 by 41 places.
+///
+/// The sums of products come from Fourier transforms, as in OpenCV. The spectrum of a portrait is
+/// made once for all the slots of a frame. Keeping the spectra between frames would hold 200 KB
+/// for each of some 350 portraits.
+namespace vision.recognition
+
+pub const ICON_WIDTH: u64 = 128
+pub const ICON_HEIGHT: u64 = 72
+
+priv const BORDER: u64 = 20
+priv const OFFSETS: u64 = 41
+priv const PLACES: u64 = 1681
+// Large enough that no shift of up to the border wraps around onto the picture.
+priv const WIDE: u64 = 160
+priv const TALL: u64 = 96
+priv const BINS: u64 = 81
+/// Groups of eight bins, one bin in each lane.
+priv const GROUPS: u64 = 11
+/// Numbers in the column of one group, and in the spectrum of one colour.
+priv const COLUMN: u64 = 768
+priv const PLANE: u64 = 8448
+/// Numbers in eight rows of the picture.
+priv const LINE: u64 = 1280
+
+/// A portrait to search in. `coefficient` picks `TM_CCOEFF_NORMED` over `TM_CCORR_NORMED`, for the
+/// portrait and the icon alike.
+pub struct Portrait {
+    /// 128 by 72, without the border.
+    pixels: Vec<u8>,
+    /// For each place, the norm of the part that the icon covers there.
+    norms: Vec<f32>,
+}
+
+/// An icon to search for.
+pub struct Icon {
+    re: Vec<f32>,
+    im: Vec<f32>,
+    norm: f64,
+    /// Every colour has a single value, for which OpenCV scores 1 everywhere.
+    flat: bool,
+}
+
+/// The plans and the buffers that one thread transforms in.
+priv struct Work {
+    wide: Fft,
+    tall: Fft,
+    /// Eight rows.
+    line_re: Vec<f32>,
+    line_im: Vec<f32>,
+    spare_re: Vec<f32>,
+    spare_im: Vec<f32>,
+}
+
+priv fn Work.new() -> Work {
+    Work {
+        wide: Fft.new([4u64, 4, 2, 5]),
+        tall: Fft.new([4u64, 4, 2, 3]),
+        line_re: Vec.filled(LINE, 0.0f32),
+        line_im: Vec.filled(LINE, 0.0f32),
+        spare_re: Vec.filled(LINE, 0.0f32),
+        spare_im: Vec.filled(LINE, 0.0f32),
+    }
+}
+
+pub fn Portrait.new(picture: Image, coefficient: bool) -> Portrait
+    requires picture.width == ICON_WIDTH && picture.height == ICON_HEIGHT
+{
+    let squares = integral(picture, 0, 3, true)
+    let sums: Vec<Vec<u32>> = []
+    if coefficient {
+        for colour in 0..3u64 { sums.push(integral(picture, colour, 1, false)) }
+    }
+    let area = (ICON_WIDTH * ICON_HEIGHT).to_f64()
+    let norms: Vec<f32> = Vec.with_capacity<f32>(PLACES)
+    for dy in 0..OFFSETS {
+        let (top, bottom) = covered(dy, ICON_HEIGHT)
+        for dx in 0..OFFSETS {
+            let (left, right) = covered(dx, ICON_WIDTH)
+            let energy = total(squares, left, top, right, bottom)
+            let mean2 = 0.0
+            for colour in 0..sums.len() {
+                let sum = total(sums[colour], left, top, right, bottom)
+                mean2 += sum * sum
+            }
+            let variance = std.f64.max(energy - mean2 / area, 0.0)
+            // 10 times `FLT_EPSILON`.
+            let flat = variance <= std.f64.min(0.5, 0.0000011920928955078125 * energy)
+            norms.push(if flat { 0.0f32 } else { std.f64.sqrt(variance).to_f32() })
+        }
+    }
+    Portrait { pixels: picture.data.clone(), norms }
+}
+
+/// Sums of the values of `count` colours from `first` on, or of their squares, above and left of
+/// each pixel.
+priv fn integral(picture: Image, first: u64, count: u64, squared: bool) -> Vec<u32> {
+    let wide = ICON_WIDTH + 1
+    let out = Vec.filled(wide * (ICON_HEIGHT + 1), 0u32)
+    for y in 0..ICON_HEIGHT {
+        let row: u32 = 0
+        for x in 0..ICON_WIDTH {
+            for colour in first..first + count {
+                let value = picture.data[(y * ICON_WIDTH + x) * 3 + colour].to_u32()
+                row += if squared { value * value } else { value }
+            }
+            out[(y + 1) * wide + x + 1] = out[y * wide + x + 1] + row
+        }
+    }
+    out
+}
+
+priv fn total(sums: [u32], left: u64, top: u64, right: u64, bottom: u64) -> f64 {
+    let wide = ICON_WIDTH + 1
+    ((sums[bottom * wide + right] + sums[top * wide + left])
+        - (sums[top * wide + right] + sums[bottom * wide + left])).to_f64()
+}
+
+/// The part of the portrait, along one direction, that lies under the icon at an offset.
+fn covered(offset: u64, size: u64) -> (u64, u64) {
+    let first = if offset < BORDER { BORDER - offset } else { 0 }
+    let last = if offset > BORDER { size - (offset - BORDER) } else { size }
+    (first, last)
+}
+
+pub fn Icon.new(picture: Image, coefficient: bool) -> Icon
+    requires picture.width == ICON_WIDTH && picture.height == ICON_HEIGHT
+{
+    let sums = [0u64, 0u64, 0u64]
+    let squares = [0u64, 0u64, 0u64]
+    for at in 0..picture.data.len() {
+        let value = picture.data[at].to_u64()
+        sums[at % 3] = sums[at % 3] + value
+        squares[at % 3] = squares[at % 3] + value * value
+    }
+    let area = ICON_WIDTH * ICON_HEIGHT
+    let norm = std.f64.sqrt((squares[0] + squares[1] + squares[2]).to_f64())
+    let offsets = [0.0f32, 0.0f32, 0.0f32]
+    let flat = false
+    if coefficient {
+        // `area` times the variance, exact in integers.
+        let spread: u64 = 0
+        for c in 0..3u64 {
+            spread += squares[c] * area - sums[c] * sums[c]
+            offsets[c] = (sums[c].to_f64() / area.to_f64()).to_f32()
+        }
+        norm = std.f64.sqrt(spread.to_f64() / area.to_f64())
+        flat = spread == 0
+    }
+    let re = Vec.filled(3 * PLANE, 0.0f32)
+    let im = Vec.filled(3 * PLANE, 0.0f32)
+    let work = Work.new()
+    transform(picture.data, offsets, mut re, mut im, mut work)
+    Icon { re, im, norm, flat }
+}
+
+/// The spectrum of a 128x72 BGR picture with `offsets` taken off its colours, into `re` and `im`,
+/// which are zero.
+priv fn transform(pixels: [u8], offsets: [f32; 3], mut re: [f32], mut im: [f32], mut work: Work) {
+    for colour in 0..3u64 {
+        let base = colour * PLANE
+        let first: u64 = 0
+        while first < ICON_HEIGHT {
+            // Sixteen rows, two in each lane: one as the real part and one as the imaginary part.
+            clear(mut work.line_re)
+            clear(mut work.line_im)
+            for lane in 0..8u64 {
+                let row = first + 2 * lane
+                if row < ICON_HEIGHT {
+                    place_row(pixels, row, colour, offsets[colour], mut work.line_re, lane)
+                }
+                if row + 1 < ICON_HEIGHT {
+                    place_row(pixels, row + 1, colour, offsets[colour], mut work.line_im, lane)
+                }
+            }
+            work.wide.run(mut work.line_re, mut work.line_im, mut work.spare_re, mut work.spare_im)
+            split_rows(work.line_re, work.line_im, first, mut re[base..base + PLANE],
+                mut im[base..base + PLANE])
+            first += 16
+        }
+        for group in 0..GROUPS {
+            let from = base + group * COLUMN
+            work.tall.run(mut re[from..from + COLUMN], mut im[from..from + COLUMN],
+                mut work.spare_re[0..COLUMN], mut work.spare_im[0..COLUMN])
+        }
+    }
+}
+
+priv fn clear(mut values: [f32]) {
+    let none = std.simd.f32x8.splat(0.0f32)
+    let at: u64 = 0
+    while at < values.len() {
+        std.simd.f32x8.store_slice(none, mut values, at)
+        at += 8
+    }
+}
+
+priv fn place_row(pixels: [u8], row: u64, colour: u64, offset: f32, mut line: [f32], lane: u64) {
+    let from = row * ICON_WIDTH * 3 + colour
+    for x in 0..ICON_WIDTH { line[x * 8 + lane] = pixels[from + x * 3].to_f32() - offset }
+}
+
+/// Takes apart the transforms of two real rows that went in as one complex row, and writes their
+/// bins to the columns of `re` and `im`.
+priv fn split_rows(line_re: [f32], line_im: [f32], first: u64, mut re: [f32], mut im: [f32]) {
+    let half = std.simd.f32x8.splat(0.5f32)
+    for bin in 0..BINS {
+        let at = bin * 8
+        let other = (WIDE - bin) % WIDE * 8
+        let kr = std.simd.f32x8.load_slice(line_re, at)
+        let ki = std.simd.f32x8.load_slice(line_im, at)
+        let nr = std.simd.f32x8.load_slice(line_re, other)
+        let ni = std.simd.f32x8.load_slice(line_im, other)
+        let even_re = std.simd.f32x8.to_array((kr + nr) * half)
+        let even_im = std.simd.f32x8.to_array((ki - ni) * half)
+        let odd_re = std.simd.f32x8.to_array((ki + ni) * half)
+        let odd_im = std.simd.f32x8.to_array((nr - kr) * half)
+        let column = bin / 8 * COLUMN + bin % 8
+        for lane in 0..8u64 {
+            let row = first + 2 * lane
+            if row < ICON_HEIGHT {
+                re[column + row * 8] = even_re[lane]
+                im[column + row * 8] = even_im[lane]
+            }
+            if row + 1 < ICON_HEIGHT {
+                re[column + row * 8 + 8] = odd_re[lane]
+                im[column + row * 8 + 8] = odd_im[lane]
+            }
+        }
+    }
+}
+
+/// The score of each icon for each of `count` portraits from `first` on, portrait after portrait.
+pub fn scores_of(portraits: [Template], first: u64, count: u64, icons: [Icon]) -> Vec<f64> {
+    let work = Work.new()
+    let re = Vec.filled(3 * PLANE, 0.0f32)
+    let im = Vec.filled(3 * PLANE, 0.0f32)
+    let product_re = Vec.filled(PLANE, 0.0f32)
+    let product_im = Vec.filled(PLANE, 0.0f32)
+    let sums = Vec.filled(PLACES, 0.0f32)
+    let out: Vec<f64> = Vec.with_capacity<f64>(count * icons.len())
+    for at in first..first + count {
+        clear(mut re)
+        clear(mut im)
+        transform(portraits[at].portrait.pixels, [0.0f32, 0.0f32, 0.0f32], mut re, mut im, mut work)
+        for slot in 0..icons.len() {
+            if icons[slot].flat {
+                out.push(1.0)
+                continue
+            }
+            multiply(icons[slot].re, icons[slot].im, re, im, mut product_re, mut product_im)
+            sums_of(mut product_re, mut product_im, mut sums, mut work)
+            out.push(best(sums, portraits[at].portrait.norms, icons[slot].norm))
+        }
+    }
+    out
+}
+
+/// The spectrum of the icon, conjugated, times that of the portrait, added over the colours.
+@overflow(wrap)
+priv fn multiply(
+    icon_re: [f32], icon_im: [f32], re: [f32], im: [f32], mut out_re: [f32], mut out_im: [f32],
+) {
+    let at: u64 = 0
+    while at < PLANE {
+        let sum_re = std.simd.f32x8.splat(0.0f32)
+        let sum_im = std.simd.f32x8.splat(0.0f32)
+        for colour in 0..3u64 {
+            let from = colour * PLANE + at
+            let ar = std.simd.f32x8.load_slice(icon_re, from)
+            let ai = std.simd.f32x8.load_slice(icon_im, from)
+            let br = std.simd.f32x8.load_slice(re, from)
+            let bi = std.simd.f32x8.load_slice(im, from)
+            sum_re = sum_re + ar * br + ai * bi
+            sum_im = sum_im + ar * bi - ai * br
+        }
+        std.simd.f32x8.store_slice(sum_re, mut out_re, at)
+        std.simd.f32x8.store_slice(sum_im, mut out_im, at)
+        at += 8
+    }
+}
+
+/// Transforms a product back into the sum of products at each of the 41 by 41 shifts, row by row
+/// from a shift of -20 to 20.
+priv fn sums_of(mut re: [f32], mut im: [f32], mut out: [f32], mut work: Work) {
+    for group in 0..GROUPS {
+        let from = group * COLUMN
+        work.tall.run(mut im[from..from + COLUMN], mut re[from..from + COLUMN],
+            mut work.spare_im[0..COLUMN], mut work.spare_re[0..COLUMN])
+    }
+    let scale = 1.0f32 / (WIDE * TALL).to_f32()
+    let first: u64 = 0
+    while first < OFFSETS {
+        clear(mut work.line_re)
+        clear(mut work.line_im)
+        for lane in 0..8u64 {
+            let shift = first + 2 * lane
+            if shift >= OFFSETS { break }
+            // Negative shifts are at the end of a transform.
+            let row = (shift + TALL - BORDER) % TALL
+            let next: Option<u64> = .None
+            if shift + 1 < OFFSETS { next = .Some((shift + 1 + TALL - BORDER) % TALL) }
+            join_rows(re, im, row, next, mut work.line_re, mut work.line_im, lane)
+        }
+        work.wide.run(mut work.line_im, mut work.line_re, mut work.spare_im, mut work.spare_re)
+        for lane in 0..8u64 {
+            let shift = first + 2 * lane
+            if shift >= OFFSETS { break }
+            for x in 0..OFFSETS {
+                let at = (x + WIDE - BORDER) % WIDE * 8 + lane
+                out[shift * OFFSETS + x] = work.line_re[at] * scale
+                if shift + 1 < OFFSETS { out[(shift + 1) * OFFSETS + x] = work.line_im[at] * scale }
+            }
+        }
+        first += 16
+    }
+}
+
+/// Puts the spectra of two real rows into one complex row, so that one transform back gives the
+/// first as its real part and the second as its imaginary part.
+priv fn join_rows(re: [f32], im: [f32], row: u64, next: Option<u64>, mut line_re: [f32], mut line_im: [f32], lane: u64) {
+    for bin in 0..BINS {
+        let column = bin / 8 * COLUMN + bin % 8
+        let ar = re[column + row * 8]
+        let ai = im[column + row * 8]
+        let br = if next is .Some(other) { re[column + other * 8] } else { 0.0f32 }
+        let bi = if next is .Some(other) { im[column + other * 8] } else { 0.0f32 }
+        line_re[bin * 8 + lane] = ar - bi
+        line_im[bin * 8 + lane] = ai + br
+        // The other half of the spectrum of a real row is the conjugate of the first.
+        if bin > 0 && bin < BINS - 1 {
+            line_re[(WIDE - bin) * 8 + lane] = ar + bi
+            line_im[(WIDE - bin) * 8 + lane] = br - ai
+        }
+    }
+}
+
+/// What OpenCV makes of a numerator and a denominator that rounding may have pushed past it.
+fn normalised(numerator: f64, denominator: f64) -> f64 {
+    let size = std.f64.abs(numerator)
+    if size < denominator {
+        numerator / denominator
+    } else if size < denominator * 1.125 {
+        if numerator > 0.0 { 1.0 } else { -1.0 }
+    } else {
+        0.0
+    }
+}
+
+/// The highest score over all places. The place at `(dy, dx)` is the shift `(20 - dy, 20 - dx)`.
+priv fn best(sums: [f32], norms: [f32], norm: f64) -> f64 {
+    let top = -1.0
+    for at in 0..PLACES {
+        let score = normalised(sums[PLACES - 1 - at].to_f64(), norms[at].to_f64() * norm)
+        if score > top { top = score }
+    }
+    top.to_f32().to_f64()
+}

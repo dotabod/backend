@@ -1,0 +1,28 @@
+[workspace]
+members = ["packages/*-rs"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+dotabod-common = { path = "packages/common-rs" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
+serde = "1"
+# Inventory lookups depend on the order Dota sends the slots in.
+serde_json = { version = "1", features = ["preserve_order"] }
+socketioxide = { version = "0.19", features = ["extensions"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"

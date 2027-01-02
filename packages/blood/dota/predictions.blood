@@ -1,0 +1,168 @@
+/// Twitch predictions about the match. Port of `open-twitch-bet.ts`, `close-twitch-bet.ts` and
+/// `refund-twitch-bets.ts`.
+namespace dota
+
+priv const TITLE_LIMIT: u64 = 45
+priv const OUTCOME_LIMIT: u64 = 25
+priv const DEFAULT_WINDOW_SECONDS: f64 = 240.0
+/// Far enough back to find the prediction of an earlier match.
+priv const HISTORY: u64 = 10
+
+/// Opens a prediction and returns its ID. `None` if the streamer has to do something first, which
+/// they were told. Other failures are already logged.
+pub fn App.open_prediction(app: App, streamer: Streamer, hero: str, match_id: str) -> Option<str> needs { dota.Work } fails { common.twitch.Error } {
+    let id = streamer.twitch_id
+    let fields: Vec<(str, std.json.Value)> = [("heroName", hero.json()), ("twitchId", id.json())]
+    common.log.info("[PREDICT] [BETS] Opening twitch bet", common.json.object(fields))
+    let info = streamer.settings.get("betsInfo", streamer.subscription)
+    let title = app.prediction_text(streamer, info, "title", hero, TITLE_LIMIT)
+    let outcomes = [app.prediction_text(streamer, info, "yes", hero, OUTCOME_LIMIT), app.prediction_text(streamer, info, "no", hero, OUTCOME_LIMIT)]
+    let seconds = number_at(info, "duration") ?? DEFAULT_WINDOW_SECONDS
+    if seconds < 30.0 || seconds > 1800.0 { seconds = DEFAULT_WINDOW_SECONDS }
+    app.mark_stream(id, "Predictions opened for $hero on match $match_id", "open")
+    let created = app.twitch.create_prediction(id, title, outcomes, seconds.to_u64()) catch {
+        error => {
+            if error is .PredictionActive { fail error }
+            if error is .SignInRequired {
+                app.require_sign_in(id)
+                common.log.info("[PREDICT] [BETS] User context disabled for", common.json.object(fields))
+                return .None
+            }
+            if error.message().contains("channel points not enabled") {
+                // A failure is already logged.
+                let _ = common.disable.disable_setting(app.database, streamer.token, "bets", .ApiError, common.json.object([
+                    ("additional_info", "Betting disabled due to repeated API failures".json()), ("api_endpoint", "Twitch Predictions API".json()),
+                    ("error_message", "Channel points not enabled".json()), ("error_type", "twitch_betting_api_failure".json()),
+                ]))
+                common.log.info("[PREDICT] [BETS] Channel points not enabled for", common.json.object(fields))
+                return .None
+            }
+            if error.message().contains("refresh token") {
+                app.say_now(streamer, .None, app.t(streamer, "bets.error", common.json.object([("channel", "@${streamer.name}".json())])))
+                app.require_sign_in(id)
+                return .None
+            }
+            fields.push(("error", "$error".json()))
+            common.log.error("[PREDICT] [BETS] Failed to open twitch bet", common.json.object(fields))
+            fail error
+        },
+    }
+    .Some(created.id)
+}
+
+/// What the streamer wrote for this part, or a translated text if they left it as it was.
+priv fn App.prediction_text(app: App, streamer: Streamer, info: std.json.Value, part: str, hero: str, limit: u64) -> str needs { dota.Work } {
+    let own = common.json.text(info, part)
+    let usual = app.t(streamer, "predictions.$part", common.json.object([("heroName", hero.json())]))
+    let text = usual.clone()
+    if own != common.json.text(default_setting("betsInfo"), part) {
+        let at = own.find("[heroname]") ?? own.len()
+        text = if part == "title" && at < own.len() { "${own[0..at]}$hero${own[at + 10..]}" } else { own }
+    }
+    let moderated = app.moderator.moderate(text)
+    cut_text(if moderated.len() > 0 { moderated } else { usual }, limit)
+}
+
+/// Shortens a text to what Twitch accepts, counted like JavaScript does, without cutting a character
+/// in two.
+priv fn cut_text(text: str, limit: u64) -> str {
+    let units: u64 = 0
+    let out = ""
+    for char in text.chars() {
+        let code: u32 = char
+        units += if code > 0xffff { 2 } else { 1 }
+        if units > limit { break }
+        out.push_char(char)
+    }
+    out
+}
+
+/// Pays out the prediction of a match that just ended.
+pub fn App.close_prediction(app: App, streamer: Streamer, prediction_id: str, match_id: str, won: bool) needs { dota.Work } {
+    let id = streamer.twitch_id
+    app.mark_stream(id, "Predictions closed, ${if won { "won" } else { "lost" }} on match $match_id", "close")
+    let latest = app.twitch.predictions(id, 1) catch {
+        error => return common.log.error("[BETS] Could not get predictions", common.json.object([("error", "$error".json()), ("token", id.json())])),
+    }
+    // The streamer can end the prediction and start one about something else.
+    if latest.len() == 0 || latest[0].id != prediction_id { return common.log.info("[PREDICT] Close bets - no predictions found", common.json.object([("token", id.json())])) }
+    if !latest[0].is_open() {
+        return common.log.info("[BETS] Skipping ended prediction", common.json.object([("matchId", match_id.json()), ("status", latest[0].status.json()), ("twitchId", id.json())]))
+    }
+    if (try app.pay_out(streamer, latest[0], match_id, won)) is .Err(error) {
+        common.log.error("[BETS] Could not resolve prediction", common.json.object([("error", "$error".json()), ("token", id.json())]))
+    }
+}
+
+/// Closes one prediction, which may not be the latest. Returns whether that worked.
+pub fn App.close_prediction_by_id(app: App, streamer: Streamer, prediction_id: str, match_id: str, won: bool) -> bool needs { dota.Work } {
+    let id = streamer.twitch_id
+    let fields: Vec<(str, std.json.Value)> = [("matchId", match_id.json()), ("predictionId", prediction_id.json()), ("twitchId", id.json())]
+    let problem = try {
+        for one in app.twitch.predictions(id, HISTORY)? {
+            if one.id != prediction_id || !one.is_open() { continue }
+            app.pay_out(streamer, one, match_id, won)?
+            fields.push(("won", won.json()))
+            common.log.info("[BETS] Retroactive resolution - prediction resolved successfully", common.json.object(fields))
+            return true
+        }
+        common.log.info("[BETS] Retroactive resolution - no open prediction with this ID", common.json.object(fields))
+        return false
+    } catch { error => "$error" }
+    fields.push(("error", problem.json()))
+    common.log.info("[BETS] Retroactive resolution - could not resolve prediction", common.json.object(fields))
+    false
+}
+
+/// Refunds instead if the streamer wants that when nobody bet on one side.
+priv fn App.pay_out(app: App, streamer: Streamer, prediction: common.twitch.Prediction, match_id: str, won: bool) needs { dota.Work } fails { common.twitch.Error } {
+    let id = streamer.twitch_id
+    if prediction.outcomes.len() != 2 { fail .Unreadable { path: "predictions" } }
+    let win = prediction.outcomes[0]
+    let loss = prediction.outcomes[1]
+    if streamer.is_on("discardZeroBets") && (win.users == 0 || loss.users == 0) {
+        common.log.info("[PREDICT] [BETS] Refunding prediction - zero predictions on one side", common.json.object([
+            ("lossOutcomeUsers", loss.users.json()), ("matchId", match_id.json()), ("twitchId", id.json()), ("wonOutcomeUsers", win.users.json()),
+        ]))
+        return app.twitch.cancel_prediction(id, prediction.id)?
+    }
+    app.twitch.resolve_prediction(id, prediction.id, if won { win.id.clone() } else { loss.id.clone() })?
+}
+
+/// Returns all points of a prediction that is still open. Returns whether that worked.
+pub fn App.refund(app: App, twitch_id: str, prediction_id: str) -> bool needs { dota.Work } {
+    let fields = common.json.object([("predictionId", prediction_id.json()), ("twitchId", twitch_id.json())])
+    let problem = try {
+        for one in app.twitch.predictions(twitch_id, HISTORY)? {
+            if one.id != prediction_id { continue }
+            if !one.is_open() {
+                common.log.info("[PREDICT] Cannot refund prediction - already resolved or canceled", fields)
+                return false
+            }
+            common.log.info("[PREDICT] Refunding prediction", fields)
+            app.twitch.cancel_prediction(twitch_id, prediction_id)?
+            return true
+        }
+        common.log.info("[PREDICT] Specific prediction not found in recent list", fields)
+        return false
+    } catch { error => "$error" }
+    common.log.error("[PREDICT] Error refunding twitch bet", common.json.object([("error", problem.json()), ("twitchId", twitch_id.json())]))
+    false
+}
+
+priv fn App.mark_stream(app: App, twitch_id: str, text: str, when: str) needs { dota.Work } {
+    let marked = try app.twitch.create_marker(twitch_id, text)
+    if marked is .Err(.StreamNotLive) {
+        common.log.info("[PREDICT] [BETS] Skipped stream marker ($when) — channel offline", common.json.object([("twitchId", twitch_id.json())]))
+    } else if marked is .Err(error) {
+        common.log.error("[PREDICT] [BETS] Failed to create stream marker ($when)", common.json.object([("error", "$error".json()), ("twitchId", twitch_id.json())]))
+    }
+}
+
+priv fn App.require_sign_in(app: App, twitch_id: str) needs { dota.Work } {
+    let query = [("providerAccountId", "eq.$twitch_id"), ("provider", "eq.twitch"), ("select", "id")]
+    let changes = common.json.object([("requires_refresh", true.json()), ("updated_at", common.time.now_iso().json())])
+    if (try app.database.update("accounts", query, changes)) is .Err(error) {
+        common.log.error("[PREDICT] [BETS] Could not ask for a new sign-in", common.json.object([("error", error.json()), ("twitchId", twitch_id.json())]))
+    }
+}

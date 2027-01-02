@@ -1,0 +1,168 @@
+/// Checks the matches of a range of dates against Valve and optionally writes the results. Runs
+/// inside the dota container, which has the addresses and the database secret:
+///
+///     /verify-matches --since 2026-09-02 --until 2026-10-21              # only report
+///     /verify-matches --since 2026-09-02 --until 2026-10-21 --apply --log /tmp/v.jsonl
+///
+/// Only matches that were not checked yet are read, so a run that stopped can be repeated. MMR and
+/// predictions stay as they are, because a streamer may have corrected their MMR since. Port of
+/// `verify-matches.ts` and `verification-backfill.ts`.
+namespace dota.verify_matches
+
+priv const HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true }
+priv const PAGE_SIZE: u64 = 500
+priv const MAX_FAILURES: u64 = 10
+
+priv struct Stopped { why: str }
+
+priv struct Options {
+    since: str = "",
+    until: str = "",
+    /// Writes the results instead of only reporting them.
+    apply: bool = false,
+    unresolved_only: bool = false,
+    /// Gets a line for each match, with its previous result.
+    log: str = "",
+    spacing_ms: i64 = 500,
+    /// How long to wait after a request that failed.
+    retry_ms: i64 = 30_000,
+}
+
+pub fn main() {
+    provide { std.sys.Host, std.tasks.PoolTasks, tls.Unaudited, http.DnsLookup, http.Client.Reactor(HTTP), common.report.Reporter.Off } {
+        let config = dota.Config.from_env()
+        let done = try run(config, std.os.args())
+        if done is .Err(error) {
+            common.log.error("[VERIFY] Backfill failed", common.json.object([("error", error.why.json())]))
+            std.sys.Process.exit(1)
+        }
+    }
+}
+
+priv fn run(config: dota.Config, args: [str]) needs { dota.Work, std.sys.Fs } fails { Stopped } {
+    let options = read_options(args)?
+    let database = common.database.Database.new(config.database_url, config.database_secret)
+    let steam = common.socket_client.Client.new(config.steam_host, 5035)
+    defer steam.release()
+    let checked = scope {
+        let connection = fork { steam.run { move _ => () } }
+        let result = try check_range(database, options, { match_id => (try dota.ask_valve(steam, match_id)).ok() })
+        steam.stop()
+        connection.join_ok()
+        result
+    }
+    let counts = std.json.object()
+    checked?.for_each { name, count => counts.push(name, count.json()) }
+    common.log.info(if options.apply { "[VERIFY] Backfill applied" } else { "[VERIFY] Backfill dry run (pass --apply to write)" }, counts.finish())
+}
+
+/// Accepts both `--since x` and `--since=x`.
+priv fn read_options(args: [str]) -> Options fails { Stopped } {
+    let words: Vec<str> = []
+    for arg in args {
+        let at = if arg.starts_with("--") { arg.find("=") ?? arg.len() } else { arg.len() }
+        words.push(arg[0..at].clone())
+        if at < arg.len() { words.push(arg[at + 1..].clone()) }
+    }
+    let options = Options {}
+    let at: u64 = 0
+    while at < words.len() {
+        let name = words[at].clone()
+        at += 1
+        if name == "--apply" { options.apply = true; continue }
+        if name == "--unresolved-only" { options.unresolved_only = true; continue }
+        if at == words.len() { fail Stopped { why: "$name needs a value" } }
+        let value = words[at].clone()
+        at += 1
+        match name {
+            "--since" => options.since = read_date(value)?,
+            "--until" => options.until = read_date(value)?,
+            "--log" => options.log = value,
+            "--spacing-ms" => options.spacing_ms = std.num.parse_i64(value) catch { _ => fail Stopped { why: "Invalid number $value" } },
+            _ => fail Stopped { why: "Unknown option $name" },
+        }
+    }
+    if options.since.len() == 0 || options.until.len() == 0 { fail Stopped { why: "Pass --since and --until (ISO dates)" } }
+    options
+}
+
+/// A day without a time starts at midnight UTC.
+priv fn read_date(text: str) -> str fails { Stopped } {
+    let whole = if text.len() == 10 { "${text}T00:00:00Z" } else { text.clone() }
+    let .Some(at) = common.time.parse(whole) else { fail Stopped { why: "Invalid date $text" } }
+    common.time.iso(at)
+}
+
+priv fn append(path: str, line: str) needs { std.sys.Fs } fails { Stopped } {
+    if path.len() == 0 { return }
+    let written = try {
+        let file = std.sys.Fs.open(path, .Append)?
+        defer std.sys.Fs.close(move file) ?? ()
+        std.sys.Fs.write_all(file, std.bytes.of_str("$line\n"))?
+    }
+    if written is .Err(error) { fail Stopped { why: "Could not write to $path: $error" } }
+}
+
+/// Returns how often each verdict came up. `ask` returns `None` if Valve could not be asked.
+priv fn check_range(database: common.database.Database, options: Options, ask: (str) -> Option<std.json.Value>) -> Map<str, u64>
+    needs { dota.Work, std.sys.Fs } fails { Stopped }
+{
+    let counts: Map<str, u64> = Map.new()
+    // Pages overlap in time, and without `apply` every match stays unverified.
+    let seen: Set<str> = Set.new()
+    let cursor = options.since.clone()
+    while true {
+        let query: Vec<(str, str)> = [
+            ("select", dota.STORED_MATCH_COLUMNS.clone()), ("verified_at", "is.null"), ("created_at", "gte.$cursor"), ("created_at", "lt.${options.until}"),
+            ("order", "created_at.asc,id.asc"), ("limit", "$PAGE_SIZE"),
+        ]
+        if options.unresolved_only { query.push(("won", "is.null")) }
+        let page = database.select("matches", query) catch { error => fail Stopped { why: "Could not load matches to verify: $error" } }
+        let is_new = false
+        for found in page {
+            let row = dota.StoredMatch.read(found)
+            if seen.contains(row.id) { continue }
+            is_new = true
+            check(database, options, row, mut counts, ask)?
+            seen.insert(row.id.clone())
+            cursor = row.created_at.clone()
+            std.tasks.sleep(std.time.millis(options.spacing_ms)) catch { _ => fail Stopped { why: "Stopped" } }
+        }
+        if !is_new { break }
+        common.log.info("[VERIFY] Backfill progress", common.json.object([("checked", seen.len().json()), ("cursor", cursor.json())]))
+    }
+    counts.insert("checked", seen.len())
+    counts
+}
+
+priv fn count(mut counts: Map<str, u64>, name: str) { counts.insert(name.clone(), (counts.lookup(name) ?? 0) + 1) }
+
+priv fn check(database: common.database.Database, options: Options, row: dota.StoredMatch, mut counts: Map<str, u64>, ask: (str) -> Option<std.json.Value>)
+    needs { dota.Work, std.sys.Fs } fails { Stopped }
+{
+    let answer = ask_until_answered(options, row.match_id, ask)?
+    let verdict: dota.Verdict = if dota.ValveMatch.read(answer, row.match_id) is .Some(valve) { dota.decide(row, valve) } else { .Mark { verification: "not_found" } }
+    let previous: std.json.Value = if row.won is .Some(won) { won.json() } else { .Null }
+    let (verification, won) = match verdict {
+        .Mark { verification } => (verification.clone(), previous.clone()),
+        .Write { correction } => (correction.verification.clone(), correction.won.json()),
+    }
+    count(mut counts, verification)
+    // Before anything is written, so that every change can be undone.
+    append(options.log, common.json.object([
+        ("id", row.id.json()), ("matchId", row.match_id.json()), ("previousWon", previous), ("userId", row.user_id.json()), ("verification", verification.json()), ("won", won),
+    ]).encode())?
+    if !options.apply { return }
+    match verdict {
+        .Mark { verification } => dota.mark_verified(database, row.id, verification),
+        .Write { correction } => if !dota.write_result(database, row, correction) { count(mut counts, "skipped: changed while running") },
+    }
+}
+
+priv fn ask_until_answered(options: Options, match_id: str, ask: (str) -> Option<std.json.Value>) -> std.json.Value needs { std.tasks.Tasks } fails { Stopped } {
+    for attempt in 0..MAX_FAILURES {
+        if attempt > 0 { std.tasks.sleep(std.time.millis(options.retry_ms)) catch { _ => fail Stopped { why: "Stopped" } } }
+        if ask(match_id) is .Some(answer) { return answer }
+    }
+    fail Stopped { why: "Valve requests keep failing; stopping. Rerun to resume." }
+}

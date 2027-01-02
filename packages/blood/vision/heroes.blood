@@ -1,0 +1,565 @@
+/// Hero lists and portraits: what `dota_heroes.py` downloads and caches, and the templates that
+/// `load_heroes_data` and `load_in_game_templates` make of them.
+namespace vision.heroes
+
+const REQUEST_MS: u64 = 20_000
+const PROBE_MS: u64 = 10_000
+const PROBE_WORKERS: u64 = 16
+const RETRY_SECONDS: f64 = 86_400.0
+
+/// Spectral's servers (`spectral` and `portraits`) offer nothing newer than TLS 1.2, which Blood
+/// does not have. Only alternate portraits that are on disk already are used with them.
+pub struct Sources {
+    pub valve: str,
+    pub opendota: str,
+    pub spectral: str,
+    pub abilities: str,
+    /// Holds `<tag>.png`.
+    pub images: str,
+    /// Holds alternate portraits, `<tag>_<variant>.png`.
+    pub portraits: str,
+    /// Where the lists and portraits are kept.
+    pub folder: str,
+}
+
+@derive(Copy)
+enum Kind { Valve, OpenDota, Spectral }
+
+struct NotFetched { status: u16, message: str }
+
+fn request(url: str, timeout_ms: u64) -> http.ClientRequest {
+    // As with `requests`, the limit is on each wait, not on the whole download.
+    let timeout = http.ClientTimeout { connect_ms: timeout_ms, headers_ms: timeout_ms, total_ms: 0, idle_ms: timeout_ms }
+    http.ClientRequest.get(url).with_timeout(timeout)
+}
+
+/// `requests.get` and `raise_for_status`.
+fn download(url: str) -> Vec<u8> needs { http.Client } fails { NotFetched } {
+    let response = try { http.Client.execute(request(url, REQUEST_MS))? } catch {
+        error => fail NotFetched { status: 0, message: "$error" },
+    }
+    if response.status >= 400 {
+        fail NotFetched { status: response.status, message: "${response.status} Error for url: $url" }
+    }
+    response.body.clone()
+}
+
+fn download_json(url: str) -> std.json.Value needs { http.Client } fails { NotFetched } {
+    let body = download(url)?
+    let .Ok(value) = try std.json.Value.parse(std.text.from_utf8_lossy(body)) else {
+        fail NotFetched { status: 0, message: "Invalid JSON from $url" }
+    }
+    value
+}
+
+/// `get_hero_data(refresh=True)`: the heroes, with their portraits on disk. Empty if there is
+/// neither a live list nor a usable cached one.
+pub fn refresh(sources: Sources) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+{
+    if (try std.sys.Fs.make_dir_all(sources.folder)) is .Err(_) {
+        vision.log.error("dota_heroes", "Could not create the hero folder", sources.folder)
+    }
+    download_abilities(sources)
+
+    let cached = load_cache(sources)
+    let heroes = hero_list(sources)
+    if heroes.len() > 0 { probe_variants(sources, mut heroes, cached) }
+
+    if cached.len() > 0 && heroes.len() > 0 {
+        if is_current(cached, heroes) {
+            vision.log.info("dota_heroes", "Cached hero data is current")
+            return cached
+        }
+    } else if cached.len() > 0 {
+        vision.log.warn("dota_heroes", "Using cached hero data because live hero list could not be fetched")
+        if all_images_exist(cached) { return cached }
+        vision.log.info("dota_heroes", "Cached hero data has missing images and no live source is available")
+    }
+    if heroes.len() == 0 {
+        vision.log.error("dota_heroes", "No hero list available and cached hero data is unusable", "")
+        return []
+    }
+    download_images(sources, heroes, cached)
+}
+
+/// Kept on disk like the Python service does, though recognition does not use it.
+fn download_abilities(sources: Sources)
+    needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    match try download_json(sources.abilities) {
+        .Ok(abilities) => {
+            let path = "${sources.folder}/hero_abilities.json"
+            if (try std.sys.Fs.write(path, std.bytes.of_str(abilities.encode()))) is .Err(_) {
+                vision.log.error("dota_heroes", "Error downloading hero abilities data", "could not write $path")
+            }
+        },
+        .Err(failed) => vision.log.error("dota_heroes", "Error downloading hero abilities data", failed.message),
+    }
+}
+
+fn load_cache(sources: Sources) -> Vec<std.json.Value>
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    let path = "${sources.folder}/hero_data.json"
+    if !((try std.sys.Fs.exists(path)).ok() ?? false) { return [] }
+    let read: Option<str> = try std.sys.Fs.read_text(path)
+    let parsed: Option<std.json.Value> = match read {
+        .Some(text) => (try std.json.Value.parse(text)).ok(),
+        .None => .None,
+    }
+    let .Some(value) = parsed else {
+        vision.log.error("dota_heroes", "Error loading cached hero data", path)
+        return []
+    }
+    common.json.items(value)
+}
+
+/// The current heroes from Valve, or else from OpenDota or Spectral, with Spectral's portrait
+/// variants.
+fn hero_list(sources: Sources) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    let valve = list_from("Valve", sources.valve, .Valve)
+    let opendota = list_from("OpenDota", sources.opendota, .OpenDota)
+    let spectral = list_from("Spectral", sources.spectral, .Spectral)
+
+    let heroes = if valve.len() > 0 { move valve } else if opendota.len() > 0 { move opendota } else {
+        if spectral.len() == 0 { vision.log.error("dota_heroes", "Unable to fetch hero list from any source", "") }
+        return spectral
+    }
+    if spectral.len() > 0 {
+        augment(mut heroes, spectral)
+        vision.log.info("dota_heroes", "Augmented hero list with Spectral portrait variant metadata")
+    }
+    heroes
+}
+
+fn list_from(name: str, url: str, kind: Kind) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio }
+{
+    vision.log.info("dota_heroes", "Fetching hero list from $name: $url")
+    let data = match try download_json(url) {
+        .Ok(data) => data,
+        .Err(failed) => {
+            vision.log.warn("dota_heroes", "Error fetching hero list from $name: ${failed.message}")
+            return []
+        },
+    }
+    let listed = match kind {
+        .Valve => vision.pyjson.get(vision.pyjson.get(vision.pyjson.get(data, "result"), "data"), "heroes"),
+        .Spectral => vision.pyjson.get(vision.pyjson.get(data, "result"), "heroes"),
+        .OpenDota => data.clone(),
+    }
+    let raw: Vec<std.json.Value> = []
+    match listed {
+        .List { items } => for i in 0..items.len() { raw.push(items[i].clone()) },
+        .Object { values, .. } => for i in 0..values.len() { raw.push(values[i].clone()) },
+        _ => (),
+    }
+    let heroes: Vec<std.json.Value> = []
+    for hero in raw {
+        if !hero.is_object() {
+            vision.log.warn("dota_heroes", "Error fetching hero list from $name: a hero is not an object")
+            return []
+        }
+        heroes.push(normalize(hero))
+    }
+    if heroes.len() == 0 {
+        vision.log.warn("dota_heroes", "No heroes found in $name response")
+    } else {
+        vision.log.info("dota_heroes", "Successfully fetched ${heroes.len()} heroes from $name")
+    }
+    heroes
+}
+
+fn normalize(hero: std.json.Value) -> std.json.Value {
+    let name = vision.pyjson.get(hero, "name").as_str() ?? ""
+    let tag = vision.pyjson.get(hero, "tag").as_str() ?? ""
+    if tag.len() == 0 { tag = tag_of(name) }
+    let localized = ""
+    for field in ["localized_name", "name_english_loc", "name_loc"] {
+        if localized.len() == 0 { localized = vision.pyjson.get(hero, field).as_str() ?? "" }
+    }
+    if localized.len() == 0 { localized = title(tag) }
+    common.json.object([
+        ("id", vision.pyjson.get(hero, "id")),
+        ("name", common.json.string(if name.len() > 0 { name.clone() } else { "npc_dota_hero_$tag" })),
+        ("tag", common.json.string(tag)),
+        ("localized_name", common.json.string(localized)),
+        ("aliases", value_or(hero, "aliases", common.json.string(""))),
+        ("alt_name", value_or(hero, "alt_name", common.json.string(""))),
+        ("alticons", value_or(hero, "alticons", common.json.list([]))),
+    ])
+}
+
+/// `object.get(key, fallback)`.
+fn value_or(object: std.json.Value, key: str, move fallback: std.json.Value) -> std.json.Value {
+    if vision.pyjson.has(object, key) { vision.pyjson.get(object, key) } else { move fallback }
+}
+
+/// The internal name without its first `npc_dota_hero_`.
+fn tag_of(name: str) -> str {
+    let prefix = "npc_dota_hero_"
+    match try name.find(prefix) {
+        .Ok(at) => "${name[0..at]}${name[at + prefix.len()..name.len()]}",
+        .Err(_) => name.clone(),
+    }
+}
+
+/// `tag.replace('_', ' ').title()`, for the ASCII of hero tags.
+pub fn title(tag: str) -> str {
+    let out: Vec<u8> = []
+    let in_word = false
+    for byte in std.bytes.of_str(tag) {
+        let c = if byte == '_' { ' ' } else { byte }
+        let lower = c >= 'a' && c <= 'z'
+        let upper = c >= 'A' && c <= 'Z'
+        out.push(if lower && !in_word { c - 32 } else if upper && in_word { c + 32 } else { c })
+        in_word = lower || upper
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// The texts of a JSON list, sorted and without repeats, together with `more`.
+fn names_with(list: std.json.Value, more: [str]) -> Vec<str> {
+    let all: Vec<str> = []
+    for item in common.json.items(list) {
+        if item.as_str() is .Some(name) { all.push(name.clone()) }
+    }
+    for name in more { all.push(name.clone()) }
+    all.sort()
+    let unique: Vec<str> = []
+    for name in all {
+        if unique.len() == 0 || unique[unique.len() - 1] != name { unique.push(name.clone()) }
+    }
+    unique
+}
+
+fn texts(names: [str]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for name in names { items.push(common.json.string(name)) }
+    common.json.list(items)
+}
+
+fn same_id(a: std.json.Value, b: std.json.Value) -> bool {
+    vision.pyjson.get(a, "id").encode() == vision.pyjson.get(b, "id").encode()
+}
+
+/// The index of the last hero with this ID, as a dictionary built from the list would keep it.
+fn by_id(heroes: [std.json.Value], hero: std.json.Value) -> Option<u64> {
+    let found: Option<u64> = .None
+    for i in 0..heroes.len() {
+        if same_id(heroes[i], hero) { found = .Some(i) }
+    }
+    found
+}
+
+fn augment(mut heroes: Vec<std.json.Value>, extra: [std.json.Value]) {
+    for i in 0..heroes.len() {
+        let .Some(j) = by_id(extra, heroes[i]) else { continue }
+        for field in ["aliases", "alt_name"] {
+            if !vision.pyjson.truthy(vision.pyjson.get(heroes[i], field)) {
+                let value = vision.pyjson.get(extra[j], field)
+                if vision.pyjson.truthy(value) { vision.pyjson.set(mut heroes[i], field, value) }
+            }
+        }
+        let others = names_with(vision.pyjson.get(extra[j], "alticons"), [])
+        let merged = names_with(vision.pyjson.get(heroes[i], "alticons"), others)
+        vision.pyjson.set(mut heroes[i], "alticons", texts(merged))
+    }
+}
+
+/// Adds the portrait variants that Spectral has but does not list. A hero is asked about once.
+fn probe_variants(sources: Sources, mut heroes: Vec<std.json.Value>, cached: [std.json.Value])
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
+{
+    let owners: Vec<u64> = []
+    let variants: Vec<str> = []
+    let urls: Vec<str> = []
+    for i in 0..heroes.len() {
+        let probed = false
+        for old in cached {
+            if same_id(old, heroes[i]) && vision.pyjson.truthy(vision.pyjson.get(old, "spectral_probed")) { probed = true }
+        }
+        if probed {
+            vision.pyjson.set(mut heroes[i], "spectral_probed", common.json.boolean(true))
+            continue
+        }
+        let tag = vision.pyjson.get(heroes[i], "tag").as_str() ?? ""
+        for suffix in ["alt", "alt1", "alt2", "alt3", "persona1"] {
+            owners.push(i)
+            variants.push(suffix.clone())
+            urls.push("${sources.portraits}${tag}_$suffix.png")
+        }
+    }
+    if urls.len() == 0 { return }
+    vision.log.info("dota_heroes", "Probing Spectral for alternate portraits across ${urls.len() / 5} heroes")
+
+    let found = images_at(urls)
+    let discovered: u64 = 0
+    for at in 0..urls.len() {
+        let i = owners[at]
+        if found[at] {
+            let known = names_with(vision.pyjson.get(heroes[i], "alticons"), [])
+            let listed = false
+            for name in known { if name == variants[at] { listed = true } }
+            if !listed {
+                let merged = names_with(vision.pyjson.get(heroes[i], "alticons"), [variants[at].clone()])
+                vision.pyjson.set(mut heroes[i], "alticons", texts(merged))
+                discovered += 1
+            }
+        }
+        vision.pyjson.set(mut heroes[i], "spectral_probed", common.json.boolean(true))
+    }
+    vision.log.info("dota_heroes", "Discovered $discovered additional Spectral portrait variant(s)")
+}
+
+/// Which of the addresses hold a picture, asking 16 at a time.
+fn images_at(urls: [str]) -> Vec<bool> needs { http.Client, std.tasks.Tasks } {
+    let next = std.sync.Atomic.new<u64>(0)
+    let found: std.sync.Mutex<Vec<bool>> = std.sync.Mutex.new(Vec.filled(urls.len(), false))
+    scope {
+        let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        for _ in 0..PROBE_WORKERS {
+            workers.push_linear(fork {
+                loop {
+                    let at = next.fetch_add(1, .Relaxed)
+                    if at >= urls.len() { break }
+                    if is_image(urls[at]) { found.with { mut all => all[at] = true } }
+                }
+            })
+        }
+        Vec.drain_with<std.tasks.Task<(), std.tasks.NoError>>(move workers) { move worker => worker.join_ok() }
+    }
+    std.sync.Mutex.into_inner(move found)
+}
+
+/// A 200 with an image type. Its 404 page is itself a PNG, so the status is checked too.
+fn is_image(url: str) -> bool needs { http.Client } {
+    let .Ok(response) = try http.Client.open(request(url, PROBE_MS)) else { return false }
+    let (status, headers, body) = http.OpenedResponse.into_parts(move response)
+    let _ = try http.Client.close_body(move body)
+    status == 200 && (headers.get("Content-Type") ?? "").starts_with("image/")
+}
+
+/// Alternate portraits that were missing less than a day ago, with the time to ask again.
+fn unavailable(cached: std.json.Value, tag: std.json.Value) -> Vec<(str, f64)> needs { std.sys.Clock } {
+    let still: Vec<(str, f64)> = []
+    if !cached.is_object() || vision.pyjson.get(cached, "tag").encode() != tag.encode() { return still }
+    let now = seconds()
+    if vision.pyjson.get(cached, "alternate_retry_at") is .Object { keys, values } {
+        for i in 0..keys.len() {
+            let at = values[i].as_f64() ?? 0.0
+            if keys[i] != "base" && at > now { still.push((keys[i].clone(), at)) }
+        }
+    }
+    still
+}
+
+fn seconds() -> f64 needs { std.sys.Clock } { std.sys.Clock.wall().ns.to_f64() / 1_000_000_000.0 }
+
+fn listed(entries: [(str, f64)], name: str) -> bool {
+    for entry in entries { if entry.0 == name { return true } }
+    false
+}
+
+/// Whether nothing is new since the cached list was written.
+fn is_current(cached: [std.json.Value], heroes: [std.json.Value]) -> bool
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+{
+    let missing_id = false
+    let missing_variant = false
+    let newly_probed = false
+    for hero in heroes {
+        let probed = vision.pyjson.truthy(vision.pyjson.get(hero, "spectral_probed"))
+        let .Some(j) = by_id(cached, hero) else {
+            missing_id = true
+            if probed { newly_probed = true }
+            continue
+        }
+        if probed && !vision.pyjson.truthy(vision.pyjson.get(cached[j], "spectral_probed")) { newly_probed = true }
+        let have: Vec<str> = []
+        for variant in common.json.items(vision.pyjson.get(cached[j], "variants")) {
+            have.push(vision.pyjson.get(variant, "variant").as_str() ?? "")
+        }
+        let skipped = unavailable(cached[j], vision.pyjson.get(hero, "tag"))
+        for name in names_with(vision.pyjson.get(hero, "alticons"), ["base"]) {
+            if listed(skipped, name) { continue }
+            let present = false
+            for other in have { if other == name { present = true } }
+            if !present { missing_variant = true }
+        }
+    }
+    let images = all_images_exist(cached)
+    if missing_id {
+        vision.log.info("dota_heroes", "Cached hero data is missing hero IDs")
+    } else if missing_variant {
+        vision.log.info("dota_heroes", "Cached hero data is missing portrait variants")
+    } else if !images {
+        vision.log.info("dota_heroes", "Some hero images are missing, will re-download")
+    }
+    !missing_id && !missing_variant && images && !newly_probed
+}
+
+fn all_images_exist(heroes: [std.json.Value]) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    for hero in heroes {
+        for variant in common.json.items(vision.pyjson.get(hero, "variants")) {
+            let path = vision.pyjson.get(variant, "image_path").as_str() ?? ""
+            if (try std.sys.Fs.exists(path)).ok() ?? false { continue }
+            vision.log.warn("dota_heroes", "Image file missing: $path")
+            return false
+        }
+    }
+    true
+}
+
+/// The base portrait first, then the alternates by name: those cached and those the list names.
+fn variants_of(sources: Sources, hero: std.json.Value, old: std.json.Value) -> Vec<std.json.Value> {
+    let id = vision.pyjson.get(hero, "id").encode()
+    let tag = vision.pyjson.get(hero, "tag").as_str() ?? ""
+    let cached = common.json.items(vision.pyjson.get(old, "variants"))
+    let cached_names: Vec<str> = []
+    for variant in cached { cached_names.push(vision.pyjson.get(variant, "variant").as_str() ?? "") }
+
+    let variants: Vec<std.json.Value> = [common.json.object([
+        ("variant", common.json.string("base")),
+        ("image_path", common.json.string("${sources.folder}/${id}_base.png")),
+        ("image_url", common.json.string("${sources.images}$tag.png")),
+    ])]
+    for name in names_with(vision.pyjson.get(hero, "alticons"), cached_names) {
+        if name.len() == 0 || name == "base" { continue }
+        let kept: Option<u64> = .None
+        for i in 0..cached.len() { if cached_names[i] == name { kept = .Some(i) } }
+        if kept is .Some(i) {
+            variants.push(cached[i].clone())
+        } else {
+            variants.push(common.json.object([
+                ("variant", common.json.string(name)),
+                ("image_path", common.json.string("${sources.folder}/${id}_$name.png")),
+                ("image_url", common.json.string("${sources.portraits}${tag}_$name.png")),
+            ]))
+        }
+    }
+    variants
+}
+
+/// Fetches the portraits that are not on disk yet and writes `hero_data.json`.
+fn download_images(sources: Sources, heroes: [std.json.Value], cached: [std.json.Value]) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    vision.log.info("dota_heroes", "Downloading hero images to ${sources.folder}")
+    let records: Vec<std.json.Value> = []
+    let images: u64 = 0
+    for hero in heroes {
+        let old = match by_id(cached, hero) {
+            .Some(j) => cached[j].clone(),
+            .None => std.json.Value.Null,
+        }
+        let localized = vision.pyjson.get(hero, "localized_name")
+        let retry_at = unavailable(old, vision.pyjson.get(hero, "tag"))
+        let kept: Vec<std.json.Value> = []
+        for variant in variants_of(sources, hero, old) {
+            let name = vision.pyjson.get(variant, "variant").as_str() ?? ""
+            let path = vision.pyjson.get(variant, "image_path").as_str() ?? ""
+            let url = vision.pyjson.get(variant, "image_url").as_str() ?? ""
+            if !((try std.sys.Fs.exists(path)).ok() ?? false) {
+                if listed(retry_at, name) { continue }
+                let failed: Option<NotFetched> = match try download(url) {
+                    .Ok(bytes) => if (try std.sys.Fs.write(path, bytes)) is .Ok(_) {
+                        .None
+                    } else {
+                        .Some(NotFetched { status: 0, message: "could not write $path" })
+                    },
+                    .Err(failed) => .Some(failed),
+                }
+                if failed is .Some(problem) {
+                    // Spectral lists some variants before the files exist.
+                    if name != "base" && problem.status == 404 {
+                        retry_at.push((name.clone(), seconds() + RETRY_SECONDS))
+                        continue
+                    }
+                    vision.log.error("dota_heroes", "Error downloading a hero portrait", "${localized.as_str() ?? ""} $name: ${problem.message}")
+                    if name == "base" { break }
+                    continue
+                }
+            }
+            retry_at.retain { entry => entry.0 != name }
+            kept.push(variant.clone())
+        }
+        if kept.len() == 0 { continue }
+        images += kept.len()
+
+        let retries = std.json.object()
+        for entry in retry_at { retries.push(entry.0, std.json.Value.from_f64(entry.1)) }
+        let probed = vision.pyjson.truthy(vision.pyjson.get(hero, "spectral_probed"))
+            || vision.pyjson.truthy(vision.pyjson.get(old, "spectral_probed"))
+        records.push(common.json.object([
+            ("id", vision.pyjson.get(hero, "id")),
+            ("name", vision.pyjson.get(hero, "name")),
+            ("tag", vision.pyjson.get(hero, "tag")),
+            ("localized_name", localized),
+            ("aliases", value_or(old, "aliases", vision.pyjson.get(hero, "aliases"))),
+            ("alt_name", value_or(old, "alt_name", vision.pyjson.get(hero, "alt_name"))),
+            ("spectral_probed", common.json.boolean(probed)),
+            ("alternate_retry_at", retries.finish()),
+            ("variants", common.json.list(kept)),
+        ]))
+    }
+    vision.log.info("dota_heroes", "Successfully downloaded $images hero images for ${records.len()} heroes")
+
+    let path = "${sources.folder}/hero_data.json"
+    let text = common.json.list(records.clone()).encode()
+    if (try std.sys.Fs.write(path, std.bytes.of_str(text))) is .Ok(_) {
+        vision.log.info("dota_heroes", "Hero data saved to $path")
+    } else {
+        vision.log.error("dota_heroes", "Could not save the hero data", path)
+    }
+    records
+}
+
+/// What frames are compared with, from the files of `hero_data.json`. `None` if there are no
+/// heroes to recognize.
+pub fn templates(sources: Sources, settings: vision.recognition.Settings) -> Option<vision.recognition.Templates>
+    needs { http.Client, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+{
+    let path = "${sources.folder}/hero_data.json"
+    if !((try std.sys.Fs.exists(path)).ok() ?? false) {
+        vision.log.error("dota_hero_detection", "Heroes data file not found", path)
+        if refresh(sources).len() == 0 { return .None }
+    }
+    let heroes = load_cache(sources)
+    if heroes.len() == 0 { return .None }
+
+    let files: Vec<str> = []
+    for entry in (try std.sys.Fs.list(sources.folder)).ok() ?? [] {
+        if entry.name.ends_with(".png") { files.push(entry.name.clone()) }
+    }
+    files.sort()
+
+    let templates = vision.recognition.Templates.new(settings)
+    for hero in heroes {
+        let id = vision.pyjson.get(hero, "id").as_u64() ?? 0
+        templates.add_hero(
+            id,
+            vision.pyjson.get(hero, "name").as_str() ?? "",
+            vision.pyjson.get(hero, "localized_name").as_str() ?? "",
+        )
+        for variant in common.json.items(vision.pyjson.get(hero, "variants")) {
+            let file = vision.pyjson.get(variant, "image_path").as_str() ?? ""
+            if vision.media.read_image(file) is .Some(portrait) {
+                templates.add_variant(vision.pyjson.get(variant, "variant").as_str() ?? "", portrait)
+            }
+        }
+        // The in-game bar is compared with every portrait file of the hero.
+        let prefix = "${id}_"
+        for file in files {
+            if !file.starts_with(prefix) { continue }
+            if vision.media.read_image("${sources.folder}/$file") is .Some(portrait) {
+                templates.add_portrait(portrait)
+            }
+        }
+    }
+    vision.log.info("dota_hero_detection", "Loaded templates for ${heroes.len()} heroes")
+    .Some(move templates)
+}

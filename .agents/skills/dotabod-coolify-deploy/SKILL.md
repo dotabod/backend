@@ -174,6 +174,62 @@ automatically roll back. Matrix jobs are serialized; inspect which services
 finished before retrying a partial release. If a trigger response is lost, inspect
 Coolify before triggering another deployment; the helper never retries that POST.
 
+## Rust versions and their guard
+
+`scripts/deploy/runtimes.json` sets each image service to `node` or `rust`. Both versions use
+the same app, image repository and tags, so the release works the same. Changing a value
+releases that service, in both directions. A change to a `packages/*-rs` folder releases
+nothing while its service is set to `node`. Vision is not covered: it is still Python only.
+
+`scripts/deploy/guard.py` runs on the production host as `dotabod-guard.service`. It checks the
+four services every five seconds. When a Rust version misbehaves it starts the last Node
+version that worked, sets that image in Coolify and writes to the Discord webhook. It never
+replaces a Node version. The limits are at the top of the file, and `test_guard.py` plays each case.
+
+| It puts Node back when | After about |
+| --- | --- |
+| The service does not answer, or its container is missing | 30 s |
+| It crashed twice in ten minutes | the second crash |
+| twitch-chat and twitch-events are not connected | 90 s |
+| It uses too much memory, or a whole core | 1 min, or 3 min |
+| Game data falls below 30% of usual | 1 to 2 min |
+| It logs 10 errors in 5 min, or Twitch refuses 40 messages | at once |
+| The health check fails | 5 min after a release, later 15 min |
+| Uptime Kuma calls one of its monitors down | 4 min |
+| Matches, predictions or results are missing | 10 min to some hours |
+
+If several Rust services could be the cause, the one released last goes back. For causes that can
+lie outside, it first checks the database and the public address, and only writes if one fails.
+It cannot see wrong content, such as a wrong chat reply or a wrong rank on the overlay. It writes
+once for each new kind of error, so read those messages.
+
+Install or update it, with the user's authorization, from a checkout of master:
+
+```sh
+sudo install -D -m 755 scripts/deploy/guard.py /usr/local/lib/dotabod-guard/guard.py
+sudo install -m 644 scripts/deploy/dotabod-guard.service /etc/systemd/system/
+sudo -n docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' i8gccg8 |
+  grep '^DISCORD_SERVER_WEBHOOK=' | sudo sh -c 'umask 077; cat > /etc/dotabod-guard.env'
+sudo systemctl daemon-reload && sudo systemctl enable dotabod-guard && sudo systemctl restart dotabod-guard
+sudo python3 -I /usr/local/lib/dotabod-guard/guard.py status
+```
+
+Before the first Rust release of a service, `status` must show a Node version to go back to. The
+guard learns it after Node has run for ten minutes. A stopped container `dotabod-guard-<service>`
+keeps that image from Coolify's cleanup, so do not remove it.
+
+Put Node back by hand:
+
+```sh
+sudo python3 -I /usr/local/lib/dotabod-guard/guard.py rollback dota
+```
+
+After any return to Node, also set the service to `node` in `runtimes.json`. Otherwise its next
+release brings Rust back. Logs from before the change are in `/var/lib/dotabod-guard/logs`. They
+can hold user tokens, so do not copy them off the host.
+
+Release one service at a time, and wait a day before the next.
+
 ## API and credentials
 
 The `prod` GitHub environment supplies `COOLIFY_HOST` and `COOLIFY_API_KEY`.

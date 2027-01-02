@@ -1,0 +1,247 @@
+/// Handles what Twitch sends. Port of `event-handlers`, `conduit-setup.ts` and `handle-chat.ts`.
+namespace twitch_chat
+
+/// Twitch can revoke thousands of subscriptions at once. The first event for a user counts, and the
+/// others must not extend the window.
+pub const REVOCATION_MS: i64 = 3_000
+priv const ONLINE_MS: i64 = 10_000
+priv const REBOOTING: str = "Servers are rebooting...Try again soon PauseChamp"
+
+/// dota knows some events by the name of the function that once subscribed to them.
+priv fn legacy_name(kind: str) -> str {
+    match kind {
+        "channel.poll.begin" => "subscribeToChannelPollBeginEvents",
+        "channel.poll.end" => "subscribeToChannelPollEndEvents",
+        "channel.poll.progress" => "subscribeToChannelPollProgressEvents",
+        "channel.prediction.begin" => "subscribeToChannelPredictionBeginEvents",
+        "channel.prediction.end" => "subscribeToChannelPredictionEndEvents",
+        "channel.prediction.lock" => "subscribeToChannelPredictionLockEvents",
+        "channel.prediction.progress" => "subscribeToChannelPredictionProgressEvents",
+        _ => kind.clone(),
+    }
+}
+
+pub fn on_notification(app: App, payload: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+    let kind = common.json.at(payload, ["subscription", "type"]).as_str() ?? ""
+    let event = payload.get("event") ?? .Null
+    match kind {
+        "channel.chat.message" => on_message(app, event),
+        "stream.online" => {
+            let id = common.json.text(event, "broadcaster_user_id")
+            common.log.info("$id just went online", .Null)
+            let now = common.time.now_ms()
+            app.state.with { mut state => state.online.insert(id.clone(), now) }
+            app.pool.start(.Online { event })
+        },
+        "stream.offline" => {
+            let id = common.json.text(event, "broadcaster_user_id")
+            common.log.info("received offline event", common.json.object([("twitchId", id.json())]))
+            // Twitch sometimes says offline right after online, so wait and see.
+            let _ = app.pool.after(ONLINE_MS.to_u64(), .Offline { id })
+        },
+        "user.update" => {
+            common.log.info("${common.json.text(event, "user_id")} updateUserEvent", .Null)
+            app.pool.start(.UpdateUser { event })
+        },
+        "user.authorization.grant" => {
+            let id = common.json.text(event, "user_id")
+            if id.len() == 0 { return }
+            if id == app.twitch.bot_id() {
+                common.log.info("Bot was granted!", .Null)
+                app.twitch.set_bot_banned(false)
+            }
+            common.log.info("Authorization granted for user", common.json.object([("payload", payload.clone()), ("twitchId", id.json()), ("userId", id.json()), ("username", event.get("user_login") ?? .Null)]))
+            app.events.emit("grant", [id.json()])
+        },
+        "user.authorization.revoke" => {
+            let id = common.json.text(event, "user_id")
+            if id.len() == 0 { return }
+            common.log.info("Revocation for user.authorization.revoke", common.json.object([("payload", payload.clone()), ("userId", id.json())]))
+            if id == app.twitch.bot_id() {
+                common.log.info("Bot was revoked in user.authorization.revoke!", .Null)
+                app.twitch.set_bot_banned(true)
+            }
+            app.events.emit("revoke", [id.json()])
+        },
+        _ => {
+            let known = kind.starts_with("channel.poll.") || kind.starts_with("channel.prediction.")
+            if !known || !app.has_clients() { return }
+            let data = if kind.starts_with("channel.poll.") { poll_data(event) } else { bet_data(event) }
+            app.emit("event", [legacy_name(kind).json(), common.json.at(payload, ["subscription", "condition", "broadcaster_user_id"]), data])
+        },
+    }
+}
+
+/// The first time that is set, as JavaScript writes a `Date`, or an empty text.
+priv fn end_date(event: std.json.Value, keys: [str]) -> std.json.Value {
+    for at in 0..keys.len() {
+        if event.get_view(keys[at]) is .Some(value) {
+            let text = value.as_str() ?? ""
+            if text.len() == 0 { return "".json() }
+            return if common.time.parse(text) is .Some(time) { common.time.iso(time).json() } else { .Null }
+        }
+    }
+    "".json()
+}
+
+priv fn copy_field(mut out: Vec<(str, std.json.Value)>, name: str, from: std.json.Value, key: str) {
+    if from.get_view(key) is .Some(value) { out.push((name.clone(), value.to_owned())) }
+}
+
+pub fn bet_data(event: std.json.Value) -> std.json.Value {
+    let fields: Vec<(str, std.json.Value)> = [("endDate", end_date(event, ["locks_at", "locked_at", "ended_at"]))]
+    if event.get_view("outcomes") is .Some(outcomes) {
+        let list: Vec<std.json.Value> = []
+        for outcome in common.json.items(outcomes.to_owned()) {
+            let one: Vec<(str, std.json.Value)> = []
+            copy_field(mut one, "title", outcome, "title")
+            if outcome.get_view("top_predictors") is .Some(top) {
+                let users: Vec<std.json.Value> = []
+                for user in common.json.items(top.to_owned()) {
+                    let entry: Vec<(str, std.json.Value)> = []
+                    copy_field(mut entry, "channelPointsUsed", user, "channel_points_used")
+                    copy_field(mut entry, "channelPointsWon", user, "channel_points_won")
+                    copy_field(mut entry, "userDisplayName", user, "user_name")
+                    users.push(common.json.object(entry))
+                }
+                if top.is_array() { one.push(("topUsers", common.json.list(users))) }
+                copy_field(mut one, "totalUsers", outcome, "users")
+                copy_field(mut one, "totalVotes", outcome, "channel_points")
+            }
+            list.push(common.json.object(one))
+        }
+        fields.push(("outcomes", common.json.list(list)))
+    }
+    copy_field(mut fields, "title", event, "title")
+    common.json.object(fields)
+}
+
+pub fn poll_data(event: std.json.Value) -> std.json.Value {
+    let choices: Vec<std.json.Value> = []
+    for choice in common.json.items(event.get("choices") ?? .Null) {
+        let votes = choice.get("votes") ?? .Null
+        choices.push(common.json.object([("title", choice.get("title") ?? .Null), ("totalVotes", if votes.is_null() { 0u64.json() } else { votes })]))
+    }
+    common.json.object([("choices", common.json.list(choices)), ("endDate", end_date(event, ["ends_at", "ended_at"])), ("title", event.get("title") ?? .Null)])
+}
+
+priv fn on_message(app: App, event: std.json.Value) {
+    // A message from a shared chat belongs to another channel.
+    let .Some(source) = event.get_view("source_message_id") else { return }
+    if !source.is_null() { return }
+    let text = common.json.at(event, ["message", "text"]).as_str() ?? ""
+    // In a reply, the command follows the name of the other viewer.
+    if text.starts_with("@") && text.contains("!") { text = common.text.trim(text[text.find(" ") ?? text.len()..]) }
+    let channel = common.json.text(event, "broadcaster_user_id")
+    let command = common.json.text(event, "message_id")
+    let parent = common.json.at(event, ["reply", "parent_message_id"]).as_str() ?? ""
+    let reply_to = if parent.len() > 0 { parent } else { command.clone() }
+    if !app.has_clients() {
+        if text == "!ping" { app.pool.start(.AnswerPing { say: Say { broadcaster: channel, text: REBOOTING.clone(), reply_to, command } }) }
+        return
+    }
+    let chatter = common.json.text(event, "chatter_user_id")
+    let is_mod = false
+    let is_subscriber = false
+    for badge in common.json.items(event.get("badges") ?? .Null) {
+        match common.json.text(badge, "set_id") {
+            "moderator" | "lead_moderator" => { is_mod = true },
+            "subscriber" => { is_subscriber = true },
+            _ => (),
+        }
+    }
+    let user = common.json.object([("isBroadcaster", (channel == chatter).json()), ("isMod", is_mod.json()), ("isSubscriber", is_subscriber.json()), ("userId", chatter.json())])
+    let metadata = common.json.object([("channelId", channel.json()), ("commandMessageId", command.json()), ("messageId", reply_to.json()), ("userInfo", user)])
+    app.emit("msg", [event.get("broadcaster_user_login") ?? .Null, event.get("chatter_user_login") ?? .Null, text.json(), metadata])
+}
+
+pub fn on_revocation(app: App, payload: std.json.Value) needs { std.sys.Clock, std.sys.Stdio } {
+    let kind = common.json.at(payload, ["subscription", "type"]).as_str() ?? ""
+    let broadcaster = common.json.at(payload, ["subscription", "condition", "broadcaster_user_id"]).as_str() ?? ""
+    let subscriber = common.json.at(payload, ["subscription", "condition", "user_id"]).as_str() ?? ""
+    let of_event = common.json.at(payload, ["event", "user_id"]).as_str() ?? ""
+    let user = if broadcaster.len() > 0 { broadcaster.clone() } else if of_event.len() > 0 { of_event } else { subscriber.clone() }
+    if user.len() == 0 {
+        common.log.info("No user_id or broadcaster_user_id found in revocation event", common.json.object([("payload", payload.clone())]))
+        return
+    }
+    let bot = app.twitch.bot_id()
+    let is_chat = kind == "channel.chat.message"
+    if is_chat && subscriber == bot && broadcaster == bot {
+        common.log.info("Bot was banned by Twitch! Checked the in-memory bot status", .Null)
+        app.twitch.set_bot_banned(true)
+        app.events.emit("revoke", [bot.json()])
+        return
+    }
+    let now = common.time.now_ms()
+    let is_first = app.state.with { mut state =>
+        if state.revocations.lookup(user) is .Some(start) { if now - start <= REVOCATION_MS { return false } }
+        state.revocations.insert(user.clone(), now)
+        true
+    }
+    if !is_first { return }
+    if is_chat {
+        app.twitch.set_bot_banned(true)
+        common.log.info("Bot was banned by Twitch! isOnlyChatMessage", .Null)
+    } else {
+        common.log.info("Revocation with multiple types or non-chat type", common.json.object([("payload", payload.clone()), ("types", common.json.list([kind.json()])), ("userId", user.json())]))
+        app.events.emit("revoke", [user.json()])
+    }
+}
+
+/// The user of a Twitch account, or an empty text if there is none.
+priv fn user_of(app: App, id: str) -> str needs { common.Work } fails { common.database.Error } {
+    if app.db.first("accounts", account_query(id))? is .Some(account) { common.json.text(account, "userId") } else { "" }
+}
+
+pub fn set_online(app: App, event: std.json.Value) needs { common.Work } {
+    let id = common.json.text(event, "broadcaster_user_id")
+    let about = ("twitchId", id.json())
+    let user_id = user_of(app, id) catch {
+        error => {
+            common.log.error("Failed to fetch user account", common.json.object([("error", error.message.json()), about.clone()]))
+            return
+        },
+    }
+    if user_id.len() == 0 {
+        common.log.warn("No user found for Twitch account", common.json.object([about]))
+        return
+    }
+    let changes = common.json.object([("stream_online", true.json()), ("stream_start_date", event.get("started_at") ?? .Null), ("updated_at", common.time.now_iso().json())])
+    if (try app.db.update("users", [("id", "eq.$user_id")], changes)) is .Err(error) {
+        common.log.error("Failed to update user online status", common.json.object([("error", error.message.json()), about, ("userId", user_id.json())]))
+        return
+    }
+    common.log.info("updated online event", common.json.object([about]))
+}
+
+/// Runs ten seconds after the offline event.
+pub fn set_offline(app: App, id: str) needs { common.Work } {
+    let about = common.json.object([("twitchId", id.json())])
+    let now = common.time.now_ms()
+    let is_back = app.state.with { mut state =>
+        let .Some(at) = state.online.lookup(id) else { return false }
+        if now - at < ONLINE_MS { return true }
+        let _ = state.online.remove(id)
+        false
+    }
+    if is_back { return common.log.info("ignoring offline event for", about) }
+    // A failed lookup counts as no user, as in Node.
+    let user_id = user_of(app, id) ?? ""
+    if user_id.len() == 0 { return common.log.info("[TWITCHEVENTS] user not found", about) }
+    let changes = common.json.object([("stream_online", false.json()), ("updated_at", common.time.now_iso().json())])
+    let _ = app.db.update("users", [("id", "eq.$user_id")], changes) ?? []
+    common.log.info("updated offline event", about)
+}
+
+pub fn update_user(app: App, event: std.json.Value) needs { common.Work } {
+    let id = common.json.text(event, "user_id")
+    let changes: Vec<(str, std.json.Value)> = []
+    for (column, key) in [("name", "user_login"), ("displayName", "user_name"), ("email", "email")] {
+        let value = common.json.text(event, key)
+        if value.len() > 0 { changes.push((column.clone(), value.json())) }
+    }
+    let user_id = user_of(app, id) ?? ""
+    if user_id.len() == 0 { return common.log.info("[TWITCHEVENTS] user not found", common.json.object([("twitchId", id.json())])) }
+    if changes.len() > 0 { let _ = app.db.update("users", [("id", "eq.$user_id")], common.json.object(changes)) ?? [] }
+}

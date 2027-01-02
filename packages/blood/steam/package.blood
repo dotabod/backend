@@ -1,0 +1,12 @@
+/// Keeps one login to Steam and asks the Dota 2 Game Coordinator what dota wants to know.
+Package {
+    name: "steam"
+    entry: "steam.main"
+    deps: [
+        Dep { name: "common", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "tls.io", source: .Blood, caps: [.Fs, .Net] }
+        Dep { name: "proto", source: .Blood }
+    ]
+}

@@ -1,0 +1,130 @@
+/// Starts the service, like gunicorn starts `src.api_server:app`.
+namespace vision
+
+const HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 32 }
+/// What gunicorn gives running requests after SIGTERM.
+const GRACE_MS: u64 = 30_000
+
+pub fn main() {
+    provide {
+        std.sys.Host, std.tasks.PoolTasks, tls.Unaudited, crypto.Unaudited, http.DnsLookup, http.Client.Reactor(HTTP),
+        http.Client.Redirects(http.RedirectConfig {}), vision.media.Media, vision.recognition.Native,
+    } {
+        // The environment belongs to the first thread, so everything is read here.
+        if std.sys.Env.arg(0) is .Some(command) && command == "health" { check_health() }
+        let release = common.report.env("COMMIT_HASH")
+        if release.len() == 0 { release = common.report.env("SOURCE_COMMIT") }
+        let report = common.report.Source {
+            dsn: common.report.env("SENTRY_DSN"),
+            environment: setting("DOTABOD_ENV", "production"),
+            release,
+            service: "clip-processor",
+        }
+        let config = read_config()
+        provide { common.report.Reporter.Sentry(move report) } {
+            match move config {
+                .Ok(config) => start(move config),
+                .Err(problem) => {
+                    vision.log.error("src.api_server", problem, "")
+                    common.service.exit_after_reporting(1)
+                },
+            }
+        }
+    }
+}
+
+/// The health check of the image, which has no shell or curl.
+fn check_health() needs { http.Client, std.sys.Env, std.sys.Process } {
+    let url = "http://127.0.0.1:${setting("PORT", "5000")}/health"
+    let timeout = http.ClientTimeout { connect_ms: 5_000, headers_ms: 5_000, total_ms: 8_000, idle_ms: 5_000 }
+    let answered = match try http.Client.execute(http.ClientRequest.get(url).with_timeout(timeout)) {
+        .Ok(response) => response.status == 200,
+        .Err(_) => false,
+    }
+    std.sys.Process.exit(if answered { 0 } else { 1 })
+}
+
+fn setting(name: str, fallback: str) -> str needs { std.sys.Env } {
+    std.sys.Env.var(name) ?? fallback.clone()
+}
+
+fn count(name: str, fallback: u64) -> Result<u64, str> needs { std.sys.Env } {
+    let .Some(text) = std.sys.Env.var(name) else { return .Ok(fallback) }
+    let value: Option<u64> = try std.num.parse_u64(text.trim())
+    if value is .Some(number) { .Ok(number) } else { .Err("$name must be a whole number") }
+}
+
+fn read_config() -> Result<vision.app.Config, str> needs { std.sys.Env } {
+    let api_key = common.report.env("VISION_API_KEY")
+    let run_locally = common.report.env("RUN_LOCALLY") == "true"
+    if api_key.len() == 0 && !run_locally { return .Err("No API key found. Set VISION_API_KEY environment variable.") }
+    let port = count("PORT", 5000)?
+    if port > 65535 { return .Err("PORT must be a port number") }
+    let settings = match move (try vision.recognition.Settings.from_env()) {
+        .Ok(settings) => move settings,
+        .Err(bad) => return .Err("${bad.name} must be a number"),
+    }
+    let temp = "temp"
+    let gql_url = setting("TWITCH_GQL_URL", "https://gql.twitch.tv/gql")
+    .Ok(vision.app.Config {
+        api_key,
+        run_locally,
+        workers: count("NUM_WORKER_THREADS", 5)?,
+        sweep_ms: count("VISION_REPLAY_SWEEP_INTERVAL_S", 300)? * 1000,
+        temp_ttl_s: count("VISION_TEMP_FILE_TTL_S", 7_200)?,
+        cleanup_ms: count("VISION_TEMP_CLEANUP_INTERVAL_S", 300)? * 1000,
+        canary: common.report.env("VISION_CANARY_CLIP_SLUG"),
+        port: port.to_u16(),
+        database_url: database_url(),
+        clips: vision.clips.Source { gql_url: gql_url.clone(), temp: temp.clone(), scratch: setting("TMPDIR", "/tmp") },
+        live: vision.live.Source { gql_url, usher_url: setting("TWITCH_USHER_URL", "https://usher.ttvnw.net"), temp },
+        heroes: vision.heroes.Sources {
+            valve: setting("HERO_LIST_URL", "https://www.dota2.com/datafeed/herolist?language=english"),
+            opendota: setting("HERO_LIST_FALLBACK_URL", "https://raw.githubusercontent.com/odota/dotaconstants/master/build/heroes.json"),
+            spectral: setting("HERO_LIST_LEGACY_URL", "https://stats.spectral.gg/lrg2/api/?mod=metadata&gets=heroes&legacyh"),
+            abilities: setting("HERO_ABILITIES_URL", "https://raw.githubusercontent.com/odota/dotaconstants/refs/heads/master/build/hero_abilities.json"),
+            images: setting("HERO_IMAGE_URL", "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/"),
+            portraits: setting("HERO_PORTRAIT_URL", "https://courier.spectral.gg/images/dota/portraits_lg/"),
+            folder: "assets/dota_heroes",
+        },
+        settings,
+    })
+}
+
+fn database_url() -> str needs { std.sys.Env } {
+    let url = common.report.env("DATABASE_URL")
+    if url.len() == 0 { "postgresql://postgres:postgres@localhost:5439/clip_processor" } else { url }
+}
+
+fn start(move config: vision.app.Config)
+    needs { vision.app.Io, std.sys.Signals, std.sys.Process }
+{
+    let app = vision.app.App.new(move config)
+    defer app.release()
+    common.service.run_with_farewell("vision", { => serve(app) }, { => finish_requests(app) })
+}
+
+fn serve(app: vision.app.App) needs { vision.app.Io, std.sys.Process } {
+    if (try std.sys.Fs.make_dir_all("${app.config.clips.temp}/frames")) is .Err(error) {
+        return common.service.crash("$error")
+    }
+    let _ = all {
+        app.requests.run { move job => app.run_job(move job) },
+        app.background.run { move job => app.run_job(move job) },
+        listen(app),
+    }
+}
+
+fn listen(app: vision.app.App) needs { vision.app.Io, std.sys.Process } {
+    let listener = common.web.listen(app.config.port) catch { error => return common.service.crash("$error") }
+    vision.log.info("src.api_server", "Listening on port ${app.config.port}")
+    let ended = try vision.app.serve(app, move listener)
+    if ended is .Err(error) { common.service.crash("$error") }
+}
+
+fn finish_requests(app: vision.app.App) needs { std.sys.Clock, std.tasks.Tasks } {
+    let deadline = std.sys.Clock.now() + GRACE_MS * 1_000_000
+    while app.busy.load(.Acquire) > 0 && std.sys.Clock.now() < deadline {
+        std.tasks.sleep(std.time.millis(50)) ?? return
+    }
+}

@@ -1,0 +1,52 @@
+/// Times as psycopg2 and Flask write them. The columns have no time zone and hold UTC.
+namespace vision.times
+
+/// `datetime.now()` as a query parameter.
+pub fn sql(at: std.time.Timestamp) -> str {
+    let micros = (at.ns % 1_000_000_000 + 1_000_000_000) % 1_000_000_000 / 1000
+    let iso = common.time.iso(at)
+    let digits = "${micros + 1_000_000}"
+    "${iso[0..10]} ${iso[11..19]}.${digits[1..7]}"
+}
+
+/// `isoformat()` of a column value such as `2026-01-02 03:04:05.5`.
+pub fn iso(column: str) -> str {
+    if column.len() < 19 { return column.clone() }
+    let out = "${column[0..10]}T${column[11..19]}"
+    if column.len() > 20 && column.byte(19) == '.' {
+        let fraction = column[20..].clone()
+        while fraction.len() < 6 { fraction.push("0") }
+        out.push(".")
+        out.push(fraction)
+    }
+    out
+}
+
+/// The date of an HTTP header, such as `Fri, 02 Jan 2026 03:04:05 GMT`, which is also how Flask
+/// writes a `datetime` in JSON.
+pub fn http(at: std.time.Timestamp) -> str {
+    let iso = common.time.iso(at)
+    let days = std.i64.div_floor(at.ns, 86_400_000_000_000)
+    // 1 January 1970 was a Thursday.
+    let weekday = std.i64.rem_floor(days + 4, 7).to_u64()
+    let names = "SunMonTueWedThuFriSat"
+    let months = "JanFebMarAprMayJunJulAugSepOctNovDec"
+    let month = ((try std.num.parse_u64(iso[5..7])).ok() ?? 1) - 1
+    "${names[weekday * 3..weekday * 3 + 3]}, ${iso[8..10]} ${months[month * 3..month * 3 + 3]} ${iso[0..4]} ${iso[11..19]} GMT"
+}
+
+/// Whole seconds since 1970 of an HTTP date as `http` writes it, which is what clients send back.
+pub fn parse_http(text: str) -> Option<i64> {
+    let parts = text.split(" ")
+    if parts.len() != 6 || parts[5] != "GMT" || parts[2].len() != 3 { return .None }
+    let month = (try "JanFebMarAprMayJunJulAugSepOctNovDec".find(parts[2])).ok()? / 3 + 1
+    let zero = if month < 10 { "0" } else { "" }
+    let at = common.time.parse("${parts[3]}-$zero$month-${parts[1]}T${parts[4]}Z")?
+    .Some(std.i64.div_floor(at.ns, 1_000_000_000))
+}
+
+/// `http` of a column value.
+pub fn http_of_column(column: str) -> str {
+    let at = common.time.parse(iso(column)) ?? return column.clone()
+    http(at)
+}

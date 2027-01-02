@@ -1,0 +1,52 @@
+namespace twitch_events
+
+/// Many requests wait for the same host at once.
+priv const HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_idle_per_host: 32 }
+
+pub fn main() {
+    provide { std.sys.Host, std.tasks.PoolTasks, tls.Unaudited, http.DnsLookup, http.Client.Reactor(HTTP) } {
+        // The environment belongs to the first thread, so everything is read here.
+        let settings = Settings {
+            twitch: common.twitch.Config.from_env(),
+            database_url: common.report.env("DB_URL"),
+            database_secret: common.report.env("DB_SECRET"),
+            heartbeat_url: common.report.env("KUMA_PUSH_URL_SUPABASE"),
+            commit: common.report.env("COMMIT_HASH"),
+            production: common.report.env("DOTABOD_ENV") == "production",
+        }
+        provide { common.report.Reporter.Sentry(common.report.Source.from_env()) } {
+            common.service.run("twitch-events") { => start(settings) }
+        }
+    }
+}
+
+priv struct Settings {
+    twitch: common.twitch.Config,
+    database_url: str,
+    database_secret: str,
+    heartbeat_url: str,
+    commit: str,
+    production: bool,
+}
+
+priv fn start(settings: Settings)
+    needs { common.Work, std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls }
+{
+    if settings.twitch.bot_id.len() == 0 { return common.service.crash("Bot user id not found") }
+    if settings.twitch.client_id.len() == 0 { return common.service.crash("TWITCH_CLIENT_ID is not defined") }
+    let db = common.database.Database.new(settings.database_url, settings.database_secret)
+    let twitch = common.twitch.Twitch.new(settings.twitch.clone(), db.clone())
+    let conduit = twitch.conduit_id(false) ?? ""
+    common.log.info("Conduit ID", common.json.object([("conduitId", (if conduit.len() > 0 { common.twitch.shorten(conduit) } else { "null" }).json())]))
+    if twitch.bot_is_banned() { common.log.error("Bot is banned!", .Null) }
+    let app = App.new(db, move twitch, conduit)
+    defer app.release()
+    let _ = all {
+        app.pool.run { move job => run_job(app, move job) },
+        serve_sockets(app, settings.commit) catch { error => common.service.crash("$error") },
+        serve_health(app) catch { error => common.service.crash("$error") },
+        common.heartbeat.run("twitch-events supabase heartbeat", settings.heartbeat_url, 90_000, { => common.heartbeat.database_status(app.db) }),
+        watch(app, settings.database_url, settings.database_secret, settings.production),
+        keep_reconciled(app),
+    }
+}

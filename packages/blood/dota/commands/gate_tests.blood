@@ -1,0 +1,103 @@
+namespace dota.commands
+
+/// Vitest checks the same files against Node.
+fn shared(name: str) -> std.json.Value needs { std.sys.Fs } {
+    std.json.Value.parse(std.sys.Fs.read_text("../dota-rs/data/$name.json") ?? "") ?? .Null
+}
+
+fn known(name: str) -> Command fails { std.NotFound } { find(name) ?? fail std.NotFound {} }
+
+test "parses messages like Node" {
+    let cases = common.json.items(provide { std.sys.Host } { shared("command_parsing") })
+    assert cases.len() > 10
+    for one in cases {
+        let text = common.json.text(one, "text")
+        let words: Vec<std.json.Value> = []
+        if parse(text) is .Some(parsed) {
+            words.push(common.json.string(parsed.command))
+            for arg in parsed.args { words.push(common.json.string(arg)) }
+        }
+        std.test.assert_eq(text, common.json.list(words).encode(), (one.get("words")?).encode())
+    }
+}
+
+test "reads and prints numbers like JavaScript" {
+    let cases = provide { std.sys.Host } { shared("numbers") }
+    let parsed = common.json.items(cases.get("parsed")?)
+    assert parsed.len() > 10
+    for one in parsed {
+        let text = common.json.text(one, "text")
+        assert parse_number(text) == one.get("number")?.as_f64()
+    }
+    for one in common.json.items(cases.get("thousands")?) {
+        assert thousands(one.get("number")?.as_u64() ?? 0) == common.json.text(one, "text")
+    }
+}
+
+test "has the commands of Node" {
+    let data = provide { std.sys.Host } { shared("commands") }
+    let commands = common.json.items(data.get("commands")?)
+    assert commands.len() == 58
+    for one in commands {
+        let names: Vec<std.json.Value> = [one.get("name")?]
+        names.append_move(common.json.items(one.get("aliases")?))
+        for typed in names {
+            let command = known(typed.as_str() ?? "")?
+            assert command.name == common.json.text(one, "name")
+            assert command.setting == common.json.text(one, "setting")
+            assert command.only_live == common.json.is_true(one, "onlyOnline")
+            assert Option.Some(command.cooldown_ms) == one.get("cooldown")?.as_u64()
+            let role: u64 = match command.role { .Viewer => 0, .Subscriber => 1, .Moderator => 2, .Broadcaster => 3, .Admin => 4 }
+            assert Option.Some(role) == one.get("permission")?.as_u64()
+        }
+    }
+    assert find("clearsharing").is_none() && find("").is_none()
+    let wanted = common.json.items(data.get("matchCommands")?)
+    assert wanted.len() == MATCH_COMMANDS.len()
+    for at in 0..wanted.len() {
+        assert wanted[at].at(0)?.as_str() == .Some(MATCH_COMMANDS[at].0.clone())
+        assert wanted[at].at(1)?.as_str() == .Some(MATCH_COMMANDS[at].1.clone())
+    }
+    let clusters = common.json.items(data.get("clusters")?)
+    assert clusters.len() == CLUSTERS.len()
+    for at in 0..clusters.len() {
+        let names = [name.as_str() ?? "" for name in common.json.items(clusters[at])]
+        assert std.text.join(names, " ") == CLUSTERS[at]
+        // Suggest only what every viewer may use.
+        for name in names { assert known(name)?.role is .Viewer }
+    }
+}
+
+test "cooldowns run per channel and command" {
+    let cooldowns = Cooldowns {}
+    let np = known("np")?
+    let after: u64 = 15_000_000_000
+    assert !cooldowns.must_wait("1", np, 0) && cooldowns.must_wait("1", np, after - 1)
+    assert !cooldowns.must_wait("1", known("gm")?, 0) && !cooldowns.must_wait("2", np, 0)
+    assert !cooldowns.must_wait("1", np, after)
+    assert !cooldowns.must_wait("1", known("won")?, 0) && !cooldowns.must_wait("1", known("won")?, 0)
+    cooldowns.clean(after)
+    assert cooldowns.ends.len() == 1 && cooldowns.must_wait("1", np, after)
+}
+
+fn suggested(mut suggestions: Suggestions, command: str, uses: u64, now: u64, off: str) -> str {
+    let last = ""
+    for _ in 0..uses { last = suggestions.next("1", command, now) { setting => setting != off } ?? "" }
+    last
+}
+
+test "suggests a related command every fourth time" {
+    let suggestions = Suggestions {}
+    assert suggested(mut suggestions, "today", 3, 0, "") == ""
+    assert suggested(mut suggestions, "today", 1, 0, "") == "lgs"
+    assert suggested(mut suggestions, "ping", 12, 0, "") == ""
+    assert suggested(mut Suggestions {}, "today", 12, 0, "commandSuggestions") == ""
+    assert suggested(mut Suggestions {}, "today", 4, 0, "commandLGS") == "wl"
+}
+
+test "does not repeat a suggestion for half an hour" {
+    let suggestions = Suggestions {}
+    assert suggested(mut suggestions, "today", 4, 0, "commandWL") == "lgs"
+    assert suggested(mut suggestions, "today", 4, 0, "commandWL") == ""
+    assert suggested(mut suggestions, "today", 4, REPEAT_AFTER_NS, "commandWL") == "lgs"
+}

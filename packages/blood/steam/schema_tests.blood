@@ -1,0 +1,24 @@
+/// The bytes and the JSON were recorded from the Node library.
+namespace steam.schema
+
+priv fn shown(shape: Shape, hex: str) -> str {
+    let bytes = std.enc.hex_decode_vec(hex) ?? return "bad test"
+    (decode(shape, bytes) ?? return "refused").encode()
+}
+
+test "an empty card is all null" {
+    assert shown(.Card, "") == r#"{"account_id":null,"slots":[],"badge_points":null,"event_points":null,"event_id":null,"recent_battle_cup_victory":null,"rank_tier":null,"leaderboard_rank":null,"is_plus_subscriber":null,"plus_original_start_date":null,"rank_tier_score":null,"previous_rank_tier":null,"rank_tier_mmr_type":null,"leaderboard_rank_core":null,"rank_tier_peak":null,"title":null,"favorite_team_packed":null,"lifetime_games":null}"#
+}
+
+test "reads every part of a card" {
+    let hex = "08ffffffff0f1a0c0801120808021080808080081a0408021a001a14080322100a0301020310ffffffffffffffffff011a042a0208011a08320208083a02080520093a0808011080bcc1960b4050480c5001c0018180808080808010c80164"
+    assert shown(.Card, hex) == r#"{"account_id":4294967295,"slots":[{"slot_id":1,"trophy":{"trophy_id":2,"trophy_score":2147483648},"stat":null,"item":null,"hero":null,"emoticon":null,"team":null},{"slot_id":2,"trophy":null,"stat":{"stat_id":3,"stat_score":null},"item":null,"hero":null,"emoticon":null,"team":null},{"slot_id":3,"trophy":null,"stat":null,"item":{"serialized_item":{"buffer":{"$binary":"AQID"},"offset":0,"markedOffset":-1,"limit":3,"littleEndian":true,"noAssert":false},"item_id":{"low":-1,"high":-1,"unsigned":true}},"hero":null,"emoticon":null,"team":null},{"slot_id":null,"trophy":null,"stat":null,"item":null,"hero":{"hero_id":1,"hero_wins":null,"hero_losses":null},"emoticon":null,"team":null},{"slot_id":null,"trophy":null,"stat":null,"item":null,"hero":null,"emoticon":{"emoticon_id":8},"team":{"team_id":5}}],"badge_points":9,"event_points":null,"event_id":null,"recent_battle_cup_victory":{"account_id":1,"win_date":3000000000,"valid_until":null,"skill_level":null,"tournament_id":null,"division_id":null,"team_id":null,"streak":null,"trophy_id":null},"rank_tier":80,"leaderboard_rank":12,"is_plus_subscriber":true,"plus_original_start_date":null,"rank_tier_score":null,"previous_rank_tier":null,"rank_tier_mmr_type":null,"leaderboard_rank_core":null,"rank_tier_peak":null,"title":null,"favorite_team_packed":{"low":1,"high":2097152,"unsigned":true},"lifetime_games":100}"#
+}
+
+test "reads the results of matches" {
+    assert shown(.Matches, "") == r#"{"matches":[],"last_match":null}"#
+    let hex = "0a2f0881a0d9e61d1500f1536518880e3200320b08073001300242017850013a0e08041a014121050000000000000040020a001001"
+    assert shown(.Matches, hex) == r#"{"matches":[{"match_id":{"low":-589934591,"high":1,"unsigned":true},"start_time":1700000000,"duration":1800,"game_mode":0,"players":[{"account_id":null,"hero_id":null,"kills":null,"deaths":null,"assists":null,"items":[],"player_slot":null,"pro_name":null,"level":null,"team_number":0},{"account_id":7,"hero_id":null,"kills":null,"deaths":null,"assists":null,"items":[1,2],"player_slot":null,"pro_name":"x","level":null,"team_number":1}],"tourney":{"league_id":4,"series_type":null,"series_game":null,"weekend_tourney_tournament_id":null,"weekend_tourney_season_trophy_id":null,"weekend_tourney_division":null,"weekend_tourney_skill_level":null,"radiant_team_id":null,"radiant_team_name":"A","radiant_team_logo":{"low":5,"high":0,"unsigned":true},"radiant_team_logo_url":null,"dire_team_id":null,"dire_team_name":null,"dire_team_logo":null,"dire_team_logo_url":null},"match_outcome":2,"radiant_score":null,"dire_score":null,"lobby_type":null},{"match_id":null,"start_time":null,"duration":null,"game_mode":0,"players":[],"tourney":null,"match_outcome":0,"radiant_score":null,"dire_score":null,"lobby_type":null}],"last_match":true}"#
+}
+
+test "refuses a card that was cut off" { assert shown(.Card, "1a0422020863") == "refused" }

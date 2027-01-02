@@ -1,0 +1,243 @@
+/// Parameters read as Flask, `int()` and `urllib.parse` read them.
+namespace vision.args
+
+/// The first value of the query parameter `name` (`request.args.get`).
+pub fn query(text: str, name: str) -> Option<str> {
+    for pair in text.split("&") {
+        if pair.len() == 0 { continue }
+        let cut = pair.find("=") ?? pair.len()
+        if unquote(pair[0..cut]) != name { continue }
+        return .Some(if cut < pair.len() { unquote(pair[cut + 1..]) } else { "" })
+    }
+    .None
+}
+
+/// `unquote_plus`, except that bytes that are not UTF-8 stay percent-encoded.
+fn unquote(text: str) -> str {
+    let bytes: Vec<u8> = []
+    let at: u64 = 0
+    while at < text.len() {
+        let byte = text.byte(at)
+        if byte == '%' && at + 2 < text.len() && hex(text.byte(at + 1)) is .Some(high) && hex(text.byte(at + 2)) is .Some(low) {
+            bytes.push(high * 16 + low)
+            at += 3
+        } else {
+            bytes.push(if byte == '+' { ' ' } else { byte })
+            at += 1
+        }
+    }
+    let out = ""
+    let at: u64 = 0
+    while at < bytes.len() {
+        let lead = bytes[at]
+        let size: u64 = if lead < 0x80 { 1 } else if lead < 0xe0 { 2 } else if lead < 0xf0 { 3 } else { 4 }
+        let end = if at + size < bytes.len() { at + size } else { bytes.len() }
+        match try std.text.from_utf8_slice(bytes[at..end]) {
+            .Ok(valid) => {
+                out.push(valid)
+                at = end
+            },
+            .Err(_) => {
+                let digits = "0123456789ABCDEF"
+                out.push("%")
+                out.push_scalar(digits.byte((lead / 16).to_u64()).to_u32())
+                out.push_scalar(digits.byte((lead % 16).to_u64()).to_u32())
+                at += 1
+            },
+        }
+    }
+    out
+}
+
+fn hex(byte: u8) -> Option<u8> {
+    if byte >= '0' && byte <= '9' { .Some(byte - '0') }
+    else if byte >= 'a' && byte <= 'f' { .Some(byte - 'a' + 10) }
+    else if byte >= 'A' && byte <= 'F' { .Some(byte - 'A' + 10) }
+    else { .None }
+}
+
+/// `parse_bool_param`.
+pub fn flag(value: Option<str>, fallback: bool) -> bool {
+    let .Some(text) = value else { return fallback }
+    let word = std.text.ascii_lower_str(strip(text))
+    if word == "1" || word == "true" || word == "yes" || word == "y" || word == "on" { return true }
+    if word == "0" || word == "false" || word == "no" || word == "n" || word == "off" { return false }
+    fallback
+}
+
+/// `str.strip()`.
+fn strip(text: str) -> str {
+    let start: Option<u64> = .None
+    let end: u64 = 0
+    for (at, c) in std.text.char_indices(text) {
+        if vision.pytext.is_space(c) { continue }
+        if start is .None { start = .Some(at) }
+        let code: u32 = c
+        end = at + if code < 0x80 { 1 } else if code < 0x800 { 2 } else if code < 0x10000 { 3 } else { 4 }
+    }
+    let .Some(from) = start else { return "" }
+    text[from..end].clone()
+}
+
+/// `str(int(text))`, or `None` where `int` raises `ValueError`. Numbers can have any size.
+pub fn integer(text: str) -> Option<str> {
+    let body = strip(text)
+    let negative = body.starts_with("-")
+    if negative || body.starts_with("+") { body = body[1..].clone() }
+    let digits = ""
+    let count: u64 = 0
+    // An underscore is only allowed between two digits.
+    let after_digit = false
+    for c in body.chars() {
+        let code: u32 = c
+        if code == 95 {
+            if !after_digit { return .None }
+            after_digit = false
+            continue
+        }
+        let .Some(value) = digit(code) else { return .None }
+        if digits.len() > 0 || value > 0 { digits.push_scalar(48 + value.to_u32()) }
+        count += 1
+        after_digit = true
+    }
+    // Python refuses to convert more digits than this.
+    if !after_digit || count > 4300 { return .None }
+    if digits.len() == 0 { return .Some("0") }
+    .Some(if negative { "-$digits" } else { digits })
+}
+
+/// The value of a decimal digit of any script.
+fn digit(code: u32) -> Option<u8> {
+    let at: u64 = 0
+    while at < vision.unicode_data.DIGITS.len() {
+        let first = vision.unicode_data.DIGITS[at]
+        if code >= first && code <= vision.unicode_data.DIGITS[at + 1] {
+            let value: u32 = (code - first) % 10
+            return .Some(value.to_u64().to_u8())
+        }
+        at += 2
+    }
+    .None
+}
+
+/// The parts of `urlparse(url)` that the service reads.
+pub struct Url {
+    pub scheme: str = "",
+    pub netloc: str = "",
+    pub path: str = "",
+}
+
+/// `urlparse` raises `ValueError` for this.
+@derive(Copy, Show)
+pub struct BadUrl {}
+
+
+pub fn url(text: str) -> Url fails { BadUrl } {
+    let start: u64 = 0
+    while start < text.len() && text.byte(start) <= ' ' { start += 1 }
+    let rest = ""
+    for c in text[start..].chars() {
+        let code: u32 = c
+        if code != 9 && code != 10 && code != 13 { rest.push_scalar(code) }
+    }
+    let out = Url {}
+    let colon = rest.find(":") ?? 0
+    if colon > 0 && is_scheme(rest[0..colon]) {
+        out.scheme = std.text.ascii_lower_str(rest[0..colon].clone())
+        rest = rest[colon + 1..].clone()
+    }
+    if rest.starts_with("//") {
+        let end: u64 = 2
+        while end < rest.len() && rest.byte(end) != '/' && rest.byte(end) != '?' && rest.byte(end) != '#' { end += 1 }
+        out.netloc = rest[2..end].clone()
+        if out.netloc.contains("[") != out.netloc.contains("]") { fail BadUrl {} }
+        rest = rest[end..].clone()
+    }
+    rest = before(before(rest, "#"), "?")
+    if has_parameters(out.scheme) {
+        // `;parameters` belong to the last part of the path only.
+        let last = last_slash(rest)
+        if find(rest[last..], ";") is .Some(at) { rest = rest[0..last + at].clone() }
+    }
+    out.path = rest
+    out
+}
+
+fn find(text: str, mark: str) -> Option<u64> { (try text.find(mark)).ok() }
+
+fn before(text: str, mark: str) -> str {
+    if find(text, mark) is .Some(at) { text[0..at].clone() } else { text.clone() }
+}
+
+fn last_slash(text: str) -> u64 {
+    let last: u64 = 0
+    for at in 0..text.len() {
+        if text.byte(at) == '/' { last = at }
+    }
+    last
+}
+
+fn is_scheme(text: str) -> bool {
+    for at in 0..text.len() {
+        let byte = text.byte(at)
+        let letter = (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')
+        if at == 0 && !letter { return false }
+        if !letter && !(byte >= '0' && byte <= '9') && byte != '+' && byte != '-' && byte != '.' { return false }
+    }
+    true
+}
+
+fn has_parameters(scheme: str) -> bool {
+    for known in ["", "ftp", "hdl", "prospero", "http", "imap", "https", "shttp", "rtsp", "rtsps", "rtspu", "sip", "sips", "mms", "sftp", "tel"] {
+        if scheme == known { return true }
+    }
+    false
+}
+
+/// `extract_clip_id` of the API, which is not the one of the downloader. `None` if the address
+/// holds no name at all.
+pub fn clip_id(address: str) -> Option<str> fails { BadUrl } {
+    let at: u64 = 0
+    while find(address[at..], "clips.twitch.tv/") is .Some(found) {
+        let name = run(address, at + found + 16, false)
+        if name.len() > 0 { return .Some(name) }
+        at += found + 1
+    }
+    let at: u64 = 0
+    while find(address[at..], "twitch.tv/") is .Some(found) {
+        let channel = at + found + 10
+        let end = channel
+        for (offset, c) in std.text.char_indices(address[channel..]) {
+            let code: u32 = c
+            if code != 95 && !vision.pytext.is_alnum(code) { break }
+            end = channel + offset + if code < 0x80 { 1 } else if code < 0x800 { 2 } else if code < 0x10000 { 3 } else { 4 }
+        }
+        if end > channel && address[end..].starts_with("/clip/") {
+            let name = run(address, end + 6, true)
+            if name.len() > 0 { return .Some(name) }
+        }
+        at += found + 1
+    }
+    let at: u64 = 0
+    while find(address[at..], "clip=") is .Some(found) {
+        let name = run(address, at + found + 5, true)
+        if name.len() > 0 { return .Some(name) }
+        at += found + 1
+    }
+    let path = url(address)?.path
+    let last = ""
+    for part in path.split("/") { if part.len() > 0 { last = part.clone() } }
+    if last.len() > 0 { .Some(last) } else { .None }
+}
+
+/// The ASCII letters and digits from `from` on, and hyphens if `hyphens`.
+fn run(text: str, from: u64, hyphens: bool) -> str {
+    let end = from
+    while end < text.len() {
+        let byte = text.byte(end)
+        let letter = (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')
+        if !letter && !(byte >= '0' && byte <= '9') && !(hyphens && byte == '-') { break }
+        end += 1
+    }
+    text[from..end].clone()
+}

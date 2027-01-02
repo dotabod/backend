@@ -1,0 +1,6 @@
+{
+  "dota": "node",
+  "steam": "node",
+  "twitch-chat": "node",
+  "twitch-events": "node"
+}

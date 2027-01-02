@@ -22,6 +22,7 @@ jobs:
     outputs:
       services: ${{ steps.select.outputs.services }}
       images: ${{ steps.select.outputs.images }}
+      runtimes: ${{ steps.select.outputs.runtimes }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,6 +32,7 @@ jobs:
       # diffs the full push range (github.event.before..after), so multi-commit
       # pushes can't skip a rebuild. package.json/pnpm-lock.yaml are listed for every
       # service since they all share the root lockfile + pnpm install.
+      # The -rust filters only count for services that scripts/deploy/runtimes.json sets to rust.
       - uses: dorny/paths-filter@v4.0.3
         id: filter
         with:
@@ -68,20 +70,60 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - '.github/workflows/builder.yml'
+            dota-rust:
+              - 'packages/dota-rs/**'
+              - 'packages/common-rs/**'
+              - 'packages/dota/locales/**'
+              - 'packages/steam/healthcheck.sh'
+              - 'packages/Dockerfile.rust'
+              - 'packages/rust.bake.hcl'
+              - 'docker-compose.yml'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/builder.yml'
+            twitch-chat-rust:
+              - 'packages/twitch-chat-rs/**'
+              - 'packages/common-rs/**'
+              - 'packages/twitch-chat/locales/**'
+              - 'packages/steam/healthcheck.sh'
+              - 'packages/Dockerfile.rust'
+              - 'packages/rust.bake.hcl'
+              - 'docker-compose.yml'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/builder.yml'
+            steam-rust:
+              - 'packages/steam-rs/**'
+              - 'packages/common-rs/**'
+              - 'packages/steam/locales/**'
+              - 'packages/steam/healthcheck.sh'
+              - 'packages/Dockerfile.rust'
+              - 'packages/rust.bake.hcl'
+              - 'docker-compose.yml'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/builder.yml'
+            twitch-events-rust:
+              - 'packages/twitch-events-rs/**'
+              - 'packages/common-rs/**'
+              - 'packages/twitch-events/locales/**'
+              - 'packages/steam/healthcheck.sh'
+              - 'packages/Dockerfile.rust'
+              - 'packages/rust.bake.hcl'
+              - 'docker-compose.yml'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/builder.yml'
             vision:
               - 'packages/clip-processor-py/**'
 
       - name: Select services to build
         id: select
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            services='["dota","twitch-chat","steam","twitch-events"]'
-          else
-            services='${{ steps.filter.outputs.changes }}'
-          fi
-          echo "services=$services" >> "$GITHUB_OUTPUT"
-          # Coolify builds Vision from the released commit, so it has no image to publish here.
-          echo "images=$(jq -c 'map(select(. != "vision"))' <<< "$services")" >> "$GITHUB_OUTPUT"
+        env:
+          BEFORE: ${{ github.event.before }}
+          CHANGED: ${{ steps.filter.outputs.changes }}
+          EVERY_SERVICE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: python scripts/deploy/coolify.py select
 
   build:
     needs: changes
@@ -96,6 +138,8 @@ jobs:
       fail-fast: false
       matrix:
         service: ${{ fromJSON(needs.changes.outputs.images) }}
+    env:
+      RELEASE_RUNTIME: ${{ fromJSON(needs.changes.outputs.runtimes)[matrix.service] }}
     steps:
       - uses: actions/checkout@v7
 
@@ -136,6 +180,9 @@ jobs:
           push: ${{ github.actor != 'dependabot[bot]' || github.ref == 'refs/heads/master' }}
           provenance: false
           targets: ${{ matrix.service }}
+          files: |
+            docker-compose.yml
+            ${{ env.RELEASE_RUNTIME == 'rust' && 'packages/rust.bake.hcl' || '' }}
           set: |
             *.platform=linux/arm64
             *.args.COMMIT_HASH=${{ env.GIT_SHA }}
@@ -144,8 +191,8 @@ jobs:
             *.labels.org.opencontainers.image.revision=${{ github.sha }}
             *.labels.org.opencontainers.image.created=${{ env.BUILD_DATE }}
             *.labels.org.opencontainers.image.version=${{ env.DOCKER_TAG }}
-            *.cache-from=type=gha,scope=${{ matrix.service }}
-            *.cache-to=type=gha,mode=max,scope=${{ matrix.service }}
+            *.cache-from=type=gha,scope=${{ matrix.service }}-${{ env.RELEASE_RUNTIME }}
+            *.cache-to=type=gha,mode=max,scope=${{ matrix.service }}-${{ env.RELEASE_RUNTIME }}
 
       - name: Record the published image
         if: github.actor != 'dependabot[bot]' || github.ref == 'refs/heads/master'

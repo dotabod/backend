@@ -1,0 +1,31 @@
+/// Remembers matches that something was already done for. Port of `match-id-memory.ts`.
+namespace dota
+
+/// Longer than any match and its draft.
+priv const REMEMBER_NS: u64 = 21_600_000_000_000
+/// Far more than are played at once, so this only guards the memory.
+priv const MATCH_LIMIT: u64 = 20_000
+
+/// Match IDs and until when they are remembered, the oldest first.
+pub struct MatchIds { priv until: std.OrderedMap<str, u64> }
+
+pub fn MatchIds.new() -> MatchIds { MatchIds { until: std.OrderedMap.new<str, u64>() } }
+
+pub fn MatchIds.len(ids: MatchIds) -> u64 { ids.until.len() }
+
+/// Returns whether the match was not remembered yet. A packet without a match ID is never
+/// remembered, because it would hold back every later one.
+pub fn MatchIds.insert(mut ids: MatchIds, match_id: str, now: u64) -> bool {
+    if match_id.len() == 0 { return true }
+    while ids.until.len() > 0 {
+        let (oldest, until) = ids.until.at_index(0) ?? break
+        if until > now { break }
+        let _ = ids.until.remove(oldest)
+    }
+    let known = ids.until.remove(match_id) is .Some(_)
+    ids.until.insert(match_id.clone(), now + REMEMBER_NS)
+    if ids.until.len() > MATCH_LIMIT {
+        if (try ids.until.key_at(0)) is .Ok(oldest) { let _ = ids.until.remove(oldest) }
+    }
+    !known
+}

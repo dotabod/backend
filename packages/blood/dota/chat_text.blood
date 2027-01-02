@@ -1,0 +1,64 @@
+/// Fits answers into Twitch's message limit. Port of `chat-replies.ts`.
+namespace dota
+
+/// Twitch allows 500, and twitch-chat may add two to send the same text twice.
+pub const LINE_LIMIT: u64 = 498
+
+/// Twitch counts characters like JavaScript does.
+priv fn fits(text: str) -> bool { common.text.len(text) <= LINE_LIMIT }
+
+/// Shortens `part` until the whole line, as made by `format`, fits.
+pub fn fit(part: str, format: str -> str) -> str {
+    if fits(format(part)) { return part.clone() }
+    // Where each character ends, so that none is cut in two.
+    let ends: Vec<u64> = [0]
+    for at in 1..=part.len() { if part.is_char_boundary(at) { ends.push(at) } }
+    let best = ""
+    let left: u64 = 0
+    let right = ends.len()
+    while left < right {
+        let middle = (left + right) / 2
+        let shorter = "${part[0..ends[middle]]}…"
+        if fits(format(shorter)) {
+            best = shorter
+            left = middle + 1
+        } else {
+            right = middle
+        }
+    }
+    best
+}
+
+/// Joins the parts into as few lines as possible, without breaking a part that fits by itself.
+pub fn split_lines(parts: [str], separator: str, format: str -> str) -> Vec<str> {
+    let lines: Vec<str> = []
+    let current = ""
+    for part in parts {
+        let longer = if current.len() == 0 { part.clone() } else { "$current$separator$part" }
+        if fits(format(longer)) { current = longer; continue }
+        if current.len() > 0 { lines.push(format(current)) }
+        current = fit(part, format)
+    }
+    if current.len() > 0 { lines.push(format(current)) }
+    lines
+}
+
+/// Adds a hint about another command, if there is room for it.
+pub fn with_suggestion(text: str, suggestion: str) -> str {
+    if suggestion.len() == 0 { return text.clone() }
+    let longer = "$text · $suggestion"
+    if fits(longer) { longer } else { text.clone() }
+}
+
+/// The flag emoji for a code such as `SE`, which is spelled with special letters.
+pub fn country_flag(code: str) -> str {
+    let bytes: [u8] = code
+    if bytes.len() != 2 || !std.text.is_ascii_alpha(bytes[0]) || !std.text.is_ascii_alpha(bytes[1]) { return code.clone() }
+    let units: Vec<u16> = []
+    for byte in bytes {
+        // The letter A is U+1F1E6.
+        units.push(0xd83c)
+        units.push(0xdde6 + (std.text.ascii_upper(byte) - 'A').to_u16())
+    }
+    common.text.from_units(units)
+}

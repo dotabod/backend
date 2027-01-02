@@ -1,0 +1,101 @@
+/// Every chat command and who may use it when.
+namespace dota.commands
+
+/// Who sent a message. The bot's own admins may do everything.
+@derive(Copy, Eq, Ord)
+pub enum Role { Viewer, Subscriber, Moderator, Broadcaster, Admin }
+
+@derive(Copy, Eq)
+pub enum Action {
+    Aghs, Apm, Avg, Beta, Commands, Count, D2pt, Delay,
+    Dotabod, Dotabuff, Fixdbl, Fixparty, Friends, Geo, Gm, Gpm,
+    Hero, Innate, Items, Lg, Lgs, Locale, Lost, Match,
+    Mmr, Modsonly, Mute, Np, Online, Only, Opendota, Ping,
+    Pleb, Profile, Ranked, Recent, Refresh, Resetwl, Roshan, Set,
+    Setdelay, Setmmr, Shard, Smurfs, Song, Spectators, Stats, Steam,
+    Streamers, Test, Today, Toggle, Unresolved, Version, Winprobability, Wl,
+    Won, Xpm,
+}
+
+pub struct Command {
+    pub name: str,
+    pub action: Action,
+    /// The streamer can switch the command off with this setting. Empty if they cannot.
+    pub setting: str = "",
+    /// Only works while the stream is live.
+    pub only_live: bool = false,
+    pub role: Role = .Viewer,
+    pub cooldown_ms: u64 = 15_000,
+}
+
+/// Commands that need a match, with their settings. Chat is told once they work, and streamers can
+/// have them run by themselves. Port of `delayed-commands.ts`.
+pub const MATCH_COMMANDS: [(str, str); 8] = [
+    ("!np", "commandNP"), ("!smurfs", "commandSmurfs"), ("!gm", "commandGM"), ("!lg", "commandLG"),
+    ("!avg", "commandAvg"), ("!items", "commandItems"), ("!wp", "commandWinProbability"), ("!stats", "commandItems"),
+]
+
+/// Finds a command by its name or by one of its aliases.
+pub fn find(typed: str) -> Option<Command> {
+    .Some(match typed {
+        "aghs" => Command { name: "aghs", action: .Aghs, setting: "commandAghs", only_live: true },
+        "apm" => Command { name: "apm", action: .Apm, setting: "commandAPM", only_live: true },
+        "avg" => Command { name: "avg", action: .Avg, setting: "commandAvg", only_live: true },
+        "beta" | "joinbeta" | "leavebeta" | "betaoff" | "betaon" => Command { name: "beta", action: .Beta, role: .Moderator, cooldown_ms: 0 },
+        "commands" => Command { name: "commands", action: .Commands, setting: "commandCommands" },
+        "count" => Command { name: "count", action: .Count },
+        "d2pt" | "dota2pt" | "build" | "builds" | "getbuild" => Command { name: "d2pt", action: .D2pt, setting: "commandBuilds", only_live: true },
+        "delay" | "streamdelay" => Command { name: "delay", action: .Delay, setting: "commandDelay", only_live: true },
+        "dotabod" => Command { name: "dotabod", action: .Dotabod },
+        "dotabuff" => Command { name: "dotabuff", action: .Dotabuff, setting: "commandDotabuff" },
+        "fixdbl" | "fixdd" => Command { name: "fixdbl", action: .Fixdbl, role: .Moderator, cooldown_ms: 0 },
+        "fixparty" | "fixsolo" => Command { name: "fixparty", action: .Fixparty, role: .Moderator, cooldown_ms: 0 },
+        "friends" => Command { name: "friends", action: .Friends, role: .Admin },
+        "geo" | "country" | "location" => Command { name: "geo", action: .Geo, setting: "commandGeo", role: .Moderator },
+        "gm" | "medals" | "ranks" => Command { name: "gm", action: .Gm, setting: "commandGM", only_live: true },
+        "gpm" => Command { name: "gpm", action: .Gpm, setting: "commandGPM", only_live: true },
+        "hero" => Command { name: "hero", action: .Hero, setting: "commandHero", only_live: true },
+        "innate" => Command { name: "innate", action: .Innate, setting: "commandInnate", only_live: true },
+        "items" | "item" => Command { name: "items", action: .Items, setting: "commandItems", only_live: true },
+        "lg" | "lastgame" => Command { name: "lg", action: .Lg, setting: "commandLG", only_live: true },
+        "lgs" | "lastgamescore" | "lgscore" | "lgwl" => Command { name: "lgs", action: .Lgs, setting: "commandLGS" },
+        "locale" | "translation" | "translatedby" => Command { name: "locale", action: .Locale },
+        "lost" => Command { name: "lost", action: .Lost, setting: "commandLost", role: .Moderator, cooldown_ms: 0 },
+        "match" | "matchid" => Command { name: "match", action: .Match, only_live: true },
+        "mmr" | "rank" | "medal" => Command { name: "mmr", action: .Mmr, setting: "commandMmr" },
+        "modsonly" | "modsonlyoff" | "modsonlyon" => Command { name: "modsonly", action: .Modsonly, setting: "commandModsonly", role: .Moderator, cooldown_ms: 0 },
+        "mute" | "unmute" => Command { name: "mute", action: .Mute, role: .Moderator, cooldown_ms: 0 },
+        "np" => Command { name: "np", action: .Np, setting: "commandNP" },
+        "online" | "offline" => Command { name: "online", action: .Online, role: .Moderator, cooldown_ms: 0 },
+        "only" => Command { name: "only", action: .Only, setting: "commandOnly", role: .Moderator, cooldown_ms: 0 },
+        "opendota" => Command { name: "opendota", action: .Opendota, setting: "commandOpendota" },
+        "ping" => Command { name: "ping", action: .Ping },
+        "pleb" => Command { name: "pleb", action: .Pleb, setting: "commandPleb", role: .Moderator },
+        "profile" => Command { name: "profile", action: .Profile, setting: "commandProfile", only_live: true },
+        "ranked" | "isranked" => Command { name: "ranked", action: .Ranked, setting: "commandRanked", only_live: true },
+        "recent" | "history" | "matches" => Command { name: "recent", action: .Recent, setting: "commandWon", role: .Moderator, cooldown_ms: 10_000 },
+        "refresh" => Command { name: "refresh", action: .Refresh, role: .Moderator },
+        "resetwl" => Command { name: "resetwl", action: .Resetwl, role: .Moderator, cooldown_ms: 0 },
+        "roshan" | "rosh" | "aegis" => Command { name: "roshan", action: .Roshan, setting: "commandRosh", only_live: true },
+        "set" | "cosmetics" | "loadout" => Command { name: "set", action: .Set, setting: "commandSet", only_live: true },
+        "setdelay" | "delay=" | "setstreamdelay" | "streamdelay=" => Command { name: "setdelay", action: .Setdelay, role: .Moderator, cooldown_ms: 0 },
+        "setmmr" | "mmr=" | "mmrset" => Command { name: "setmmr", action: .Setmmr, role: .Moderator, cooldown_ms: 0 },
+        "shard" => Command { name: "shard", action: .Shard, setting: "commandShard", only_live: true },
+        "smurfs" | "lifetimes" | "totals" | "games" | "smurf" => Command { name: "smurfs", action: .Smurfs, setting: "commandSmurfs", only_live: true },
+        "song" | "lastfm" | "music" | "nowplaying" => Command { name: "song", action: .Song, setting: "commandLastFm", only_live: true },
+        "spectators" | "specs" => Command { name: "spectators", action: .Spectators, setting: "commandSpectators", only_live: true },
+        "stats" | "stat" | "kda" | "lh" | "gold" | "networth" | "level" => Command { name: "stats", action: .Stats, setting: "commandItems", only_live: true },
+        "steam" | "steamid" | "account" => Command { name: "steam", action: .Steam, setting: "commandSteam", role: .Moderator },
+        "streamers" => Command { name: "streamers", action: .Streamers, setting: "commandStreamers" },
+        "test" => Command { name: "test", action: .Test, role: .Admin },
+        "today" | "td" => Command { name: "today", action: .Today, setting: "commandToday" },
+        "toggle" | "disable" | "enable" => Command { name: "toggle", action: .Toggle, role: .Moderator, cooldown_ms: 0 },
+        "unresolved" | "pending" => Command { name: "unresolved", action: .Unresolved, setting: "commandWon", role: .Moderator, cooldown_ms: 10_000 },
+        "version" => Command { name: "version", action: .Version },
+        "winprobability" | "win%" | "wp" => Command { name: "winprobability", action: .Winprobability, setting: "commandWinProbability", only_live: true },
+        "wl" | "score" | "winrate" | "wr" => Command { name: "wl", action: .Wl, setting: "commandWL" },
+        "won" => Command { name: "won", action: .Won, setting: "commandWon", role: .Moderator, cooldown_ms: 0 },
+        "xpm" => Command { name: "xpm", action: .Xpm, setting: "commandXPM", only_live: true },
+        _ => return .None,
+    })
+}

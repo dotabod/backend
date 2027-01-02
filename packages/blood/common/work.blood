@@ -1,0 +1,138 @@
+/// Runs jobs side by side, now or after a delay.
+///
+/// Blood has no async functions, and a closure that captures something cannot be stored. So each
+/// service lists its background work in an enum `J` and passes one function that runs a job. A job
+/// may block: it gets its own thread, and idle threads are reused.
+namespace common.work
+
+priv enum Order<J> {
+    /// More jobs are waiting than there are workers.
+    Grow,
+    After { id: u64, due: u64, job: J },
+    Cancel { id: u64 },
+    Stop,
+}
+
+/// Names a delayed job, to cancel it.
+@derive(Copy, Eq, Show)
+pub struct Timer { priv id: u64 }
+
+pub struct Pool<J> {
+    priv orders: std.sync.Channel<Order<J>>,
+    priv queue: std.sync.Channel<J>,
+    /// Jobs that wait or run.
+    priv active: std.sync.Atomic<u64>,
+    priv workers: std.sync.Atomic<u64>,
+    priv next_id: std.sync.Atomic<u64>,
+    priv limit: u64,
+}
+
+/// At most `limit` jobs run at once. The others wait for their turn.
+pub fn Pool.new<J: std.Storable + std.Portable>(limit: u64) -> Pool<J> requires limit > 0 {
+    Pool<J> {
+        orders: std.sync.Channel.unbounded<Order<J>>(),
+        queue: std.sync.Channel.unbounded<J>(),
+        active: std.sync.Atomic.new<u64>(0),
+        workers: std.sync.Atomic.new<u64>(0),
+        next_id: std.sync.Atomic.new<u64>(1),
+        limit,
+    }
+}
+
+pub fn Pool.start<J: std.Storable + std.Portable>(pool: Pool<J>, move job: J) {
+    let active = pool.active.fetch_add(1, .AcqRel) + 1
+    let _ = pool.queue.try_send(move job)
+    if active > pool.workers.load(.Acquire) { let _ = pool.orders.try_send(.Grow) }
+}
+
+pub fn Pool.after<J: std.Storable + std.Portable>(pool: Pool<J>, delay_ms: u64, move job: J) -> Timer needs { std.sys.Clock } {
+    let id = pool.next_id.fetch_add(1, .Relaxed)
+    let due = std.sys.Clock.now() + delay_ms * 1_000_000
+    let _ = pool.orders.try_send(.After { id, due, job: move job })
+    Timer { id }
+}
+
+/// Does nothing if the job has already started.
+pub fn Pool.cancel<J: std.Storable + std.Portable>(pool: Pool<J>, timer: Timer) {
+    let _ = pool.orders.try_send(.Cancel { id: timer.id })
+}
+
+/// Takes the jobs that no worker has started yet, for tests.
+pub fn Pool.take_waiting<J: std.Storable + std.Portable>(pool: Pool<J>) -> Vec<J> {
+    let jobs: Vec<J> = []
+    while pool.queue.try_recv() is .Ok(job) {
+        let _ = pool.active.fetch_sub(1, .AcqRel)
+        jobs.push(job)
+    }
+    jobs
+}
+
+/// Makes `run` return once the running jobs are done. Waiting and delayed jobs are dropped.
+pub fn Pool.stop<J: std.Storable + std.Portable>(pool: Pool<J>) {
+    let _ = pool.orders.try_send(.Stop)
+}
+
+pub fn Pool.release<J: std.Storable + std.Portable>(move pool: Pool<J>) {
+    let Pool { orders, queue, .. } = move pool
+    orders.release()
+    queue.release()
+}
+
+priv struct Delayed<J> { id: u64, due: u64, job: J }
+
+priv fn work_off<J: std.Storable + std.Portable>(pool: Pool<J>, run_job: (move J) -> ()) {
+    while (try pool.queue.recv()) is .Ok(job) {
+        run_job(move job)
+        let _ = pool.active.fetch_sub(1, .AcqRel)
+    }
+}
+
+/// Runs the jobs until `stop`. Call it on a task of its own.
+pub fn Pool.run<J: std.Storable + std.Portable>(pool: Pool<J>, run_job: (move J) -> ())
+    needs { std.tasks.Tasks, std.sys.Clock }
+{
+    // Few jobs are delayed at once, so a scan is cheaper than keeping them sorted.
+    let delayed: Vec<Delayed<J>> = []
+    scope {
+        let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        while true {
+            let now = std.sys.Clock.now()
+            let next = std.u64.MAX
+            let at: u64 = 0
+            while at < delayed.len() {
+                let due = delayed[at].due
+                if due <= now {
+                    if (try delayed.remove(at)) is .Ok(ready) {
+                        let Delayed { job, .. } = move ready
+                        pool.start(move job)
+                    }
+                } else {
+                    next = std.num.min(next, due)
+                    at += 1
+                }
+            }
+            let order: Option<Order<J>> = if next == std.u64.MAX {
+                (try pool.orders.recv()).ok()
+            } else {
+                pool.orders.recv_timeout(next - now).ok()
+            }
+            match move order {
+                .None => (),
+                .Some(given) => match move given {
+                    .Grow => {
+                        let wanted = std.num.min(pool.active.load(.Acquire), pool.limit)
+                        while pool.workers.load(.Acquire) < wanted {
+                            let _ = pool.workers.fetch_add(1, .AcqRel)
+                            workers.push_linear(fork { work_off(pool, run_job) })
+                        }
+                    },
+                    .After { id, due, job } => delayed.push(Delayed { id, due, job }),
+                    .Cancel { id } => delayed.retain { entry => entry.id != id },
+                    .Stop => break,
+                },
+            }
+        }
+        let _ = pool.queue.close()
+        Vec.drain_with<std.tasks.Task<(), std.tasks.NoError>>(move workers) { move worker => worker.join_ok() }
+    }
+}

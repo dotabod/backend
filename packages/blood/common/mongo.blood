@@ -1,0 +1,394 @@
+/// A small MongoDB client with the commands that the dota and steam services use. One connection,
+/// one command at a time.
+///
+/// Speaks OP_MSG (MongoDB 3.6 and newer) and signs in with SCRAM-SHA-256 or SCRAM-SHA-1.
+/// `mongodb+srv://` addresses are not supported, because `std` cannot look up SRV records.
+namespace common.mongo
+
+priv const OP_MSG: u32 = 2013
+priv const MAX_MESSAGE: u64 = 48_000_000
+priv const CONNECT_MS: u64 = 30_000
+priv const REPLY_MS: u64 = 60_000
+
+pub enum Error {
+    /// The address cannot be used. It is not shown, because it holds the password.
+    BadAddress { reason: str },
+    Network { reason: str },
+    /// MongoDB refused the command.
+    Refused { code: i64, message: str },
+}
+
+impl std.Show for Error {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .BadAddress { reason } => s.push("MONGO_URL $reason"),
+            .Network { reason } => s.push("could not reach MongoDB: $reason"),
+            .Refused { code, message } => s.push("$code: $message"),
+        }
+    }
+}
+
+pub struct Address {
+    pub host: str,
+    pub port: u16,
+    pub user: str,
+    pub password: str,
+    pub database: str,
+    pub auth_source: str,
+    pub mechanism: str,
+    pub tls: bool,
+}
+
+/// Reads `mongodb://user:password@host:port/database?options`. Uses the first of several hosts.
+pub fn Address.parse(url: str) -> Address fails { Error } {
+    if url.starts_with("mongodb+srv://") { fail .BadAddress { reason: "uses mongodb+srv, which is not supported" } }
+    if !url.starts_with("mongodb://") { fail .BadAddress { reason: "is not a valid URL" } }
+    let rest = url[10..].clone()
+    let query = rest.find("?") ?? rest.len()
+    let slash = rest.find("/") ?? query
+    let place = rest[0..std.num.min(slash, query)].clone()
+    let path = if slash < query { rest[slash + 1..query].clone() } else { "" }
+    let at = last_of(place, '@')
+    let hosts = place[at..].clone()
+    let first = hosts[0..hosts.find(",") ?? hosts.len()].clone()
+    let colon = first.find(":") ?? first.len()
+    let port = if colon < first.len() { std.num.parse_u64(first[colon + 1..]) ?? fail .BadAddress { reason: "has a bad port" } } else { 27017 }
+    if colon == 0 || port == 0 || port > 65535 { fail .BadAddress { reason: "is not a valid URL" } }
+    let login = if at > 0 { place[0..at - 1].clone() } else { "" }
+    let split = login.find(":") ?? login.len()
+    let out = Address {
+        host: first[0..colon].clone(),
+        port: port.to_u16(),
+        user: decoded(login[0..split]),
+        password: if split < login.len() { decoded(login[split + 1..]) } else { "" },
+        // As the Node driver does.
+        database: if path.len() > 0 { decoded(path) } else { "test" },
+        auth_source: if path.len() > 0 { decoded(path) } else { "admin" },
+        mechanism: "",
+        // As the Node services ask of their driver.
+        tls: first[0..colon].ends_with(".mongodb.net"),
+    }
+    if query < rest.len() {
+        let options = rest[query + 1..].clone()
+        for option in options.split("&") {
+            let cut = option.find("=") ?? option.len()
+            let value = if cut < option.len() { decoded(option[cut + 1..]) } else { "" }
+            let name = option[0..cut].clone()
+            match std.text.ascii_lower_str(name) {
+                "authsource" => { out.auth_source = value },
+                "authmechanism" => { out.mechanism = value },
+                "ssl" | "tls" => { out.tls = value == "true" },
+                _ => (),
+            }
+        }
+    }
+    out
+}
+
+/// Where the text after the last `mark` starts, or 0.
+priv fn last_of(text: str, mark: u8) -> u64 {
+    let at = text.len()
+    while at > 0 && text.byte(at - 1) != mark { at -= 1 }
+    at
+}
+
+priv fn decoded(text: str) -> str {
+    let out = ""
+    std.enc.push_percent_decode_lossy(mut out, text)
+    out
+}
+
+pub linear struct Client {
+    priv socket: http.Socket,
+    priv database: str,
+    priv next_id: u32,
+    priv broken: bool,
+}
+
+pub fn Client.connect(url: str) -> Client
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls } fails { Error }
+{
+    let address = Address.parse(url)?
+    let deadline = std.sys.Clock.now() + CONNECT_MS * 1_000_000
+    let client = Client { socket: open(address, deadline)?, database: address.database.clone(), next_id: 1, broken: false }
+    errdefer client.close()
+    if address.user.len() > 0 { client.sign_in(address)? } else { let _ = client.run("admin", hello(""), REPLY_MS)? }
+    client
+}
+
+pub fn Client.close(move client: Client) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    let Client { socket, .. } = move client
+    socket.close()
+}
+
+/// Whether the connection failed and has to be replaced.
+pub fn Client.is_broken(client: Client) -> bool { client.broken }
+
+priv fn open(address: Address, deadline: u64) -> http.Socket
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls } fails { Error }
+{
+    let hosts = std.sys.Dns.resolve(address.host) catch { error => fail .Network { reason: "$error" } }
+    let reason = "no address"
+    for target in std.sys.SocketAddr.from_dns(hosts, address.port) ?? [] {
+        match move (try std.sys.Net.connect(target, .Some(std.os.Timespec { sec: (CONNECT_MS / 1000).to_i64(), nsec: 0 }))) {
+            .Err(error) => { reason = "$error" },
+            .Ok(fd) => {
+                if address.tls { return open_tls(address, move fd, deadline)? }
+                return http.Socket.from_fd(move fd) catch { error => fail .Network { reason: "$error" } }
+            },
+        }
+    }
+    fail .Network { reason }
+}
+
+priv fn open_tls(address: Address, move fd: std.os.Fd, deadline: u64) -> http.Socket
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls } fails { Error }
+{
+    let ready = try {
+        std.sys.Net.set_nonblocking(fd, true)?
+        let random = std.sys.Random.bytes(32)?
+        let seed = [0u8; 32]
+        for at in 0..random.len() { seed[at] = random[at] }
+        let config = tls.ClientConfig { server_name: tls.ServerName.parse(address.host)?, roots: tls.TrustStore.system()? }
+        (config, seed)
+    } catch {
+        _ => { std.sys.Net.close_quiet(move fd); fail .Network { reason: "could not prepare TLS" } },
+    }
+    let (config, seed) = move ready
+    let shake = tls.io.Handshake.client_manual(move config, move fd, seed, std.sys.Clock.wall()) catch { error => fail .Network { reason: "$error" } }
+    http.Socket.handshake(move shake, deadline) catch {
+        std.sys.IoError { kind, .. } => fail .Network { reason: "$kind" },
+        error => fail .Network { reason: "TLS failed" },
+    }
+}
+
+/// Runs a command against a database and returns the answer. Fails if MongoDB refused it.
+pub fn Client.run(mut client: Client, database: str, command: std.json.Value, within_ms: u64) -> std.json.Value
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    if client.broken { fail .Network { reason: "the connection is closed" } }
+    let deadline = std.sys.Clock.now() + within_ms * 1_000_000
+    let answer = client.exchange(database, command, deadline) catch {
+        error => { client.broken = true; fail .Network { reason: error.reason } },
+    }
+    if number_at(answer, "ok") != 1.0 { fail .Refused { code: number_at(answer, "code").to_i64(), message: common.json.text(answer, "errmsg") } }
+    if answer.get_view("writeErrors") is .Some(errors) {
+        if errors.at_view(0) is .Some(first) { fail .Refused { code: number_at(first, "code").to_i64(), message: common.json.text(first, "errmsg") } }
+    }
+    answer
+}
+
+priv struct Broken { reason: str }
+
+priv fn number_at(value: std.json.Value, key: str) -> f64 {
+    if value.get_view(key) is .Some(field) { field.as_f64() ?? 0.0 } else { 0.0 }
+}
+
+priv fn Client.exchange(mut client: Client, database: str, command: std.json.Value, deadline: u64) -> std.json.Value
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Broken }
+{
+    let id = client.next_id
+    client.next_id = client.next_id.wrapping_add(1)
+    let full = std.json.object()
+    if command is .Object { keys, values } { for at in 0..keys.len() { full.push(keys.get(at), values.get(at)) } }
+    full.push("$$db", common.json.string(database))
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(0)
+    out.push_u32_le(id)
+    out.push_u32_le(0)
+    out.push_u32_le(OP_MSG)
+    out.push_u32_le(0)
+    // One section that holds the whole command.
+    out.push_byte(0)
+    common.bson.encode(full.finish(), mut out)
+    out.put_u32_le(0, out.len().to_u32())
+    client.socket.write_all(out.view_of(), deadline) catch {
+        std.sys.IoError { kind, .. } => fail Broken { reason: "$kind" },
+        _ => fail Broken { reason: "TLS failed" },
+    }
+    let head = client.read_exact(16, deadline)?
+    let size = std.bytes.load_u32_le(head.view_of(), 0).to_u64()
+    let answers = std.bytes.load_u32_le(head.view_of(), 8)
+    if size < 26 || size > MAX_MESSAGE || answers != id { fail Broken { reason: "unexpected answer" } }
+    let body = client.read_exact(size - 16, deadline)?
+    if std.bytes.load_u32_le(head.view_of(), 12) != OP_MSG || body.byte(4) != 0 { fail Broken { reason: "unexpected answer" } }
+    // Without the optional checksum, the document fills the rest.
+    let document = 5 + std.bytes.load_u32_le(body.view_of(), 5).to_u64()
+    if document > body.len() { fail Broken { reason: "unexpected answer" } }
+    common.bson.decode(body.view_range(5, document)) catch { common.bson.Malformed { at } => fail Broken { reason: "malformed answer at $at" } }
+}
+
+priv fn Client.read_exact(mut client: Client, count: u64, deadline: u64) -> std.bytes.Bytes
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Broken }
+{
+    let out = std.bytes.Bytes.with_capacity(count)
+    while out.len() < count {
+        let got = client.socket.read(mut out, count - out.len(), deadline) catch {
+            std.sys.IoError { kind, .. } => fail Broken { reason: "$kind" },
+            _ => fail Broken { reason: "TLS failed" },
+        }
+        if got == 0 { fail Broken { reason: "the server closed the connection" } }
+    }
+    out
+}
+
+/// All documents that match. `sort` and `projection` may be `null`, and a `limit` of 0 means all.
+pub fn Client.find(mut client: Client, collection: str, filter: std.json.Value, sort: std.json.Value, projection: std.json.Value, limit: u64) -> Vec<std.json.Value>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    let command = std.json.object()
+    command.push("find", common.json.string(collection))
+    command.push("filter", filter)
+    if !sort.is_null() { command.push("sort", sort) }
+    if !projection.is_null() { command.push("projection", projection) }
+    if limit > 0 { command.push("limit", common.json.number(limit)) }
+    let database = client.database.clone()
+    let cursor = client.run(database, command.finish(), REPLY_MS)?.get("cursor") ?? .Null
+    let found = common.json.items(cursor.get("firstBatch") ?? .Null)
+    while true {
+        let id = if cursor.get_view("id") is .Some(id) { id.as_i64() ?? 0 } else { 0 }
+        if id == 0 { break }
+        // The ID is a 64-bit integer, which needs its own BSON type.
+        let more = common.json.object([("getMore", common.json.object([("$$long", std.json.Value.from_i64(id))])), ("collection", common.json.string(collection))])
+        cursor = client.run(database, more, REPLY_MS)?.get("cursor") ?? .Null
+        found.append_move(common.json.items(cursor.get("nextBatch") ?? .Null))
+    }
+    found
+}
+
+pub fn Client.find_one(mut client: Client, collection: str, filter: std.json.Value, projection: std.json.Value) -> Option<std.json.Value>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    let found = client.find(collection, filter, .Null, projection, 1)?
+    found.get_cloned(0)
+}
+
+pub fn Client.insert(mut client: Client, collection: str, document: std.json.Value)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    let command = common.json.object([("insert", common.json.string(collection)), ("documents", common.json.list([document.clone()]))])
+    let _ = client.run(client.database.clone(), command, REPLY_MS)?
+}
+
+pub struct Update { pub filter: std.json.Value, pub change: std.json.Value, pub upsert: bool }
+
+/// Changes the first document that matches each update, in order. Returns how many matched or were
+/// inserted.
+pub fn Client.update(mut client: Client, collection: str, updates: [Update]) -> u64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    let list: Vec<std.json.Value> = []
+    for at in 0..updates.len() {
+        list.push(common.json.object([("q", updates[at].filter.clone()), ("u", updates[at].change.clone()), ("upsert", common.json.boolean(updates[at].upsert))]))
+    }
+    let command = common.json.object([("update", common.json.string(collection)), ("updates", common.json.list(list))])
+    number_at(client.run(client.database.clone(), command, REPLY_MS)?, "n").to_u64()
+}
+
+/// Deletes the first document that matches. Returns whether there was one.
+pub fn Client.delete_one(mut client: Client, collection: str, filter: std.json.Value) -> bool
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    let one = common.json.object([("q", filter.clone()), ("limit", common.json.number(1))])
+    let command = common.json.object([("delete", common.json.string(collection)), ("deletes", common.json.list([one]))])
+    number_at(client.run(client.database.clone(), command, REPLY_MS)?, "n") > 0.0
+}
+
+/// `account` asks which ways to sign in that user has.
+priv fn hello(account: str) -> std.json.Value {
+    let command = std.json.object()
+    command.push("hello", common.json.number(1))
+    if account.len() > 0 { command.push("saslSupportedMechs", common.json.string(account)) }
+    command.finish()
+}
+
+priv fn Client.sign_in(mut client: Client, address: Address)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error }
+{
+    let database = address.auth_source
+    let greeting = client.run("admin", hello("$database.${address.user}"), REPLY_MS)?
+    let mechanism = address.mechanism.clone()
+    if mechanism.len() == 0 {
+        mechanism = "SCRAM-SHA-1"
+        for known in common.json.items(greeting.get("saslSupportedMechs") ?? .Null) { if known.as_str() == .Some("SCRAM-SHA-256") { mechanism = "SCRAM-SHA-256" } }
+    }
+    if mechanism != "SCRAM-SHA-256" && mechanism != "SCRAM-SHA-1" { fail .BadAddress { reason: "asks for an unknown way to sign in" } }
+    let strong = mechanism == "SCRAM-SHA-256"
+    let nonce = std.enc.base64_str(std.sys.Random.bytes(24) ?? fail .Network { reason: "no randomness" }, .Standard)
+    let bare = "n=${address.user.replace("=", "=3D").replace(",", "=2C")},r=$nonce"
+    let start = common.json.object([
+        ("saslStart", common.json.number(1)),
+        ("mechanism", common.json.string(mechanism)),
+        ("payload", common.bson.binary("n,,$bare")),
+        ("options", common.json.object([("skipEmptyExchange", common.json.boolean(true))])),
+    ])
+    let first = client.run(database, start, REPLY_MS)?
+    let challenge = payload(first)
+    let proof = answer_challenge(address, strong, bare, nonce, challenge)?
+    let next = common.json.object([
+        ("saslContinue", common.json.number(1)),
+        ("conversationId", first.get("conversationId") ?? .Null),
+        ("payload", common.bson.binary(proof.message)),
+    ])
+    let last = client.run(database, next, REPLY_MS)?
+    if !std.crypto.ct_eq(payload(last), "v=${proof.signature}") { fail .Network { reason: "the server could not prove its identity" } }
+    if !common.json.is_true(last, "done") {
+        let finish = common.json.object([
+            ("saslContinue", common.json.number(1)),
+            ("conversationId", first.get("conversationId") ?? .Null),
+            ("payload", common.bson.binary("")),
+        ])
+        let _ = client.run(database, finish, REPLY_MS)?
+    }
+}
+
+priv fn payload(answer: std.json.Value) -> str {
+    let encoded = common.json.at(answer, ["payload", "$$binary"]).as_str() ?? ""
+    std.text.from_utf8_lossy(std.enc.base64_decode_vec(encoded, .Standard) ?? [])
+}
+
+priv struct Proof { message: str, signature: str }
+
+/// RFC 5802.
+priv fn answer_challenge(address: Address, strong: bool, bare: str, nonce: str, challenge: str) -> Proof fails { Error } {
+    let server_nonce = ""
+    let salt: Vec<u8> = []
+    let rounds: u64 = 0
+    for part in challenge.split(",") {
+        if part.starts_with("r=") { server_nonce = part[2..].clone() }
+        if part.starts_with("s=") { salt = std.enc.base64_decode_vec(part[2..], .Standard) ?? [] }
+        if part.starts_with("i=") { rounds = std.num.parse_u64(part[2..]) ?? 0 }
+    }
+    if !server_nonce.starts_with(nonce) || rounds < 4096 || rounds > 1_000_000 { fail .Network { reason: "unexpected challenge" } }
+    // SCRAM-SHA-1 uses a hash of the password, from the time before SCRAM.
+    let password = if strong { address.password.clone() } else { std.enc.hex_str(std.crypto.md5("${address.user}:mongo:${address.password}")) }
+    let salted = stretch(strong, password, salt, rounds)
+    let client_key = mac(strong, salted, "Client Key")
+    let unproven = "c=biws,r=$server_nonce"
+    let message = "$bare,$challenge,$unproven"
+    let stored_key: Vec<u8> = if strong { std.crypto.sha256(client_key).to_vec() } else { std.crypto.sha1(client_key).to_vec() }
+    let signature = mac(strong, stored_key, message)
+    for at in 0..client_key.len() { client_key[at] = client_key[at] ^ signature[at] }
+    let server_signature = mac(strong, mac(strong, salted, "Server Key"), message)
+    Proof {
+        message: "$unproven,p=${std.enc.base64_str(client_key, .Standard)}",
+        signature: std.enc.base64_str(server_signature, .Standard),
+    }
+}
+
+priv fn mac(strong: bool, key: [u8], data: [u8]) -> Vec<u8> {
+    if strong { std.crypto.hmac_sha256(key, data).to_vec() } else { std.crypto.hmac_sha1(key, data).to_vec() }
+}
+
+/// PBKDF2 with one block, which is as long as the hash.
+priv fn stretch(strong: bool, password: [u8], salt: [u8], rounds: u64) -> Vec<u8> {
+    let first = salt.to_vec()
+    first.push_u32_be(1)
+    let block = mac(strong, password, first)
+    let out = block.clone()
+    for _ in 1..rounds {
+        block = mac(strong, password, block)
+        for at in 0..out.len() { out[at] = out[at] ^ block[at] }
+    }
+    out
+}

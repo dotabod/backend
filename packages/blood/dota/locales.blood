@@ -1,0 +1,40 @@
+/// Loads the chat translations from a folder and notices changed files. Port of `setupTranslations`
+/// in `index.ts`.
+namespace dota
+
+priv const LOCALES_MS: u64 = 5_000
+
+/// When each file that was read last changed.
+pub struct Locales { priv folder: str, priv changed: Map<str, i64> = Map.new() }
+
+pub fn Locales.new(folder: str) -> Locales { Locales { folder: folder.clone() } }
+
+/// Reads the files that changed since the last call. Returns the languages that did. A broken file
+/// is skipped, and that language then keeps its old texts or falls back to English.
+pub fn Locales.update(mut locales: Locales, app: App) -> u64 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let count: u64 = 0
+    for entry in std.sys.Fs.list(locales.folder)? {
+        let path = "${locales.folder}/${entry.name}/translation.json"
+        let file = std.sys.Fs.stat(path) ?? continue
+        if locales.changed.lookup_str(entry.name) == .Some(file.modified.ns) { continue }
+        locales.changed.insert(entry.name.clone(), file.modified.ns)
+        // A file that is still being written changes again.
+        let messages = std.json.Value.parse(std.sys.Fs.read_text(path) ?? "") ?? .Null
+        if !messages.is_object() {
+            common.log.info("Translation error on reloading", common.json.object([("filePath", path.json())]))
+            continue
+        }
+        app.translations.with { mut i18n => i18n.set(entry.name, messages) }
+        count += 1
+    }
+    count
+}
+
+/// Looks for files that changed since `read` until the process stops.
+pub fn follow_locales(app: App, read: Locales) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks } {
+    let locales = read.clone()
+    let interval = common.time.Interval.new(LOCALES_MS)
+    while interval.wait() {
+        if (locales.update(app) ?? 0) > 0 { common.log.info("Translation reloaded", .Null) }
+    }
+}

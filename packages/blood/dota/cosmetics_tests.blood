@@ -1,0 +1,30 @@
+namespace dota
+
+test "keeps only items the player chose" {
+    let packet = packet_of(r#"{"wearables":{"style0":1,"wearable0":5867,"wearable1":23683,"wearable2":98,"wearable3":48,"wearable4":4289,"wearable5":8626,"wearable6":6079,"wearable":675}}"#)
+    let items = packet.read().worn_items()
+    assert [index_at(item, "defindex") ?? 0 for item in items] == [5867, 23683, 4289, 6079]
+    assert common.json.text(items[0], "name") == "Iceforged Hair" && common.json.text(items[0], "slot") == "head"
+    assert packet_of("{}").read().worn_items().len() == 0
+}
+
+/// `packages/dota` checks the same file against the package that Node uses.
+test "finds every item of the shared list" {
+    let text = provide { std.sys.Host } { std.sys.Fs.read_text("../dota-rs/data/cosmetics.jsonl")? }
+    let lines = text.trim().split("\n")
+    assert lines.len() == COSMETICS.split("\n").len()
+    for line in lines {
+        let item = std.json.Value.parse(line)?
+        assert cosmetic(index_at(item, "defindex") ?? 0) == .Some(item)
+    }
+    assert cosmetic(0) is .None && cosmetic(674) is .None && cosmetic(std.u64.MAX) is .None
+}
+
+test "follows the general choice for new features unless there is an own one" {
+    let streamer = Streamer {}
+    assert streamer.wants_feature("cosmeticsAnnounce")
+    streamer.settings.set("autoOptInNewFeatures", false.json())
+    assert !streamer.wants_feature("cosmeticsAnnounce")
+    streamer.settings.set("cosmeticsAnnounce", true.json())
+    assert streamer.wants_feature("cosmeticsAnnounce")
+}

@@ -1,0 +1,82 @@
+/// The streamers in memory: their account, their packets and what their match is up to.
+namespace dota
+
+/// One streamer. Read it with `App.view` and change it with `App.edit`.
+pub struct Channel {
+    pub streamer: Streamer,
+    pub session: Session,
+    /// Set while the stream is offline or the bot is turned off. Packets are then ignored.
+    pub disabled: bool,
+    pub game: Game,
+}
+
+/// One streamer's state at one moment.
+pub struct View {
+    pub streamer: Streamer,
+    /// The latest packet of a live stream, however old. Empty without one. See `App.is_fresh`.
+    pub packet: Packet,
+    /// When it arrived. `None` without one.
+    pub received: Option<u64>,
+    pub online: bool,
+    pub disabled: bool,
+    /// Whether the Steam account that is playing belongs to another user.
+    pub multi_account: bool,
+}
+
+/// The latest packet, to ask questions about it.
+pub fn View.read(view: View) -> Reading from { view } { view.packet.read() }
+
+/// The name of something in Redis that belongs to the streamer.
+pub fn View.key(view: View, name: str) -> str { "${view.streamer.token}:$name" }
+
+pub fn Channel.new(move loaded: Loaded) -> Channel {
+    let Loaded { streamer, online } = move loaded
+    let disabled = !online || streamer.is_on("commandDisable")
+    Channel { streamer, session: Session.new(online), disabled, game: Game.new() }
+}
+
+/// Does nothing if the stream was already like that, so a bot that was turned off stays off.
+pub fn Channel.set_online(mut channel: Channel, online: bool, now: u64) {
+    if channel.session.is_online() == online { return }
+    channel.session.set_online(online, now)
+    channel.disabled = !online
+}
+
+pub fn Channel.view(channel: Channel) -> View {
+    View {
+        streamer: channel.streamer.clone(),
+        packet: if channel.session.packet() is .Some(packet) { packet.to_owned() } else { Packet.new("") },
+        received: channel.session.received_at(),
+        online: channel.session.is_online(),
+        disabled: channel.disabled,
+        multi_account: channel.game.multi_account is .Some(_),
+    }
+}
+
+/// The streamers that sent a packet, a chat message or opened an overlay since the start.
+pub struct Channels {
+    priv all: Map<str, Channel> = Map.new(),
+    /// The token for each Twitch ID.
+    priv tokens: Map<str, str> = Map.new(),
+}
+
+pub fn Channels.len(channels: Channels) -> u64 { channels.all.len() }
+
+pub fn Channels.token_of(channels: Channels, who: Who) -> Option<str> {
+    match who {
+        .Token { token } => if channels.all.contains_str(token) { .Some(token.clone()) } else { .None },
+        .TwitchId { id } => channels.tokens.lookup_str(id),
+    }
+}
+
+/// Does nothing if the streamer is already there.
+pub fn Channels.add(mut channels: Channels, move channel: Channel) {
+    if channels.all.contains_str(channel.streamer.token) { return }
+    channels.tokens.insert(channel.streamer.twitch_id.clone(), channel.streamer.token.clone())
+    channels.all.insert(channel.streamer.token.clone(), channel)
+}
+
+pub fn Channels.remove(mut channels: Channels, token: str) {
+    let _ = channels.all.remove(token)
+    channels.tokens.retain { _, owner => owner != token }
+}

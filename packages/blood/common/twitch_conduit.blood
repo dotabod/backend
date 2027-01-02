@@ -1,0 +1,109 @@
+/// The EventSub conduit that all subscriptions deliver to. Port of `conduit-manager.ts`.
+namespace common.twitch
+
+priv const CONDUITS: str = "eventsub/conduits"
+priv const SHARDS: str = "eventsub/conduits/shards"
+priv const SHARD_RETRIES: u64 = 5
+
+/// Enough of an ID to recognize it in the logs.
+pub fn shorten(id: str) -> str { "${id[0..id.floor_char_boundary(std.num.min(8, id.len()))]}..." }
+
+/// Returns the conduit, and creates one if there is none. It is remembered for a day unless
+/// `refresh` is set. `None` means it failed, which is already logged.
+pub fn Twitch.conduit_id(twitch: Twitch, refresh: bool) -> Option<str>
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    if twitch.config.conduit_id.len() > 0 {
+        common.log.info("[CONDUIT_MANAGER] Using conduit ID from environment", .Null)
+        return .Some(twitch.config.conduit_id.clone())
+    }
+    // Locked during a lookup, so that callers at the same time share it.
+    twitch.conduit.with { mut cache =>
+        if !refresh && cache.value.len() > 0 && std.sys.Clock.now() - cache.at < CONDUIT_NS { return .Some(cache.value.clone()) }
+        cache.value = ""
+        let id = twitch.find_conduit() catch {
+            error => {
+                common.log.error("[CONDUIT_MANAGER] Error obtaining conduit ID", common.json.object([("error", common.json.string("$error"))]))
+                return .None
+            },
+        }
+        cache.value = id.clone()
+        cache.at = std.sys.Clock.now()
+        .Some(id)
+    }
+}
+
+priv fn Twitch.find_conduit(twitch: Twitch) -> str
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
+{
+    common.log.info("[CONDUIT_MANAGER] Fetching existing conduits", .Null)
+    let answer = once(twitch, Request { path: CONDUITS }, REQUEST_MS)?
+    if answer.status == 401 {
+        common.log.error("[CONDUIT_MANAGER] Authorization error when fetching conduits", .Null)
+        let _ = twitch.renew_app_token("")?
+        answer = once(twitch, Request { path: CONDUITS }, REQUEST_MS)?
+    }
+    if !answer.is_success() {
+        common.log.error("[CONDUIT_MANAGER] Failed to fetch conduits", common.json.object([("response", common.json.string(answer.body)), ("status", common.json.number(answer.status.to_u64()))]))
+        fail refusal(answer)
+    }
+    let conduits = list(CONDUITS, answer.body)?
+    if conduits.len() > 0 {
+        let id = common.json.text(conduits[0], "id")
+        if id.len() == 0 { fail .Unreadable { path: CONDUITS } }
+        common.log.info("[CONDUIT_MANAGER] Using existing conduit", common.json.object([("conduitId", common.json.string(shorten(id))), ("totalConduits", common.json.number(conduits.len()))]))
+        return id
+    }
+    common.log.info("[CONDUIT_MANAGER] No existing conduits found, creating new one", .Null)
+    let created = once(twitch, Request { method: .Post, path: CONDUITS, body: common.json.object([("shard_count", common.json.number(1))]) }, REQUEST_MS)?
+    if !created.is_success() {
+        common.log.error("[CONDUIT_MANAGER] Failed to create conduit", common.json.object([("response", common.json.string(created.body)), ("status", common.json.number(created.status.to_u64()))]))
+        fail refusal(created)
+    }
+    let id = common.json.text(first(CONDUITS, created.body)?, "id")
+    if id.len() == 0 { fail .Unreadable { path: CONDUITS } }
+    common.log.info("[CONDUIT_MANAGER] Successfully created new conduit", common.json.object([("conduitId", common.json.string(shorten(id)))]))
+    id
+}
+
+/// Lets the conduit deliver to a websocket session. Tries again up to five times, minus the
+/// `retries` already used, waiting longer each time. Failures are already logged.
+pub fn Twitch.assign_shard(twitch: Twitch, session_id: str, conduit_id: str, retries: u64) -> bool
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, common.report.Reporter }
+{
+    let transport = common.json.object([("method", common.json.string("websocket")), ("session_id", common.json.string(session_id))])
+    let shard = common.json.object([("id", common.json.number(0)), ("transport", transport)])
+    let body = common.json.object([("conduit_id", common.json.string(conduit_id)), ("shards", common.json.list([shard]))])
+    let retry = retries
+    while true {
+        let assigned = try twitch.try_shard(body)
+        match assigned {
+            .Ok(done) => return done,
+            .Err(error) => common.log.error("[CONDUIT_MANAGER] Failed to assign socket to shard", common.json.object([("reason", common.json.string("$error")), ("status", common.json.number(error.status().to_u64()))])),
+        }
+        if retry >= SHARD_RETRIES { return false }
+        let delay = std.num.min(1000 << retry, 30_000)
+        common.log.info("[CONDUIT_MANAGER] Retrying shard update in ${delay}ms, attempt ${retry + 1}", .Null)
+        std.tasks.sleep(std.time.millis(delay.to_i64())) ?? return false
+        retry += 1
+    }
+    false
+}
+
+/// Whether Twitch accepted the shard. An error is worth another try.
+priv fn Twitch.try_shard(twitch: Twitch, body: std.json.Value) -> bool
+    needs { http.Client, std.sys.Clock, std.sys.Stdio, common.report.Reporter } fails { Error }
+{
+    let _ = twitch.renew_app_token("")?
+    let answer = once(twitch, Request { method: .Patch, path: SHARDS, body: body.clone() }, REQUEST_MS)?
+    if answer.status != 202 { fail refusal(answer) }
+    common.log.info("[CONDUIT_MANAGER] Socket assigned to shard", .Null)
+    let parsed = std.json.Value.parse(answer.body) ?? fail .Unreadable { path: SHARDS }
+    let errors = parsed.get("errors") ?? .Null
+    if errors.len() > 0 {
+        common.log.error("[CONDUIT_MANAGER] Failed to update the shard", common.json.object([("errors", errors)]))
+        return false
+    }
+    common.log.info("[CONDUIT_MANAGER] Shard Updated", .Null)
+    true
+}

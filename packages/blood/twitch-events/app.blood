@@ -1,0 +1,120 @@
+namespace twitch_events
+
+pub enum Job {
+    SendConduit { socket: common.sockets.Socket, refresh: bool },
+    /// twitch-chat or dota asked for a user's subscriptions.
+    Resubscribe { id: str, enable: bool },
+    Revoke { id: str },
+    Changed { change: common.realtime.Change },
+}
+
+/// A message for one connected service.
+pub struct Outgoing { pub socket: common.sockets.Socket, pub name: str, pub payload: std.json.Value }
+
+/// A subscription: its type and its ID.
+pub struct Owned { pub kind: u64, pub id: str }
+
+/// What Twitch has, as far as we know.
+pub struct Known {
+    pub users: Map<str, Vec<Owned>> = Map.new(),
+    /// Types Twitch answered 409 for. The ID is only in the text of that error, which Twitch says not
+    /// to depend on, so they stay out of `users`. Repairs made without a complete scan use this to ask
+    /// only once.
+    pub conflicts: Map<str, Vec<u64>> = Map.new(),
+    /// Until a scan reads every page, a type missing from `users` may still exist on Twitch, so its
+    /// absence is not a reason to create it.
+    pub complete: bool = false,
+    pub failures: u64 = 0,
+    pub cleanup: Vec<str> = [],
+}
+
+pub fn Known.has(known: Known, user: str, kind: u64) -> bool {
+    let .Some(owned) = known.users.get_view(user) else { return false }
+    for one in owned { if one.kind == kind { return true } }
+    false
+}
+
+pub fn Known.conflicts_with(known: Known, user: str, kind: u64) -> bool {
+    if known.conflicts.get_view(user) is .Some(kinds) { kinds.contains(kind) } else { false }
+}
+
+pub fn Known.record(mut known: Known, user: str, kind: u64, id: str) {
+    if known.users.index_of_str_opt(user) is .Some(at) {
+        known.users.with_value_mut(at) { mut owned =>
+            owned.retain { one => one.kind != kind }
+            owned.push(Owned { kind, id: id.clone() })
+        }
+    } else {
+        known.users.insert(user.clone(), [Owned { kind, id: id.clone() }])
+    }
+}
+
+pub struct App {
+    pub db: common.database.Database,
+    pub twitch: common.twitch.Twitch,
+    pub limiter: Limiter,
+    pub known: std.sync.Mutex<Known>,
+    /// Lets callers that overlap share one scan.
+    pub scans: std.sync.SingleFlight<str, (), Failure>,
+    pub pool: common.work.Pool<Job>,
+    pub outbox: std.sync.Channel<Outgoing>,
+    pub waker: common.web.Waker,
+    /// Revokes that wait for more of the same user.
+    pub revokes: std.sync.Mutex<Map<str, common.work.Timer>>,
+    /// Looked up once at startup, as in Node.
+    pub conduit: str,
+    /// Connected services.
+    pub clients: std.sync.Atomic<u64>,
+    /// When the app token was last replaced, in milliseconds since 1970.
+    pub token_replaced_ms: std.sync.Atomic<i64>,
+    /// The first wait before a page of the scan is requested again.
+    pub page_retry_ms: u64 = 1_000,
+}
+
+pub fn App.new(db: common.database.Database, move twitch: common.twitch.Twitch, conduit: str) -> App needs { std.sys.Clock } {
+    App {
+        db: db.clone(),
+        twitch,
+        limiter: Limiter.new(),
+        known: std.sync.Mutex.new<Known>(Known {}),
+        scans: std.sync.SingleFlight.new<str, (), Failure>(),
+        pool: common.work.Pool.new<Job>(64),
+        outbox: std.sync.Channel.unbounded<Outgoing>(),
+        waker: common.web.Waker.new(),
+        revokes: std.sync.Mutex.new<Map<str, common.work.Timer>>(Map.new()),
+        conduit: conduit.clone(),
+        clients: std.sync.Atomic.new<u64>(0),
+        token_replaced_ms: std.sync.Atomic.new<i64>(0),
+    }
+}
+
+pub fn App.release(move app: App) {
+    let App { twitch, limiter, known, scans, pool, outbox, waker, revokes, .. } = move app
+    twitch.release()
+    limiter.release()
+    let _ = std.sync.Mutex.into_inner(move known)
+    scans.release()
+    pool.release()
+    outbox.release()
+    waker.release()
+    let _ = std.sync.Mutex.into_inner(move revokes)
+}
+
+pub fn App.answer(app: App, socket: common.sockets.Socket, name: str, payload: std.json.Value) {
+    let _ = app.outbox.try_send(Outgoing { socket, name: name.clone(), payload: payload.clone() })
+    app.waker.wake()
+}
+
+/// Rounds like `Math.round`.
+pub fn round(value: f64) -> i64 { (value + 0.5).floor().to_i64() }
+
+/// Such as `2m 5s`, rounded as the Node services do it.
+pub fn elapsed_text(seconds: f64) -> str { "${round(seconds / 60.0)}m ${round(seconds - (seconds / 60.0).floor() * 60.0)}s" }
+
+pub fn seconds_since(began: u64) -> f64 needs { std.sys.Clock } { (std.sys.Clock.now() - began).to_f64() / 1_000_000_000.0 }
+
+pub fn counts_json(counts: Map<str, u64>) -> std.json.Value {
+    let out = std.json.object()
+    counts.for_each { key, count => out.push(key, count.json()) }
+    out.finish()
+}

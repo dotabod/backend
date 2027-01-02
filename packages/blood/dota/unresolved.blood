@@ -1,0 +1,49 @@
+/// Matches of the current stream without a result. Port of `unresolved-matches.ts`.
+namespace dota
+
+/// `row` holds the columns of the match.
+pub struct Unresolved { pub match_id: str, pub row: std.json.Value }
+
+pub const UNRESOLVED_COLUMNS: str = "matchId,hero_name,kda,radiant_score,dire_score,created_at,updated_at"
+
+/// When the match ended, in Unix milliseconds.
+pub fn Unresolved.ended_at(unresolved: Unresolved) -> Option<i64> {
+    let updated = common.json.text(unresolved.row, "updated_at")
+    let at = common.time.parse(if updated.len() > 0 { updated } else { common.json.text(unresolved.row, "created_at") })?
+    .Some(at.ns / 1_000_000)
+}
+
+/// Such as `8821007388 (Dark Seer, 4/2/7, 32-28, 41:12, ~15m ago)`.
+pub fn Unresolved.describe(unresolved: Unresolved, now: i64) -> str {
+    let row = unresolved.row
+    let hero = text_at(row, "hero_name")
+    let parts: Vec<str> = [if hero is .Some(key) { display_name(key) ?? key } else { "Unknown" }]
+    let kda = row.get("kda") ?? .Null
+    let kills = number_at(kda, "kills")
+    let deaths = number_at(kda, "deaths")
+    let assists = number_at(kda, "assists")
+    if kills is .Some(_) || deaths is .Some(_) || assists is .Some(_) {
+        parts.push("${common.i18n.number_text(kills ?? 0.0)}/${common.i18n.number_text(deaths ?? 0.0)}/${common.i18n.number_text(assists ?? 0.0)}")
+    }
+    match (number_at(row, "radiant_score"), number_at(row, "dire_score")) {
+        (.Some(radiant), .Some(dire)) => parts.push("${common.i18n.number_text(radiant)}-${common.i18n.number_text(dire)}"),
+        _ => (),
+    }
+    if number_at(kda, "duration") is .Some(duration) {
+        let seconds = std.f64.max(duration, 0.0).to_u64()
+        let rest = "${seconds % 60}"
+        parts.push("${seconds / 60}:${if rest.len() < 2 { "0" } else { "" }}$rest")
+    }
+    if unresolved.ended_at() is .Some(at) { parts.push("~${time_ago(at, now)}") }
+    "${unresolved.match_id} (${std.text.join(parts, ", ")})"
+}
+
+/// Such as `1h 37m ago`. Both are Unix milliseconds.
+pub fn time_ago(at: i64, now: i64) -> str {
+    let minutes = std.num.max(now - at, 0) / 60_000
+    let hours = minutes / 60
+    let rest = minutes % 60
+    if hours == 0 { "${rest}m ago" } else if rest == 0 { "${hours}h ago" } else { "${hours}h ${rest}m ago" }
+}
+
+pub fn reminded_key(token: str, match_id: str) -> str { "$token:$match_id:unresolvedReminderSent" }

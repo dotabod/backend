@@ -1,0 +1,175 @@
+/// Reads and writes Supabase tables through its REST API.
+namespace common.database
+
+priv const TIMEOUT_MS: u64 = 15_000
+/// Enough for every retry.
+priv const PATIENCE_MS: u64 = 67_000
+/// The Supabase client repeats reads this often, after 1, 2 and 4 seconds.
+priv const RETRIES: u64 = 3
+
+pub struct Error {
+    /// The Postgres or PostgREST code. `None` if the database did not answer.
+    pub code: Option<str>,
+    pub message: str,
+    /// What the database sent, for the log. It can hold row contents.
+    pub detail: std.json.Value,
+}
+
+impl std.Show for Error {
+    fn show(x: Self, mut s: str) { s.push("${x.code ?? "no code"}: ${x.message}") }
+}
+
+/// As the Node services log it.
+impl common.json.ToJson for Error {
+    fn json(x: Self) -> std.json.Value {
+        if x.detail.is_object() { x.detail.clone() } else { common.json.object([("message", common.json.string(x.message))]) }
+    }
+}
+
+priv fn failure(message: str) -> Error { Error { code: .None, message: message.clone(), detail: .Null } }
+
+pub struct Database { priv rest: str, priv secret: str }
+
+pub fn Database.new(url: str, secret: str) -> Database {
+    let base = if url.ends_with("/") { url[0..url.len() - 1].clone() } else { url.clone() }
+    Database { rest: "$base/rest/v1", secret: secret.clone() }
+}
+
+/// `query` holds conditions such as `("matchId", "eq.7")` and options such as `("limit", "1")`.
+pub fn Database.select(db: Database, table: str, query: [(str, str)]) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    db.select_within(table, query, PATIENCE_MS)?
+}
+
+/// Gives up after `within_ms`, retries included.
+pub fn Database.select_within(db: Database, table: str, query: [(str, str)], within_ms: u64) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    rows(db.send(.Get, table, query, "", .None, within_ms)?)?
+}
+
+/// The first row that matches, or `None`.
+pub fn Database.first(db: Database, table: str, query: [(str, str)]) -> Option<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    let found = db.select(table, query)?
+    if found.len() > 0 { found.get_cloned(0) } else { .None }
+}
+
+/// The only row that matches. Fails with the code `PGRST116` if there is none, or more than one.
+pub fn Database.single(db: Database, table: str, query: [(str, str)]) -> std.json.Value needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error } {
+    let found = db.select(table, query)?
+    if found.len() == 1 { return found[0].clone() }
+    let message = "JSON object requested, multiple (or no) rows returned"
+    fail Error {
+        code: .Some("PGRST116"),
+        message,
+        detail: common.json.object([("code", common.json.string("PGRST116")), ("details", common.json.string("The result contains ${found.len()} rows")), ("hint", .Null), ("message", common.json.string(message))]),
+    }
+}
+
+/// How many rows match.
+pub fn Database.count(db: Database, table: str, query: [(str, str)]) -> u64 needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error } {
+    let reply = db.send(.Head, table, query, "count=exact", .None)?
+    // Looks like `0-24/3573`, or `*/0` without rows.
+    let range = reply.headers.get("Content-Range") ?? ""
+    std.num.parse_u64(range[(range.find("/") ?? fail failure("the answer has no count")) + 1..]) ?? fail failure("the answer has no count")
+}
+
+pub fn Database.insert(db: Database, table: str, row: std.json.Value) needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error } {
+    let _ = db.send(.Post, table, [], "return=minimal", .Some(row.encode()))?
+}
+
+/// Returns the changed rows, so a caller can tell whether its conditions still held.
+pub fn Database.update(db: Database, table: str, query: [(str, str)], changes: std.json.Value) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    // Without conditions this would change the whole table.
+    if query.len() == 0 { fail failure("update without conditions") }
+    rows(db.send(.Patch, table, query, "return=representation", .Some(changes.encode()))?)?
+}
+
+/// Inserts rows, or replaces those that match on the `conflict` columns.
+pub fn Database.upsert(db: Database, table: str, conflict: str, rows: std.json.Value) needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error } {
+    let _ = db.send(.Post, table, [("on_conflict", conflict.clone())], "resolution=merge-duplicates,return=minimal", .Some(rows.encode()))?
+}
+
+/// Inserts a row unless it exists. Returns whether it was inserted.
+pub fn Database.insert_once(db: Database, table: str, conflict: str, row: std.json.Value) -> bool
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    let prefer = "resolution=ignore-duplicates,return=representation"
+    rows(db.send(.Post, table, [("on_conflict", conflict.clone())], prefer, .Some(row.encode()))?)?.len() > 0
+}
+
+pub fn Database.call(db: Database, function: str, arguments: std.json.Value) -> Vec<std.json.Value>
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    rows(db.send(.Post, "rpc/$function", [], "", .Some(arguments.encode()))?)?
+}
+
+/// `a=1&b=x%20y`, with both sides escaped.
+pub fn query_text(query: [(str, str)]) -> str {
+    let out = ""
+    for at in 0..query.len() {
+        if at > 0 { out.push("&") }
+        std.enc.push_percent(mut out, query[at].0, .Component)
+        out.push("=")
+        std.enc.push_percent(mut out, query[at].1, .Component)
+    }
+    out
+}
+
+priv fn Database.send(db: Database, method: http.Method, path: str, query: [(str, str)], prefer: str, body: Option<str>, within_ms: u64 = PATIENCE_MS) -> http.ClientResponse
+    needs { http.Client, std.sys.Clock, std.tasks.Tasks } fails { Error }
+{
+    let url = "${db.rest}/$path"
+    if query.len() > 0 { url.push("?${query_text(query)}") }
+    let deadline = std.sys.Clock.now() + within_ms * 1_000_000
+    let attempt: u64 = 0
+    while true {
+        let left_ms = (deadline - std.num.min(deadline, std.sys.Clock.now())) / 1_000_000
+        let sent = try db.send_once(method, url, prefer, body, std.num.min(TIMEOUT_MS, std.num.max(left_ms, 1)))
+        let again = (method is .Get || method is .Head) && attempt < RETRIES && match sent {
+            .Ok(reply) => reply.status == 503 || reply.status == 520,
+            .Err(_) => true,
+        }
+        let delay_ms: u64 = 1000 << attempt
+        if !again || delay_ms >= left_ms { return checked(sent?)? }
+        std.tasks.sleep(std.time.millis(delay_ms.to_i64())) ?? fail failure("stopped")
+        attempt += 1
+    }
+    fail failure("stopped")
+}
+
+priv fn Database.send_once(db: Database, method: http.Method, url: str, prefer: str, body: Option<str>, within_ms: u64) -> http.ClientResponse
+    needs { http.Client } fails { Error }
+{
+    try {
+        let request = http.ClientRequest.new(method, url).with_bearer(db.secret)?.with_header("apikey", db.secret)?
+        if prefer.len() > 0 { request = request.with_header("Prefer", prefer)? }
+        if body is .Some(text) { request = request.with_json_body(text) }
+        http.Client.execute(request.with_timeout(http.ClientTimeout { total_ms: within_ms }))?
+    } catch {
+        http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => fail failure("invalid database secret"),
+        // The address holds user IDs, which are also overlay and GSI tokens.
+        http.ClientError.Request { kind, .. } => fail failure("$kind"),
+        http.ClientError.Response { kind, .. } => fail failure("$kind"),
+    }
+}
+
+priv fn checked(move reply: http.ClientResponse) -> http.ClientResponse fails { Error } {
+    if reply.is_ok() { return reply }
+    let text = std.text.from_utf8_lossy(reply.bytes())
+    // A gateway error is a web page.
+    let detail = std.json.Value.parse(text) ?? .Null
+    let code: Option<str> = if detail.get_view("code") is .Some(code) { code.as_str() } else { .None }
+    let message = if detail.get_view("message") is .Some(message) { message.as_str() ?? "" } else { "HTTP ${reply.status}" }
+    fail Error { code, message, detail }
+}
+
+priv fn rows(reply: http.ClientResponse) -> Vec<std.json.Value> fails { Error } {
+    let parsed = std.json.Value.parse(std.text.from_utf8_lossy(reply.bytes())) ?? .Null
+    if move parsed is .List { items } { Vec<std.json.Value> { items } } else { fail failure("the answer is not a list of rows") }
+}

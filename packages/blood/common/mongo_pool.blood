@@ -1,0 +1,87 @@
+/// Connections to MongoDB, opened when they are needed and shared by all jobs.
+namespace common.mongo
+
+/// Idle connections to keep. More are opened while several jobs ask at once.
+priv const KEPT: u64 = 4
+/// The Node driver waits this long for a server that is away, and looks this often.
+priv const PATIENCE_NS: u64 = 30_000_000_000
+priv const LOOK_MS: i64 = 500
+
+pub struct Pool { priv url: str, priv idle: std.sync.Channel<Client> }
+
+pub fn Pool.new(url: str) -> Pool { Pool { url: url.clone(), idle: std.sync.Channel.new<Client>(KEPT) } }
+
+pub fn Pool.release(move pool: Pool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    let Pool { idle, .. } = move pool
+    idle.close_drain { move client => client.close() }
+}
+
+priv enum Query { Find { filter: std.json.Value, sort: std.json.Value, limit: u64 }, Update { updates: Vec<Update> } }
+
+priv fn perform(mut client: Client, collection: str, query: Query) -> Vec<std.json.Value>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { Error }
+{
+    match query {
+        .Find { filter, sort, limit } => client.find(collection, filter, sort, .Null, limit)?,
+        .Update { updates } => { let _ = client.update(collection, updates)?; [] },
+    }
+}
+
+priv fn Pool.run(pool: Pool, collection: str, query: Query) -> Vec<std.json.Value>
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, std.tasks.Tasks } fails { Error }
+{
+    // A connection may have broken while it was idle. No query does harm if it runs twice.
+    while pool.idle.try_recv() is .Ok(held) {
+        let result = try perform(mut held, collection, query)
+        if held.is_broken() { held.close(); continue }
+        pool.keep(move held)
+        return result?
+    }
+    let deadline = std.sys.Clock.now() + PATIENCE_NS
+    while true {
+        let reason = ""
+        match move (try Client.connect(pool.url)) {
+            .Err(.Network { reason: why }) => { reason = why.clone() },
+            .Err(error) => fail error,
+            .Ok(client) => {
+                let result = try perform(mut client, collection, query)
+                if !client.is_broken() {
+                    pool.keep(move client)
+                    return result?
+                }
+                client.close()
+                reason = "the connection broke"
+            },
+        }
+        if std.sys.Clock.now() >= deadline { fail .Network { reason } }
+        std.tasks.sleep(std.time.millis(LOOK_MS)) ?? fail .Network { reason: "stopped" }
+    }
+    []
+}
+
+priv fn Pool.keep(pool: Pool, move client: Client) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    match move pool.idle.try_send(move client) {
+        .Ok(_) => (),
+        .Err(.Full { item }) | .Err(.Closed { item }) => item.close(),
+    }
+}
+
+/// All documents that match. `sort` may be `null`.
+pub fn Pool.find(pool: Pool, collection: str, filter: std.json.Value, sort: std.json.Value) -> Vec<std.json.Value>
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, std.tasks.Tasks } fails { Error }
+{
+    pool.run(collection, .Find { filter: filter.clone(), sort: sort.clone(), limit: 0 })?
+}
+
+pub fn Pool.find_one(pool: Pool, collection: str, filter: std.json.Value) -> Option<std.json.Value>
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, std.tasks.Tasks } fails { Error }
+{
+    pool.run(collection, .Find { filter: filter.clone(), sort: .Null, limit: 1 })?.get_cloned(0)
+}
+
+/// Changes the first document that matches each update.
+pub fn Pool.update(pool: Pool, collection: str, move updates: Vec<Update>)
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, std.tasks.Tasks } fails { Error }
+{
+    let _ = pool.run(collection, .Update { updates })?
+}

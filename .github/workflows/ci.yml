@@ -7,6 +7,14 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      compare_dota_rust:
+        description: Compare the Node and Rust dota packet paths on ARM
+        type: boolean
+        default: false
+      compare_services:
+        description: Compare whole services in Node, Rust and Blood on ARM
+        type: boolean
+        default: false
       compare_resources:
         description: Compare isolated service workloads with master on ARM
         type: boolean
@@ -71,11 +79,99 @@ jobs:
             tests/test_error_reporting.py tests/test_hero_confidence.py \
             tests/test_postgresql_client.py
 
+  rust:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    # Vision links the C libraries of Debian 12, and what it reads changes with other versions.
+    container: rust:1.100-bookworm
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install what Vision links and reads with
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends clang libavcodec-dev libavformat-dev \
+            libavutil-dev libclang-dev libfreetype-dev libleptonica-dev libswscale-dev \
+            libtesseract-dev nasm tesseract-ocr-eng tesseract-ocr-rus
+          rustup component add clippy rustfmt
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Test
+        env:
+          POSTGRES_TEST_URL: postgresql://postgres:postgres@postgres:5432/postgres
+        # With --all-targets, cargo would not build the example servers that the socket tests start.
+        run: cargo test --workspace
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        run: cargo fmt --all --check
+      - name: Check that the lockfile is current
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code Cargo.lock
+      # The setup installs pnpm with npm, which this container does not have.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: ./.github/actions/setup
+      - name: Test sockets against the JavaScript Socket.IO client and server
+        # In a container, `github.workspace` names the folder of the host.
+        run: |
+          debug="$GITHUB_WORKSPACE/target/debug"
+          export RUST_CHAT_SERVICE="$debug/dotabod-twitch-chat"
+          export RUST_OVERLAY_SERVER="$debug/examples/overlay_server"
+          export RUST_EVENTS_SERVER="$debug/examples/events_server"
+          export RUST_SOCKET_PROBE="$debug/examples/socket_probe"
+          export RUST_STEAM_SERVER="$debug/examples/steam_server"
+          pnpm exec vitest run rust-overlay rust-socket-client rust-events-server \
+            rust-chat-service rust-steam-server
+
+  # Only checks that the images build. Nothing is published or deployed.
+  rust-images:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build an image for every Rust service
+        run: |
+          for package in packages/*-rs; do
+            service=$(basename "$package" -rs)
+            [ "$service" = common ] && continue
+            # Vision needs C libraries, so it has a file of its own.
+            dockerfile="$package/Dockerfile"
+            [ -f "$dockerfile" ] || dockerfile=packages/Dockerfile.rust
+            docker build -f "$dockerfile" --build-arg "SERVICE=$service" .
+          done
+
+  dota-rust-resources:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_dota_rust
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build the Rust workload
+        run: cargo build --release -p dotabod-dota --example resource_workload
+      - name: Send both versions the same packets
+        run: python3 .github/scripts/compare_dota_rust.py
+
+  service-comparison:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_services
+    uses: ./.github/workflows/service-compare.yml
+
   # Branch protection, image builds and Dependabot automerge depend on this one check, so jobs
   # can be split or renamed without touching repository settings. Add every new job to `needs`.
   test:
     if: always()
-    needs: [quality, unit, python]
+    needs: [quality, unit, python, rust, rust-images]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

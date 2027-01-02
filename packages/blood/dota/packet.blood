@@ -1,0 +1,117 @@
+/// One GSI packet, and read-only questions about it.
+namespace dota
+
+/// Kept as text, because parsed JSON cannot be stored and takes three times the memory. Call `read`
+/// once at the start of a piece of work.
+pub struct Packet {
+    priv json: str,
+    /// An object with `previously` and `added`, when Dota left them out. See `Packet.fill_changes`.
+    priv changes: str = "",
+}
+
+pub fn Packet.new(move json: str) -> Packet { Packet { json } }
+
+/// The packet as Dota sent it. Empty without one.
+pub fn Packet.text(packet: Packet) -> str { packet.json.clone() }
+
+/// A packet that is not valid JSON has no values.
+pub fn Packet.read(packet: Packet) -> Reading from { packet } { Reading { doc: parsed(packet.json), changes: parsed(packet.changes) } }
+
+priv fn parsed(json: str) -> std.json.Doc from { json } {
+    if json.len() == 0 { return std.json.Doc.new() }
+    std.json.Doc.parse(json) ?? std.json.Doc.new()
+}
+
+/// A parsed packet. It borrows the packet.
+pub struct Reading { priv doc: std.json.Doc, priv changes: std.json.Doc }
+
+/// Follows `path` through nested objects. `None` if a key is missing or `use` has no answer.
+priv fn reach<R>(node: std.json.DocNode, path: [str], at: u64, use: (std.json.DocNode) -> Option<R>) -> Option<R> {
+    if at == path.len() { return use(node) }
+    if node.get(path[at]) is .Some(next) { reach<R>(next, path, at + 1, use) } else { .None }
+}
+
+/// What `use` makes of the value at `path`.
+pub fn Reading.find<R>(reading: Reading, path: [str], use: (std.json.DocNode) -> Option<R>) -> Option<R> {
+    let rebuilt = !reading.changes.is_empty() && (path[0] == "previously" || path[0] == "added")
+    if rebuilt { reach<R>(reading.changes.root(), path, 0, use) } else { reach<R>(reading.doc.root(), path, 0, use) }
+}
+
+/// Calls `use` with the value at `path`, if there is one.
+pub fn Reading.at(reading: Reading, path: [str], use: (std.json.DocNode) -> ()) {
+    let _ = reading.find<()>(path) { node => use(node); .Some(()) }
+}
+
+pub fn Reading.text(reading: Reading, path: [str]) -> Option<str> { reading.find<str>(path) { node => node.as_str() } }
+
+/// Like `text`, but an empty text is `None` too.
+pub fn Reading.filled(reading: Reading, path: [str]) -> Option<str> {
+    reading.find<str>(path) { node => if node.len() > 0 { node.as_str() } else { .None } }
+}
+
+pub fn Reading.number(reading: Reading, path: [str]) -> Option<f64> { reading.find<f64>(path) { node => node.as_f64() } }
+
+/// A copy of the value, for JSON that is sent or stored.
+pub fn Reading.value(reading: Reading, path: [str]) -> Option<std.json.Value> { reading.find<std.json.Value>(path) { node => .Some(node.to_value()) } }
+
+pub fn Reading.has(reading: Reading, path: [str]) -> bool { reading.find<()>(path) { _ => .Some(()) } is .Some(_) }
+
+/// Whether the text at `path` is exactly `wanted`.
+pub fn Reading.text_is(reading: Reading, path: [str], wanted: str) -> bool {
+    reading.find<bool>(path) { node => .Some(node_is(node, wanted)) } ?? false
+}
+
+/// Whether the value at `path` is `wanted`. A missing one is neither.
+pub fn Reading.flag_is(reading: Reading, path: [str], wanted: bool) -> bool {
+    reading.find<bool>(path) { node => .Some(node.as_bool() == .Some(wanted)) } ?? false
+}
+
+/// Compares without copying the text.
+pub fn node_is(node: std.json.DocNode, wanted: str) -> bool {
+    if node.as_str_bytes() is .Some(bytes) { std.bytes.eq(bytes, wanted) } else { false }
+}
+
+/// The match ID. "0" in menus and custom games.
+pub fn Reading.match_id(reading: Reading) -> Option<str> { reading.filled(["map", "matchid"]) }
+
+pub fn Reading.hero_id(reading: Reading) -> Option<u32> {
+    reading.find<u32>(["hero", "id"]) { node =>
+        let id = node.as_u64() ?? 0
+        if id > 0 && id <= std.u32.MAX.to_u64() { .Some(id.to_u32()) } else { .None }
+    }
+}
+
+/// Watching a replay or a live match.
+pub fn Reading.is_spectator(reading: Reading) -> bool {
+    reading.text_is(["player", "team_name"], "spectator") || reading.has(["player", "team2"])
+}
+
+/// Playing a custom game or hero demo.
+pub fn Reading.is_arcade(reading: Reading) -> bool {
+    reading.has(["map", "customgamename"]) && !reading.text_is(["map", "customgamename"], "")
+}
+
+/// Not a custom game and not watching. Also true in menus. `is_dev` accepts custom games, so the bot
+/// can be tested in a lobby.
+pub fn Reading.is_own_match(reading: Reading, is_dev: bool) -> bool {
+    let arcade = reading.is_arcade()
+    (is_dev && arcade) || (!arcade && !reading.is_spectator())
+}
+
+/// Like `is_own_match`, but false in menus.
+pub fn Reading.is_playing_match(reading: Reading, is_dev: bool) -> bool {
+    reading.text_is(["player", "activity"], "playing") && reading.is_own_match(is_dev)
+}
+
+/// Has no values.
+pub fn Reading.empty() -> Reading { Reading { doc: std.json.Doc.new(), changes: std.json.Doc.new() } }
+
+/// Writes a number like JavaScript does. A database column for whole numbers refuses `25.0`.
+pub fn to_number(value: f64) -> std.json.Value {
+    if value.trunc() == value && value.abs() < 9_000_000_000_000_000.0 { std.json.Value.from_i64(value.to_i64()) } else { std.json.Value.from_f64(value) }
+}
+
+/// Like `to_number`, with `null` for a missing one.
+pub fn number_or_null(value: Option<f64>) -> std.json.Value {
+    if value is .Some(number) { to_number(number) } else { .Null }
+}

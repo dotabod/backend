@@ -1,0 +1,308 @@
+/// `process_clip_request` and `process_stream_request`: what a clip or a stream is answered with,
+/// from the cache, the queue or by processing it now.
+namespace vision.app
+
+pub struct ClipWish {
+    pub clip_url: str,
+    /// Empty only for rows of the queue that have none.
+    pub clip_id: str,
+    pub debug: bool = false,
+    pub force: bool = false,
+    pub include_image: bool = true,
+    pub add_to_queue: bool = false,
+    pub match_id: Option<str> = .None,
+    pub only_draft: bool = false,
+    pub in_game: bool = false,
+    /// `http://host` of the request, or nothing in a queue worker.
+    pub host: Option<str> = .None,
+}
+
+pub struct StreamWish {
+    pub username: str,
+    pub num_frames: u64 = 3,
+    pub debug: bool = false,
+    pub include_image: bool = false,
+    pub add_to_queue: bool = false,
+    pub host: Option<str> = .None,
+}
+
+fn error_reply(message: str) -> std.json.Value { common.json.object([("error", common.json.string(message))]) }
+
+/// Puts the host into a stored link.
+pub fn fill_host(mut result: std.json.Value, host: str) {
+    let path = common.json.text(result, "saved_image_path")
+    if !path.contains("__HOST_URL__") { return }
+    vision.pyjson.set(mut result, "saved_image_path", common.json.string(std.text.replace(path, "__HOST_URL__", host)))
+}
+
+fn with_match(move result: std.json.Value, match_id: str, host: Option<str>) -> std.json.Value {
+    if host is .Some(base) { fill_host(mut result, base) }
+    vision.pyjson.set(mut result, "match_id", common.json.string(match_id))
+    move result
+}
+
+/// A result that this match has already.
+fn App.match_has(app: App, wish: ClipWish) -> Option<std.json.Value> needs { vision.app.Io } {
+    let .Some(match_id) = wish.match_id else { return .None }
+    if wish.only_draft {
+        let .Some(draft) = app.db.latest_draft(match_id) else { return .None }
+        if vision.rules.result_error(draft, true) is .Some(_) { return .None }
+        return .Some(with_match(move draft, match_id, wish.host))
+    }
+    // In-game clips add a better read to a match that has a result.
+    if wish.in_game { return .None }
+    let .Some(status) = app.db.match_status(match_id) else { return .None }
+    if status.status != "completed" { return .None }
+    let clip_id = status.clip_id.as_str() ?? ""
+    vision.log.info(NAME, "Match ID $match_id already has a completed result for clip $clip_id, using that instead")
+    let .Some(found) = app.db.clip_result(clip_id) else { return .None }
+    let result = with_match(move found, match_id, wish.host)
+    vision.pyjson.set(mut result, "clip_id", status.clip_id)
+    .Some(result)
+}
+
+/// The stored result of this clip, as the reply has it. `None` if the clip has to be processed.
+fn App.clip_has(app: App, wish: ClipWish) -> Option<std.json.Value>
+    needs { vision.app.Io }
+    fails { vision.clips.Failed }
+{
+    if wish.clip_id.len() == 0 { return .None }
+    let .Some(cached) = app.db.clip_result(wish.clip_id) else { return .None }
+    vision.log.info(NAME, "Returning cached result for clip ID: ${wish.clip_id}")
+    if wish.include_image && !vision.pyjson.has(cached, "frame_image_url") && wish.host is .Some(host) {
+        let frame = common.json.text(cached, "best_frame_path")
+        if frame.len() > 0 && ((try std.sys.Fs.exists(frame)).ok() ?? false) {
+            if app.publish_image(frame, wish.clip_id, host) is .Some(link) {
+                vision.pyjson.set(mut cached, "saved_image_path", common.json.string(link))
+                let _ = app.db.save_clip_result(wish.clip_id, wish.clip_url, cached, .None, wish.match_id)
+            }
+        }
+    }
+    if common.json.text(cached, "saved_image_path").contains("__HOST_URL__") {
+        // As in Python, where a worker has no request to take the host from.
+        let .Some(host) = wish.host else { fail vision.clips.Failed { message: "Working outside of request context." } }
+        fill_host(mut cached, host)
+    }
+    if wish.only_draft {
+        if vision.rules.result_error(cached, true) is .None { return .Some(cached) }
+        return .None
+    }
+    .Some(common.json.object([
+        ("saved_image_path", vision.pyjson.get(cached, "saved_image_path")),
+        ("players", cached.get("players") ?? common.json.list([])),
+        ("heroes", cached.get("heroes") ?? common.json.list([])),
+    ]))
+}
+
+/// Copies a frame to where `/images` serves it, and returns its link.
+pub fn App.publish_image(app: App, frame: str, name: str, host: str) -> Option<str>
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    // The name comes from a request, and must not lead out of the folder.
+    if name.contains("/") {
+        vision.log.error(NAME, "Error copying frame image", "invalid file name")
+        return .None
+    }
+    let target = "${app.config.clips.temp}/frames/$name.jpg"
+    let options = std.sys.CopyOptions {}
+    // A frame that already has this name is not copied onto itself, and then there is no link.
+    match try std.sys.Fs.copy_file_with(frame, target, options) {
+        .Err(error) => {
+            vision.log.error(NAME, "Error copying frame image", "$error")
+            return .None
+        },
+        .Ok(_) => (),
+    }
+    // Keeps the time of the frame, which the cleanup of old files looks at.
+    if (try std.sys.Fs.stat(frame)) is .Ok(found) {
+        // The copy only lives a little longer if this fails.
+        let _ = try std.sys.Fs.set_times(target, .Omit, .At { value: found.modified })
+    }
+    let link = "$host/images/$name.jpg"
+    vision.log.info(NAME, "Saved frame image: $target, URL: $link")
+    .Some(link)
+}
+
+/// Adds the link to the frame that the result was read from.
+fn App.attach_image(app: App, mut result: std.json.Value, name: str, host: str)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+{
+    let frame = common.json.text(vision.pyjson.get(result, "best_frame_info"), "frame_path")
+    if frame.len() == 0 { return }
+    let .Some(link) = app.publish_image(frame, name, host) else { return }
+    vision.pyjson.set(mut result, "frame_image_url", common.json.string(link))
+    vision.pyjson.set(mut result, "saved_image_path", common.json.string(link))
+    vision.pyjson.set(mut result, "best_frame_path", common.json.string(frame))
+}
+
+/// Gives each player the slot of their name in the draft strip.
+pub fn apply_draft(mut result: std.json.Value, draft: std.json.Value) {
+    let order = common.json.items(vision.pyjson.get(draft, "draft_player_order"))
+    if order.len() == 0 { return }
+    let players = common.json.items(vision.pyjson.get(result, "players"))
+    let heroes = common.json.items(vision.pyjson.get(result, "heroes"))
+    let names = players.map { player => common.json.text(player, "player_name") }
+    let strip = order.map { name => name.as_str() ?? "" }
+    let captains = vision.pyjson.get(draft, "captains")
+    if !vision.pyjson.truthy(captains) { captains = vision.pyjson.get(result, "captains") }
+    let mapping = vision.align.align(names, strip, [common.json.text(captains, "Radiant"), common.json.text(captains, "Dire")])
+
+    let pairs = std.json.object()
+    for slot in 0..mapping.len() {
+        let .Some(player) = mapping[slot] else { continue }
+        if player >= players.len() { continue }
+        vision.pyjson.set(mut players[player], "player_id", common.json.number(slot))
+        if player < heroes.len() { vision.pyjson.set(mut heroes[player], "player_id", common.json.number(slot)) }
+        pairs.push("$slot", common.json.number(player))
+    }
+    let reordered: Vec<std.json.Value> = []
+    for slot in 0..order.len() {
+        let player: Option<u64> = if slot < mapping.len() { mapping[slot] } else { .None }
+        reordered.push(if player is .Some(at) && at < players.len() { players[at].clone() } else { .Null })
+    }
+    if vision.pyjson.has(result, "players") { vision.pyjson.set(mut result, "players", common.json.list(players)) }
+    if vision.pyjson.has(result, "heroes") { vision.pyjson.set(mut result, "heroes", common.json.list(heroes)) }
+    vision.pyjson.set(mut result, "draft_alignment", common.json.object([
+        ("mapping", pairs.finish()),
+        ("players_reordered", common.json.list(reordered)),
+        ("draft_player_order", vision.pyjson.get(draft, "draft_player_order")),
+    ]))
+}
+
+/// The reply for a request that waits in the queue.
+pub fn queue_reply(queued: vision.db.Queued, noun: str) -> std.json.Value {
+    let row = queued.row
+    let found = row.is_object()
+    let status = if found { vision.pyjson.get(row, "status") } else { common.json.string("pending") }
+    let done = vision.pyjson.get(row, "estimated_completion_time")
+    let message = if !queued.deduplicated {
+        "Your request has been queued for processing"
+    } else if (status.as_str() ?? "") == "processing" {
+        "This $noun is currently being processed"
+    } else {
+        "This $noun is already in the processing queue"
+    }
+    common.json.object([
+        ("queued", common.json.boolean(true)),
+        ("request_id", common.json.string(queued.request_id)),
+        ("clip_id", vision.pyjson.get(row, "clip_id")),
+        ("status", status),
+        ("position", if found { vision.pyjson.get(row, "position") } else { common.json.number(1) }),
+        ("estimated_wait_seconds", if found { vision.pyjson.get(row, "estimated_wait_seconds") } else { common.json.number(0) }),
+        ("estimated_completion_time", if done.as_str() is .Some(text) { common.json.string(vision.times.http_of_column(text)) } else { done.clone() }),
+        ("message", common.json.string(message)),
+    ])
+}
+
+/// Fails only where trying again later may work.
+pub fn App.clip_request(app: App, wish: ClipWish) -> std.json.Value
+    needs { vision.app.Io }
+    fails { vision.clips.Failed }
+{
+    if !wish.force {
+        if app.match_has(wish) is .Some(found) { return found }
+        if app.clip_has(wish)? is .Some(found) { return found }
+    }
+    if wish.add_to_queue && !app.config.run_locally {
+        let queued = app.db.enqueue(vision.db.NewRequest {
+            kind: if wish.in_game { "clip_in_game" } else { "clip" },
+            clip_id: .Some(wish.clip_id.clone()),
+            clip_url: .Some(wish.clip_url.clone()),
+            debug: wish.debug,
+            force: wish.force,
+            include_image: wish.include_image,
+            match_id: wish.match_id.clone(),
+            only_draft: wish.only_draft,
+        })
+        if !queued.deduplicated { app.start_workers() }
+        return queue_reply(queued, "clip")
+    }
+    if !app.config.run_locally {
+        let match_id = wish.match_id ?? "None"
+        vision.log.warn(NAME, "Queue bypassed; processing clip synchronously (clip_id=${wish.clip_id}, match_id=$match_id, only_draft=${python_bool(wish.only_draft)})")
+    }
+    app.process_clip(wish)?
+}
+
+fn python_bool(value: bool) -> str { if value { "True" } else { "False" } }
+
+fn App.process_clip(app: App, wish: ClipWish) -> std.json.Value
+    needs { vision.app.Io }
+    fails { vision.clips.Failed }
+{
+    vision.log.info(NAME, "Processing clip URL: ${wish.clip_url} (debug=${python_bool(wish.debug)}, force=${python_bool(wish.force)}, include_image=${python_bool(wish.include_image)})")
+    let started = std.sys.Clock.now()
+    let found = app.recognize(vision.process.Wanted {
+        source: wish.clip_url.clone(),
+        stream: false,
+        debug: wish.debug,
+        only_draft: wish.only_draft,
+        in_game: wish.in_game,
+    })?
+    let seconds = (std.sys.Clock.now() - started).to_f64() / 1_000_000_000.0
+    vision.log.info(NAME, "Clip processed in ${two_decimals(seconds)} seconds")
+    let .Some(result) = move found else { return error_reply("Failed to process clip or no heroes detected") }
+    vision.pyjson.set(mut result, "processing_time", common.json.string("${two_decimals(seconds)}s"))
+    if wish.include_image && wish.host is .Some(host) { app.attach_image(mut result, wish.clip_id, host) }
+    if wish.match_id is .Some(match_id) && !common.json.is_true(result, "is_draft") {
+        if app.db.latest_draft(match_id) is .Some(draft) { apply_draft(mut result, draft) }
+    }
+    if wish.clip_id.len() > 0 {
+        let stored = result.clone()
+        if wish.host is .None { vision.pyjson.remove(mut stored, "frame_image_url") }
+        if app.db.save_clip_result(wish.clip_id, wish.clip_url, stored, .Some(seconds), wish.match_id) {
+            let suffix = if wish.match_id is .Some(match_id) { ", match ID: $match_id" } else { "" }
+            vision.log.info(NAME, "Cached result for clip ID: ${wish.clip_id}$suffix")
+        } else {
+            vision.log.warn(NAME, "Failed to cache result for clip ID: ${wish.clip_id}")
+            if wish.include_image && wish.host is .Some(host) && !vision.pyjson.has(result, "frame_image_url") {
+                app.attach_image(mut result, wish.clip_id, host)
+            }
+        }
+    }
+    result
+}
+
+fn App.recognize(app: App, wanted: vision.process.Wanted) -> Option<std.json.Value>
+    needs { vision.app.Io }
+    fails { vision.clips.Failed }
+{
+    let media = app.media()
+    let result = media.with { held => try vision.process.run(held, wanted) }
+    media.release()
+    match move result {
+        .Ok(found) => move found,
+        .Err(failed) => fail failed,
+    }
+}
+
+pub fn App.stream_request(app: App, wish: StreamWish) -> std.json.Value
+    needs { vision.app.Io }
+    fails { vision.clips.Failed }
+{
+    if wish.add_to_queue && !app.config.run_locally {
+        let queued = app.db.enqueue(vision.db.NewRequest {
+            kind: "stream",
+            stream_username: .Some(wish.username.clone()),
+            num_frames: wish.num_frames.to_i64(),
+            debug: wish.debug,
+            include_image: wish.include_image,
+        })
+        if !queued.deduplicated { app.start_workers() }
+        return queue_reply(queued, "stream")
+    }
+    vision.log.info(NAME, "Processing stream for username: ${wish.username} (frames=${wish.num_frames}, debug=${python_bool(wish.debug)}, include_image=${python_bool(wish.include_image)})")
+    let started = std.sys.Clock.now()
+    let found = app.recognize(vision.process.Wanted {
+        source: wish.username.clone(),
+        stream: true,
+        debug: wish.debug,
+        num_frames: wish.num_frames,
+    })?
+    let seconds = (std.sys.Clock.now() - started).to_f64() / 1_000_000_000.0
+    vision.log.info(NAME, "Stream processed in ${two_decimals(seconds)} seconds")
+    let .Some(result) = move found else { return error_reply("Failed to process stream or no heroes detected") }
+    vision.pyjson.set(mut result, "processing_time", common.json.string("${two_decimals(seconds)}s"))
+    if wish.include_image && wish.host is .Some(host) { app.attach_image(mut result, "stream_${wish.username}", host) }
+    result
+}

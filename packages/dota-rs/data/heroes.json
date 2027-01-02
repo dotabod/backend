@@ -1,0 +1,770 @@
+[
+  {
+    "alias": ["am"],
+    "id": 1,
+    "key": "npc_dota_hero_antimage",
+    "localized_name": "Anti-Mage"
+  },
+  {
+    "alias": [],
+    "id": 2,
+    "key": "npc_dota_hero_axe",
+    "localized_name": "Axe"
+  },
+  {
+    "alias": [],
+    "id": 3,
+    "key": "npc_dota_hero_bane",
+    "localized_name": "Bane"
+  },
+  {
+    "alias": ["bs"],
+    "id": 4,
+    "key": "npc_dota_hero_bloodseeker",
+    "localized_name": "Bloodseeker"
+  },
+  {
+    "alias": ["cm", "rylai"],
+    "id": 5,
+    "key": "npc_dota_hero_crystal_maiden",
+    "localized_name": "Crystal Maiden"
+  },
+  {
+    "alias": ["drow"],
+    "id": 6,
+    "key": "npc_dota_hero_drow_ranger",
+    "localized_name": "Drow Ranger"
+  },
+  {
+    "alias": ["es", "shaker"],
+    "id": 7,
+    "key": "npc_dota_hero_earthshaker",
+    "localized_name": "Earthshaker"
+  },
+  {
+    "alias": ["jug"],
+    "id": 8,
+    "key": "npc_dota_hero_juggernaut",
+    "localized_name": "Juggernaut"
+  },
+  {
+    "alias": ["potm"],
+    "id": 9,
+    "key": "npc_dota_hero_mirana",
+    "localized_name": "Mirana"
+  },
+  {
+    "alias": ["morph"],
+    "id": 10,
+    "key": "npc_dota_hero_morphling",
+    "localized_name": "Morphling"
+  },
+  {
+    "alias": ["sf"],
+    "id": 11,
+    "key": "npc_dota_hero_nevermore",
+    "localized_name": "Shadow Fiend"
+  },
+  {
+    "alias": ["pl"],
+    "id": 12,
+    "key": "npc_dota_hero_phantom_lancer",
+    "localized_name": "Phantom Lancer"
+  },
+  {
+    "alias": [],
+    "id": 13,
+    "key": "npc_dota_hero_puck",
+    "localized_name": "Puck"
+  },
+  {
+    "alias": [],
+    "id": 14,
+    "key": "npc_dota_hero_pudge",
+    "localized_name": "Pudge"
+  },
+  {
+    "alias": [],
+    "id": 15,
+    "key": "npc_dota_hero_razor",
+    "localized_name": "Razor"
+  },
+  {
+    "alias": ["sk"],
+    "id": 16,
+    "key": "npc_dota_hero_sand_king",
+    "localized_name": "Sand King"
+  },
+  {
+    "alias": ["storm"],
+    "id": 17,
+    "key": "npc_dota_hero_storm_spirit",
+    "localized_name": "Storm Spirit"
+  },
+  {
+    "alias": [],
+    "id": 18,
+    "key": "npc_dota_hero_sven",
+    "localized_name": "Sven"
+  },
+  {
+    "alias": [],
+    "id": 19,
+    "key": "npc_dota_hero_tiny",
+    "localized_name": "Tiny"
+  },
+  {
+    "alias": ["venge", "vs"],
+    "id": 20,
+    "key": "npc_dota_hero_vengefulspirit",
+    "localized_name": "Vengeful Spirit"
+  },
+  {
+    "alias": ["wr"],
+    "id": 21,
+    "key": "npc_dota_hero_windrunner",
+    "localized_name": "Windranger"
+  },
+  {
+    "alias": [],
+    "id": 22,
+    "key": "npc_dota_hero_zuus",
+    "localized_name": "Zeus"
+  },
+  {
+    "alias": [],
+    "id": 23,
+    "key": "npc_dota_hero_kunkka",
+    "localized_name": "Kunkka"
+  },
+  {
+    "alias": [],
+    "id": 25,
+    "key": "npc_dota_hero_lina",
+    "localized_name": "Lina"
+  },
+  {
+    "alias": [],
+    "id": 26,
+    "key": "npc_dota_hero_lion",
+    "localized_name": "Lion"
+  },
+  {
+    "alias": ["ss", "shaman", "rhasta"],
+    "id": 27,
+    "key": "npc_dota_hero_shadow_shaman",
+    "localized_name": "Shadow Shaman"
+  },
+  {
+    "alias": [],
+    "id": 28,
+    "key": "npc_dota_hero_slardar",
+    "localized_name": "Slardar"
+  },
+  {
+    "alias": ["tide"],
+    "id": 29,
+    "key": "npc_dota_hero_tidehunter",
+    "localized_name": "Tidehunter"
+  },
+  {
+    "alias": ["wd", "doc"],
+    "id": 30,
+    "key": "npc_dota_hero_witch_doctor",
+    "localized_name": "Witch Doctor"
+  },
+  {
+    "alias": [],
+    "id": 31,
+    "key": "npc_dota_hero_lich",
+    "localized_name": "Lich"
+  },
+  {
+    "alias": [],
+    "id": 32,
+    "key": "npc_dota_hero_riki",
+    "localized_name": "Riki"
+  },
+  {
+    "alias": ["nigma"],
+    "id": 33,
+    "key": "npc_dota_hero_enigma",
+    "localized_name": "Enigma"
+  },
+  {
+    "alias": ["tink"],
+    "id": 34,
+    "key": "npc_dota_hero_tinker",
+    "localized_name": "Tinker"
+  },
+  {
+    "alias": [],
+    "id": 35,
+    "key": "npc_dota_hero_sniper",
+    "localized_name": "Sniper"
+  },
+  {
+    "alias": ["necro", "necrolyte"],
+    "id": 36,
+    "key": "npc_dota_hero_necrolyte",
+    "localized_name": "Necrophos"
+  },
+  {
+    "alias": ["wl"],
+    "id": 37,
+    "key": "npc_dota_hero_warlock",
+    "localized_name": "Warlock"
+  },
+  {
+    "alias": ["bm", "beast"],
+    "id": 38,
+    "key": "npc_dota_hero_beastmaster",
+    "localized_name": "Beastmaster"
+  },
+  {
+    "alias": ["qop"],
+    "id": 39,
+    "key": "npc_dota_hero_queenofpain",
+    "localized_name": "Queen of Pain"
+  },
+  {
+    "alias": ["veno"],
+    "id": 40,
+    "key": "npc_dota_hero_venomancer",
+    "localized_name": "Venomancer"
+  },
+  {
+    "alias": ["fv", "faceless", "void"],
+    "id": 41,
+    "key": "npc_dota_hero_faceless_void",
+    "localized_name": "Faceless Void"
+  },
+  {
+    "alias": ["wk"],
+    "id": 42,
+    "key": "npc_dota_hero_skeleton_king",
+    "localized_name": "Wraith King"
+  },
+  {
+    "alias": ["dp"],
+    "id": 43,
+    "key": "npc_dota_hero_death_prophet",
+    "localized_name": "Death Prophet"
+  },
+  {
+    "alias": ["pa"],
+    "id": 44,
+    "key": "npc_dota_hero_phantom_assassin",
+    "localized_name": "Phantom Assassin"
+  },
+  {
+    "alias": [],
+    "id": 45,
+    "key": "npc_dota_hero_pugna",
+    "localized_name": "Pugna"
+  },
+  {
+    "alias": ["ta", "templar", "lanaya"],
+    "id": 46,
+    "key": "npc_dota_hero_templar_assassin",
+    "localized_name": "Templar Assassin"
+  },
+  {
+    "alias": [],
+    "id": 47,
+    "key": "npc_dota_hero_viper",
+    "localized_name": "Viper"
+  },
+  {
+    "alias": [],
+    "id": 48,
+    "key": "npc_dota_hero_luna",
+    "localized_name": "Luna"
+  },
+  {
+    "alias": ["dk"],
+    "id": 49,
+    "key": "npc_dota_hero_dragon_knight",
+    "localized_name": "Dragon Knight"
+  },
+  {
+    "alias": [],
+    "id": 50,
+    "key": "npc_dota_hero_dazzle",
+    "localized_name": "Dazzle"
+  },
+  {
+    "alias": ["cw", "clock"],
+    "id": 51,
+    "key": "npc_dota_hero_rattletrap",
+    "localized_name": "Clockwerk"
+  },
+  {
+    "alias": ["lesh"],
+    "id": 52,
+    "key": "npc_dota_hero_leshrac",
+    "localized_name": "Leshrac"
+  },
+  {
+    "alias": ["np", "natures", "prophet", "furion"],
+    "id": 53,
+    "key": "npc_dota_hero_furion",
+    "localized_name": "Nature's Prophet"
+  },
+  {
+    "alias": ["ls", "naix"],
+    "id": 54,
+    "key": "npc_dota_hero_life_stealer",
+    "localized_name": "Lifestealer"
+  },
+  {
+    "alias": ["ds"],
+    "id": 55,
+    "key": "npc_dota_hero_dark_seer",
+    "localized_name": "Dark Seer"
+  },
+  {
+    "alias": [],
+    "id": 56,
+    "key": "npc_dota_hero_clinkz",
+    "localized_name": "Clinkz"
+  },
+  {
+    "alias": ["omni"],
+    "id": 57,
+    "key": "npc_dota_hero_omniknight",
+    "localized_name": "Omniknight"
+  },
+  {
+    "alias": ["ench"],
+    "id": 58,
+    "key": "npc_dota_hero_enchantress",
+    "localized_name": "Enchantress"
+  },
+  {
+    "alias": ["husk"],
+    "id": 59,
+    "key": "npc_dota_hero_huskar",
+    "localized_name": "Huskar"
+  },
+  {
+    "alias": ["ns"],
+    "id": 60,
+    "key": "npc_dota_hero_night_stalker",
+    "localized_name": "Night Stalker"
+  },
+  {
+    "alias": ["brood", "bm"],
+    "id": 61,
+    "key": "npc_dota_hero_broodmother",
+    "localized_name": "Broodmother"
+  },
+  {
+    "alias": ["bh", "bounty"],
+    "id": 62,
+    "key": "npc_dota_hero_bounty_hunter",
+    "localized_name": "Bounty Hunter"
+  },
+  {
+    "alias": [],
+    "id": 63,
+    "key": "npc_dota_hero_weaver",
+    "localized_name": "Weaver"
+  },
+  {
+    "alias": ["jak"],
+    "id": 64,
+    "key": "npc_dota_hero_jakiro",
+    "localized_name": "Jakiro"
+  },
+  {
+    "alias": ["bat"],
+    "id": 65,
+    "key": "npc_dota_hero_batrider",
+    "localized_name": "Batrider"
+  },
+  {
+    "alias": [],
+    "id": 66,
+    "key": "npc_dota_hero_chen",
+    "localized_name": "Chen"
+  },
+  {
+    "alias": ["spec"],
+    "id": 67,
+    "key": "npc_dota_hero_spectre",
+    "localized_name": "Spectre"
+  },
+  {
+    "alias": ["aa"],
+    "id": 68,
+    "key": "npc_dota_hero_ancient_apparition",
+    "localized_name": "Ancient Apparition"
+  },
+  {
+    "alias": [],
+    "id": 69,
+    "key": "npc_dota_hero_doom_bringer",
+    "localized_name": "Doom"
+  },
+  {
+    "alias": [],
+    "id": 70,
+    "key": "npc_dota_hero_ursa",
+    "localized_name": "Ursa"
+  },
+  {
+    "alias": ["sb", "bara"],
+    "id": 71,
+    "key": "npc_dota_hero_spirit_breaker",
+    "localized_name": "Spirit Breaker"
+  },
+  {
+    "alias": ["gyro"],
+    "id": 72,
+    "key": "npc_dota_hero_gyrocopter",
+    "localized_name": "Gyrocopter"
+  },
+  {
+    "alias": ["alch"],
+    "id": 73,
+    "key": "npc_dota_hero_alchemist",
+    "localized_name": "Alchemist"
+  },
+  {
+    "alias": ["invo", "voker"],
+    "id": 74,
+    "key": "npc_dota_hero_invoker",
+    "localized_name": "Invoker"
+  },
+  {
+    "alias": ["nortrom"],
+    "id": 75,
+    "key": "npc_dota_hero_silencer",
+    "localized_name": "Silencer"
+  },
+  {
+    "alias": ["od"],
+    "id": 76,
+    "key": "npc_dota_hero_obsidian_destroyer",
+    "localized_name": "Outworld Devourer"
+  },
+  {
+    "alias": [],
+    "id": 77,
+    "key": "npc_dota_hero_lycan",
+    "localized_name": "Lycan"
+  },
+  {
+    "alias": ["brew", "panda"],
+    "id": 78,
+    "key": "npc_dota_hero_brewmaster",
+    "localized_name": "Brewmaster"
+  },
+  {
+    "alias": ["sd"],
+    "id": 79,
+    "key": "npc_dota_hero_shadow_demon",
+    "localized_name": "Shadow Demon"
+  },
+  {
+    "alias": ["ld", "lone"],
+    "id": 80,
+    "key": "npc_dota_hero_lone_druid",
+    "localized_name": "Lone Druid"
+  },
+  {
+    "alias": ["ck", "chaos"],
+    "id": 81,
+    "key": "npc_dota_hero_chaos_knight",
+    "localized_name": "Chaos Knight"
+  },
+  {
+    "alias": [],
+    "id": 82,
+    "key": "npc_dota_hero_meepo",
+    "localized_name": "Meepo"
+  },
+  {
+    "alias": ["treant", "tree"],
+    "id": 83,
+    "key": "npc_dota_hero_treant",
+    "localized_name": "Treant Protector"
+  },
+  {
+    "alias": ["ogre"],
+    "id": 84,
+    "key": "npc_dota_hero_ogre_magi",
+    "localized_name": "Ogre Magi"
+  },
+  {
+    "alias": ["undy", "und"],
+    "id": 85,
+    "key": "npc_dota_hero_undying",
+    "localized_name": "Undying"
+  },
+  {
+    "alias": ["rub", "rubi", "rubik"],
+    "id": 86,
+    "key": "npc_dota_hero_rubick",
+    "localized_name": "Rubick"
+  },
+  {
+    "alias": ["dis", "thrall"],
+    "id": 87,
+    "key": "npc_dota_hero_disruptor",
+    "localized_name": "Disruptor"
+  },
+  {
+    "alias": ["nyx"],
+    "id": 88,
+    "key": "npc_dota_hero_nyx_assassin",
+    "localized_name": "Nyx Assassin"
+  },
+  {
+    "alias": ["naga", "siren"],
+    "id": 89,
+    "key": "npc_dota_hero_naga_siren",
+    "localized_name": "Naga Siren"
+  },
+  {
+    "alias": ["kotl", "keeper", "ezalor"],
+    "id": 90,
+    "key": "npc_dota_hero_keeper_of_the_light",
+    "localized_name": "Keeper of the Light"
+  },
+  {
+    "alias": ["wisp"],
+    "id": 91,
+    "key": "npc_dota_hero_wisp",
+    "localized_name": "Io"
+  },
+  {
+    "alias": [],
+    "id": 92,
+    "key": "npc_dota_hero_visage",
+    "localized_name": "Visage"
+  },
+  {
+    "alias": [],
+    "id": 93,
+    "key": "npc_dota_hero_slark",
+    "localized_name": "Slark"
+  },
+  {
+    "alias": ["dusa", "dussy"],
+    "id": 94,
+    "key": "npc_dota_hero_medusa",
+    "localized_name": "Medusa"
+  },
+  {
+    "alias": ["troll"],
+    "id": 95,
+    "key": "npc_dota_hero_troll_warlord",
+    "localized_name": "Troll Warlord"
+  },
+  {
+    "alias": ["cent", "centaur"],
+    "id": 96,
+    "key": "npc_dota_hero_centaur",
+    "localized_name": "Centaur Warrunner"
+  },
+  {
+    "alias": ["mag"],
+    "id": 97,
+    "key": "npc_dota_hero_magnataur",
+    "localized_name": "Magnus"
+  },
+  {
+    "alias": ["timber"],
+    "id": 98,
+    "key": "npc_dota_hero_shredder",
+    "localized_name": "Timbersaw"
+  },
+  {
+    "alias": ["bb", "bristle"],
+    "id": 99,
+    "key": "npc_dota_hero_bristleback",
+    "localized_name": "Bristleback"
+  },
+  {
+    "alias": ["tuskarr"],
+    "id": 100,
+    "key": "npc_dota_hero_tusk",
+    "localized_name": "Tusk"
+  },
+  {
+    "alias": ["sky", "skywrath"],
+    "id": 101,
+    "key": "npc_dota_hero_skywrath_mage",
+    "localized_name": "Skywrath Mage"
+  },
+  {
+    "alias": ["aba", "abba"],
+    "id": 102,
+    "key": "npc_dota_hero_abaddon",
+    "localized_name": "Abaddon"
+  },
+  {
+    "alias": ["et", "elder"],
+    "id": 103,
+    "key": "npc_dota_hero_elder_titan",
+    "localized_name": "Elder Titan"
+  },
+  {
+    "alias": ["lc", "legion"],
+    "id": 104,
+    "key": "npc_dota_hero_legion_commander",
+    "localized_name": "Legion Commander"
+  },
+  {
+    "alias": ["tech"],
+    "id": 105,
+    "key": "npc_dota_hero_techies",
+    "localized_name": "Techies"
+  },
+  {
+    "alias": ["ember"],
+    "id": 106,
+    "key": "npc_dota_hero_ember_spirit",
+    "localized_name": "Ember Spirit"
+  },
+  {
+    "alias": ["earth", "es"],
+    "id": 107,
+    "key": "npc_dota_hero_earth_spirit",
+    "localized_name": "Earth Spirit"
+  },
+  {
+    "alias": ["ul", "under", "pitlord"],
+    "id": 108,
+    "key": "npc_dota_hero_abyssal_underlord",
+    "localized_name": "Underlord"
+  },
+  {
+    "alias": ["tb", "terror"],
+    "id": 109,
+    "key": "npc_dota_hero_terrorblade",
+    "localized_name": "Terrorblade"
+  },
+  {
+    "alias": [],
+    "id": 110,
+    "key": "npc_dota_hero_phoenix",
+    "localized_name": "Phoenix"
+  },
+  {
+    "alias": [],
+    "id": 111,
+    "key": "npc_dota_hero_oracle",
+    "localized_name": "Oracle"
+  },
+  {
+    "alias": ["ww", "winter", "wyvern"],
+    "id": 112,
+    "key": "npc_dota_hero_winter_wyvern",
+    "localized_name": "Winter Wyvern"
+  },
+  {
+    "alias": ["arc"],
+    "id": 113,
+    "key": "npc_dota_hero_arc_warden",
+    "localized_name": "Arc Warden"
+  },
+  {
+    "alias": ["mk", "monkey"],
+    "id": 114,
+    "key": "npc_dota_hero_monkey_king",
+    "localized_name": "Monkey King"
+  },
+  {
+    "alias": ["dw", "willow"],
+    "id": 119,
+    "key": "npc_dota_hero_dark_willow",
+    "localized_name": "Dark Willow"
+  },
+  {
+    "alias": ["pango"],
+    "id": 120,
+    "key": "npc_dota_hero_pangolier",
+    "localized_name": "Pangolier"
+  },
+  {
+    "alias": ["grim"],
+    "id": 121,
+    "key": "npc_dota_hero_grimstroke",
+    "localized_name": "Grimstroke"
+  },
+  {
+    "alias": ["hw", "hoodwinkle"],
+    "id": 123,
+    "key": "npc_dota_hero_hoodwink",
+    "localized_name": "Hoodwink"
+  },
+  {
+    "alias": ["vs"],
+    "id": 126,
+    "key": "npc_dota_hero_void_spirit",
+    "localized_name": "Void Spirit"
+  },
+  {
+    "alias": ["snap", "mortimer", "grandma", "granny"],
+    "id": 128,
+    "key": "npc_dota_hero_snapfire",
+    "localized_name": "Snapfire"
+  },
+  {
+    "alias": [],
+    "id": 129,
+    "key": "npc_dota_hero_mars",
+    "localized_name": "Mars"
+  },
+  {
+    "alias": [],
+    "id": 131,
+    "key": "npc_dota_hero_ringmaster",
+    "localized_name": "Ring Master"
+  },
+  {
+    "alias": ["db", "dawn"],
+    "id": 135,
+    "key": "npc_dota_hero_dawnbreaker",
+    "localized_name": "Dawnbreaker"
+  },
+  {
+    "alias": ["AYAYA"],
+    "id": 136,
+    "key": "npc_dota_hero_marci",
+    "localized_name": "Marci"
+  },
+  {
+    "alias": ["pb", "primal"],
+    "id": 137,
+    "key": "npc_dota_hero_primal_beast",
+    "localized_name": "Primal Beast"
+  },
+  {
+    "alias": [],
+    "id": 138,
+    "key": "npc_dota_hero_muerta",
+    "localized_name": "Muerta"
+  },
+  {
+    "alias": [],
+    "id": 145,
+    "key": "npc_dota_hero_kez",
+    "localized_name": "Kez"
+  },
+  {
+    "alias": ["bogg", "bexandbogg"],
+    "id": 150,
+    "key": "npc_dota_hero_bex",
+    "localized_name": "Bex"
+  },
+  {
+    "alias": [],
+    "id": 155,
+    "key": "npc_dota_hero_largo",
+    "localized_name": "Largo"
+  }
+]

@@ -1,0 +1,105 @@
+/// Chat messages through the whole application. What it writes in chat is compared with Node by the
+/// replay in `scripts/service-compare`.
+namespace dota
+
+/// The channel `a` with these settings and a Pro subscription.
+priv fn chatting(settings: [(str, str)]) -> App needs { dota.Work, http.ClientStubCtrl } fails { CannotStart, regex.Refused } {
+    for table in ["settings", "users", "matches"] { http.ClientStubCtrl.on_post("/rest/v1/$table", 201, ""); http.ClientStubCtrl.on_patch("/rest/v1/$table", 200, "[]"); http.ClientStubCtrl.on_get("/rest/v1/$table", 200, "[]") }
+    http.ClientStubCtrl.on_post("/rest/v1/disable_notifications", 201, "")
+    http.ClientStubCtrl.on_patch("/rest/v1/disable_notifications", 200, "[]")
+    http.ClientStubCtrl.on_get("/rest/v1/admin", 200, r#"[{"users":{"name":"TheAdmin"}}]"#)
+    http.ClientStubCtrl.on_get("/rest/v1/accounts", 200, r#"[{"access_token":"token","refresh_token":"refresh","expires_in":99999999,"obtainment_timestamp":null,"requires_refresh":false,"scope":"moderator:manage:banned_users moderator:manage:chat_settings"}]"#)
+    http.ClientStubCtrl.on_get("/helix/chat/settings", 200, r#"{"data":[{"emote_mode":false,"subscriber_mode":true}]}"#)
+    http.ClientStubCtrl.on_patch("/helix/chat/settings", 200, r#"{"data":[{}]}"#)
+    http.ClientStubCtrl.on_post("/helix/moderation/bans", 200, r#"{"data":[{}]}"#)
+    let app = open(["a"], true)?
+    let _ = app.edit("a") { mut channel =>
+        channel.streamer.can_chat = true
+        channel.streamer.subscription = .Some(Subscription { id: "s", is_gift: false, status: "ACTIVE", tier: "PRO" })
+        for (key, value) in settings { channel.streamer.settings.set(key, json(value)) }
+    }
+    dota.commands.load_admins(app)
+    app
+}
+
+/// Sends a message as `user`, whose `role` is a field such as `isMod`.
+priv fn write(app: App, user: str, role: str, text: str) needs { dota.Work } {
+    let info = common.json.object([(role.clone(), common.json.boolean(true)), ("userId", "$user-id".json())])
+    let details = common.json.object([("channelId", "tw-a".json()), ("commandMessageId", "m2".json()), ("messageId", "m1".json()), ("userInfo", info)])
+    dota.commands.run_command_job(app, .Message { args: ["Name-a".json(), user.json(), text.json(), details] })
+}
+
+/// The bodies of all requests of one kind so far, such as `POST /rest/v1/settings`.
+priv fn bodies(kind: str) -> Vec<str> needs { http.ClientStubCtrl } {
+    let found: Vec<str> = []
+    for request in http.ClientStubCtrl.requests() {
+        if !"${http.method_name(request.method)} ${request.url}".contains(kind.replace(" ", " http://${if kind.contains("helix") { "twitch" } else { "db" }}")) { continue }
+        if request.body is .Json { data } { found.push(data.clone()) }
+    }
+    found
+}
+
+test "moderators change settings at once and in the database" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = chatting([])?
+        write(app, "viewer", "isSubscriber", "!setdelay 5")
+        assert bodies("POST /rest/v1/settings").len() == 0
+        write(app, "m", "isMod", "!setdelay 5")
+        let saved = bodies("POST /rest/v1/settings")
+        assert saved.len() == 1 && saved[0].contains(r#""key":"streamDelay""#) && saved[0].contains(r#""value":5000"#) && saved[0].contains(r#""userId":"a""#)
+        write(app, "m", "isMod", "!resetwl")
+        // Applied before the database reports the change.
+        assert streamer(app, "a").settings.stored("wlResetAt").is_str()
+        assert sent(app).contains(r#"a ["refresh"]"#)
+        app.release()
+    }
+}
+
+test "stays silent while disabled until a moderator enables it" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = chatting([("commandDisable", "true")])?
+        write(app, "m", "isMod", "!setdelay 5")
+        assert bodies("POST /rest/v1/settings").len() == 0
+        write(app, "m", "isMod", "!enable")
+        let changed = bodies("PATCH /rest/v1/settings")
+        assert changed.len() == 1 && changed[0].contains(r#""value":false"#)
+        app.release()
+    }
+}
+
+test "times out viewers below the required rank" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = chatting([("rankOnly", r#"{"enabled":true,"minimumRank":"Legend","minimumRankTier":50}"#)])?
+        write(app, "viewer", "isViewer", "hi")
+        let bans = bodies("POST /helix/moderation/bans")
+        assert bans.len() == 1 && bans[0].contains(r#""duration":30"#) && bans[0].contains(r#""user_id":"viewer-id""#)
+        write(app, "m", "isMod", "hi")
+        assert bodies("POST /helix/moderation/bans").len() == 1
+        app.release()
+    }
+}
+
+test "lets one viewer into a subscriber chat" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = chatting([])?
+        write(app, "m", "isMod", "!pleb")
+        write(app, "sub", "isSubscriber", "hi")
+        assert bodies("PATCH /helix/chat/settings") == [r#"{"emote_mode":false,"subscriber_mode":false}"#]
+        write(app, "viewer", "isViewer", "hi")
+        write(app, "viewer", "isViewer", "hi")
+        assert bodies("PATCH /helix/chat/settings") == [r#"{"emote_mode":false,"subscriber_mode":false}"#, r#"{"emote_mode":false,"subscriber_mode":true}"#]
+        app.release()
+    }
+}
+
+test "answers admins privately" {
+    provide { Bench, http.Client.Stub(.empty()) } {
+        let app = chatting([])?
+        write(app, "m", "isBroadcaster", "!test subscription")
+        assert app.whispers.try_recv() is .Err(_)
+        write(app, "theadmin", "isViewer", "!test subscription")
+        let .Ok(whisper) = app.whispers.try_recv() else { assert false; return }
+        assert whisper.twitch_id == "theadmin-id" && whisper.text == r#"{"id":"s","tier":"PRO","status":"ACTIVE","isGift":false}"#
+        app.release()
+    }
+}

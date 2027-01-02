@@ -1,0 +1,100 @@
+/// What is remembered about a streamer's match between packets. Lost on a restart, unlike the part
+/// in Redis.
+namespace dota
+
+/// A Steam account that belongs to another user, and when that was last checked. Times here are
+/// those of `std.sys.Clock.now`.
+@derive(Copy)
+pub struct MultiAccount { pub steam_id: u32, pub checked_at: u64 }
+
+/// A medal on its way to the overlay.
+@derive(Copy)
+pub struct MedalRequest { pub number: u64, pub steam_id: Option<u32>, pub mmr: f64, pub refresh_at: u64 }
+
+pub struct Game {
+    pub multi_account: Option<MultiAccount> = .None,
+    /// A Steam account is being looked up or stored.
+    pub linking: bool = false,
+    /// Accounts that chat was warned about, and when.
+    pub sharing_told: Vec<(u32, u64)> = [],
+    /// The last medal sent to the overlay.
+    pub medal: Option<MedalRequest> = .None,
+    /// The overlay needs the medal again. `App.update_blocker` sends it, so that it goes out once even
+    /// if the match begins in the same packet.
+    pub medal_wanted: bool = false,
+    /// What the overlay hides. The outer `None` means that it was not told yet, the inner one that
+    /// it hides nothing.
+    pub block: Option<Option<Block>> = .None,
+    pub seen_events: Set<str> = Set.new(),
+    pub snapshot: Snapshot = Snapshot {},
+
+    /// From the first check for a bet until it is open.
+    pub opening: bool = false,
+    pub ending: bool = false,
+    /// Steam is being asked how a match ended that the streamer left.
+    pub checking_exit: bool = false,
+    /// Redis forgets a closed match only later. If that fails, a later packet must not close the
+    /// match and change MMR again.
+    pub closed_match: str = "",
+    /// Work that is pointless once the match is over.
+    pub open_bet_timer: Option<common.work.Timer> = .None,
+    pub bounty_timer: Option<common.work.Timer> = .None,
+    pub streak_timer: Option<common.work.Timer> = .None,
+
+    /// The streamer's slot, as stored in Redis. The outer `None` means that it was not read yet.
+    pub hero_slot: Option<Option<i64>> = .None,
+    /// The match whose kind is known or cannot be found out.
+    pub lobby_checked: str = "",
+    pub lobby_retry_at: u64 = 0,
+
+    /// As stored in Redis, or `None` if not read yet.
+    pub midas: Option<Idle> = .None,
+    pub scroll: Option<Idle> = .None,
+    pub treads: Treads = Treads {},
+    pub treads_unsaved: bool = false,
+    pub neutral_items: NeutralItems = NeutralItems {},
+    pub bounty_heroes: Vec<str> = [],
+    /// In-game chat that waits for the translator, by player.
+    pub chat_waiting: Vec<(i64, str)> = [],
+    /// Earlier texts, which explain short replies, and when they were translated.
+    pub chat_earlier: Vec<(str, u64)> = [],
+    /// The announcement of the cosmetics page was sent, now or earlier.
+    pub feature_told: bool = false,
+}
+
+pub fn Game.new() -> Game { Game {} }
+
+/// Forgets what Redis holds, so that it is read again.
+pub fn Game.forget_stored(mut game: Game) {
+    game.hero_slot = .None
+    game.midas = .None
+    game.scroll = .None
+}
+
+/// Starts over for the next match. Returns the jobs to cancel: a bet that opens after its match
+/// blocks the bet of the next one.
+pub fn Game.reset(mut game: Game) -> Vec<common.work.Timer> {
+    let timers: Vec<common.work.Timer> = []
+    for timer in [game.open_bet_timer, game.bounty_timer, game.streak_timer] { if timer is .Some(one) { timers.push(one) } }
+    // These outlive a match.
+    game = Game {
+        linking: game.linking,
+        sharing_told: game.sharing_told.clone(),
+        medal: game.medal,
+        medal_wanted: game.medal_wanted,
+        closed_match: game.closed_match.clone(),
+        lobby_checked: game.lobby_checked.clone(),
+        lobby_retry_at: game.lobby_retry_at,
+        chat_waiting: game.chat_waiting.clone(),
+        chat_earlier: game.chat_earlier.clone(),
+        feature_told: game.feature_told,
+    }
+    game.neutral_items.reset()
+    timers
+}
+
+/// Whether the medal for this account was not requested lately.
+pub fn Game.medal_is_due(game: Game, steam_id: u32, mmr: f64, now: u64) -> bool {
+    let .Some(last) = game.medal else { return true }
+    last.steam_id != .Some(steam_id) || last.mmr != mmr || now >= last.refresh_at
+}

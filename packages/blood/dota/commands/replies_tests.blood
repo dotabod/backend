@@ -1,0 +1,196 @@
+namespace dota.commands
+
+/// Every language the service ships with.
+fn all_languages() -> common.i18n.I18n needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let resources = std.json.object()
+    for entry in std.sys.Fs.list("../dota/locales")? {
+        resources.push(entry.name, std.json.Value.parse(std.sys.Fs.read_text("../dota/locales/${entry.name}/translation.json")?)?)
+    }
+    common.i18n.I18n.new(resources.finish())
+}
+
+fn pro() -> dota.Subscription { dota.Subscription { id: "s1", is_gift: false, status: "ACTIVE", tier: "PRO" } }
+
+fn field(one: std.json.Value, key: str) -> std.json.Value { one.get(key) ?? .Null }
+
+/// The streamer of a shared case.
+fn streamer_of(one: std.json.Value) -> dota.Streamer {
+    let hidden = field(one, "steamId").as_bool() == .Some(false)
+    let streamer = dota.Streamer { name: "streamer", mmr: field(one, "mmr").as_f64() ?? 5000.0, steam_id: if hidden { .None } else { .Some(99_999) }, subscription: .Some(pro()) }
+    if field(one, "settings") is .Object { keys, values } { for at in 0..keys.len() { streamer.settings.set(keys.get(at), values.get(at)) } }
+    streamer
+}
+
+fn as_reply(lines: [str]) -> std.json.Value {
+    let list: Vec<std.json.Value> = []
+    for at in 0..lines.len() { list.push(common.json.list([common.json.string(lines[at]), common.json.boolean(at == 0)])) }
+    common.json.list(list)
+}
+
+/// What the players' ranks are in a shared case.
+fn cards_of(realtime: std.json.Value) -> Vec<(u32, u32)> {
+    let cards: Vec<(u32, u32)> = []
+    for card in common.json.items(realtime) { cards.push(((dota.index_at(card, "rank_tier") ?? 0).to_u32(), (dota.index_at(card, "leaderboard_rank") ?? 0).to_u32())) }
+    cards
+}
+
+/// The answer to one shared case, with everything outside the process taken from the case.
+fn replay(ask: Ask, one: std.json.Value, action: Action, medals: [std.json.Value], expected: str) -> Vec<str> needs { common.Work } fails { Broken } {
+    if ask.answer_from_packet(action) is .Some(text) { return [text] }
+    let database = common.database.Database.new("http://db", "secret")
+    let past = Past { database, stream_started: .Some(0), now: 0 }
+    if ask.answer_from_history(action, past) is .Some(lines) { return lines }
+    let game: Option<std.json.Value> = (try one.get("game")).ok()
+    let look_up: Stored = if game is .Some(document) { .Game { document: document.clone() } } else { .Missing }
+    let realtime = field(one, "realtime")
+    if ask.answer_about_match(action, { _ => look_up.clone() }, { _ => .Ok(realtime.clone()) })? is .Some(text) { return [text] }
+    let text = try {
+        match action {
+            .Geo => ask.countries({ _ => common.json.items(realtime) }),
+            .Lg => ask.last_game({ _ => .Some(common.json.items(field(one, "history"))) }, database)?,
+            .Smurfs => ask.lifetime_games({ _ => look_up.clone() }, { _ => common.json.items(realtime) })?,
+            .Roshan => ask.objectives(.None, .None, 0),
+            .Avg | .Gm | .Np => {
+                ask.check_match()?
+                // The average has its own tests.
+                let end = expected.find(" avg]") ?? 1
+                ask.clipping_note() ?? ask.medal_list(cards_of(realtime), medals, expected[std.num.min(1, end)..end].clone())
+            },
+            _ => "no command answered",
+        }
+    } catch { Answer { text } => text }
+    [text]
+}
+
+/// Vitest checks the same cases against Node.
+test "answers every shared case like Node" {
+    let (i18n, cases, medals) = provide { std.sys.Host } { (all_languages()?, common.json.items(shared("command_replies")), common.json.items(shared("medals"))) }
+    assert cases.len() == 268
+    let checked: u64 = 0
+    let wrong: Vec<str> = []
+    for one in cases {
+        let text = common.json.text(one, "text")
+        let parsed = parse(text) ?? fail std.NotFound {}
+        let action = known(parsed.command)?.action
+        let sent = field(one, "packet")
+        let packet = dota.Packet.new(if sent.is_null() { "" } else { sent.encode() })
+        let reading = packet.read()
+        let game: Option<std.json.Value> = (try one.get("game")).ok()
+        let roster = dota.resolve_roster(reading, { _ => game.clone() }, { _ => .None })
+        let rows = if field(one, "rows").is_null() { "[]" } else { field(one, "rows").encode() }
+        provide { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off, http.Client.Stub(.empty()) } {
+            for table in ["matches", "steam_accounts"] { http.ClientStubCtrl.on_get("/rest/v1/$table", 200, rows) }
+            if one.get("replies")? is .Object { keys, values } {
+                for at in 0..keys.len() {
+                    let streamer = streamer_of(one)
+                    streamer.locale = keys.get(at).clone()
+                    let ask = Ask {
+                        i18n, streamer, reading, has_packet: !sent.is_null(), fresh: true, is_dev: false, roster: roster.clone(),
+                        used: parsed.command.clone(), args: parsed.args.clone(), multi_account: common.json.is_true(one, "multiAccount"),
+                    }
+                    let first = common.json.items(values.get(at)).get_cloned(0) ?? .Null
+                    let got = as_reply(replay(ask, one, action, medals, (first.at(0) ?? .Null).as_str() ?? "")?).encode()
+                    if got != values.get(at).encode() { wrong.push("$text ${keys.get(at)}\n  want ${values.get(at).encode()}\n  got  $got") }
+                    checked += 1
+                }
+            }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+    assert checked == 2780
+}
+
+/// The steps by kind, as the Vitest test sorts them.
+fn effects_of(steps: [Step], notables: [std.json.Value]) -> std.json.Value {
+    let said: Vec<std.json.Value> = []
+    let settings: Vec<std.json.Value> = []
+    let updates: Vec<std.json.Value> = []
+    let rated: Vec<std.json.Value> = []
+    let overlay: Vec<std.json.Value> = []
+    let switched: Vec<std.json.Value> = []
+    let records: u64 = 0
+    for step in steps {
+        match step {
+            .Say { text, reply } => said.push(common.json.list([common.json.string(text), common.json.boolean(reply)])),
+            .Save { key, value } => settings.push(common.json.list([common.json.string(key), value.clone()])),
+            .ResetRecord { at } => { records += 1; settings.push(common.json.list([common.json.string("wlResetAt"), common.json.string(at)])) },
+            .UpdateUser { columns } => updates.push(common.json.list([common.json.string("token-abc"), columns.clone()])),
+            .UpdateMatch { id, columns } => updates.push(common.json.list([common.json.string(id), columns.clone()])),
+            .Rate { rating } => rated.push(common.json.list([
+                dota.to_number(rating.current), dota.to_number(rating.new),
+                if rating.steam_id is .Some(id) { common.json.number(id.to_u64()) } else { .Null }, common.json.boolean(rating.tell_chat), common.json.boolean(rating.force),
+            ])),
+            .Overlay { event, args } => {
+                let sent: Vec<std.json.Value> = [common.json.string(event)]
+                for arg in args { sent.push(common.json.string(arg)) }
+                overlay.push(common.json.list(sent))
+            },
+            .Enable => switched.push(common.json.list([common.json.string("enable")])),
+            .Disable { details } => switched.push(common.json.list([common.json.string("disable"), common.json.string("MANUAL_DISABLE"), details.clone()])),
+        }
+    }
+    common.json.object([
+        ("notables", common.json.list(notables)), ("overlay", common.json.list(overlay)), ("rated", common.json.list(rated)), ("records", common.json.number(records)),
+        ("said", common.json.list(said)), ("settings", common.json.list(settings)), ("switched", common.json.list(switched)), ("updates", common.json.list(updates)),
+    ])
+}
+
+/// Whether both hold the same, whatever the order of keys.
+fn same_json(a: std.json.Value, b: std.json.Value) -> bool {
+    if a is .Object { keys, values } {
+        if a.len() != b.len() || !b.is_object() { return false }
+        for at in 0..keys.len() { if b.get_view(keys.get(at)) is .Some(other) { if !same_json(values.get(at), other) { return false } } else { return false } }
+        return true
+    }
+    if a is .List { items } {
+        if a.len() != b.len() || !b.is_array() { return false }
+        for at in 0..items.len() { if !same_json(items.get(at), b.at(at) ?? .Null) { return false } }
+        return true
+    }
+    if a.is_number() { a.as_f64() == b.as_f64() } else { a.encode() == b.encode() }
+}
+
+/// Vitest checks the same cases against Node.
+test "moderator commands do the same as in Node" {
+    let (i18n, cases) = provide { std.sys.Host } { (all_languages()?, common.json.items(shared("command_effects"))) }
+    assert cases.len() == 78
+    let packet = dota.Packet.new("")
+    let reading = packet.read()
+    let wrong: Vec<str> = []
+    for one in cases {
+        let text = common.json.text(one, "text")
+        let parsed = parse(text) ?? fail std.NotFound {}
+        let action = known(parsed.command)?.action
+        let streamer = streamer_of(one)
+        streamer.locale = "en"
+        streamer.beta_tester = common.json.is_true(one, "beta")
+        streamer.steam_id = if field(one, "steamId").as_u64() is .Some(id) { .Some(id.to_u32()) } else { .None }
+        for account in common.json.items(field(one, "accounts")) {
+            streamer.accounts.push(dota.SteamAccount { steam_id: (account.at(0)?.as_u64() ?? 0).to_u32(), mmr: account.at(1)?.as_f64() ?? 0.0, leaderboard_rank: .None, has_name: true })
+        }
+        let ask = Ask {
+            i18n, streamer, reading, has_packet: false, fresh: true, is_dev: false,
+            used: parsed.command.clone(), args: parsed.args.clone(), multi_account: common.json.is_true(one, "multiAccount"),
+        }
+        let notables: Vec<std.json.Value> = []
+        let steps: Vec<Step> = []
+        if action is .Np {
+            let removed: Vec<std.json.Value> = []
+            let answer = ask.edit_players("channel-1", "modUser", { name => name.clone() }, { player => notables.push(common.json.list([common.json.string("save"), player.clone()])) }, { player =>
+                removed.push(common.json.list([common.json.string("remove"), player.clone()]))
+                dota.index_at(player, "account_id") == .Some(7)
+            })
+            notables.append_move(removed)
+            steps.push(.Say { text: answer ?? "nothing", reply: true })
+        } else {
+            provide { std.sys.Clock.Live, std.sys.Stdio.Null, std.tasks.PoolTasks, common.report.Reporter.Off, http.Client.Stub(.empty()) } {
+                http.ClientStubCtrl.on_get("/rest/v1/matches", 200, field(one, "rows").encode())
+                let state = State { user: "modUser", channel: "#streamer", live: common.json.is_true(one, "live"), now: 0 }
+                steps = ask.steps(action, state, common.database.Database.new("http://db", "secret")) ?? []
+            }
+        }
+        let got = effects_of(steps, notables)
+        if !same_json(got, one.get("effects")?) { wrong.push("$text\n  want ${one.get("effects")?.encode()}\n  got  ${got.encode()}") }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}

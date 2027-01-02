@@ -1,0 +1,151 @@
+/// Creates subscriptions. Port of `subscribe-chat-messages-for-user.ts`.
+namespace twitch_events
+
+priv const TOKEN_COOLDOWN_MS: i64 = 60_000
+priv const AUTHORIZATION_TERMS: [str; 4] = ["authorization", "access", "permission", "scope"]
+
+priv fn condition(app: App, broadcaster: str, kind: u64) -> std.json.Value {
+    if kind == USER_UPDATE { return common.json.object([("user_id", broadcaster.json())]) }
+    if kind == CHAT || kind >= REQUIRED { return common.json.object([("broadcaster_user_id", broadcaster.json()), ("user_id", app.twitch.bot_id().json())]) }
+    common.json.object([("broadcaster_user_id", broadcaster.json())])
+}
+
+priv fn request_body(conduit: str, condition: std.json.Value, name: str) -> std.json.Value {
+    common.json.object([
+        ("transport", common.json.object([("conduit_id", conduit.json()), ("method", "conduit".json())])),
+        ("version", "1".json()),
+        ("condition", condition.clone()),
+        ("type", name.json()),
+    ])
+}
+
+/// Every subscription uses the same app token, so when many fail together one refresh serves them
+/// all. A refresh that fails also starts the cooldown.
+priv fn token_just_replaced(app: App) -> bool needs { std.sys.Clock } {
+    common.time.now_ms() - app.token_replaced_ms.load(.Acquire) < TOKEN_COOLDOWN_MS
+}
+
+/// Subscribes a channel to one type. `replace_token` asks for a new app token first.
+pub fn subscribe(app: App, conduit: str, broadcaster: str, kind: u64, replace_token: bool) -> Result<bool, Failure> needs { common.Work } {
+    if kind == CHAT && app.twitch.bot_is_banned() { return .Ok(true) }
+    let replace = replace_token
+    while true {
+        // A request that has to be repeated leaves the limiter first, because it runs one at a time.
+        let outcome = app.limiter.run<Option<bool>> { => subscribe_once(app, conduit, broadcaster, kind, replace) }
+        match outcome {
+            .Err(error) => return .Err(error),
+            .Ok(done) => if done is .Some(success) { return .Ok(success) },
+        }
+        replace = true
+    }
+    .Ok(false)
+}
+
+/// `None` asks for another try with a new token.
+priv fn subscribe_once(app: App, conduit: str, broadcaster: str, kind: u64, replace: bool) -> Result<Option<bool>, Failure> needs { common.Work } {
+    let name = TYPES[kind].clone()
+    let may_replace = !replace && !token_just_replaced(app)
+    let sent = try {
+        if replace && !token_just_replaced(app) {
+            app.token_replaced_ms.store(common.time.now_ms(), .Release)
+            let _ = app.twitch.renew_app_token("")?
+        }
+        app.twitch.create_subscription(request_body(conduit, condition(app, broadcaster, kind), name))?
+    } catch { error => return .Err(failure("$error")) }
+    app.limiter.update(sent.limits)
+    let status = sent.status.to_u64()
+    let about = [("broadcaster_user_id", broadcaster.json()), ("type", name.json())]
+    if status == 429 {
+        common.log.warn("Rate limit hit, will retry automatically", common.json.object([("type", name.json())]))
+        return .Err(failure("Rate limit hit"))
+    }
+    if status == 409 {
+        common.log.info("Subscription already exists for $name", common.json.object([("type", name.json())]))
+        app.known.with { mut known =>
+            if known.conflicts.index_of_str_opt(broadcaster) is .Some(at) {
+                known.conflicts.with_value_mut(at) { mut kinds => if !kinds.contains(kind) { kinds.push(kind) } }
+            } else { known.conflicts.insert(broadcaster.clone(), [kind]) }
+        }
+        return .Ok(.Some(true))
+    }
+    let message = sent.message()
+    if status == 401 {
+        if message.len() == 0 { message = "Unauthorized" }
+        common.log.error("Authentication error: $status $message", common.json.object(about))
+        if may_replace {
+            common.log.info("Retrying subscription with fresh token", common.json.object(about))
+            return .Ok(.None)
+        }
+        // A 401 rejects our app token and says nothing about the broadcaster, so do not revoke them.
+        // Missing user authorization is a 403, handled below.
+        return .Err(failure("Authentication failed after token refresh: $message"))
+    }
+    if status != 202 {
+        if message.len() == 0 { message = "Unknown error" }
+        if status == 403 {
+            for term in AUTHORIZATION_TERMS {
+                if message.contains(term) {
+                    common.log.info("Authorization issue detected, revoking user $broadcaster", common.json.object([("message", message.json()), ("status", status.json())]))
+                    revoke(app, broadcaster)
+                    return .Err(.MissingAuthorization { message })
+                }
+            }
+        }
+        common.log.error("Failed to subscribe", common.json.object([("broadcaster_user_id", broadcaster.json()), ("error", message.json()), ("status", status.json()), ("type", name.json())]))
+        if status == 400 {
+            common.log.error("Subscription configuration error", common.json.object([
+                ("broadcaster_user_id", broadcaster.json()), ("conduit_id", conduit.json()), ("response", sent.body.json()), ("status", status.json()), ("type", name.json()),
+            ]))
+        }
+        return .Err(failure("Subscription failed with status $status: $message"))
+    }
+    let created = common.twitch.list("eventsub/subscriptions", sent.body) catch { error => return .Err(failure("$error")) }
+    if created.len() == 0 { return .Err(failure("Twitch returned no subscription after a successful request")) }
+    app.known.with { mut known =>
+        known.record(broadcaster, kind, common.json.text(created[0], "id"))
+        if known.conflicts.index_of_str_opt(broadcaster) is .Some(at) {
+            known.conflicts.with_value_mut(at) { mut kinds => kinds.retain { one => one != kind } }
+        }
+    }
+    .Ok(.Some(true))
+}
+
+/// Asks to be told when users give or take away their permission.
+pub fn subscribe_to_authorization(app: App, conduit: str) needs { common.Work } {
+    for name in ["user.authorization.revoke", "user.authorization.grant"] {
+        let _ = app.limiter.run<bool> { => .Ok(subscribe_to_one_authorization(app, conduit, name)) }
+    }
+}
+
+priv fn subscribe_to_one_authorization(app: App, conduit: str, name: str) -> bool needs { common.Work } {
+    let body = request_body(conduit, common.json.object([("client_id", app.twitch.client_id().json())]), name)
+    let about = common.json.object([("type", name.json())])
+    try {
+        let sent = app.twitch.create_subscription(body)?
+        if sent.status == 409 {
+            common.log.info("Subscription already exists for $name", .Null)
+            return true
+        }
+        if sent.status == 401 {
+            common.log.warn("Auth failed for $name, trying with fresh token", .Null)
+            let _ = app.twitch.renew_app_token("")?
+            sent = app.twitch.create_subscription(body)?
+            if sent.status == 409 {
+                common.log.info("Retry successful: Subscription already exists for $name", .Null)
+            } else if sent.status == 202 {
+                common.log.info("Successfully subscribed to $name after token refresh", .Null)
+            } else {
+                common.log.error("Failed to subscribe after token refresh: ${sent.status} ${sent.body}", about)
+                return false
+            }
+            return true
+        }
+        if sent.status != 202 { common.log.error("Failed to subscribe ${sent.status} ${sent.body}", about) }
+        sent.status == 202
+    } catch {
+        error => {
+            common.log.error("Error subscribing to $name", common.json.object([("error", "$error".json())]))
+            false
+        },
+    }
+}

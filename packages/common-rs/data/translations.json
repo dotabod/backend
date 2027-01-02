@@ -1,0 +1,261 @@
+{
+  "cases": [
+    {
+      "lng": "en",
+      "key": "hello",
+      "options": {
+        "name": "A&B <i>\"x\"</i> it's"
+      },
+      "expected": "Hi A&amp;B &lt;i&gt;&quot;x&quot;&lt;&#x2F;i&gt; it&#39;s"
+    },
+    {
+      "lng": "en",
+      "key": "raw",
+      "options": {
+        "name": "A&B <i>\"x\"</i> it's"
+      },
+      "expected": "Hi A&B <i>\"x\"</i> it's"
+    },
+    {
+      "lng": "ru-RU",
+      "key": "hello",
+      "options": {
+        "name": "Lina"
+      },
+      "expected": "Hi Lina"
+    },
+    {
+      "lng": "xx",
+      "key": "nested.deep",
+      "options": {},
+      "expected": "Deep"
+    },
+    {
+      "lng": "en",
+      "key": "missing.key",
+      "options": {},
+      "expected": "missing.key"
+    },
+    {
+      "lng": "en",
+      "key": "hello",
+      "options": {},
+      "expected": "Hi {{name}}"
+    },
+    {
+      "lng": "en",
+      "key": "raw",
+      "options": {
+        "name": "$t(mode_on)"
+      },
+      "expected": "Hi $t(mode_on)"
+    },
+    {
+      "lng": "en",
+      "key": "hello",
+      "options": {
+        "interpolation": {
+          "escapeValue": false
+        },
+        "name": "A&B <i>\"x\"</i> it's"
+      },
+      "expected": "Hi A&B <i>\"x\"</i> it's"
+    },
+    {
+      "lng": "en",
+      "key": "games",
+      "options": {
+        "count": 1
+      },
+      "expected": "1 game"
+    },
+    {
+      "lng": "ru-RU",
+      "key": "games",
+      "options": {
+        "count": 1
+      },
+      "expected": "1 игра"
+    },
+    {
+      "lng": "en",
+      "key": "games",
+      "options": {
+        "count": 2
+      },
+      "expected": "2 games"
+    },
+    {
+      "lng": "ru-RU",
+      "key": "games",
+      "options": {
+        "count": 2
+      },
+      "expected": "2 игры"
+    },
+    {
+      "lng": "en",
+      "key": "games",
+      "options": {
+        "count": 5
+      },
+      "expected": "5 games"
+    },
+    {
+      "lng": "ru-RU",
+      "key": "games",
+      "options": {
+        "count": 5
+      },
+      "expected": "5 игр"
+    },
+    {
+      "lng": "en",
+      "key": "games",
+      "options": {
+        "count": 21
+      },
+      "expected": "21 games"
+    },
+    {
+      "lng": "ru-RU",
+      "key": "games",
+      "options": {
+        "count": 21
+      },
+      "expected": "21 игра"
+    },
+    {
+      "lng": "en",
+      "key": "games",
+      "options": {
+        "count": 1.5
+      },
+      "expected": "1.5 games"
+    },
+    {
+      "lng": "ru-RU",
+      "key": "games",
+      "options": {
+        "count": 1.5
+      },
+      "expected": "1.5 игры"
+    },
+    {
+      "lng": "en",
+      "key": "none",
+      "options": {
+        "count": 0
+      },
+      "expected": "Nothing"
+    },
+    {
+      "lng": "en",
+      "key": "none",
+      "options": {
+        "count": 3
+      },
+      "expected": "3 things"
+    },
+    {
+      "lng": "en",
+      "key": "wait",
+      "options": {
+        "seconds": 1
+      },
+      "expected": "Wait 1 second"
+    },
+    {
+      "lng": "en",
+      "key": "wait",
+      "options": {
+        "seconds": 30
+      },
+      "expected": "Wait 30 seconds"
+    },
+    {
+      "lng": "en",
+      "key": "mode",
+      "options": {
+        "context": "on"
+      },
+      "expected": "On"
+    },
+    {
+      "lng": "en",
+      "key": "mode",
+      "options": {
+        "context": "off"
+      },
+      "expected": "Off"
+    },
+    {
+      "lng": "en",
+      "key": "mode",
+      "options": {
+        "context": "other"
+      },
+      "expected": "Default"
+    },
+    {
+      "lng": "en",
+      "key": "again",
+      "options": {},
+      "expected": "On"
+    },
+    {
+      "lng": "vi-VN",
+      "key": "games",
+      "options": {
+        "count": 0
+      },
+      "expected": "0 trận"
+    },
+    {
+      "lng": "vi-VN",
+      "key": "games",
+      "options": {
+        "count": 1
+      },
+      "expected": "1 trận"
+    },
+    {
+      "lng": "vi-VN",
+      "key": "games",
+      "options": {
+        "count": 2
+      },
+      "expected": "2 trận"
+    }
+  ],
+  "resources": {
+    "en": {
+      "hello": "Hi {{name}}",
+      "raw": "Hi {{- name}}",
+      "games_one": "{{count}} game",
+      "games_other": "{{count}} games",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds",
+      "wait": "Wait $t(seconds, {\"count\": {{seconds}} })",
+      "mode": "Default",
+      "mode_on": "On",
+      "mode_off": "Off",
+      "again": "$t(mode_on)",
+      "nested": {
+        "deep": "Deep"
+      },
+      "none_zero": "Nothing",
+      "none_other": "{{count}} things"
+    },
+    "ru-RU": {
+      "hello": "",
+      "games_one": "{{count}} игра",
+      "games_few": "{{count}} игры",
+      "games_many": "{{count}} игр",
+      "games_other": "{{count}} игры"
+    },
+    "vi-VN": {
+      "games_other": "{{count}} trận"
+    }
+  }
+}

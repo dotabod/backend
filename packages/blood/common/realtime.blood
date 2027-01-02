@@ -1,0 +1,155 @@
+/// Live database changes from Supabase Realtime, which speaks the Phoenix channel protocol.
+namespace common.realtime
+
+priv const CONNECT_MS: u64 = 10_000
+priv const HEARTBEAT_NS: u64 = 25_000_000_000
+priv const SEND_NS: u64 = 10_000_000_000
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Insert, Update, Delete }
+
+pub struct Change {
+    pub kind: Kind,
+    pub table: str,
+    /// Empty for a deleted row.
+    pub new: std.json.Value,
+    /// Only the columns that the table's replica identity includes.
+    pub old: std.json.Value,
+}
+
+pub enum Event {
+    /// A connection attempt starts.
+    Starting,
+    /// Changes arrive from now on. Those made while disconnected are not repeated.
+    Joined,
+    Changed { change: Change },
+    /// The next attempt follows after `retry_ms`.
+    Lost { reason: str },
+}
+
+pub struct Realtime {
+    priv url: str,
+    priv secret: str,
+    priv topic: str,
+    priv join: str,
+    priv retry_ms: u64,
+    /// The wait grows to this after several failures in a row.
+    pub retry_at_most_ms: u64,
+}
+
+/// `subscriptions` lists an event (`INSERT`, `UPDATE`, `DELETE` or `*`) and a table each.
+pub fn Realtime.new(url: str, secret: str, name: str, subscriptions: [(str, str)], retry_ms: u64) -> Realtime {
+    let base = if url.ends_with("/") { url[0..url.len() - 1].clone() } else { url.clone() }
+    let host = if base.starts_with("http") { "ws${base[4..]}" } else { base }
+    let topic = "realtime:$name"
+    let w = std.json.Writer.new()
+    w.object { mut w =>
+        w.field_str("event", "phx_join")
+        w.field_str("join_ref", "1")
+        w.field_object("payload") { mut payload =>
+            payload.field_str("access_token", secret)
+            payload.field_object("config") { mut config =>
+                config.field_object("broadcast") { mut b => b.field_bool("ack", false); b.field_bool("self", false) }
+                config.field_array("postgres_changes") { mut list =>
+                    for at in 0..subscriptions.len() {
+                        list.object { mut one =>
+                            one.field_str("event", subscriptions[at].0)
+                            one.field_str("schema", "public")
+                            one.field_str("table", subscriptions[at].1)
+                        }
+                    }
+                }
+                config.field_object("presence") { mut p => p.field_bool("enabled", false); p.field_str("key", "") }
+                config.field_bool("private", false)
+            }
+        }
+        w.field_str("ref", "1")
+        w.field_str("topic", topic)
+    }
+    Realtime { url: "$host/realtime/v1/websocket", secret: secret.clone(), topic, join: w.finish(), retry_ms, retry_at_most_ms: retry_ms }
+}
+
+/// Connects again and again, and passes on what happens until `on` returns false.
+pub fn Realtime.run(realtime: Realtime, on: (move Event) -> bool)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls, std.tasks.Tasks }
+{
+    let failures: u64 = 0
+    while on(.Starting) {
+        let ended = try realtime.session(mut failures, on)
+        failures += 1
+        match ended {
+            .Ok(_) => return,
+            .Err(lost) => if !on(.Lost { reason: lost.reason }) { return },
+        }
+        let wait_ms = std.num.min(realtime.retry_ms * failures, realtime.retry_at_most_ms)
+        std.tasks.sleep(std.time.millis(wait_ms.to_i64())) ?? return
+    }
+}
+
+priv struct Lost { reason: str }
+
+priv fn lost(reason: str) -> Lost { Lost { reason: reason.clone() } }
+
+/// Returns once `on` returned false. Joining sets `failures` back to 0.
+priv fn Realtime.session(realtime: Realtime, mut failures: u64, on: (move Event) -> bool)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls } fails { Lost }
+{
+    let config = http.WsDialConfig { allow_insecure: true, allow_private_ips: true, connect_timeout_ms: CONNECT_MS }
+    // The address holds the secret, so errors must not show it.
+    let address = "${realtime.url}?apikey=${realtime.secret}&vsn=1.0.0"
+    let socket = http.WsConn.connect(address, [], .None, config) catch {
+        http.WsConnError.Protocol(.BadUrl { .. }) => fail lost("the address is not valid"),
+        error => fail lost("$error"),
+    }
+    defer socket.close(http.WsClose.normal(), 500)
+    socket.send_text(realtime.join, std.sys.Clock.now() + SEND_NS) catch { error => fail lost("$error") }
+    let beat = std.sys.Clock.now() + HEARTBEAT_NS
+    let answered = true
+    while true {
+        if std.sys.Clock.now() >= beat {
+            if !answered { fail lost("the server did not answer") }
+            answered = false
+            beat = std.sys.Clock.now() + HEARTBEAT_NS
+            let message = r#"{"event":"heartbeat","payload":{},"ref":"0","topic":"phoenix"}"#
+            socket.send_text(message, std.sys.Clock.now() + SEND_NS) catch { error => fail lost("$error") }
+        }
+        let event = socket.next_event(beat) catch {
+            http.WsConnError.Transport(.Timeout) => continue,
+            error => fail lost("$error"),
+        }
+        let .Some(got) = event else { fail lost("closed") }
+        answered = true
+        match got {
+            .Message(.Text(text)) => if !realtime.receive(text, mut failures, on)? { return },
+            .Closed(_) => fail lost("closed"),
+            .Opened { .. } | .Message(_) | .Ping(_) | .Pong(_) => (),
+        }
+    }
+}
+
+priv fn Realtime.receive(realtime: Realtime, text: str, mut failures: u64, on: (move Event) -> bool) -> bool fails { Lost } {
+    let message = std.json.Value.parse(text) ?? return true
+    if common.json.text(message, "topic") != realtime.topic { return true }
+    let payload = message.get("payload") ?? .Null
+    let status = common.json.text(payload, "status")
+    match common.json.text(message, "event") {
+        "phx_reply" => if status == "ok" { failures = 0; on(.Joined) } else { fail lost("the server refused the subscription") },
+        "phx_error" | "phx_close" => fail lost("the server closed the subscription"),
+        "system" => if status == "error" { fail lost("the server refused the subscription") } else { true },
+        "postgres_changes" => if read_change(payload.get("data") ?? .Null) is .Some(change) { on(.Changed { change }) } else { true },
+        _ => true,
+    }
+}
+
+priv fn read_change(data: std.json.Value) -> Option<Change> {
+    let kind: Kind = match common.json.text(data, "type") {
+        "INSERT" => .Insert,
+        "UPDATE" => .Update,
+        "DELETE" => .Delete,
+        _ => return .None,
+    }
+    let empty = std.json.object().finish()
+    let new = if data.get_view("record") is .Some(row) { row.to_owned() } else { empty.clone() }
+    let old = if data.get_view("old_record") is .Some(row) { row.to_owned() } else { empty }
+    .Some(Change { kind, table: common.json.text(data, "table"), new, old })
+}

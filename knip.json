@@ -10,7 +10,14 @@
   },
   "workspaces": {
     ".": {
-      "entry": ["detect-circular-deps.ts", "services/mongodb/src/init.js"]
+      "entry": [
+        "detect-circular-deps.ts",
+        "scripts/service-compare/{bench,redirect,replay}.ts",
+        "scripts/service-compare/clone/{decode,diff,make,run,snapshot}.ts",
+        "scripts/service-compare/loads/dota-worker.ts",
+        "services/mongodb/src/init.js"
+      ],
+      "ignoreDependencies": ["@types/ws", "mongodb", "redis", "socket.io", "socket.io-client"]
     },
     "packages/dota": {
       "entry": ["src/dev/index.ts", "src/**/__tests__/**/*.ts", "src/**/*.test.ts"]

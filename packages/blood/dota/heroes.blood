@@ -1,0 +1,101 @@
+/// Hero names, aliases and links. Port of `heroes.ts` and `get-hero.ts`.
+namespace dota
+
+pub struct Hero {
+    pub id: u32,
+    pub key: str,
+    pub name: str,
+    /// Only letters, separated by spaces.
+    pub aliases: str,
+}
+
+priv const HERO_PREFIX: str = "npc_dota_hero_"
+
+/// Dota's slot colors. Only trust one when the real hero is unknown, because Dota shuffles the
+/// player IDs in events, mostly in high-MMR games.
+pub const COLORS: [str; 10] = ["Blue", "Teal", "Purple", "Yellow", "Orange", "Pink", "Olive", "Cyan", "Green", "Brown"]
+
+/// Where the hero is in `HEROES`.
+priv fn index_by_id(id: u32) -> Option<u64> {
+    for at in 0..HEROES.len() { if HEROES[at].id == id { return .Some(at) } }
+    .None
+}
+
+priv fn index_by_key(key: str) -> Option<u64> {
+    for at in 0..HEROES.len() { if HEROES[at].key == key { return .Some(at) } }
+    .None
+}
+
+pub fn hero_by_id(id: u32) -> Option<Hero> {
+    if index_by_id(id) is .Some(at) { .Some(HEROES[at].clone()) } else { .None }
+}
+
+/// The ID for an internal name such as `npc_dota_hero_lion`.
+pub fn hero_id_by_key(key: str) -> Option<u32> {
+    if index_by_key(key) is .Some(at) { .Some(HEROES[at].id) } else { .None }
+}
+
+/// The hero's name, or the color of `slot` when the hero is unknown.
+pub fn name_or_color(id: u32, slot: Option<u64>) -> Option<str> {
+    if index_by_id(id) is .Some(at) { return .Some(HEROES[at].name.clone()) }
+    let .Some(place) = slot else { return .Some("Unknown") }
+    if place < COLORS.len() { .Some(COLORS[place].clone()) } else { .None }
+}
+
+/// The display name for an internal name such as `npc_dota_hero_lion`. Heroes newer than the data
+/// get a name made from the internal one, so bets keep working on release day.
+pub fn display_name(key: str) -> Option<str> {
+    if key.len() < 3 { return .None }
+    if index_by_key(key) is .Some(at) { return .Some(HEROES[at].name.clone()) }
+    if !key.starts_with(HERO_PREFIX) { return .Some("Unknown Hero") }
+    let slug: [u8] = key[HERO_PREFIX.len()..]
+    if slug.len() == 0 || !std.text.is_ascii_lower(slug[0]) { return .Some("Unknown Hero") }
+    let name = ""
+    let starts = true
+    for byte in slug {
+        if byte == '_' { starts = true; continue }
+        if !std.text.is_ascii_lower(byte) && !std.text.is_ascii_digit(byte) { return .Some("Unknown Hero") }
+        if starts && name.len() > 0 { name.push(" ") }
+        name.push_byte(if starts { std.text.ascii_upper(byte) } else { byte })
+        starts = false
+    }
+    .Some(name)
+}
+
+/// Finds a hero by what a viewer typed: an alias first, then part of the name. With two or more
+/// heroes in `in_match`, only those are searched.
+pub fn hero_by_name(typed: str, in_match: [u32]) -> Option<Hero> {
+    let wanted = letters(typed)
+    if wanted.len() == 0 { return .None }
+    let known: u64 = 0
+    for id in in_match { if id != 0 { known += 1 } }
+    let limited = known > 1
+    for by_alias in [true, false] {
+        for at in 0..HEROES.len() {
+            if limited && !holds(in_match, HEROES[at].id) { continue }
+            let matches = if by_alias { HEROES[at].aliases.split(" ").contains(wanted) } else { letters(HEROES[at].name).contains(wanted) }
+            if matches { return .Some(HEROES[at].clone()) }
+        }
+    }
+    .None
+}
+
+priv fn holds(ids: [u32], wanted: u32) -> bool {
+    for id in ids { if id == wanted { return true } }
+    false
+}
+
+priv fn letters(text: str) -> str {
+    let out = ""
+    let bytes: [u8] = text
+    for byte in bytes { if std.text.is_ascii_alpha(byte) { out.push_byte(std.text.ascii_lower(byte)) } }
+    out
+}
+
+/// Adds the hero's page on dota2.com to a reply.
+pub fn with_hero_link(text: str, id: u32) -> str {
+    let .Some(at) = index_by_id(id) else { return text.clone() }
+    // The site renamed this hero. The data still has the old name.
+    let slug = if HEROES[at].key == "npc_dota_hero_obsidian_destroyer" { "outworlddestroyer" } else { std.text.ascii_lower_str(HEROES[at].name).replace(" ", "") }
+    "$text · dota2.com/hero/$slug"
+}

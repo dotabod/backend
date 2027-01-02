@@ -1,0 +1,64 @@
+namespace dota
+
+/// Merges two JSON objects, the second one first.
+fn with_changes(usual: str, changes: str) -> std.json.Value {
+    let out = std.json.object()
+    let changed = json_of(changes)
+    if json_of(usual) is .Object { keys, values } { for at in 0..keys.len() { if changed.get_view(keys.get(at)) is .None { out.push(keys.get(at), values.get(at)) } } }
+    if changed is .Object { keys, values } { for at in 0..keys.len() { out.push(keys.get(at), values.get(at)) } }
+    out.finish()
+}
+
+/// Lion is hero 26. The streamer's account is private, so Valve sends it as 0.
+priv fn stored_match(changes: str) -> StoredMatch {
+    StoredMatch.read(with_changes(r#"{"hero_name":"npc_dota_hero_lion","id":"row-1","matchId":"9053165578","myTeam":"dire","steam32Id":433314623,"won":null}"#, changes))
+}
+
+priv fn valve_says(changes: str) -> Option<ValveMatch> {
+    let found = with_changes(r#"{"dire_score":41,"game_mode":22,"lobby_type":7,"match_id":"9053165578","match_outcome":3,"radiant_score":30,"players":[
+        {"account_id":401880445,"hero_id":100,"team_number":0},{"account_id":0,"hero_id":67,"team_number":0},{"account_id":0,"hero_id":26,"team_number":1}]}"#, changes)
+    ValveMatch.read(common.json.object([("matches", common.json.list([found]))]), "9053165578")
+}
+
+priv fn verdict(row: str, valve: str) -> str {
+    let .Some(answer) = valve_says(valve) else { return "unreadable" }
+    match decide(stored_match(row), answer) {
+        .Mark { verification } => verification.clone(),
+        .Write { correction } => "${correction.verification} ${correction.won}",
+    }
+}
+
+test "fills in a missing result by hero" {
+    let .Some(answer) = valve_says("{}") else { assert false; return }
+    let correction = Correction { verification: "resolved", won: true, dire_score: 41, game_mode: 22, lobby_type: 7, radiant_score: 30 }
+    assert decide(stored_match("{}"), answer) == .Write(correction)
+}
+
+test "finds the streamer by account" {
+    assert verdict(r#"{"hero_name":null}"#, r#"{"players":[{"account_id":433314623,"hero_id":1,"team_number":1}]}"#) == "resolved true"
+}
+
+test "confirms or corrects a recorded result" {
+    assert verdict(r#"{"won":true}"#, "{}") == "confirmed"
+    assert verdict(r#"{"won":false}"#, "{}") == "corrected true"
+}
+
+test "refuses to guess a result" {
+    assert verdict("{}", r#"{"match_outcome":65}"#) == "not_scored"
+    assert verdict(r#"{"hero_name":"npc_dota_hero_axe"}"#, "{}") == "team_unknown"
+    assert verdict("{}", r#"{"players":[{"account_id":433314623,"hero_id":1,"team_number":0},{"account_id":0,"hero_id":26,"team_number":1}]}"#) == "team_unknown"
+    assert verdict("{}", r#"{"players":[{"account_id":0,"hero_id":26,"team_number":1},{"account_id":0,"hero_id":26,"team_number":1}]}"#) == "team_unknown"
+    assert verdict(r#"{"myTeam":"radiant"}"#, "{}") == "team_mismatch"
+}
+
+test "reads a match ID sent in two halves" {
+    assert valve_says(r#"{"match_id":{"high":2,"low":463230986}}"#) is .Some(_)
+    assert read_match_id(json_of(r#"{"high":1,"low":-1}"#)) == .Some("8589934591")
+}
+
+test "ignores answers about something else" {
+    assert valve_says(r#"{"match_id":"1"}"#) is .None
+    assert valve_says(r#"{"players":null}"#) is .None
+    assert ValveMatch.read(json_of(r#"{"matches":[]}"#), "9053165578") is .None
+    assert ValveMatch.read(.Null, "9053165578") is .None
+}

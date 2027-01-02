@@ -1,0 +1,137 @@
+/// The timed chat reminders checked on every live packet. Port of `check-midas.ts`,
+/// `check-passive-tp.ts`, `check-tread-toggle.ts` and `neutral-item-timer.ts`.
+///
+/// Times are Unix milliseconds, because the state is stored in Redis across restarts.
+namespace dota
+
+priv const MIDAS_IDLE_MS: i64 = 10_000
+priv const NO_SCROLL_MS: i64 = 30_000
+priv const TREADS_MANA: f64 = 120.0
+
+/// Calls `use` with each item called one of `names` in the inventory, or also in the backpack.
+pub fn Reading.each_item(reading: Reading, names: [str], backpack: bool, use: (std.json.DocNode) -> ()) {
+    reading.at(["items"]) { items =>
+        // Always 17 slots during a match.
+        if items.len() == 17 {
+            let slots = items.fields()
+            let at: u64 = 0
+            while at < (if backpack { 9 } else { 6 }) && slots.next(items) is .Some(slot) {
+                if slot.value.get("name") is .Some(name) {
+                    for wanted in names { if node_is(name, wanted) { use(slot.value) } }
+                }
+                at += 1
+            }
+        }
+    }
+}
+
+pub fn node_number(node: std.json.DocNode, key: str) -> Option<f64> {
+    let field = node.get(key) ?? return .None
+    field.as_f64()
+}
+
+/// When something was first left idle, and when chat was told. Zero means not yet.
+@derive(Copy, Eq, Show)
+pub struct Idle { pub since: i64 = 0, pub told: i64 = 0 }
+
+@derive(Copy, Eq, Show)
+pub enum Notice {
+    Idle,
+    /// Used or found again after this many seconds.
+    Resolved { seconds: i64 },
+}
+
+/// Hand of Midas holds two charges, so two means it is not being used.
+pub fn Idle.midas(mut idle: Idle, charges: Option<f64>, now: i64) -> Option<Notice> { idle.check(charges == .Some(2.0), MIDAS_IDLE_MS, now) }
+
+pub fn Idle.scroll(mut idle: Idle, has_scroll: bool, now: i64) -> Option<Notice> { idle.check(!has_scroll, NO_SCROLL_MS, now) }
+
+priv fn Idle.check(mut idle: Idle, is_idle: bool, limit: i64, now: i64) -> Option<Notice> {
+    if !is_idle {
+        let told = idle.told
+        idle = Idle {}
+        return if told != 0 { .Some(.Resolved((now - told + limit + 500) / 1000)) } else { .None }
+    }
+    if idle.told != 0 { return .None }
+    if idle.since == 0 {
+        idle.since = now
+    } else if now - idle.since > limit {
+        idle.told = now
+        return .Some(.Idle)
+    }
+    .None
+}
+
+/// Charges of a Hand of Midas. The outer `None` means that there is none.
+pub fn Reading.midas_charges(reading: Reading) -> Option<Option<f64>> {
+    let found: Option<Option<f64>> = .None
+    reading.each_item(["item_hand_of_midas"], true) { item => if found is .None { found = .Some(node_number(item, "charges")) } }
+    found
+}
+
+pub fn Reading.has_scroll(reading: Reading) -> bool { reading.has(["items", "teleport0"]) && !reading.text_is(["items", "teleport0", "name"], "empty") }
+
+/// Which message to use once a scroll is back.
+pub fn Reading.scroll_message(reading: Reading) -> str { if reading.flag_is(["hero", "alive"], false) { "chatters.tpFromDeath" } else { "chatters.tpFound" } }
+
+/// Missing scrolls are normal in the first 30 seconds. A packet without a clock still counts.
+pub fn Reading.is_past_opening(reading: Reading) -> bool {
+    !reading.has(["map", "clock_time"]) || (reading.number(["map", "clock_time"]) ?? 0.0) > 30.0
+}
+
+/// Mana saved by switching Power Treads.
+@derive(Copy, Eq, Show)
+pub struct Treads { pub mana_at_last_toggle: f64 = 0.0, pub mana_saved: f64 = 0.0, pub toggles: u64 = 0 }
+
+/// How much the hero's mana pool grew in this packet, if that is exactly what a toggle changes.
+pub fn Reading.treads_toggle(reading: Reading) -> Option<f64> {
+    let max = reading.number(["hero", "max_mana"]) ?? return .None
+    let mana = reading.number(["hero", "mana"]) ?? return .None
+    let change = max - (reading.number(["previously", "hero", "max_mana"]) ?? 0.0)
+    if mana == 0.0 || max == 0.0 || change.abs() != TREADS_MANA { .None } else { .Some(change) }
+}
+
+/// Counts a toggle that `treads_toggle` found. The caller checks for the item and the setting.
+pub fn Treads.toggle(mut treads: Treads, change: f64, mana: f64) {
+    if change > 0.0 {
+        treads.mana_at_last_toggle = mana
+        return
+    }
+    let saved = treads.mana_at_last_toggle - mana - TREADS_MANA
+    if saved > 0.0 {
+        treads.toggles += 1
+        treads.mana_saved += saved
+    }
+}
+
+/// Seconds until each neutral item tier. Turbo takes half as long.
+priv const TIER_SECONDS: [f64; 5] = [0.0, 900.0, 1500.0, 2100.0, 3600.0]
+priv const TIER_WINDOW: f64 = 3.0
+
+@derive(Copy)
+pub struct NeutralItems { priv last_checked: f64 = 0.0, priv announced: [bool; 5] = [false, false, false, false, false] }
+
+/// Whether a tier may have just unlocked. Only then is the game mode worth looking up.
+pub fn NeutralItems.is_due(mut items: NeutralItems, reading: Reading) -> bool {
+    let clock = reading.number(["map", "clock_time"]) ?? return false
+    if (reading.number(["map", "game_time"]) ?? 0.0) == 0.0 || clock - items.last_checked < 1.0 { return false }
+    items.last_checked = clock
+    for at in 0..TIER_SECONDS.len() { if unlocked(clock, TIER_SECONDS[at]) || unlocked(clock, TIER_SECONDS[at] / 2.0) { return true } }
+    false
+}
+
+/// Tiers to announce now, counted from 1.
+pub fn NeutralItems.take(mut items: NeutralItems, clock: f64, turbo: bool) -> Vec<u64> {
+    let tiers: Vec<u64> = []
+    for at in 0..TIER_SECONDS.len() {
+        if unlocked(clock, if turbo { TIER_SECONDS[at] / 2.0 } else { TIER_SECONDS[at] }) && !items.announced[at] {
+            items.announced[at] = true
+            tiers.push(at + 1)
+        }
+    }
+    tiers
+}
+
+pub fn NeutralItems.reset(mut items: NeutralItems) { items = NeutralItems { last_checked: -1.0 } }
+
+priv fn unlocked(clock: f64, at: f64) -> bool { clock >= at && clock - at <= TIER_WINDOW }

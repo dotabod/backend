@@ -1,0 +1,90 @@
+/// Video decoding and pictures on disk, with the pixels that OpenCV gives the Python service.
+namespace vision.media
+
+/// `media.c`. A video handle belongs to one job at a time.
+pub shareable extern service Media {
+    fn open(path: [u8]) -> u64 = "vs_open"
+    fn close(video: u64) = "vs_close"
+    fn fps(video: u64) -> f64 = "vs_fps"
+    fn frame_count(video: u64) -> i64 = "vs_frame_count"
+    fn seek(video: u64, frame: i64) = "vs_seek"
+    fn read(video: u64, mut width: u32, mut height: u32) -> i32 = "vs_read"
+    fn copy(video: u64, mut pixels: [u8], width: u32, height: u32) = "vs_copy"
+    fn resize(source: [u8], source_width: u32, source_height: u32, mut target: [u8], width: u32, height: u32) = "vs_resize"
+}
+
+/// An open `cv2.VideoCapture`.
+pub linear struct Video { priv handle: u64 }
+
+/// A file or an address. `None` if it cannot be opened or holds no video.
+pub fn Video.open(path: str) -> Option<Video> needs { Media } {
+    let handle = Media.open(path)
+    if handle == 0 { .None } else { .Some(Video { handle }) }
+}
+
+pub fn Video.close(move video: Video) needs { Media } {
+    let Video { handle } = move video
+    Media.close(handle)
+}
+
+pub fn Video.fps(video: Video) -> f64 needs { Media } { Media.fps(video.handle) }
+pub fn Video.frame_count(video: Video) -> i64 needs { Media } { Media.frame_count(video.handle) }
+/// `cap.set(cv2.CAP_PROP_POS_FRAMES, frame)`.
+pub fn Video.seek(mut video: Video, frame: i64) needs { Media } { Media.seek(video.handle, frame) }
+
+/// The next frame, or `None` at the end.
+pub fn Video.read(mut video: Video) -> Option<vision.recognition.Image> needs { Media } {
+    let width: u32 = 0
+    let height: u32 = 0
+    if Media.read(video.handle, mut width, mut height) == 0 { return .None }
+    let pixels: Vec<u8> = Vec.filled(width.to_u64() * height.to_u64() * 3, 0)
+    Media.copy(video.handle, mut pixels, width, height)
+    .Some(vision.recognition.Image.new(width.to_u64(), height.to_u64(), move pixels))
+}
+
+/// `cv2.resize(frame, (width, height), interpolation=cv2.INTER_LANCZOS4)`, or the frame itself if
+/// it has that size.
+pub fn resize(move frame: vision.recognition.Image, width: u64, height: u64) -> vision.recognition.Image needs { Media } {
+    if frame.width == width && frame.height == height { return move frame }
+    let pixels: Vec<u8> = Vec.filled(width * height * 3, 0)
+    Media.resize(frame.data, frame.width.to_u32(), frame.height.to_u32(), mut pixels, width.to_u32(), height.to_u32())
+    vision.recognition.Image.new(width, height, move pixels)
+}
+
+/// `cv2.imwrite` of a `.jpg`: quality 95 with halved colour resolution.
+pub fn jpeg(frame: vision.recognition.Image) -> Option<Vec<u8>> {
+    let count = frame.width * frame.height
+    let rgba: Vec<u8> = Vec.filled(count * 4, 255)
+    for at in 0..count {
+        rgba[at * 4] = frame.data[at * 3 + 2]
+        rgba[at * 4 + 1] = frame.data[at * 3 + 1]
+        rgba[at * 4 + 2] = frame.data[at * 3]
+    }
+    let picture = image.Image { w: frame.width.to_u32(), h: frame.height.to_u32(), pixels: move rgba }
+    (try image.jpeg_encode_420(picture, 95)).ok()
+}
+
+/// Writes the frame as `cv2.imwrite` does. Like it, reports a failure with `false`.
+pub fn write_jpeg(path: str, frame: vision.recognition.Image) -> bool needs { std.sys.Fs } {
+    let .Some(bytes) = jpeg(frame) else { return false }
+    (try std.sys.Fs.write(path, bytes)) is .Ok(_)
+}
+
+/// `cv2.imread` with `IMREAD_COLOR`. `None` if there is no picture at `path`.
+pub fn read_image(path: str) -> Option<vision.recognition.Image> needs { std.sys.Fs } {
+    let .Ok(bytes) = try std.sys.Fs.read(path) else { return .None }
+    decode(bytes)
+}
+
+pub fn decode(bytes: [u8]) -> Option<vision.recognition.Image> {
+    let .Ok(picture) = try image.decode(bytes, image.Caps.default()) else { return .None }
+    let count = picture.w.to_u64() * picture.h.to_u64()
+    if count == 0 || picture.pixels.len() < count * 4 { return .None }
+    let data: Vec<u8> = Vec.filled(count * 3, 0)
+    for at in 0..count {
+        data[at * 3] = picture.pixels[at * 4 + 2]
+        data[at * 3 + 1] = picture.pixels[at * 4 + 1]
+        data[at * 3 + 2] = picture.pixels[at * 4]
+    }
+    .Some(vision.recognition.Image.new(picture.w.to_u64(), picture.h.to_u64(), move data))
+}

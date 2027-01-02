@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -18,6 +19,9 @@ APPS = {
 }
 # Coolify builds these apps from this repository's directory instead of pulling a CI image.
 SOURCE_APPS = {'vision': '/packages/clip-processor-py'}
+# Which version of each service master releases.
+RUNTIMES_FILE = 'scripts/deploy/runtimes.json'
+RUNTIMES = ['node', 'rust']
 
 
 class ReleaseError(Exception):
@@ -50,6 +54,33 @@ def request_json(url, token, method='GET', data=None):
         raise ReleaseError('Deployment API was unreachable or returned invalid JSON') from None
 
 
+def read_runtimes(text):
+    runtimes = json.loads(text)
+    if (not isinstance(runtimes, dict) or set(runtimes) != set(APPS) - set(SOURCE_APPS)
+            or any(runtime not in RUNTIMES for runtime in runtimes.values())):
+        raise ReleaseError(RUNTIMES_FILE + ' must set every image service to node or rust')
+    return runtimes
+
+
+def select_services(changed, runtimes, previous):
+    """Services whose released version changed, or that change from one version to the other."""
+    def is_selected(service):
+        if service in SOURCE_APPS:
+            return service in changed
+        runtime = runtimes[service]
+        paths = service if runtime == 'node' else service + '-' + runtime
+        return paths in changed or runtime != previous.get(service, 'node')
+    return [service for service in APPS if is_selected(service)]
+
+
+def previous_runtimes(before):
+    # The first push of a branch has no commit before it.
+    revision = before if re.fullmatch('(?!0{40})[0-9a-f]{40}', before or '') else 'origin/master'
+    shown = subprocess.run(['git', 'show', revision + ':' + RUNTIMES_FILE], capture_output=True, text=True)
+    # Without the file, every service was still the Node version.
+    return read_runtimes(shown.stdout) if shown.returncode == 0 else {}
+
+
 def validate_manifest(manifest, service, revision):
     if service not in APPS or re.fullmatch('[0-9a-f]{40}', revision or '') is None:
         raise ReleaseError('A known service and full commit SHA are required')
@@ -57,6 +88,9 @@ def validate_manifest(manifest, service, revision):
         raise ReleaseError('The release manifest does not match the requested service and revision')
     if manifest.get('image') != 'ghcr.io/dotabod/' + service:
         raise ReleaseError('Unexpected image repository in release manifest')
+    # Manifests from before the Rust versions do not name one.
+    if manifest.get('runtime', 'node') not in RUNTIMES:
+        raise ReleaseError('Unknown runtime in release manifest')
     digest = manifest.get('digest', '')
     if not isinstance(digest, str) or re.fullmatch('sha256:[0-9a-f]{64}', digest) is None:
         raise ReleaseError('A published image digest is required')
@@ -89,7 +123,7 @@ def deploy(api, service, manifest, revision, wait=time.sleep):
         field, pin, previous_key, release = 'git_commit_sha', revision, 'previous_commit', {}
     else:
         field, pin, previous_key = 'docker_registry_image_tag', validate_manifest(manifest, service, revision), 'previous_tag'
-        release = {'digest': manifest['digest']}
+        release = {'digest': manifest['digest'], 'runtime': manifest.get('runtime', 'node')}
     app = inspect_app(api, service)
     release[previous_key] = app.get(field) or ''
     emit({'service': service, 'revision': revision, **release})
@@ -185,11 +219,25 @@ def prepare(github, mode, services, revision, run_id, selected_service, manual_r
 
 def main():
     command = sys.argv[1]
+    if command == 'select':
+        runtimes = read_runtimes(Path(RUNTIMES_FILE).read_text())
+        if os.environ['EVERY_SERVICE'] == 'true':
+            services = list(runtimes)
+        else:
+            services = select_services(json.loads(os.environ['CHANGED']), runtimes,
+                                       previous_runtimes(os.environ['BEFORE']))
+        # Coolify builds Vision from the released commit, so it has no image to publish.
+        images = [service for service in services if service not in SOURCE_APPS]
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            for key, value in {'services': services, 'images': images, 'runtimes': runtimes}.items():
+                output.write(key + '=' + json.dumps(value) + '\n')
+        return
     if command == 'manifest':
         service = os.environ['RELEASE_SERVICE']
         metadata = json.loads(os.environ['BAKE_METADATA'])
         manifest = {'service': service, 'image': 'ghcr.io/dotabod/' + service,
-                    'revision': os.environ['GITHUB_SHA'], 'digest': metadata[service]['containerimage.digest']}
+                    'revision': os.environ['GITHUB_SHA'], 'digest': metadata[service]['containerimage.digest'],
+                    'runtime': os.environ['RELEASE_RUNTIME']}
         validate_manifest(manifest, service, manifest['revision'])
         Path('release').mkdir(exist_ok=True)
         Path('release/' + service + '.json').write_text(json.dumps(manifest) + '\n')

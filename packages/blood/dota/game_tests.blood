@@ -1,0 +1,18 @@
+namespace dota
+
+test "refreshes an unchanged medal once a minute" {
+    let game = Game {}
+    assert game.medal_is_due(7, 8000.0, 5)
+    game.medal = .Some(MedalRequest { number: 1, steam_id: .Some(7), mmr: 8000.0, refresh_at: 60 })
+    assert !game.medal_is_due(7, 8000.0, 59)
+    assert game.medal_is_due(7, 8000.0, 60)
+    assert game.medal_is_due(7, 8100.0, 5) && game.medal_is_due(8, 8000.0, 5)
+}
+
+test "keeps only what outlives a match" {
+    let game = Game { closed_match: "7", opening: true, hero_slot: .Some(.Some(3)), bounty_heroes: ["Lina"], feature_told: true }
+    let _ = game.seen_events.insert("tip")
+    assert game.reset().len() == 0
+    assert game.closed_match == "7" && game.feature_told
+    assert !game.opening && game.hero_slot is .None && game.bounty_heroes.len() == 0 && game.seen_events.len() == 0
+}

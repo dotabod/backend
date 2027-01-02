@@ -1,0 +1,113 @@
+/// Which matches count for the win/loss record, and how they add up. Port of `win-loss-window.ts`
+/// and the counting in `get-wl.ts`. Times are Unix milliseconds.
+namespace dota
+
+pub const RANKED: i64 = 7
+priv const DAY_MS: i64 = 86_400_000
+/// The longest realistic stream.
+priv const DEFAULT_SESSION_MS: i64 = 43_200_000
+
+/// When the current stream began, or twelve hours ago while it is offline.
+pub fn session_start(stream_started: Option<i64>, now: i64) -> i64 { stream_started ?? (now - DEFAULT_SESSION_MS) }
+
+/// What the streamer chose.
+pub struct PeriodChoice {
+    pub days: Option<f64> = .None,
+    /// YYYY-MM-DD, for a challenge.
+    pub first_day: str = "",
+    /// When the streamer last started over with `!resetwl`.
+    pub reset_at: str = "",
+    pub stream_started: Option<i64> = .None,
+}
+
+@derive(Copy)
+pub struct Period {
+    pub start: i64,
+    /// The length of a rolling period. `None` for the current stream.
+    pub days: Option<i64> = .None,
+    /// Days that passed of a challenge, which has a fixed start.
+    pub elapsed: i64 = 0,
+    /// The length of a challenge.
+    pub total: Option<i64> = .None,
+    /// A challenge from the settings is over, so the period fell back to the current stream.
+    pub is_over: bool = false,
+}
+
+pub fn Period.new(choice: PeriodChoice, now: i64) -> Period {
+    let period = Period { start: session_start(choice.stream_started, now) }
+    if choice.days is .Some(days) {
+        let length = std.f64.min(std.f64.max(days.trunc(), 1.0), 365.0).to_i64()
+        period.days = .Some(length)
+        period.start = now - length * DAY_MS
+        if first_day(choice.first_day) is .Some(start) {
+            let elapsed = std.num.max(now - start, 0) / DAY_MS
+            if elapsed < length {
+                period = Period { start, days: .Some(length), elapsed, total: .Some(length) }
+            } else {
+                period = Period { start: session_start(choice.stream_started, now), is_over: true }
+            }
+        }
+    }
+    if common.time.parse(choice.reset_at) is .Some(reset) {
+        let at = reset.ns / 1_000_000
+        if at <= now { period.start = std.num.max(period.start, at) }
+    }
+    period
+}
+
+/// Counts back from today, so that the first match decides how much is covered.
+pub fn Period.is_rolling(period: Period) -> bool { period.days is .Some(_) && period.total is .None }
+
+/// How many days there are results for, which is less for someone who started lately.
+pub fn Period.covered_days(period: Period, first_match: Option<i64>, now: i64) -> Option<i64> {
+    if period.total is .Some(_) { return .Some(period.elapsed) }
+    let days = period.days?
+    let .Some(first) = first_match else { return .Some(days) }
+    .Some(std.num.clamp(now / DAY_MS - first / DAY_MS, 1, days))
+}
+
+/// Exactly YYYY-MM-DD, in UTC.
+pub fn first_day(text: str) -> Option<i64> {
+    let date = std.time.parse_date(text) ?? return .None
+    if std.time.format_date(date) != text { return .None }
+    .Some(std.time.days_from_civil(date) * DAY_MS)
+}
+
+@derive(Copy, Eq, Show)
+pub struct Tally { pub won: i64 = 0, pub lost: i64 = 0, pub mmr: f64 = 0.0 }
+
+priv fn Tally.add(mut tally: Tally, won: bool, count: i64) { if won { tally.won += count } else { tally.lost += count } }
+
+pub fn Tally.is_empty(tally: Tally) -> bool { tally.won + tally.lost == 0 }
+
+/// Corrections can take away more than there is.
+priv fn Tally.without_negatives(tally: Tally) -> Tally { Tally { won: std.num.max(tally.won, 0), lost: std.num.max(tally.lost, 0), mmr: tally.mmr } }
+
+/// One entry of the list the overlay expects.
+pub fn Tally.line(tally: Tally, kind: str) -> std.json.Value {
+    common.json.object([("lose", tally.lost.json()), ("type", kind.json()), ("win", tally.won.json())])
+}
+
+/// Ranked and unranked results.
+pub fn count_results(matches: [std.json.Value], corrections: [std.json.Value]) -> (Tally, Tally) {
+    let ranked = Tally {}
+    let unranked = Tally {}
+    for group in matches {
+        let count = integer_at(group, "_count_won") ?? 0
+        let won = common.json.is_true(group, "won")
+        if integer_at(group, "lobby_type") != .Some(RANKED) {
+            unranked.add(won, count)
+            continue
+        }
+        ranked.add(won, count)
+        let each = if common.json.is_true(group, "is_party") { PARTY_MMR } else { SOLO_MMR }
+        let doubled = if common.json.is_true(group, "is_doubledown") { 2.0 } else { 1.0 }
+        ranked.mmr += count.to_f64() * each * doubled * (if won { 1.0 } else { -1.0 })
+    }
+    for correction in corrections {
+        let won = common.json.is_true(correction, "won")
+        let delta = integer_at(correction, "delta") ?? 0
+        if integer_at(correction, "lobby_type") == .Some(RANKED) { ranked.add(won, delta) } else { unranked.add(won, delta) }
+    }
+    (ranked.without_negatives(), unranked.without_negatives())
+}

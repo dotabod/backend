@@ -1,0 +1,138 @@
+/// Medals, MMR and leaderboard places. Port of the rules in `ranks.ts`.
+namespace dota
+
+priv const MEDALS: [str; 7] = ["Herald", "Guardian", "Crusader", "Archon", "Legend", "Ancient", "Divine"]
+priv const STARS: u32 = 5
+priv const STAR_COUNT: u32 = 35
+/// MMR per star, which is more in the last medal.
+priv const STAR_MMR: u32 = 154
+priv const DIVINE_STAR_MMR: u32 = 200
+priv const DIVINE_START: u32 = 4620
+/// From here on the rank is Immortal.
+pub const HIGHEST_MEDAL_MMR: u32 = 5619
+pub const IMMORTAL_TIER: u32 = 80
+pub const SOLO_MMR: f64 = 25.0
+pub const PARTY_MMR: f64 = 20.0
+
+/// One star of a medal, counted from 0 for Herald 1.
+@derive(Copy, Eq, Show)
+pub struct Star { priv place: u32 }
+
+pub fn Star.of_mmr(mmr: f64) -> Option<Star> {
+    for place in 0..STAR_COUNT {
+        let star = Star { place }
+        if mmr <= star.range().1.to_f64() { return .Some(star) }
+    }
+    .None
+}
+
+priv fn Star.of_tier(tier: u32) -> Option<Star> {
+    let medal = tier / 10
+    let star = std.num.min(tier % 10, STARS)
+    if medal < 1 || medal > 7 || star == 0 { .None } else { .Some(Star { place: (medal - 1) * STARS + star - 1 }) }
+}
+
+priv fn Star.tier(star: Star) -> u32 { (star.place / STARS + 1) * 10 + star.place % STARS + 1 }
+
+/// The lowest and highest MMR.
+priv fn Star.range(star: Star) -> (u32, u32) {
+    let start = STAR_MMR * star.place
+    if start < DIVINE_START { return (start, start + STAR_MMR - 1) }
+    let divine = DIVINE_START + DIVINE_STAR_MMR * (star.place - STARS * 6)
+    (divine, divine + DIVINE_STAR_MMR - 1)
+}
+
+pub fn Star.title(star: Star) -> str { "${MEDALS[(star.place / STARS).to_u64()]}☆${star.place % STARS + 1}" }
+
+priv fn Star.to_json(star: Star) -> std.json.Value {
+    let (low, high) = star.range()
+    common.json.object([
+        ("image", "${star.tier()}.png".json()),
+        ("range", common.json.list([low.to_u64().json(), high.to_u64().json()])),
+        ("title", star.title().json()),
+    ])
+}
+
+/// What the medal overlay shows.
+@derive(Copy, Eq, Show)
+pub enum Rank {
+    Medal { mmr: f64, star: Star },
+    Immortal {
+        mmr: f64,
+        /// The place on the leaderboard.
+        standing: Option<f64>,
+        /// Steam did not answer, so the standing is unknown.
+        lookup_failed: bool,
+    },
+}
+
+/// The JSON the overlay expects.
+pub fn Rank.to_json(rank: Rank) -> std.json.Value {
+    match rank {
+        .Medal { mmr, star } => {
+            let (next_mmr, wins) = next_rank(mmr, star)
+            let medal: Vec<(str, std.json.Value)> = [
+                ("mmr", to_number(mmr)),
+                ("mmrToNextRank", to_number(next_mmr - mmr)),
+                ("myRank", star.to_json()),
+                ("nextMMR", to_number(next_mmr)),
+                ("winsToNextRank", to_number(wins)),
+            ]
+            if star.place + 1 < STAR_COUNT { medal.push(("nextRank", Star { place: star.place + 1 }.to_json())) }
+            common.json.object(medal)
+        },
+        .Immortal { mmr, standing, lookup_failed } => {
+            let fields: Vec<(str, std.json.Value)> = [("mmr", to_number(mmr)), ("myRank", leader_rank(standing)), ("standing", number_or_null(standing))]
+            if lookup_failed { fields.push(("lookupFailed", true.json())) }
+            common.json.object(fields)
+        },
+    }
+}
+
+/// The MMR of the next star, and how many wins it takes to get there.
+pub fn next_rank(mmr: f64, star: Star) -> (f64, f64) {
+    let next = std.num.min(star.range().1 + 1, HIGHEST_MEDAL_MMR).to_f64()
+    (next, ((next - mmr) / SOLO_MMR).ceil())
+}
+
+priv fn leader_rank(standing: Option<f64>) -> std.json.Value {
+    let place = standing ?? 100_000.0
+    let (from, to, image): (u64, u64, str) = if place <= 1.0 { (1, 1, "92.png") }
+        else if place <= 10.0 { (2, 10, "92.png") }
+        else if place <= 100.0 { (11, 100, "91.png") }
+        else if place <= 1000.0 { (101, 1000, "80.png") }
+        else { (1001, 100_000, "80.png") }
+    common.json.object([("image", image.json()), ("range", common.json.list([from.json(), to.json()])), ("sparklingEffect", (to <= 1000).json())])
+}
+
+/// The middle of the MMR range of a medal such as 53, which is Legend 3.
+pub fn tier_to_mmr(tier: u32) -> f64 {
+    // An Immortal without a standing is probably close to the start.
+    if tier > 77 { return 6000.0 }
+    let star = Star.of_tier(tier) ?? return 0.0
+    let (low, high) = star.range()
+    (low + high).to_f64() / 2.0
+}
+
+pub fn mmr_to_tier(mmr: f64) -> u32 {
+    if mmr <= 0.0 { return 0 }
+    if mmr >= HIGHEST_MEDAL_MMR.to_f64() { return IMMORTAL_TIER }
+    let star = Star.of_mmr(mmr) ?? return 0
+    star.tier()
+}
+
+/// Such as `Legend☆3`.
+pub fn rank_title(tier: u32) -> str {
+    if tier == 0 { return "Uncalibrated" }
+    if tier > 77 { return "Immortal" }
+    let star = Star.of_tier(tier) ?? return "Unknown"
+    star.title()
+}
+
+/// Leaves out zeros, which stand for unknown. Rounded like `Math.round`.
+pub fn average_of(numbers: [f64]) -> f64 {
+    let sum: f64 = 0.0
+    let known: u64 = 0
+    for number in numbers { if number != 0.0 { sum += number; known += 1 } }
+    (sum / std.num.max(known, 1).to_f64() + 0.5).floor()
+}

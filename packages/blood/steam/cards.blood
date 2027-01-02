@@ -1,0 +1,152 @@
+/// Profile cards with the rank of a player. Port of `card-cache.ts` and the card half of `steam.ts`.
+namespace steam
+
+pub const NO_CARD: str = "Error getting medal"
+priv const CARD_NS: u64 = 1_000_000_000
+priv const RETRIES: u64 = 10
+priv const RETRY_MS: i64 = 1_000
+priv const FRESH_MS: i64 = 600_000
+
+/// The cards that arrived lately, and the lookups that are running.
+pub struct Cards {
+    priv recent: Recent<std.json.Value>,
+    priv asking: Set<u32> = Set.new(),
+    /// Requests that wait for the lookup of another one.
+    priv waiting: Vec<Follower>,
+}
+
+priv linear struct Follower { account: u32, sink: std.sync.Sink<std.json.Value> }
+
+pub fn Cards.new() -> Cards { Cards { recent: Recent.new<std.json.Value>(), waiting: Vec.new_linear<Follower>() } }
+
+pub fn Cards.drop(move cards: Cards) {
+    let Cards { waiting, .. } = move cards
+    Vec.drain_with<Follower>(move waiting) { move one => let Follower { sink, .. } = move one; sink.release() }
+}
+
+/// Ends a lookup. Whoever waited for it gets the card, or notices that there is none.
+priv fn Cards.settle(mut cards: Cards, account: u32, loaded: Option<std.json.Value>, now: u64) {
+    let _ = cards.asking.remove(account)
+    let _ = cards.recent.remove_expired(now)
+    if loaded is .Some(card) { cards.recent.insert(account, card.clone(), now) }
+    let _ = cards.recent.enforce_capacity()
+    let before = std.mem.replace<Vec<Follower>>(mut cards.waiting, Vec.new_linear<Follower>())
+    Vec.drain_with<Follower>(move before) { move one =>
+        if one.account == account {
+            if loaded is .Some(card) { let _ = one.sink.try_send(card.clone()) }
+            let Follower { sink, .. } = move one
+            sink.release()
+        } else { cards.waiting.push_linear(move one) }
+    }
+}
+
+/// Asks the Game Coordinator, unless it answered for this account lately.
+pub fn card(app: App, account: u32) -> Option<std.json.Value> needs { steam.Work } { load_cards(app, [account])[0].clone() }
+
+/// Asks for several different cards at once, in their order. Returns `None` for each that did not come.
+priv fn load_cards(app: App, accounts: [u32]) -> Vec<Option<std.json.Value>> needs { steam.Work } {
+    let now = std.sys.Clock.now()
+    let until = now + CARD_NS
+    let found: Map<u32, std.json.Value> = Map.new()
+    let own: Vec<u32> = []
+    let others = Vec.new_linear<(u32, std.sync.Channel<std.json.Value>)>()
+    app.cards.with { mut cards =>
+        for at in 0..accounts.len() {
+            let account = accounts[at]
+            if cards.recent.get(account, now) is .Some(known) {
+                found.insert(account, known)
+            } else if cards.asking.insert(account) {
+                own.push(account)
+            } else {
+                let answers = std.sync.Channel.new<std.json.Value>(1)
+                cards.waiting.push_linear(Follower { account, sink: answers.sink() })
+                others.push_linear((account, move answers))
+            }
+        }
+    }
+    let asked = Vec.new_linear<(u32, std.sync.Channel<Vec<u8>>)>()
+    for account in own { asked.push_linear((account, app.steam.begin(GC_GET_PROFILE_CARD, get_profile_card(account), until))) }
+    Vec.drain_with<(u32, std.sync.Channel<Vec<u8>>)>(move asked) { move entry =>
+        let (account, answers) = move entry
+        let bytes = answer_of(move answers, until)
+        let loaded: Option<std.json.Value> = if bytes is .Some(data) { (try steam.schema.decode(.Card, data)).ok() } else { .None }
+        let arrived = std.sys.Clock.now()
+        app.cards.with { mut cards => cards.settle(account, loaded, arrived) }
+        if loaded is .Some(card) { found.insert(account, card) }
+    }
+    // Their lookups always end, because nobody waits for others before their own are done.
+    Vec.drain_with<(u32, std.sync.Channel<std.json.Value>)>(move others) { move entry =>
+        let (account, answers) = move entry
+        if (try answers.recv()) is .Ok(card) { found.insert(account, card) }
+        answers.release()
+    }
+    let out: Vec<Option<std.json.Value>> = []
+    for at in 0..accounts.len() { out.push(found.lookup(accounts[at])) }
+    out
+}
+
+/// Uses saved cards where possible, and saves the others.
+pub fn cards(app: App, accounts: [std.json.Value], refresh: bool) -> Vec<std.json.Value> needs { steam.Work } fails { common.mongo.Error } {
+    let ids: Vec<std.json.Value> = []
+    for at in 0..accounts.len() { if account_id(accounts[at]) is .Some(id) { ids.push(id.to_u64().json()) } }
+    let filter = common.json.object([("account_id", common.json.object([("$$in", common.json.list(ids))]))])
+    let saved: Map<u32, std.json.Value> = Map.new()
+    // The newest come first, and of several cards for one account the oldest counts, as in Node.
+    for found in app.mongo.find("cards", filter, common.json.object([("createdAt", (-1i64).json())]))? {
+        if account_id(found.get("account_id") ?? .Null) is .Some(id) { saved.insert(id, found.clone()) }
+    }
+    let now = common.time.now_ms()
+    let done: Map<u32, std.json.Value> = Map.new()
+    let missing: Vec<u32> = []
+    for value in ids {
+        let id = account_id(value) ?? continue
+        let known = saved.lookup(id) ?? .Null
+        if !refresh && is_fresh(known, now) { done.insert(id, from_database(known)) } else if !missing.contains(id) { missing.push(id) }
+    }
+    for attempt in 0..=RETRIES {
+        if missing.len() == 0 { break }
+        if attempt > 0 { std.tasks.sleep(std.time.millis(RETRY_MS)) ?? break }
+        let loaded = load_cards(app, missing)
+        let updates: Vec<common.mongo.Update> = []
+        let still: Vec<u32> = []
+        for at in 0..missing.len() {
+            let id = missing[at]
+            let .Some(found) = loaded[at].clone() else { still.push(id); continue }
+            let changed = with_fields(found, [
+                ("account_id", id.to_u64().json()), ("createdAt", common.bson.date(common.time.now_ms())),
+                ("leaderboard_rank", or_zero(found, "leaderboard_rank")), ("rank_tier", or_zero(found, "rank_tier")),
+            ])
+            let change = common.json.object([("$$set", changed.clone())])
+            updates.push(common.mongo.Update { filter: common.json.object([("account_id", id.to_u64().json())]), change, upsert: true })
+            done.insert(id, changed)
+        }
+        if updates.len() > 0 { app.mongo.update("cards", updates)? }
+        missing = still
+    }
+    let out: Vec<std.json.Value> = []
+    for at in 0..accounts.len() {
+        let found: Option<std.json.Value> = if account_id(accounts[at]) is .Some(id) { done.lookup(id) } else { .None }
+        out.push(found ?? unknown(accounts[at]))
+    }
+    out
+}
+
+priv fn or_zero(card: std.json.Value, key: str) -> std.json.Value {
+    let value = card.get(key) ?? .Null
+    if value.is_null() { 0u64.json() } else { value }
+}
+
+/// Stands for a card that could not be loaded. It is not saved.
+priv fn unknown(account: std.json.Value) -> std.json.Value needs { std.sys.Clock } {
+    common.json.object([
+        ("leaderboard_rank", 0u64.json()), ("rank_tier", (-10i64).json()), ("account_id", account.clone()),
+        ("createdAt", common.bson.date(common.time.now_ms())),
+    ])
+}
+
+/// Cards from before the number of games was known count as old.
+priv fn is_fresh(card: std.json.Value, now_ms: i64) -> bool {
+    for key in ["rank_tier", "lifetime_games"] { if (card.get(key) ?? .Null).as_f64() is .None { return false } }
+    let created = common.json.at(card, ["createdAt", "$$date"]).as_i64() ?? return false
+    now_ms - created < FRESH_MS
+}

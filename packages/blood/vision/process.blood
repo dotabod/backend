@@ -1,0 +1,301 @@
+/// `process_media`: from a clip or a stream to the result of recognition.
+namespace vision.process
+
+const SAMPLED_FRAMES_INTERVAL: u64 = 5
+
+/// What processing needs. Workers share it.
+pub struct Media {
+    pub clips: vision.clips.Source,
+    pub live: vision.live.Source,
+    pub recognizer: vision.recognition.Recognizer,
+}
+
+pub struct Wanted {
+    /// The clip's address, or the streamer's name.
+    pub source: str,
+    pub stream: bool,
+    pub debug: bool = false,
+    pub num_frames: u64 = 3,
+    pub only_draft: bool = false,
+    pub in_game: bool = false,
+}
+
+/// The result, or `None` when there is none to give. Fails only where trying again later may work:
+/// Twitch does not show the clip yet, or has not made its files.
+pub fn run(media: Media, wanted: Wanted) -> Option<std.json.Value>
+    needs {
+        http.Client, vision.media.Media, vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Random,
+        std.sys.Stdio, std.tasks.Tasks, common.report.Reporter,
+    }
+    fails { vision.clips.Failed }
+{
+    match try attempt(media, wanted) {
+        .Ok(result) => result,
+        .Err(failed) => {
+            vision.log.error("dota_hero_detection", "Error processing media", failed.message)
+            if failed.message.contains("Clip not found or inaccessible")
+                || failed.message.contains("Clip renditions not yet available")
+            {
+                fail failed
+            }
+            .None
+        },
+    }
+}
+
+fn attempt(media: Media, wanted: Wanted) -> Option<std.json.Value>
+    needs {
+        http.Client, vision.media.Media, vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Random,
+        std.sys.Stdio, std.tasks.Tasks, common.report.Reporter,
+    }
+    fails { vision.clips.Failed }
+{
+    let frames: Vec<str> = []
+    let clip: Option<vision.clips.Clip> = .None
+    if wanted.stream {
+        vision.log.info("dota_hero_detection", "Processing stream for user: ${wanted.source}")
+        frames = vision.live.capture(media.live, wanted.source, wanted.num_frames)
+        if frames.len() == 0 {
+            vision.log.error("dota_hero_detection", "Failed to capture frames from stream", wanted.source)
+            return .None
+        }
+    } else {
+        vision.log.info("dota_hero_detection", "Processing clip: ${wanted.source}")
+        let found = vision.clips.details(media.clips, wanted.source, 10)?
+        frames.push(vision.clips.single_frame(media.clips, found)?)
+        clip = .Some(move found)
+    }
+
+    if wanted.only_draft { return draft(media, wanted, frames[0]) }
+    if wanted.in_game { return in_game(media, wanted, frames[0]) }
+
+    // The roster shows for half a clip, so frame 0 alone depends on when the clip was made.
+    if clip is .Some(found) && frames.len() <= 1 {
+        match try sample(media.clips, found) {
+            .Ok(sampled) => {
+                for path in sampled { if !listed(frames, path) { frames.push(path.clone()) } }
+                vision.log.info("dota_hero_detection", "Sampled ${frames.len()} frames across the clip")
+            },
+            .Err(failed) => vision.log.warn("dota_hero_detection", "Could not sample extra frames, using frame 0 only: ${failed.message}"),
+        }
+    }
+    roster(media, wanted, frames, clip)
+}
+
+fn load(path: str) -> Option<vision.recognition.Image> needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let frame = vision.media.read_image(path)
+    if frame is .None { vision.log.warn("dota_hero_detection", "Could not load image: $path") }
+    frame
+}
+
+/// Adds where the result came from.
+fn finish(move out: std.json.ObjectBuilder, wanted: Wanted) -> std.json.Value {
+    out.push("source_type", common.json.string(if wanted.stream { "stream" } else { "clip" }))
+    out.push("source", common.json.string(wanted.source))
+    out.finish()
+}
+
+fn draft(media: Media, wanted: Wanted, path: str) -> Option<std.json.Value>
+    needs { vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+{
+    let .Some(frame) = load(path) else { return .None }
+    let result = match media.recognizer.draft(frame) {
+        .Some(found) => found.json(),
+        .None => common.json.object([("is_draft", common.json.boolean(false))]),
+    }
+    vision.pyjson.set(mut result, "source_type", common.json.string(if wanted.stream { "stream" } else { "clip" }))
+    vision.pyjson.set(mut result, "source", common.json.string(wanted.source))
+    .Some(move result)
+}
+
+/// Sorted as replies list them: Radiant and then Dire, each from left to right.
+fn sort(mut heroes: Vec<vision.recognition.Hero>) {
+    heroes.sort_by { a, b => place(a).cmp(place(b)) }
+}
+
+fn place(hero: vision.recognition.Hero) -> u64 {
+    (if hero.team == .Dire { 100 } else { 0 }) + hero.position
+}
+
+fn hero_list(heroes: [vision.recognition.Hero]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for at in 0..heroes.len() { out.push(heroes[at].json()) }
+    common.json.list(out)
+}
+
+fn in_game(media: Media, wanted: Wanted, path: str) -> Option<std.json.Value>
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks }
+{
+    let .Some(frame) = load(path) else { return .None }
+    let settings = media.recognizer.settings
+    let heroes = media.recognizer.in_game_heroes(frame)
+    sort(mut heroes)
+    vision.recognition.flag_low_confidence(mut heroes, settings.in_game_threshold)
+    if !vision.recognition.is_valid_hud(heroes, settings.in_game_threshold, settings.min_valid_slots) {
+        reject("in-game frame", vision.recognition.strong_slots(heroes, settings.in_game_threshold), settings.min_valid_slots)
+        return .None
+    }
+    let out = std.json.object()
+    out.push("heroes", hero_list(heroes))
+    out.push("players", vision.recognition.players_json(heroes))
+    out.push("is_draft", common.json.boolean(false))
+    out.push("detection_source", common.json.string("in_game"))
+    .Some(finish(move out, wanted))
+}
+
+fn reject(what: str, strong: u64, needed: u64) needs { std.sys.Clock, std.sys.Stdio } {
+    vision.log.warn(
+        "dota_hero_detection",
+        "Rejecting $what: only $strong confident hero slot(s) (need >= $needed); likely not a live Dota match",
+    )
+}
+
+fn listed(paths: [str], path: str) -> bool {
+    for other in paths { if other == path { return true } }
+    false
+}
+
+/// Frames from all over the clip.
+fn sample(source: vision.clips.Source, clip: vision.clips.Clip) -> Vec<str>
+    needs { http.Client, vision.media.Media, std.sys.Fs, std.sys.Random, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    fails { vision.clips.Failed }
+{
+    frames_of(source, clip, 8)?
+}
+
+/// Frames of the whole clip, about `parts` of them.
+fn frames_of(source: vision.clips.Source, clip: vision.clips.Clip, parts: u64) -> Vec<str>
+    needs { http.Client, vision.media.Media, std.sys.Fs, std.sys.Random, std.sys.Clock, std.sys.Stdio, common.report.Reporter }
+    fails { vision.clips.Failed }
+{
+    let path = vision.clips.download(source, clip)?
+    let interval = if clip.duration != 0.0 {
+        let each = (clip.duration / parts.to_f64()).to_u64()
+        if each > 1 { each } else { 1 }
+    } else {
+        SAMPLED_FRAMES_INTERVAL
+    }
+    vision.clips.extract_frames(source, path, clip.quality, interval)?
+}
+
+/// The strategy panel: the frame whose colour bars fit best gives the heroes, and other frames
+/// fill in the portraits that something covers.
+fn roster(media: Media, wanted: Wanted, frames: [str], clip: Option<vision.clips.Clip>) -> Option<std.json.Value>
+    needs {
+        http.Client, vision.media.Media, vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Random,
+        std.sys.Stdio, std.tasks.Tasks, common.report.Reporter,
+    }
+{
+    let settings = media.recognizer.settings
+    let started = std.sys.Clock.now()
+    let best = vision.recognition.BestFrame.new()
+    for i in 0..frames.len() {
+        let index = frames.len() - 1 - i
+        let .Some(frame) = load(frames[index]) else { continue }
+        if best.offer(index, media.recognizer.color_bars(frame)) { break }
+    }
+    let heroes: Vec<vision.recognition.Hero> = []
+    if best.usable() {
+        if best.index is .Some(index) && load(frames[index]) is .Some(frame) {
+            heroes = media.recognizer.heroes(frame, [], wanted.debug)
+        }
+    } else {
+        vision.log.info("dota_hero_detection", "No good color match found, best score was only ${best.score}")
+    }
+    let seconds = (std.sys.Clock.now() - started).to_f64() / 1_000_000_000.0
+
+    if vision.recognition.strong_slots(heroes, settings.hero_threshold) < heroes.len() {
+        rescan(media, wanted, frames, clip, best.index, mut heroes)
+    }
+    if heroes.len() == 0 { return pick_screen(media, wanted, frames, best.index) }
+    if !vision.recognition.is_valid_hud(heroes, settings.hero_threshold, settings.min_valid_slots) {
+        reject("frame", vision.recognition.strong_slots(heroes, settings.hero_threshold), settings.min_valid_slots)
+        return .None
+    }
+    sort(mut heroes)
+    vision.recognition.flag_low_confidence(mut heroes, settings.hero_threshold)
+
+    let .Some(index) = best.index else { return .None }
+    let captains = match load(frames[index]) {
+        .Some(frame) => match media.recognizer.captains(frame) {
+            .Some(found) => found.json(),
+            .None => common.json.object([]),
+        },
+        .None => common.json.object([]),
+    }
+    let colors = match best.bars {
+        .Some(bars) => bars.json(),
+        .None => common.json.object([]),
+    }
+    let taken = ""
+    std.text.push_f64(mut taken, seconds, 2)
+
+    let out = std.json.object()
+    out.push("heroes", hero_list(heroes))
+    out.push("players", vision.recognition.players_json(heroes))
+    out.push("captains", captains)
+    out.push("color_match_score", std.json.Value.from_f64(best.score))
+    out.push("color_match_percentage", common.json.string("${(best.score * 100.0).to_i64()}%"))
+    out.push("processing_time", common.json.string("${taken}s"))
+    out.push("frame_count", common.json.number(frames.len()))
+    out.push("best_frame_index", common.json.number(index))
+    out.push("best_frame_info", common.json.object([
+        ("frame_index", common.json.number(index)),
+        ("frame_path", common.json.string(frames[index])),
+        ("match_score", std.json.Value.from_f64(best.score)),
+        ("detected_colors", colors.clone()),
+    ]))
+    if wanted.debug { out.push("detected_colors", colors) }
+    .Some(finish(move out, wanted))
+}
+
+fn rescan(
+    media: Media,
+    wanted: Wanted,
+    frames: [str],
+    clip: Option<vision.clips.Clip>,
+    best: Option<u64>,
+    mut heroes: Vec<vision.recognition.Hero>,
+)
+    needs {
+        http.Client, vision.media.Media, vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Random,
+        std.sys.Stdio, std.tasks.Tasks, common.report.Reporter,
+    }
+{
+    let used = if best is .Some(index) { frames[index].clone() } else { "" }
+    let extra: Vec<str> = []
+    if clip is .Some(found) {
+        // These are the frames of sampling, if that worked.
+        match try frames_of(media.clips, found, 4) {
+            .Ok(more) => for path in more { if path != used { extra.push(path.clone()) } },
+            .Err(failed) => vision.log.warn("dota_hero_detection", "Could not gather re-scan frames for clip: ${failed.message}"),
+        }
+    } else if wanted.stream {
+        for path in frames { if path != used { extra.push(path.clone()) } }
+    }
+    if extra.len() == 0 { return }
+    vision.log.info("dota_hero_detection", "Re-scanning ${extra.len()} extra frame(s) for low-confidence slots")
+    for path in extra {
+        let .Some(frame) = load(path) else { continue }
+        if media.recognizer.rescan(mut heroes, frame, wanted.debug) { break }
+    }
+}
+
+/// Before the heroes are picked there are no colour bars, but the top bar has every name and rank.
+fn pick_screen(media: Media, wanted: Wanted, frames: [str], best: Option<u64>) -> Option<std.json.Value>
+    needs { vision.recognition.Native, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+{
+    if best is .Some(index) && load(frames[index]) is .Some(frame) {
+        if media.recognizer.pick_screen(frame) is .Some(heroes) && heroes.len() > 0 {
+            let out = std.json.object()
+            out.push("heroes", hero_list(heroes))
+            out.push("players", vision.recognition.players_json(heroes))
+            out.push("is_draft", common.json.boolean(false))
+            out.push("detection_source", common.json.string("pick_screen"))
+            out.push("heroes_status", common.json.string("waiting"))
+            return .Some(finish(move out, wanted))
+        }
+    }
+    vision.log.warn("dota_hero_detection", "Neither heroes nor a pick-screen roster could be identified")
+    .None
+}

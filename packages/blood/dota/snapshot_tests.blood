@@ -1,0 +1,38 @@
+namespace dota
+
+priv fn score_packet(hero: str, kills: u64, time: u64) -> Packet {
+    packet_of("{\"hero\":{\"name\":\"$hero\"},\"map\":{\"game_time\":$time},\"player\":{\"kills\":$kills}}")
+}
+
+test "ignores a cleared packet" {
+    let snapshot = Snapshot {}
+    snapshot.record("1", score_packet("npc_dota_hero_lion", 4, 900).read())
+    snapshot.record("1", score_packet("", 0, 0).read())
+    assert snapshot.hero_name == .Some("npc_dota_hero_lion")
+    assert snapshot.kills == .Some(4.0) && snapshot.duration == .Some(900.0) && snapshot.deaths == .None
+}
+
+test "starts over for a new match" {
+    let snapshot = Snapshot {}
+    snapshot.record("1", score_packet("npc_dota_hero_lion", 4, 900).read())
+    snapshot.record("2", score_packet("", 0, 1).read())
+    assert snapshot.hero_name == .None && snapshot.kills == .Some(0.0)
+}
+
+test "keeps the remembered hero when finishing" {
+    let snapshot = Snapshot {}
+    snapshot.record("1", score_packet("npc_dota_hero_lion", 4, 900).read())
+    snapshot.finish(score_packet("npc_dota_hero_axe", 5, 0).read())
+    assert snapshot.hero_name == .Some("npc_dota_hero_lion")
+    assert snapshot.kills == .Some(5.0) && snapshot.duration == .Some(900.0)
+    let unseen = Snapshot {}
+    unseen.finish(score_packet("npc_dota_hero_axe", 0, 0).read())
+    assert unseen.hero_name == .Some("npc_dota_hero_axe")
+}
+
+test "a cleared number never replaces a real one" {
+    assert highest(.Some(0.0), .Some(12.0)) == .Some(12.0)
+    assert highest(.Some(13.0), .Some(12.0)) == .Some(13.0)
+    assert highest(.None, .Some(0.0)) == .Some(0.0)
+    assert highest(.None, .None) == .None
+}

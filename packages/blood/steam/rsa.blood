@@ -1,0 +1,46 @@
+/// Encrypts passwords for Steam. Blood has no RSA encryption of its own.
+///
+/// The arithmetic does not hide how long it takes. That is fine here, because it only handles a public
+/// key and runs once for each password login.
+namespace steam.rsa
+
+/// Encrypts `text` with PKCS #1 v1.5 padding. The key is given as hexadecimal numbers. Returns Base64,
+/// or `None` if the key is not usable.
+pub fn encrypt(text: str, modulus: str, exponent: str) -> Option<str> needs { std.sys.Random } {
+    let n = std.bigint.BigInt.parse_radix(modulus, 16) ?? return .None
+    let size = (n.bit_len() + 7) / 8
+    let message = pad(text, size, random_nonzero(size)?)?
+    .Some(std.enc.base64_str(raise(message, n, exponent)?, .Standard))
+}
+
+/// `00 02 <filling> 00 <text>`, as long as the key. The filling has at least eight bytes.
+priv fn pad(text: str, size: u64, filling: [u8]) -> Option<Vec<u8>> {
+    if text.len() + 11 > size { return .None }
+    let out: Vec<u8> = [0, 2]
+    out.push_bytes(filling[0..size - text.len() - 3])
+    out.push(0)
+    out.push_bytes(std.bytes.of_str(text))
+    .Some(out)
+}
+
+priv fn random_nonzero(count: u64) -> Option<Vec<u8>> needs { std.sys.Random } {
+    let out: Vec<u8> = []
+    while out.len() < count {
+        for byte in std.sys.Random.bytes(count) ?? return .None { if byte != 0 { out.push(byte) } }
+    }
+    .Some(out)
+}
+
+/// `message ^ exponent mod n`, with as many bytes as the message.
+priv fn raise(message: [u8], n: std.bigint.BigInt, exponent: str) -> Option<Vec<u8>> {
+    let power = std.bigint.BigInt.parse_radix(exponent, 16) ?? return .None
+    let base = std.bigint.BigInt.parse_radix(std.enc.hex_str(message), 16) ?? return .None
+    let result = std.bigint.BigInt.one()
+    for bit in 0..power.bit_len() {
+        if power.shr(bit).to_u64_wrapping() & 1 == 1 { result = result.mul(base).rem(n) ?? return .None }
+        base = base.mul(base).rem(n) ?? return .None
+    }
+    let digits = result.to_str_radix(16)
+    while digits.len() < message.len * 2 { digits = "0$digits" }
+    (try std.enc.hex_decode_vec(digits)).ok()
+}

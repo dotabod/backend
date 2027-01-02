@@ -1,0 +1,50 @@
+namespace dota
+
+fn packet_of(text: str) -> Packet { Packet.new(text.clone()) }
+
+test "recognises an ordinary match" {
+    let packet = packet_of(r#"{"map":{"customgamename":""},"player":{"activity":"playing","team_name":"radiant"}}"#)
+    assert packet.read().is_playing_match(false)
+}
+
+test "rejects menus only when playing is required" {
+    let packet = packet_of(r#"{"player":{"activity":"menu"}}"#)
+    assert !packet.read().is_playing_match(false)
+    assert packet.read().is_own_match(false)
+}
+
+test "rejects spectators" {
+    let by_name = packet_of(r#"{"player":{"activity":"playing","team_name":"spectator"}}"#)
+    let by_teams = packet_of(r#"{"player":{"activity":"playing","team2":{}}}"#)
+    assert !by_name.read().is_playing_match(false)
+    assert !by_teams.read().is_playing_match(false)
+}
+
+test "accepts custom games only in development" {
+    let packet = packet_of(r#"{"map":{"customgamename":"hero_demo"},"player":{"activity":"playing"}}"#)
+    assert !packet.read().is_playing_match(false)
+    assert packet.read().is_playing_match(true)
+}
+
+test "follows a path only through objects" {
+    let packet = packet_of(r#"{"map":{"matchid":"7","clock_time":-12},"events":[],"hero":{"id":-1}}"#)
+    let reading = packet.read()
+    assert reading.match_id() == .Some("7")
+    assert reading.number(["map", "clock_time"]) == .Some(-12.0)
+    assert !reading.has(["map", "matchid", "x"])
+    assert !reading.has(["events", "x"])
+    assert reading.hero_id() == .None
+}
+
+test "reads escaped and accented text" {
+    let packet = packet_of("{\"player\":{\"name\":\"n\\u00e9 \\\"x\\\"\"}}")
+    let reading = packet.read()
+    assert reading.text(["player", "name"]) == .Some("né \"x\"")
+    assert reading.text_is(["player", "name"], "né \"x\"")
+}
+
+test "writes whole numbers without a fraction" {
+    assert to_number(25.0).encode() == "25"
+    assert to_number(-0.5).encode() == "-0.5"
+    assert number_or_null(.None).is_null()
+}
